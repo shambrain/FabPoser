@@ -97,7 +97,8 @@ Create the real FabPoser interface design, not just a text description:
 - Design the main viewport plus source/depth preview, renderer mode switch, layer/depth inspector, camera controls, model/backend status, progress/error states and export flow.
 - Create a prototype for import → depth → parallax → true orbit → export.
 - Use Dev Mode/inspect/handoff to extract measurements, component properties and implementation references.
-- Save the editable design in the repository design area (for example design/FabPoser.figcraft) and put review exports/specs in docs/design/.
+- Save the editable design at \`design/FabPoser.figcraft\`; save review screenshots and developer handoff in \`docs/design/\`. Follow the exact checklist in \`design/README.md\`. Do not substitute static screenshots for the editable document.
+
 - Use FigCraft's existing agent/MCP tools and configured automation roots. Respect its file boundaries; do not bypass its sandbox or write-scope restrictions.
 - Validate the real application against the design. Generated code from FigCraft is a handoff reference, not trusted production code. Review, implement and test real components.
 
