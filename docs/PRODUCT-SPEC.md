@@ -163,16 +163,23 @@ This mode is the primary differentiator for anime-style illustrations.
 
 ### 4.4 Camera and viewport
 
-The viewport is the main workspace and must feel immediate.
+The viewport is the main workspace and must feel immediate. Its input behavior is renderer-mode-specific so the fast Tiefling effect is not confused with real camera orbit.
 
-Mouse defaults:
-- Left drag: orbit around the selected camera target (arcball/trackball behaviour).
+**Tiefling Parallax mode**
+- Track mouse position relative to the viewport and map it to a normalized parallax target.
+- Smooth movement through eased interpolation.
+- Keep focus depth, sensitivity and edge preservation as distinct controls.
+- Optional idle motion is off by default while editing.
+- Do not present cursor movement as actual camera rotation.
+
+**Orbitable 2.5D mode**
+- Left drag: orbit a real perspective camera around the selected camera target using a stable arcball/trackball interaction.
 - Right or middle drag: pan.
 - Mouse wheel: zoom/dolly.
 - Shift/Alt/Ctrl modifiers may be used for alternate navigation, with visible discoverable help.
 - Double-click / shortcut to frame the subject.
 
-Camera controls:
+**Camera controls**
 - Yaw, pitch and roll numeric values/sliders.
 - Field of view and perspective/orthographic toggle.
 - Camera target/rotation pivot, editable by drag.
@@ -183,7 +190,7 @@ Camera controls:
 - Camera range warning when movement exceeds a mode's validated limits.
 - Optional grid, axes, safe frame, transparent checkerboard and render bounds.
 
-The 2.5D viewport must not show a misleading “full 3D” label when it is only one depth surface.
+The Tiefling Parallax mode is a depth-dependent image displacement, not a full camera orbit. The Orbitable 2.5D mode uses a perspective camera around a pivot, but remains a single-image depth surface unless semantic layers or reconstructed geometry are supplied. The viewport must not show a misleading “full 3D” label for either mode.
 
 ### 4.5 Scene and layer editing
 
