@@ -103,17 +103,20 @@ Benchmark on actual hardware and report GPU/backend, runtime, model revision, in
 
 ## First implementation priority
 
-Start with the deterministic core vertical slice in the roadmap:
+Follow the Tiefling-first gates in docs/TIEFLING-ADAPTATION.md. Do not postpone the renderer until after an unrelated generic image editor.
 
-1. Bootstrap the app and CI without committing an unbuildable shell.
-2. Import and display one image with pixel-accurate front view and transparency.
-3. Build a robust manual mask/background-key editor and a manual depth-map import/paint path.
-4. Build the Three.js 2.5D depth-mesh viewport with mouse orbit/pan/zoom.
-5. Save/reopen a versioned project and export a transparent PNG.
-6. Add a Depth Anything V2 Small adapter only after the deterministic core is tested.
-7. Add See-through PSD/layer decomposition as the anime-specialized path after testing the upstream pipeline and its runtime/license constraints.
+1. Establish the Windows desktop workspace, frontend tests, CI and a measured host decision (Tauri 2 versus .NET + WebView2). Use the existing Visual Studio toolchain; do not waste time locating/installing it.
+2. Build the Three.js viewport and import image/custom depth map.
+3. Recreate Tiefling Parallax using a deterministic synthetic depth map: dense UV plane, per-vertex depth, focus-relative pointer displacement, easing, edge preservation and quality controls.
+4. Add safe depth expansion, raw/expanded preview and resource disposal.
+5. Integrate ONNX Runtime Web worker + Depth Anything V2 Small with WebGPU capability probe and WASM fallback.
+6. Add project persistence, exact source hashing, exact front view and transparent PNG export.
+7. Add the separate true-orbit 2.5D camera mode.
+8. Add manual mask/depth editing, then See-through anime layer decomposition.
 
-Do not start by attempting full 3D generation. Do not spend the first milestone on branding, account systems, cloud services, prompt management or an elaborate plugin marketplace.
+The first usable product must already demonstrate the core Tiefling-style mouse parallax effect, not just an empty desktop shell. The fast Tiefling mode remains available after true orbit is implemented.
+
+Do not start with full 3D generation, accounts, cloud storage, prompt authoring, timeline animation or a plugin marketplace.
 
 ## OpenChamber / OMO Slim
 
