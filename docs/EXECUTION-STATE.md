@@ -49,6 +49,8 @@
 | docs/TIEFLING-ADAPTATION.md | Feature-by-feature Tiefling port and improvement contract |
 | docs/adr/0001-tiefling-first-rendering.md | Accepted rendering and polyglot architecture decision |
 | THIRD-PARTY-NOTICES.md | Tiefling MIT attribution and planned dependency notices |
+| design/README.md | FigCraft editable source design and UI prototype requirements |
+| docs/design/README.md | FigCraft review exports and developer handoff requirements |
 | docs/PRODUCT-SPEC.md | User workflows and product requirements |
 | docs/IMPLEMENTATION-ROADMAP.md | Milestones, tests and acceptance gates |
 | docs/MASTER-EXECUTION-DIRECTIVE.md | OpenChamber autonomous implementation instructions |
