@@ -45,17 +45,19 @@ Keep these documents synchronized with implementation and decisions. Use an ADR 
 
 ## Architecture boundaries
 
-Initial direction (validate actual current ecosystem versions during implementation):
+The chosen rendering path is deliberately web-native because Tiefling itself uses Three.js and ONNX Runtime Web. Keep the desktop host polyglot-capable.
 
-- Native host and file/process lifecycle: **Rust + Tauri 2**.
-- Frontend: **React + TypeScript**.
-- Viewport/compositing: **Three.js / WebGL** with explicit GPU resource ownership and a deterministic software/2D fallback for essential workflows.
-- AI inference: a separately launched **Python worker**, never imported into the UI process. Keep model adapters isolated behind typed interfaces.
-- Model providers: independent adapters for segmentation/matting, monocular depth, anime-specific layer decomposition and optional image-to-3D reconstruction.
-- Persistence: versioned project manifest plus managed immutable source asset and derived assets. Use atomic writes, checksums and recovery-safe saves.
-- IPC: versioned JSON or another explicitly specified schema, bounded payloads, request IDs, cancellation, progress events and structured errors. Never expose arbitrary shell execution through the worker protocol.
+- **Interactive frontend:** React + strict TypeScript.
+- **Viewport:** Three.js/WebGL. Keep the Tiefling Parallax mesh/shader renderer as the first working mode; add genuine bounded 2.5D orbit as a separate mode.
+- **First inference adapter:** ONNX Runtime Web inside a dedicated worker, Depth Anything V2 Small ONNX model, WebGPU after capability validation and WASM fallback.
+- **Desktop host:** Tauri 2/Rust is provisional, not mandatory. A .NET 10 WinUI/WPF + WebView2 host spike is permitted before deep shell investment. Use Visual Studio for native debugging/profiling. C#/.NET and C++ components are allowed where they provide measurable value (for example DirectML, native image codecs or Windows integration); do not force everything into Rust.
+- **Later AI worker:** a separately launched Python worker may host See-through, segmentation, matting and heavy research models. It is optional and isolated from the UI process.
+- **Project persistence:** versioned project manifest, immutable source asset and hashed derived assets; atomic saves and recovery.
+- **IPC:** typed, versioned, bounded messages with job IDs, cancellation, progress and structured failures. Never expose arbitrary shell execution.
 
-Do not let frontend code import or manipulate raw Python model internals. Do not make AI a prerequisite for camera/render/export.
+FigCraft is the already-enabled UI design/prototyping tool. Use its existing agent/MCP connection to create and inspect the project design; do not embed FigCraft into the product. The app must remain useful when AI or a supported accelerator is unavailable.
+
+Do not let frontend code reach into model internals. Keep model adapters replaceable and the renderer independent of any one model.
 
 ## Engineering requirements
 
