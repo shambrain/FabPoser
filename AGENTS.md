@@ -118,14 +118,20 @@ The first usable product must already demonstrate the core Tiefling-style mouse 
 
 Do not start with full 3D generation, accounts, cloud storage, prompt authoring, timeline animation or a plugin marketplace.
 
-## OpenChamber / OMO Slim
+## OpenChamber, Superpowers, OMO Slim, Visual Studio and FigCraft
 
-- Open the repository as a project in OpenChamber and start an OpenCode session with the goal in `docs/MASTER-EXECUTION-DIRECTIVE.md`.
-- OpenChamber is the agent workspace; it is not a runtime dependency of FabPoser.
-- OMO Slim is a user-level OpenCode plugin. Do not commit or overwrite the user's global `opencode.json`, `oh-my-opencode-slim.json[c]`, provider credentials or model assignments.
-- Use the models and agents actually configured in the user's OpenCode installation. Verify available model IDs with the local OpenCode CLI instead of inventing provider/model names.
-- Delegate bounded research, test and review tasks where useful; the primary agent owns integration, builds, regression testing and final acceptance.
-- Keep repository-level instructions portable. The root `AGENTS.md` is the persistent project guidance; do not depend on a machine-specific OMO Slim configuration to understand this project.
+- Open the repository in OpenChamber and use the already-enabled Superpowers plugin. Do not install it again, change global plugin configuration, or spend time locating its files.
+- At the start of a task, use Superpowers' skill-discovery/bootstrap workflow and invoke every relevant installed skill before acting. The approved product intent is already documented; do not restart a redundant brainstorming interview or ask the user to repeat settled requirements.
+- Use the appropriate workflow skills: writing-plans, using-git-worktrees, test-driven-development, subagent-driven-development or executing-plans, dispatching-parallel-agents, requesting-code-review, receiving-code-review, finishing-a-development-branch, systematic-debugging and verification-before-completion.
+- Follow RED/GREEN/REFACTOR: write a failing focused test, observe the failure, implement the smallest correct change, observe the pass, then refactor. Do not claim tests pass without running them.
+- Use worktrees/feature branches for implementation; preserve the existing main branch and all user work. Commit coherent changes only after verification.
+- Use OMO Slim's configured agents/models for bounded exploration, design, implementation, testing and independent review. Do not invent model identifiers or rewrite the user's global OpenCode/OMO configuration.
+- **Visual Studio is installed and enabled.** Use its native debugger, profiler, MSBuild/.NET/C++ toolchain and diagnostics for relevant Windows work. Do not add tasks to discover or verify installation paths.
+- **FigCraft is installed/enabled and its agent connection is available.** Use the existing FigCraft MCP/control integration to build the real FabPoser workspace design, reusable design tokens/components, interaction prototypes and developer handoff. Save the editable design under the repository's design area and export review screenshots/specs into docs/design. Do not search for its executable path or reinstall it. Respect the automation roots already configured in FigCraft; do not bypass its file-scope restrictions.
+- FigCraft is a design/prototyping tool, not an app dependency. Treat generated code as a handoff reference; implement, typecheck and test the real React/TypeScript or native application code.
+- Keep repository-level instructions portable. AGENTS.md is the persistent project guide; machine-specific plugin/model paths and credentials must never be committed.
+
+## Completion report format
 
 ## Completion report format
 
