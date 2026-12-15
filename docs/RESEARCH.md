@@ -335,6 +335,14 @@ Model and runtime documentation:
 - [MoGe](https://github.com/microsoft/MoGe)
 - [AMD ROCm Windows compatibility matrix](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/windows/windows_compatibility.html)
 
+- [Tiefling inspected source revision](https://github.com/combatwombat/tiefling/tree/90095524e6f7b7b806e67a7379054c66d1b64a44)
+- [Tiefling architecture notes](https://github.com/combatwombat/tiefling/blob/main/info.md)
+- [Tiefling MIT license](https://github.com/combatwombat/tiefling/blob/main/LICENSE)
+- [FigCraft official repository](https://github.com/storytold/figcraft) and [FigCraft agent/MCP interface](https://github.com/storytold/figcraft/blob/main/docs/mcp.md)
+- [Superpowers official repository](https://github.com/obra/superpowers) and [OpenCode installation/workflow](https://github.com/obra/superpowers/blob/main/docs/README.opencode.md)
+
+Development environment:
+
 Development environment:
 - [OpenChamber](https://github.com/openchamber/openchamber)
 - [OpenChamber installation guide](https://docs.openchamber.dev/install/)
