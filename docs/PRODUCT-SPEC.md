@@ -414,34 +414,34 @@ FabPoser is an image editor. Do not add a general content-generation pipeline or
 
 ## 12. Release scope
 
-### MVP (must work)
+### MVP — Tiefling-based desktop image-to-parallax studio
 
-1. Native desktop shell and automated build/test.
-2. Image import with correct orientation, color and alpha handling.
-3. Exact flat-image viewport.
-4. Manual solid-color key / mask editor with refinement.
-5. Manual depth map import and basic paint/smooth.
-6. Interactive depth-mesh camera orbit, pan and zoom.
-7. Pixel-identical source/front view.
-8. Save/reopen versioned project.
-9. Transparent PNG and background-filled PNG export.
-10. CPU/no-model operation.
-11. Diagnostics, progress, cancellation and reliable error reporting.
+1. Windows desktop shell and CI.
+2. FigCraft-backed workspace design implemented in the real UI.
+3. Image import, local drag/drop and correct alpha/orientation.
+4. Tiefling Parallax renderer: dense depth plane, UV mesh, shader displacement, focus, easing, sensitivity and quality controls.
+5. Custom grayscale and supported color/Turbo depth-map import.
+6. Depth expansion with raw/expanded preview.
+7. Depth Anything V2 Small ONNX worker with WebGPU probe and WASM fallback.
+8. Flat/exact source mode and pixel-identical zero-angle view.
+9. Save/reopen versioned projects and preserve source hash.
+10. Transparent and background-filled PNG export.
+11. Fullscreen/clean preview, progress, cancellation, diagnostics and graceful model fallback.
+12. No AI requirement for custom-depth, flat view and export.
 
-### First major update
+### First major update — true camera control
 
-- Depth Anything V2 Small adapter with validated local runtime.
-- Automatic mask fallback.
-- Quality comparison and camera artifact warnings.
-- Saved camera presets and batch export.
-- Improved depth repair and occlusion diagnostics.
+- Separate orbitable depth-mesh renderer with yaw/pitch/roll/pan/zoom/FOV.
+- Front/side/three-quarter presets and artifact/disocclusion overlays.
+- Manual depth editing and camera artifact diagnostics.
+- Optional stereo display modes and saved camera presets.
 
 ### Anime-specialized release
 
 - See-through pipeline adapter.
 - Layered PSD import.
 - Semantic layer inspector and depth ordering.
-- Manual layer repair.
+- Manual mask/layer repair.
 - Model installation manager and license manifest.
 - Benchmarks on supported hardware.
 
@@ -452,7 +452,7 @@ FabPoser is an image editor. Do not add a general content-generation pipeline or
 - Advanced occlusion inpainting.
 - PSD export with supported layers.
 - glTF/GLB export.
-- Plugin/adapter SDK only after the core APIs stabilize.
+- Plugin/adapter SDK only after core APIs stabilize.
 
 ## 13. MVP acceptance criteria
 
