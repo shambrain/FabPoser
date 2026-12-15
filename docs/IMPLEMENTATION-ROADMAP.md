@@ -57,6 +57,7 @@ Recreate the core Tiefling rendering behavior inside FabPoser with a user-import
 - Support custom depth-map file import and replacement.
 - Establish image/depth coordinate and near/far conventions.
 - Build a deterministic dense plane with UVs and per-vertex depth using bounded typed arrays.
+- Recreate Tiefling's Camera Movement slider (Strafe ↔ Rotate, 0–0.5, default 0.25) as the shader focus/effect-balance parameter; expose advanced numeric focus depth separately.
 - Implement the Tiefling Parallax vertex/fragment shader behavior:
   - normalized pointer input;
   - eased target movement;
