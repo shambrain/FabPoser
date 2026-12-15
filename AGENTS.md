@@ -10,12 +10,15 @@ The source image is immutable. Masking, inferred depth, layer decomposition, inp
 
 Read these documents before implementation:
 
-1. `docs/PRODUCT-SPEC.md` — user experience, product requirements and invariants.
-2. `docs/RESEARCH.md` — competing tools, community evidence, candidate models, runtime and licensing caveats.
-3. `docs/IMPLEMENTATION-ROADMAP.md` — ordered milestones, acceptance gates and tests.
-4. `docs/MASTER-EXECUTION-DIRECTIVE.md` — execution protocol and first vertical slice.
+1. docs/PRODUCT-SPEC.md — user experience, product requirements and invariants.
+2. docs/RESEARCH.md — competing tools, community evidence, candidate models, runtime and licensing caveats.
+3. docs/TIEFLING-ADAPTATION.md — exact upstream workflow, renderer behavior, port scope, parity gates and improvement requirements.
+4. docs/adr/0001-tiefling-first-rendering.md — accepted rendering and polyglot architecture decision.
+5. docs/IMPLEMENTATION-ROADMAP.md — ordered milestones, acceptance gates and tests.
+6. docs/MASTER-EXECUTION-DIRECTIVE.md — execution protocol and first working renderer.
+7. THIRD-PARTY-NOTICES.md — upstream code/model/dependency attribution obligations.
 
-Keep these documents synchronized with architecture and product decisions. Use an ADR for material changes to the selected architecture or model strategy.
+Keep these documents synchronized with implementation and decisions. Use an ADR for material architecture changes.
 
 ## Execution behaviour
 
