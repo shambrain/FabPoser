@@ -2,70 +2,114 @@
 
 **Move the camera. Keep the artwork.**
 
-FabPoser is a local-first desktop editor for turning a single 2D character illustration into a controllable 2.5D scene. Import an image, isolate its subject, infer or edit depth and character layers, orbit the camera with the mouse, and export the chosen view as a high-quality image.
+FabPoser is a local-first Windows desktop editor that turns an existing 2D character
+illustration into a controllable 2.5D scene. The original source image is immutable:
+depth maps, expanded depth maps and camera views are derived assets, and moving the camera
+renders from those assets instead of regenerating the character.
 
-The central promise is simple: **changing the camera must not regenerate or randomly reinterpret the original character.** The source artwork remains immutable. Reconstruction is a separate, inspectable project asset, and every camera view is rendered from that asset.
+Current implementation (v0.2.0 vertical slice):
 
-## Product direction
+- **Tiefling Parallax** — fast cursor-driven shader displacement over a dense textured depth
+  mesh. Adapted from [Tiefling](https://github.com/combatwombat/tiefling) at revision
+  `90095524e6f7b7b806e67a7379054c66d1b64a44` (MIT, Copyright (c) 2024 Robert Gerlach).
+- **Orbitable 2.5D** — separate renderer using a real bounded perspective camera orbiting an
+  explicit pivot over the same image/depth assets, with gap diagnostics and range warnings.
+- **Exact Front** — untouched source pixels with pixel-identical front export.
+- **Depth Anything V2 Small** via ONNX Runtime Web in a dedicated worker: WebGPU is attempted
+  only after a real adapter probe + validated inference; WASM is the fallback. Missing model,
+  failure, cancelled and stale jobs are handled without blocking the editor.
+- Custom grayscale or Turbo-palette depth-map import, improved depth expansion, raw/expanded/
+  diff previews, versioned `.fabposer` projects with hash verification, transparent or solid
+  PNG export, dark/light themes, clean preview, undo/redo, keyboard shortcuts.
+- Thin Windows desktop host in `.NET 10 WPF + WebView2` (`desktop/FabPoser.Desktop`).
 
-FabPoser is not another prompt-to-image generator and does not promise that hidden sides of a single illustration can be recovered perfectly. One image does not contain the missing back, side surfaces, or occluded anatomy. FabPoser exposes that boundary honestly through distinct workflows:
+Product intent and constraints live in [docs/PRODUCT-SPEC.md](docs/PRODUCT-SPEC.md),
+[docs/TIEFLING-ADAPTATION.md](docs/TIEFLING-ADAPTATION.md),
+[docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) and the ADRs in `docs/adr/`.
+Current verification evidence is recorded in [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md)
+and `docs/evidence/`.
 
-- **Flat view** — exact source image, background removal/keying and camera framing, with no inferred geometry.
-- **Depth 2.5D** — a depth surface for restrained yaw, pitch, parallax and perspective.
-- **Anime layer scene** — semantic, inpainted character layers with editable order and depth.
-- **Reconstructed 3D (experimental)** — optional generated geometry for wider turns, explicitly marked as inferred rather than source-faithful.
+## Quick start (Windows, clean clone)
 
-The editor should make the first useful result fast, keep manual correction accessible, and preserve the original image at all times.
+Prerequisites: Node.js 22+ (verified with 26.12), npm; .NET 10 SDK and the WebView2 Runtime for
+the desktop host; Chrome/Edge for end-to-end tests.
 
-## Status
+```powershell
+npm install                 # also copies ONNX Runtime Web files into public/ort
+npm run fetch:model         # optional: downloads + verifies the 27 MB Depth Anything V2 Small ONNX model
+npm run dev                 # browser dev server at http://localhost:5173
+# or build and run the Windows desktop host:
+npm run build
+npm run desktop:build
+.\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\FabPoser.Desktop.exe
+```
 
-The GitHub repository began empty. The initial product, research, architecture, and execution documents define the first implementation gates; they are not a claim that the application is already implemented.
+The model is **not committed** (git-ignored). Without it, the app still imports custom depth maps,
+renders both modes and exports. `npm run fetch:model` downloads only the pinned Tiefling upstream
+URL and verifies SHA-256 `df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcda8a87c4c22`.
 
-## Start here
+## Verification commands
 
-- [Product specification](docs/PRODUCT-SPEC.md)
-- [Research and model evaluation](docs/RESEARCH.md)
-- [Implementation roadmap and release gates](docs/IMPLEMENTATION-ROADMAP.md)
-- [Master execution directive for OpenCode / OpenChamber](docs/MASTER-EXECUTION-DIRECTIVE.md)
-- [Tiefling adaptation contract](docs/TIEFLING-ADAPTATION.md)
-- [Architecture decision](docs/adr/0001-tiefling-first-rendering.md)
-- [Third-party notices](THIRD-PARTY-NOTICES.md)
-- [FigCraft design requirements](design/README.md)
-- [Agent instructions](AGENTS.md)
+```powershell
+npm run typecheck           # strict TypeScript, no emit
+npm run test                # Vitest unit suite (53 tests)
+npm run build               # tsc + Vite production build (dist/)
+npm run fixtures            # regenerate synthetic test images (git-ignored)
+npm run preview             # serve dist/ at http://localhost:4173 (needed for e2e)
+npm run e2e                 # Playwright-core against the built app (Chrome + local GPU/WebGPU)
+npm run format:check        # Prettier check
+npm run desktop:build       # dotnet build -c Release
+```
 
-## Initial technical direction
+E2E writes screenshots and JSON results to `docs/evidence/benchmark.json`. The script expects
+`http://localhost:4173/` and Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe`
+(override with `FABPOSER_URL` / `CHROME_PATH`). It also expects the model file to be present for
+the inference checks.
 
-FabPoser starts with a **Tiefling-compatible renderer**, then grows into a more capable desktop reconstruction studio.
+## Desktop host
 
-- **Editor and viewport:** React + TypeScript + Three.js/WebGL, retaining Tiefling's dense image/depth mesh and fast shader-driven parallax as the first renderer mode.
-- **Depth inference:** ONNX Runtime Web in an isolated worker, using a pinned Depth Anything V2 Small ONNX model. Probe WebGPU, fall back to WASM, and never block the UI.
-- **Desktop shell:** Tauri 2/Rust remains the provisional host, but not a language mandate. A measured .NET 10 WinUI/WPF + WebView2 host or C++/C# native helper is allowed when Windows integration, image processing or DirectML profiling demonstrates a concrete advantage.
-- **Windows engineering:** Visual Studio is a first-class build/debug/profiling environment. Use C#/.NET or C++ for native capabilities when they solve a measured problem; do not rewrite the Three.js renderer merely to use one language.
-- **Design:** use the already-enabled FigCraft agent integration for the actual workspace design, component system, interaction prototype and developer handoff. FigCraft is a design tool, not a FabPoser runtime dependency.
-- **AI evolution:** See-through for anime-specific semantic decomposition follows the Tiefling renderer and depth-inference gates.
+`desktop/FabPoser.Desktop` loads the built `dist/` through a scoped WebView2 virtual host
+(`https://fabposer.local`, CORS denied), blocks navigation outside local content, and handles
+`saveFile` web messages with a native Save dialog and atomic temp-file replacement for projects
+and PNG exports. In a browser, saving falls back to a local download; no network upload occurs.
+See [docs/adr/0002-desktop-host-dotnet-webview2.md](docs/adr/0002-desktop-host-dotnet-webview2.md)
+for the measured Tauri vs .NET host comparison (Rust toolchain absent in the recorded environment).
 
-The full decision is recorded in [ADR-0001](docs/adr/0001-tiefling-first-rendering.md). The implementation contract is in [TIEFLING-ADAPTATION.md](docs/TIEFLING-ADAPTATION.md).
+Diagnostics flags: `--log=<file>`, `--screenshot=<png> --exit-after-screenshot`,
+`--smoke-save-path=<png>`, `--web-root=<dir>`, `--url=<dev server>`. Set `FABPOSER_DEVTOOLS=1`
+to enable WebView2 DevTools.
 
-## Non-negotiable product principles
+## Architecture (short)
 
-1. Never overwrite or silently alter the imported source image.
-2. Keep camera movement deterministic; do not call image generation for each camera adjustment.
-3. Clearly distinguish exact source pixels, depth-based warping, inpainted hidden regions and generated geometry.
-4. Let the user inspect and correct masks, depth, layer order and camera settings.
-5. Preserve alpha and export transparent PNG at the requested resolution.
-6. Work offline after model assets are installed; never upload source artwork by default.
-7. Verify each model's code and weight licenses separately before bundling, downloading or distributing it.
-8. A missing GPU, unsupported GPU backend, failed model or corrupt project must not crash or block the deterministic editor.
-9. Build and test complete user workflows, not just isolated AI demos.
+| Area | Path |
+|---|---|
+| React workspace, title bar, panels, dialogs | `src/App.tsx`, `src/components/` |
+| Pure state reducer, history, stale-job rejection | `src/state/editorReducer.ts` |
+| Versioned project manifest + validation | `src/state/project.ts` |
+| PNG codec (exact 8-bit RGBA encode/decode) | `src/lib/png.ts` |
+| Image/depth import, Turbo conversion, expansion, smoothing | `src/lib/image.ts`, `src/lib/depth.ts` |
+| Model preprocessing/postprocessing | `src/lib/preprocess.ts` |
+| Tiefling-compatible shader + math (pure, tested) | `src/renderer/tiefling-compat/` |
+| Dense depth mesh builder (typed arrays) | `src/renderer/depthMesh.ts` |
+| Three.js viewport (Tiefling, Orbit, flat, export, disposal) | `src/renderer/ViewportEngine.ts` |
+| Orbit camera math (pure, tested) | `src/renderer/orbitCamera.ts` |
+| ONNX Runtime Web worker + job client | `src/worker/depthWorker.ts`, `src/worker/depthClient.ts` |
+| Pinned model registry + fetch script | `src/models/depthAnything.ts`, `scripts/fetch-model.mjs` |
+| Desktop host | `desktop/FabPoser.Desktop/` |
+| FigCraft design source + handoff | `design/FabPoser.figcraft`, `docs/design/` |
+| Evidence (screenshots, benchmark, desktop log) | `docs/evidence/` |
 
-## Research snapshot
+## Known limitations (honest scope)
 
-Research last checked: **2026-12-15**. FabPoser will first recreate [Tiefling](https://github.com/combatwombat/tiefling)'s local depth-map, mesh and shader-based parallax experience. Its inspected renderer is fast but is not a true orbiting 3D character camera; that limitation is the reason FabPoser adds a separate bounded orbit renderer. [See-through (SIGGRAPH 2026)](https://github.com/shitagaki-lab/see-through) supplies the later anime-aware semantic layer path. See [RESEARCH.md](docs/RESEARCH.md), [TIEFLING-ADAPTATION.md](docs/TIEFLING-ADAPTATION.md), and [ADR-0001](docs/adr/0001-tiefling-first-rendering.md) for the evidence and implementation decisions.
+- A single image + depth map is a 2.5D surface. Orbit mode cannot reveal hidden sides or the back;
+  movement is bounded with warnings and amber gap diagnostics. It is not a 3D model.
+- Stereo display modes, manual mask/depth painting, See-through anime layer decomposition,
+  PSD import, occluded-region inpainting and installer/signing are not implemented yet.
+- Native DirectML/CUDA inference is not implemented; the only automatic depth path is ONNX
+  Runtime Web (WebGPU validated, WASM fallback).
+- The desktop host capture in `docs/evidence/desktop-app.png` shows DPI-scaled cropping in the
+  remote 125% session; browser E2E verifies layout at 1440×900.
+- Photoshop-style full TIFF/PSD import and EXIF orientation handling are not implemented; PNG,
+  JPEG and WebP are supported with pixel limits (8192 px side, 32 MP).
 
-## Build order
-
-1. Recreate Tiefling Parallax and its custom-depth workflow.
-2. Add Depth Anything V2 Small ONNX depth generation.
-3. Complete project/save/export and Tiefling settings parity.
-4. Add true bounded camera orbit.
-5. Add See-through anime layers and occlusion repair.
+See [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md) for observed commands, results and hashes.

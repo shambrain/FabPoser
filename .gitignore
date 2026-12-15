@@ -1,0 +1,15 @@
+node_modules/
+dist/
+public/ort/
+public/models/*.onnx
+tests/fixtures/generated/
+tests/e2e-output/
+docs/evidence/*.webm
+desktop/**/bin/
+desktop/**/obj/
+desktop/.vs/
+.vs/
+*.user
+*.suo
+*.log
+.DS_Store

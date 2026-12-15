@@ -1,0 +1,488 @@
+import type { EditorAction, EditorState } from '../state/editorReducer';
+import { MODEL_INPUT_SIZES } from '../lib/preprocess';
+import { ORBIT_LIMITS, orbitWarnings, isFrontView, type OrbitPreset } from '../renderer/orbitCamera';
+import { RENDER_QUALITY_RESOLUTION } from '../renderer/depthMesh';
+import { PanelHeader, Segmented, SliderRow, Stepper, Toggle } from './ui';
+
+interface Props {
+  state: EditorState;
+  dispatch: React.Dispatch<EditorAction>;
+  onReset: () => void;
+  onPreset: (preset: OrbitPreset) => void;
+  onGenerateDepth: () => void;
+  onImportDepth: () => void;
+  onOpenExport: () => void;
+}
+
+export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth, onImportDepth, onOpenExport }: Props) {
+  const { parallax, orbit, rendererMode, exactFront, source, depthRaw, depthStatus } = state;
+  const hasSource = source !== null;
+  const loading = depthStatus === 'loading';
+  const warnings = orbitWarnings(orbit);
+  const updateP = (patch: Partial<typeof parallax>) => dispatch({ type: 'UPDATE_PARALLAX', patch });
+  const updateO = (patch: Partial<typeof orbit>) => dispatch({ type: 'UPDATE_ORBIT', patch });
+  const qualityOptions = (Object.keys(RENDER_QUALITY_RESOLUTION) as (keyof typeof RENDER_QUALITY_RESOLUTION)[]).map((q) => ({
+    value: q,
+    label: q === 'low' ? 'Low' : q === 'medium' ? 'Med' : 'High',
+    testId: `quality-${q}`,
+  }));
+
+  return (
+    <aside className="right-panel" data-testid="inspector" data-mode={rendererMode} aria-label="Inspector">
+      <PanelHeader
+        title="INSPECTOR"
+        right={
+          <button type="button" className="link-btn" onClick={onReset} data-testid="reset-settings-btn" disabled={!hasSource}>
+            Reset
+          </button>
+        }
+      />
+
+      <section className={`renderer-card ${rendererMode === 'orbit' ? 'orbit' : 'tiefling'}`}>
+        <div className="renderer-card-top">
+          <span className={`mode-chip ${rendererMode === 'orbit' ? 'blue' : 'ember'}`}>
+            {rendererMode === 'tiefling' ? 'Tiefling Parallax' : 'Orbitable 2.5D'}
+          </span>
+          <span className="renderer-card-kind">{rendererMode === 'tiefling' ? 'Fast · shader mode' : 'Perspective · real pivot'}</span>
+        </div>
+        <p className="renderer-card-desc">
+          {rendererMode === 'tiefling'
+            ? 'Depth-displaced 2D mesh. Moves with the cursor; no camera rotation.'
+            : 'A real perspective camera orbits the depth surface. One image never reveals the back or hidden sides.'}
+        </p>
+      </section>
+
+      {rendererMode === 'tiefling' ? (
+        <>
+          <div className="inspector-block">
+            <div className="block-head">
+              <span className="overline">CAMERA MOVEMENT</span>
+              <span className="value-pill" data-testid="camera-movement-value">
+                {parallax.cameraMovement.toFixed(2)}
+              </span>
+            </div>
+            <div className="camera-movement-slider">
+              <input
+                type="range"
+                className="range"
+                aria-label="Camera Movement (Strafe to Rotate)"
+                data-testid="camera-movement"
+                min={0}
+                max={0.5}
+                step={0.01}
+                value={parallax.cameraMovement}
+                style={{ ['--fill' as string]: `${(parallax.cameraMovement / 0.5) * 100}%` }}
+                disabled={!hasSource}
+                onChange={(e) => updateP({ cameraMovement: Number(e.target.value) })}
+              />
+              <div className="camera-movement-labels">
+                <span>Strafe</span>
+                <span className="arrow" aria-hidden="true">
+                  ↔
+                </span>
+                <span>Rotate</span>
+              </div>
+            </div>
+            <div className="note-box" data-testid="camera-movement-note">
+              Shader focus balance between Strafe and Rotate (0–0.5, default 0.25). It shifts depth layers relative to the focus plane — it
+              does not rotate a 3D camera or invent hidden surfaces.
+            </div>
+          </div>
+
+          <div className="inspector-block">
+            <span className="overline">PARALLAX CONTROLS</span>
+            <SliderRow
+              label="Sensitivity"
+              value={parallax.sensitivity}
+              min={0}
+              max={5}
+              step={0.01}
+              onChange={(v) => updateP({ sensitivity: v })}
+              testId="sensitivity"
+              disabled={!hasSource}
+            />
+            <SliderRow
+              label="Focus depth"
+              value={parallax.focusDepth}
+              min={0}
+              max={1}
+              step={0.01}
+              onChange={(v) => updateP({ focusDepth: v })}
+              testId="focus-depth"
+              disabled={!hasSource}
+              hint="Neutral depth plane: vertices at this depth do not move."
+            />
+            <SliderRow
+              label="X offset"
+              value={parallax.offsetX}
+              min={-1}
+              max={1}
+              step={0.01}
+              format={(v) => v.toFixed(2)}
+              onChange={(v) => updateP({ offsetX: v })}
+              testId="offset-x"
+              disabled={!hasSource}
+            />
+            <SliderRow
+              label="Y offset"
+              value={parallax.offsetY}
+              min={-1}
+              max={1}
+              step={0.01}
+              format={(v) => v.toFixed(2)}
+              onChange={(v) => updateP({ offsetY: v })}
+              testId="offset-y"
+              disabled={!hasSource}
+            />
+            <SliderRow
+              label="Edge preservation"
+              value={parallax.edgePreservation}
+              min={0}
+              max={1}
+              step={0.01}
+              onChange={(v) => updateP({ edgePreservation: v })}
+              testId="edge-preservation"
+              disabled={!hasSource}
+            />
+            <details className="advanced-details" data-testid="advanced-details">
+              <summary>Advanced: X/Y sensitivity, edge smoothing &amp; masks</summary>
+              <div className="two-col-sliders">
+                <SliderRow
+                  label="Sensitivity X"
+                  value={parallax.sensitivityX}
+                  min={-3}
+                  max={3}
+                  step={0.05}
+                  onChange={(v) => updateP({ sensitivityX: v })}
+                  testId="sensitivity-x"
+                  disabled={!hasSource}
+                />
+                <SliderRow
+                  label="Sensitivity Y"
+                  value={parallax.sensitivityY}
+                  min={-3}
+                  max={3}
+                  step={0.05}
+                  onChange={(v) => updateP({ sensitivityY: v })}
+                  testId="sensitivity-y"
+                  disabled={!hasSource}
+                />
+              </div>
+              <div className="field-row">
+                <label htmlFor="mask-aware-toggle">Mask-aware expansion</label>
+                <Toggle
+                  id="mask-aware-toggle"
+                  label="Mask-aware expansion"
+                  checked={parallax.maskAwareExpansion}
+                  onChange={(v) => updateP({ maskAwareExpansion: v })}
+                  testId="mask-aware-toggle"
+                />
+              </div>
+              <div className="field-row">
+                <label htmlFor="edge-smoothing-toggle">Edge-aware smoothing</label>
+                <Toggle
+                  id="edge-smoothing-toggle"
+                  label="Edge-aware smoothing"
+                  checked={parallax.edgeAwareSmoothing}
+                  onChange={(v) => updateP({ edgeAwareSmoothing: v })}
+                  testId="edge-smoothing-toggle"
+                />
+              </div>
+            </details>
+          </div>
+
+          <div className="inspector-block depth-quality-block">
+            <span className="overline">DEPTH &amp; QUALITY</span>
+            <div className="field-row">
+              <label htmlFor="depth-map-size">Depth map size</label>
+              <select
+                id="depth-map-size"
+                data-testid="depth-map-size"
+                className="select"
+                value={parallax.depthMapSize}
+                disabled={!hasSource}
+                onChange={(e) => updateP({ depthMapSize: Number(e.target.value) })}
+                title="Square model input size for automatic depth; larger = finer, slower"
+              >
+                {MODEL_INPUT_SIZES.map((s) => (
+                  <option key={s} value={s}>
+                    {s} px
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field-row">
+              <label>Expansion radius</label>
+              <Stepper
+                label="Expansion radius"
+                value={parallax.expansionRadius}
+                min={0}
+                max={24}
+                unit="px"
+                testId="expansion-radius"
+                onChange={(v) => updateP({ expansionRadius: v })}
+              />
+            </div>
+            <div className="field-row">
+              <label>Render quality</label>
+              <Segmented
+                options={qualityOptions}
+                value={parallax.renderQuality}
+                onChange={(v) => updateP({ renderQuality: v })}
+                ariaLabel="Render quality"
+                size="sm"
+              />
+            </div>
+            <div className="field-row">
+              <label htmlFor="idle-motion-toggle">Idle movement</label>
+              <div className="field-inline">
+                <span className="muted-small">Off while editing</span>
+                <Toggle
+                  id="idle-motion-toggle"
+                  label="Idle movement"
+                  checked={parallax.idleMotion}
+                  onChange={(v) => updateP({ idleMotion: v })}
+                  testId="idle-motion-toggle"
+                />
+              </div>
+            </div>
+            <div className="field-row">
+              <label>Depth preview</label>
+              <Segmented
+                options={[
+                  { value: 'raw', label: 'Raw', testId: 'preview-raw' },
+                  { value: 'expanded', label: 'Expanded', testId: 'preview-expanded' },
+                  { value: 'diff', label: 'Δ Diff', testId: 'preview-diff' },
+                ]}
+                value={parallax.depthPreview}
+                onChange={(v) => dispatch({ type: 'UPDATE_PARALLAX', patch: { depthPreview: v }, tag: 'preview-mode' })}
+                ariaLabel="Depth preview mode"
+                size="sm"
+              />
+            </div>
+          </div>
+
+          <div className="inspector-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-block"
+              onClick={onGenerateDepth}
+              disabled={!hasSource || loading}
+              data-testid="inspector-generate-btn"
+            >
+              {loading ? 'Generating depth…' : 'Generate depth map'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-block"
+              onClick={onImportDepth}
+              disabled={loading}
+              data-testid="inspector-import-depth-btn"
+            >
+              Import custom depth map
+            </button>
+          </div>
+          <div className="engine-status-line" data-testid="engine-status-line">
+            <i className={depthRaw ? 'dot green' : loading ? 'dot blue' : 'dot muted'} />
+            <span>
+              {depthRaw
+                ? depthRaw.metadata.source === 'model'
+                  ? `Depth cached · ${depthRaw.metadata.durationMs ? (depthRaw.metadata.durationMs / 1000).toFixed(2) + ' s' : 'reused'} · ${depthRaw.metadata.provider === 'webgpu' ? 'WebGPU validated' : 'WASM fallback'}`
+                  : `Custom depth ready · ${depthRaw.width}×${depthRaw.height}`
+                : loading
+                  ? 'Working in background worker…'
+                  : 'No depth yet · custom depth works without a model'}
+            </span>
+          </div>
+        </>
+      ) : (
+        <>
+          {warnings.length > 0 && (
+            <div className="inline-alert alert-warning" role="status" data-testid="orbit-warning">
+              <strong>Beyond recommended range</strong>
+              {warnings.map((w) => (
+                <span key={w.field}>{w.message}</span>
+              ))}
+              <div className="alert-actions">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPreset('front')}>
+                  Reset to front
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="inspector-block">
+            <span className="overline">CAMERA ORIENTATION</span>
+            <SliderRow
+              label="Yaw"
+              value={orbit.yawDeg}
+              min={-ORBIT_LIMITS.hardYawDeg}
+              max={ORBIT_LIMITS.hardYawDeg}
+              step={0.5}
+              format={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}°`}
+              onChange={(v) => updateO({ yawDeg: v })}
+              testId="orbit-yaw"
+              disabled={!hasSource}
+            />
+            <SliderRow
+              label="Pitch"
+              value={orbit.pitchDeg}
+              min={-ORBIT_LIMITS.hardPitchDeg}
+              max={ORBIT_LIMITS.hardPitchDeg}
+              step={0.5}
+              format={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}°`}
+              onChange={(v) => updateO({ pitchDeg: v })}
+              testId="orbit-pitch"
+              disabled={!hasSource}
+            />
+            <SliderRow
+              label="Roll"
+              value={orbit.rollDeg}
+              min={-ORBIT_LIMITS.hardRollDeg}
+              max={ORBIT_LIMITS.hardRollDeg}
+              step={0.5}
+              format={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}°`}
+              onChange={(v) => updateO({ rollDeg: v })}
+              testId="orbit-roll"
+              disabled={!hasSource}
+            />
+          </div>
+          <div className="inspector-block">
+            <span className="overline">LENS &amp; PIVOT</span>
+            <SliderRow
+              label="Field of view"
+              value={orbit.fovDeg}
+              min={ORBIT_LIMITS.minFovDeg}
+              max={ORBIT_LIMITS.maxFovDeg}
+              step={1}
+              format={(v) => `${v.toFixed(0)}°`}
+              onChange={(v) => updateO({ fovDeg: v })}
+              testId="orbit-fov"
+              disabled={!hasSource}
+            />
+            <SliderRow
+              label="Zoom"
+              value={orbit.zoom}
+              min={ORBIT_LIMITS.minZoom}
+              max={ORBIT_LIMITS.maxZoom}
+              step={0.01}
+              format={(v) => `${v.toFixed(2)}×`}
+              onChange={(v) => updateO({ zoom: v })}
+              testId="orbit-zoom"
+              disabled={!hasSource}
+            />
+            <SliderRow
+              label="Orbit sensitivity"
+              value={orbit.sensitivity}
+              min={0.05}
+              max={1.5}
+              step={0.01}
+              format={(v) => `${v.toFixed(2)}°/px`}
+              onChange={(v) => updateO({ sensitivity: v })}
+              testId="orbit-sensitivity"
+              disabled={!hasSource}
+            />
+            <div className="target-grid">
+              {(['targetX', 'targetY', 'targetZ'] as const).map((key) => (
+                <label key={key} className="target-input">
+                  <span>{key === 'targetX' ? 'Target X' : key === 'targetY' ? 'Target Y' : 'Target Z'}</span>
+                  <input
+                    type="number"
+                    className="number-input"
+                    step={0.05}
+                    min={-2}
+                    max={2}
+                    value={Number(orbit[key].toFixed(2))}
+                    data-testid={`orbit-${key}`}
+                    onChange={(e) => updateO({ [key]: Number(e.target.value) } as Partial<typeof orbit>)}
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="inspector-block">
+            <span className="overline">VIEW PRESETS</span>
+            <div className="preset-grid">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPreset('front')} data-testid="preset-front">
+                Front
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onPreset('three-quarter')}
+                data-testid="preset-three-quarter"
+              >
+                ¾ View
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPreset('left')} data-testid="preset-left">
+                Left
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPreset('right')} data-testid="preset-right">
+                Right
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled
+                title="A single image cannot reveal the back of the character"
+                data-testid="preset-back"
+              >
+                Back (unavailable)
+              </button>
+            </div>
+            <p className="muted-small presets-note">Back is unavailable from a single image: the unseen sides are not reconstructed.</p>
+          </div>
+          <div className="inspector-block">
+            <span className="overline">DIAGNOSTICS</span>
+            <div className="field-row">
+              <label htmlFor="gap-overlay-toggle">Gap overlay (holes)</label>
+              <Toggle
+                id="gap-overlay-toggle"
+                label="Gap overlay"
+                checked={orbit.gapOverlay}
+                onChange={(v) => updateO({ gapOverlay: v })}
+                testId="gap-overlay-toggle"
+              />
+            </div>
+            <p className="muted-small">
+              Amber marks background exposed between depth edges while orbiting. It is a preview diagnostic and is never written to
+              transparent exports.
+            </p>
+          </div>
+          <div className="inspector-actions">
+            <button
+              type="button"
+              className="btn btn-orbit btn-block"
+              onClick={() => onPreset('front')}
+              data-testid="reset-camera-btn"
+              disabled={!hasSource}
+            >
+              Reset camera to front
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-block"
+              onClick={onOpenExport}
+              disabled={!hasSource}
+              data-testid="inspector-export-btn"
+            >
+              Export this camera view
+            </button>
+          </div>
+          <div className="engine-status-line" data-testid="orbit-status-line">
+            <i className={isFrontView(orbit) ? 'dot green' : warnings.length ? 'dot amber' : 'dot blue'} />
+            <span>
+              {exactFront
+                ? 'Exact front view — untouched source pixels'
+                : isFrontView(orbit)
+                  ? 'Camera at neutral front · real transform ready'
+                  : `Camera yaw ${orbit.yawDeg.toFixed(1)}° · pitch ${orbit.pitchDeg.toFixed(1)}° · no regeneration`}
+            </span>
+          </div>
+        </>
+      )}
+      <p className="inspector-foot">
+        Press <kbd>?</kbd> for shortcuts · <kbd>0</kbd> front · <kbd>F</kbd> frame
+      </p>
+    </aside>
+  );
+}

@@ -1,0 +1,147 @@
+import type { EditorAction, EditorState } from '../state/editorReducer';
+
+interface Props {
+  state: EditorState;
+  dispatch: React.Dispatch<EditorAction>;
+  onOpenImage: () => void;
+  onOpenProject: () => void;
+  onSaveProject: () => void;
+  onOpenExport: () => void;
+  onNewProject: () => void;
+  onToggleTheme: () => void;
+}
+
+export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSaveProject, onOpenExport, onNewProject, onToggleTheme }: Props) {
+  const hasSource = state.source !== null;
+  const canUndo = state.history.past.length > 0;
+  const canRedo = state.history.future.length > 0;
+  const subtitle = state.source
+    ? `${state.name} · ${state.dirty ? 'Unsaved changes' : state.savedAt ? 'Saved locally' : 'Imported locally'}`
+    : 'Untitled project · Nothing loaded yet';
+  return (
+    <header className="titlebar" data-testid="titlebar">
+      <div className="brand">
+        <div className="logo-mark" aria-hidden="true">
+          FP
+        </div>
+        <div className="brand-text">
+          <div className="brand-title">
+            FabPoser
+            <span className="brand-tag">Move the camera. Keep the artwork.</span>
+          </div>
+          <div className="brand-sub" data-testid="project-subtitle">
+            {subtitle}
+          </div>
+        </div>
+      </div>
+
+      <nav className="file-actions" aria-label="Project file actions">
+        <button type="button" className="ghost-btn" data-testid="open-image-btn" onClick={onOpenImage} title="Open a local image (Ctrl+O)">
+          Open image
+        </button>
+        <button type="button" className="ghost-btn" data-testid="open-project-btn" onClick={onOpenProject} title="Open a .fabposer project">
+          Open project
+        </button>
+        <button
+          type="button"
+          className="ghost-btn"
+          data-testid="new-project-btn"
+          onClick={onNewProject}
+          disabled={!hasSource && !state.dirty}
+          title="Start a blank project"
+        >
+          New
+        </button>
+      </nav>
+
+      <div className="mode-switch" role="radiogroup" aria-label="Renderer mode">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={state.rendererMode === 'tiefling'}
+          data-testid="mode-tiefling"
+          className={`mode-tab${state.rendererMode === 'tiefling' ? ' is-active ember' : ''}`}
+          disabled={!hasSource}
+          onClick={() => dispatch({ type: 'SET_RENDERER_MODE', mode: 'tiefling' })}
+          title="Tiefling Parallax — fast cursor-driven shader displacement (not a camera orbit)"
+        >
+          Tiefling Parallax
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={state.rendererMode === 'orbit'}
+          data-testid="mode-orbit"
+          className={`mode-tab${state.rendererMode === 'orbit' ? ' is-active blue' : ''}`}
+          disabled={!hasSource}
+          onClick={() => dispatch({ type: 'SET_RENDERER_MODE', mode: 'orbit' })}
+          title="Orbitable 2.5D — a real bounded perspective camera around a pivot"
+        >
+          Orbitable 2.5D
+        </button>
+      </div>
+
+      <div className="title-actions">
+        <button
+          type="button"
+          className="icon-text-btn"
+          data-testid="theme-toggle"
+          onClick={onToggleTheme}
+          title="Switch dark / light appearance"
+          aria-label="Switch appearance"
+        >
+          {state.theme === 'dark' ? 'Light' : 'Dark'}
+        </button>
+        <button
+          type="button"
+          className="icon-text-btn"
+          data-testid="help-btn"
+          onClick={() => dispatch({ type: 'UI_SET_HELP_OPEN', open: true })}
+          title="Keyboard shortcuts & help (?)"
+        >
+          Help
+        </button>
+        <button
+          type="button"
+          className="icon-text-btn"
+          data-testid="undo-btn"
+          onClick={() => dispatch({ type: 'UNDO' })}
+          disabled={!canUndo}
+          title="Undo (Ctrl+Z)"
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          className="icon-text-btn"
+          data-testid="redo-btn"
+          onClick={() => dispatch({ type: 'REDO' })}
+          disabled={!canRedo}
+          title="Redo (Ctrl+Y)"
+        >
+          Redo
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          data-testid="save-btn"
+          onClick={onSaveProject}
+          disabled={!hasSource}
+          title="Save project (Ctrl+S)"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          data-testid="export-btn"
+          onClick={onOpenExport}
+          disabled={!hasSource}
+          title="Export PNG (Ctrl+Shift+E)"
+        >
+          Export PNG
+        </button>
+      </div>
+    </header>
+  );
+}

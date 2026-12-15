@@ -1,0 +1,462 @@
+{
+  "startedAt": "2026-12-15T05:18:32.680Z",
+  "url": "http://localhost:4173/",
+  "checks": [
+    {
+      "name": "empty workspace shows dropzone, no sample art",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "export disabled before import",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "renderer mode tabs disabled before import",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "source card shows dimensions and exact RGBA",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "source SHA-256 recorded in status bar",
+      "pass": true,
+      "detail": "4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e"
+    },
+    {
+      "name": "empty dropzone replaced by viewport chip",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "viewport renders imported image (WebGL canvas non-empty)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "drag & drop imports image locally",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "exact front overlay shows untouched source",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "front / zero-angle export is pixel-identical to source (RGBA incl. partial alpha)",
+      "pass": true,
+      "detail": "mismatched values: 0"
+    },
+    {
+      "name": "front export is named *_front_exact.png",
+      "pass": true,
+      "detail": "synthetic-character_front_exact.png"
+    },
+    {
+      "name": "missing model produces actionable model-missing state",
+      "pass": true,
+      "detail": "after 64 ms"
+    },
+    {
+      "name": "custom depth map imports after model failure (editor stays usable)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "source hash unchanged after depth import",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pointer movement changes rendered viewport (parallax active)",
+      "pass": true,
+      "detail": "mean diff L↔R 22.76"
+    },
+    {
+      "name": "parallax differs from neutral",
+      "pass": true,
+      "detail": "mean diff N↔L 15.91"
+    },
+    {
+      "name": "pointer leaving viewport eases back to neutral (no drift)",
+      "pass": true,
+      "detail": "mean diff N1↔N2 0.182"
+    },
+    {
+      "name": "source hash still unchanged after pointer interaction",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Camera Movement endpoint Strafe = 0.00 updates value + focus",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Camera Movement endpoint Rotate = 0.50",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Camera Movement default 0.25",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Camera Movement changes shader response at same pointer",
+      "pass": true,
+      "detail": "diff 18.11"
+    },
+    {
+      "name": "sensitivity + undo/redo works",
+      "pass": true,
+      "detail": "2/1/2"
+    },
+    {
+      "name": "reset settings restores defaults",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "raw depth preview stays immutable while expansion radius changes",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "expanded depth (derived) changes with expansion radius",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "expanded preview caption reflects radius 6",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "difference preview highlights pixels added by expansion",
+      "pass": true,
+      "detail": "amber pixels 12361/262144"
+    },
+    {
+      "name": "Turbo-palette color depth map is detected and converted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ONNX worker generates depth (256px) and reports provider",
+      "pass": true,
+      "detail": "Depth cached · 2.36 s · WebGPU validated"
+    },
+    {
+      "name": "depth card now attributes depth to the local model",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "generated depth feeds the viewport renderer",
+      "pass": true,
+      "detail": "mean diff vs custom depth at same pointer 18.63"
+    },
+    {
+      "name": "source hash unchanged after model inference",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ONNX worker generates depth at 512px (session cache keyed by size)",
+      "pass": true,
+      "detail": "Depth cached · 1.73 s · WebGPU validated"
+    },
+    {
+      "name": "cancelling a running job shows cancelled state and keeps prior depth",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "cancelled job leaves no stale output applied (source hash unchanged)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "worker recovers after cancellation and completes a new job",
+      "pass": true,
+      "detail": "Depth cached · 2.36 s · WebGPU validated (2458 ms)"
+    },
+    {
+      "name": "saved project uses versioned format schema v1",
+      "pass": true,
+      "detail": "synthetic-character.fabposer"
+    },
+    {
+      "name": "project manifest records verified source hash matching file",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "project manifest stores raw depth with hash + metadata",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "project manifest stores renderer mode, parallax and orbit settings",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "tampered project source is rejected by hash verification",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "New clears the workspace without deleting source files",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown newer project schema fails safely with explanation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "project reopen restores source, depth and parallax settings",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "project reopen restores hash in status bar",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "project reopen shows verified toast",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "project reopen restores orbit camera settings",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "transparent export keeps native 512×512 dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "transparent export contains alpha=0 background (no checkerboard/UI)",
+      "pass": true,
+      "detail": "65.4% transparent, corner alpha 0"
+    },
+    {
+      "name": "transparent export preserves opaque art and partial alpha edges",
+      "pass": true,
+      "detail": "opaque 32.3%, partial 5987"
+    },
+    {
+      "name": "export filename reflects current rendered view",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view.png"
+    },
+    {
+      "name": "solid background export is fully opaque and flattened to chosen color",
+      "pass": true,
+      "detail": "corner 16,32,48 alpha 255"
+    },
+    {
+      "name": "left-drag orbits a real camera around the pivot (yaw/pitch + render change)",
+      "pass": true,
+      "detail": "yaw 24, pitch 8, diff 13.69"
+    },
+    {
+      "name": "reconstruction-limits banner is visible when orbited",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no recommended-range warning at 24°/8°",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "back preset is explicitly unavailable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "right-drag pans pivot without changing orientation",
+      "pass": true,
+      "detail": "targetX 0→-0.08"
+    },
+    {
+      "name": "mouse wheel zooms independently of orientation",
+      "pass": true,
+      "detail": "zoom 1→1.57"
+    },
+    {
+      "name": "three-quarter preset sets yaw 24° / pitch 8°",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pushing beyond recommended yaw range surfaces a visible warning",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "orbit export renders the real camera view with transparency (no gap-overlay pixels)",
+      "pass": true,
+      "detail": "transparent 74.1%, amber pixels 0"
+    },
+    {
+      "name": "orbit export differs from Tiefling parallax export",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "exact front overlay available from orbit mode",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Tiefling Parallax remains selectable with its settings intact",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "light theme applies to document root",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dark theme restored",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "clean preview hides panels, inspector and title bar",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Escape exits clean preview",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "help dialog lists shortcuts and opens/closes",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard 0 toggles exact front, Esc returns to renderer",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Escape closes export dialog",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "renderer sustains interactive frame loop",
+      "pass": true,
+      "detail": "56.3 fps avg (hardware GPU via ANGLE)"
+    },
+    {
+      "name": "final source hash still matches imported file (immutability)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors during workflow",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "inference": [
+    {
+      "size": 256,
+      "wallMs": 2934,
+      "provider": "webgpu",
+      "status": "Depth cached · 2.36 s · WebGPU validated"
+    },
+    {
+      "size": 512,
+      "wallMs": 1799,
+      "provider": "webgpu",
+      "status": "Depth cached · 1.73 s · WebGPU validated"
+    },
+    {
+      "size": 256,
+      "wallMs": 2458,
+      "provider": "webgpu",
+      "note": "after cancellation / worker restart"
+    }
+  ],
+  "exports": [
+    {
+      "scope": "front-exact",
+      "file": "synthetic-character_front_exact.png",
+      "bytes": 1049236,
+      "sha256": "9a351f1a5824e047f77af7c1e27d91483d26e4bac69268c5990b8ad26ec0d37c",
+      "pixelIdentical": true
+    },
+    {
+      "scope": "tiefling-transparent",
+      "file": "synthetic-character_parallax_view.png",
+      "bytes": 47147,
+      "sha256": "d6bd998b6aff4e211ff2b0cfc233cb7c75463d4ae8102cfd8bc962f7c9a08976",
+      "w": 512,
+      "h": 512,
+      "transparentCount": 171404,
+      "opaqueCount": 84753,
+      "partialCount": 5987
+    },
+    {
+      "scope": "tiefling-solid",
+      "file": "synthetic-character_parallax_view.png",
+      "bytes": 45143,
+      "sha256": "21c4d03145ef05c383e7f4da2b5b1a3730174f4f8e9e982e5051e49b6e6ca486"
+    },
+    {
+      "scope": "orbit-transparent",
+      "file": "synthetic-character_orbit_view.png",
+      "bytes": 66527,
+      "sha256": "e99676825a072ad8ba6fb55d44aedd6a9a73a56213399fece9ea86b9ff6f82f0",
+      "transparentCount": 194357,
+      "amberLeak": 0
+    }
+  ],
+  "benchmark": {
+    "frames": 140,
+    "durationMs": 2516,
+    "avgFps": 56.3,
+    "p95FrameMs": 18.1,
+    "maxFrameMs": 18.1,
+    "viewport": "872x814 CSS px @ DPR 1",
+    "quality": "high (mesh 512, DPR cap 2)",
+    "mode": "Tiefling Parallax with pointer motion + generated depth 256px",
+    "note": "hardware GPU via ANGLE"
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "hasWebGpu": true,
+    "webgpuAdapter": true,
+    "webgpuVendor": "amd",
+    "webgpuArchitecture": "rdna-2",
+    "webgpuDescription": ""
+  },
+  "finishedAt": "2026-12-15T05:19:06.368Z",
+  "sourceSha256": "4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e",
+  "summary": {
+    "total": 75,
+    "passed": 75,
+    "failed": 0
+  }
+}

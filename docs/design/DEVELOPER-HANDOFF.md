@@ -86,5 +86,13 @@ Ctrl+O open image, Ctrl+S save project, Ctrl+Shift+E export dialog, Ctrl+Z / Ctr
 
 ## Implementation alignment notes
 
-- The React/TypeScript application implements the same shell, tokens, renderer modes, inspector sections and export dialog. Runtime-only additions (model download panel, diagnostics, depth preview canvas, orbit warning banner) follow the same token system.
+- The React/TypeScript application implements the same shell, tokens, renderer modes, inspector sections and export dialog. Runtime-only additions follow the same token system.
+- Deliberate additions/changes versus the design frames (recorded here to keep design and app synchronized):
+  - Viewport chips add **Exact front** and **Fullscreen** next to Clean preview; Brief also shows **Exact Front** in the active-renderer chip. Exact front renders the untouched source overlay and is exported through the pixel-exact PNG path.
+  - Title bar includes **Open project / New / Light–Dark / Help** alongside the designed Save and Export PNG actions (all local file actions).
+  - The 3-tab renderer switch remains **Tiefling Parallax | Orbitable 2.5D**; Exact Front is a viewport toggle, not a third renderer.
+  - Right inspector keeps Camera Movement, Sensitivity, Focus depth, X/Y offset, Edge preservation, Depth map size, Expansion radius, Render quality, Idle movement and Depth preview visible; X/Y sensitivity, mask-aware expansion and edge-aware smoothing live in a collapsed **Advanced** disclosure so primary actions stay above the fold at 1440×900.
+  - Orbit inspector adds an explicit **Zoom** slider and **Orbit sensitivity** slider (degrees per pixel) so wheel zoom and drag sensitivity are both discoverable.
+  - Left depth card shows a larger selected preview with Raw / Expanded / Diff mode chips under the raw+expanded thumbnails.
+  - Runtime state screenshots (dark ready, exact front, export dialog, missing model, depth inspector, generated depth, orbit, orbit warning, light theme, empty) are recorded in `docs/evidence/app-*.png`.
 - FigCraft is a design/handoff tool only; none of its generated output is bundled at runtime.

@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
+      - run: npm run fixtures
+
+  desktop-and-e2e:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
+      - run: npm run desktop:build
+      - run: npm run fixtures
+      - run: npm run fetch:model
+      - name: Start preview server
+        shell: pwsh
+        run: |
+          Start-Process -FilePath "npm.cmd" -ArgumentList "run","preview" -WindowStyle Hidden
+          Start-Sleep -Seconds 3
+      - name: End-to-end verification
+        shell: pwsh
+        env:
+          CHROME_PATH: C:/Program Files/Google/Chrome/Application/chrome.exe
+          FABPOSER_URL: http://localhost:4173/
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fabposer-evidence
+          path: |
+            docs/evidence/
+            tests/e2e-output/e2e-results.json

@@ -4,7 +4,9 @@
 **Upstream:** https://github.com/combatwombat/tiefling  
 **Inspected upstream revision:** 90095524e6f7b7b806e67a7379054c66d1b64a44  
 **Upstream license:** MIT — Copyright (c) 2024 Robert Gerlach  
-**Status:** source inspected; adaptation specified; port not yet implemented.
+**Status:** source inspected; Tiefling Parallax implemented in the v0.2.0 vertical slice (Gates T0–T1, T2 single-view/T3 core/T4 project+export partial; see `docs/EXECUTION-STATE.md` for evidence and remaining gates).
+
+Implementation notes (2026-12-15): the adapted renderer lives in `src/renderer/tiefling-compat/` (`shaders.ts`, `parallaxMath.ts`) and `src/renderer/depthMesh.ts`; the worker lives in `src/worker/depthWorker.ts` with job management in `depthClient.ts`. The shader keeps the upstream Rotate formula `mouseDelta * sensitivity * (1 - cameraMovement) * (depth - focusDepth * meshDepth) * vec2(-1, 1)` and blends it with a horizontal Strafe term by `cameraMovement / 0.5`; Camera Movement 0–0.5 drives both the blend and the default focus plane, while the separate Focus depth control can override the neutral plane. Edge preservation widens the damped border band. Depth expansion is a deterministic separable square max filter (bright = near) with optional alpha-mask awareness; the raw map is never mutated. The worker validates WebGPU with a real session + inference run and falls back to single-thread SIMD WASM; dynamic ONNX outputs smaller than the requested input are inverse-letterboxed. Not yet implemented: stereo modes, URL import, full fullscreen OS integration (clean preview + Fullscreen button exist), and native model manager UI (fetch script + missing-model state exist).
 
 ## 1. Direction
 
