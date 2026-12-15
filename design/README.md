@@ -6,7 +6,7 @@ Use the already-enabled FigCraft integration in OpenChamber to create the **edit
 
 Save the native FigCraft document as:
 
-\`design/FabPoser.figcraft\`
+`design/FabPoser.figcraft`
 
 Do not substitute a PDF, PNG, SVG export, static HTML mockup or screenshot for the editable FigCraft project.
 
@@ -52,7 +52,7 @@ Use FigCraft's inspect/developer handoff features to record:
 - Keyboard and focus behavior.
 - Exported design review screenshots.
 
-Save exported review images and the human-readable handoff under \`docs/design/\`. Keep the editable \`.figcraft\` source in \`design/\`.
+Save exported review images and the human-readable handoff under `docs/design/`. Keep the editable `.figcraft` source in `design/`.
 
 ## Rules
 
@@ -60,5 +60,5 @@ Save exported review images and the human-readable handoff under \`docs/design/\
 - Do not search for installation paths, reinstall FigCraft, or bypass its file-scope restrictions.
 - Do not commit local credentials, connection tokens or FigCraft settings.
 - Do not treat mockup-generated code as production code; implement and test the actual application.
-- Keep the design aligned with \`docs/PRODUCT-SPEC.md\`, \`docs/TIEFLING-ADAPTATION.md\` and \`docs/IMPLEMENTATION-ROADMAP.md\`.
+- Keep the design aligned with `docs/PRODUCT-SPEC.md`, `docs/TIEFLING-ADAPTATION.md` and `docs/IMPLEMENTATION-ROADMAP.md`.
 - Update this file when the accepted interaction or design system changes.
