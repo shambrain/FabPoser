@@ -313,37 +313,40 @@ All shortcuts must be discoverable in a help panel and must not steal keys from 
 
 ### 8.1 Application structure
 
-**Native host:** Tauri 2 / Rust.
-- App lifecycle and process management.
-- File dialogs and safe paths.
-- Project read/write and atomic save.
-- Asset hashing, cache and cleanup.
-- Worker orchestration and cancellation.
-- Export destination and error reporting.
+FabPoser uses a web-native rendering/editor core, because the first renderer is an adaptation of Tiefling's Three.js/ONNX Runtime Web workflow. The Windows desktop host remains polyglot-capable.
 
-**Frontend:** React + TypeScript.
-- Window/layout and panels.
-- Tool state and selection.
-- Project state and history.
-- Typed commands to the native host.
-- UI progress, diagnostics and accessible controls.
+**Editor and renderer: React + TypeScript + Three.js**
+- Editor workspace, panels, typed project state and undo/redo.
+- Tiefling Parallax compatibility renderer (dense textured depth mesh and custom shader).
+- Separate orbitable 2.5D depth-mesh renderer.
+- Layered anime scene and offscreen render/export.
+- Context-loss handling and explicit GPU resource disposal.
 
-**Renderer:** Three.js / WebGL.
-- Flat-image pass.
-- Depth-mesh pass.
-- Layered plane/mesh scene.
-- Camera transforms and controls.
-- Mask/depth/layer overlays.
-- Offscreen render and export.
-- Resource disposal and context-loss recovery.
+**First inference path: ONNX Runtime Web worker**
+- Dedicated Web Worker for Depth Anything V2 Small ONNX inference.
+- WebGPU only after checking runtime/provider/model compatibility.
+- WASM fallback, and custom depth/manual editing always available.
+- Model revision/hash, preprocessing transform, backend, progress and duration recorded with outputs.
+- Worker sessions cached by exact model/provider key, with cancellation and stale-job rejection.
 
-**Inference worker:** Python in a separate process.
-- Model adapters and versioned inference.
-- Model installation/download/checksum.
-- Segmentation, matting and depth.
-- See-through integration.
-- Optional image-to-3D integration.
-- No direct authority over arbitrary user files beyond scoped job input/output.
+**Native host: provisional Tauri 2 / Rust**
+- Safe file dialogs, scoped file operations and project persistence.
+- Atomic saves, checksums, cache/recovery and export paths.
+- Process lifecycle for optional workers and structured native errors.
+
+**Windows-native alternatives and helpers**
+- Visual Studio is a first-class supported development/debugging tool.
+- C#/.NET (including a measured WinUI/WPF + WebView2 host spike or DirectML worker) and C++ native components are allowed when they materially improve Windows integration, image processing or performance.
+- Do not force all logic into Rust, and do not create a second native stack without an evidence-backed benefit.
+
+**Later inference worker: Python**
+- See-through, anime-specific segmentation/decomposition, matting and optional high-memory research models.
+- Isolated process with typed versioned IPC, model checksums, progress, cancellation and structured errors.
+
+**Design tool: FigCraft**
+- Use the user's enabled FigCraft integration to design the application workspace, reusable components, interaction prototype and developer handoff.
+- Save an editable .figcraft design source and review screenshots/specs in the repo.
+- FigCraft is not shipped as an application dependency.
 
 ### 8.2 IPC protocol
 
@@ -370,14 +373,7 @@ Each adapter exposes:
 - Typed output asset references.
 - Cleanup and memory-release operation.
 
-Adapters should implement common outputs:
-- Subject mask / alpha matte.
-- Semantic instance or part masks.
-- Relative depth map.
-- Semantic layer set with depth ordering.
-- Optional mesh and texture.
-
-Never couple the viewport to a single model's output format.
+The renderer must not depend on one model's internal outputs. Both ONNX Runtime Web and future Python/native adapters should normalize results into versioned image/depth/layer assets.
 
 ## 9. Performance and reliability targets
 
