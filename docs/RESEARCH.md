@@ -1,0 +1,286 @@
+# FabPoser Research: Market, Workflows, Models and Technical Feasibility
+
+**Research date:** 2026-12-15  
+**Repository state at research start:** empty public repository; no implementation or existing architecture to preserve.  
+**Research scope:** single-image anime/illustration camera control, 2.5D reconstruction, character segmentation, semantic decomposition, image-to-3D, community demand, runtime feasibility and model licensing.
+
+## 1. Executive finding
+
+The user problem is real and already appears in several adjacent communities: asking an image generator for a new angle often changes the character, while single-image depth tools can provide some viewpoint movement but distort or break when the camera moves too far.
+
+The core technique is **not new**. There are already products and research systems for depth-based 2D-to-3D parallax, anime layer decomposition, auto-rigging and single-image 3D generation. However, the research did not identify one mature, local-first desktop editor that combines all of the following into a single still-image workflow:
+
+- Import an existing illustration and preserve it.
+- Isolate a character from alpha, a flat-color background or a difficult illustrated background.
+- Reconstruct useful depth and, for anime, semantic body-part layers with hidden regions filled in.
+- Let the user orbit a camera interactively with mouse controls and inspect the result continuously.
+- Allow manual correction of segmentation, depth, layer order and reconstructed regions.
+- Export a chosen camera view as a high-resolution transparent image without re-prompting the character.
+
+FabPoser should therefore be positioned as an **anime-aware 2.5D camera and reconstruction studio**, not as a novel image-to-3D model and not as a prompt editor.
+
+The best near-term technical strategy is to combine:
+1. A deterministic depth-mesh renderer inspired by Tiefling.
+2. Anime-aware decomposition through See-through as an optional high-quality backend.
+3. A fast and replaceable segmentation/depth adapter layer.
+4. A manual correction and export workflow that is useful even when AI inference is unavailable.
+
+A single 2D image does not contain unseen back/side surfaces or occluded anatomy. No depth model can recover those facts. A 2.5D renderer can provide convincing small-angle movement; wide camera turns require inferred geometry or additional views and must be labeled accordingly.
+
+## 2. User problem and community evidence
+
+### 2.1 Character consistency across angles
+
+A Stable Diffusion community discussion titled [“Best Character Turnaround Method?”](https://www.reddit.com/r/StableDiffusion/comments/1f95aue/) asks how to rotate the same character. The replies discuss pose conditioning, character-turn LoRAs and SV3D/image-to-3D; the thread illustrates that preserving identity across views is a known workflow problem, not simply a matter of finding a better camera prompt.
+
+A second discussion, [“Generating Concept Art with one character from three different angles”](https://www.reddit.com/r/StableDiffusion/comments/1b38l0u/), describes the difficulty of getting front, side and rear views while maintaining consistent shape and identity. These are community anecdotes, not a controlled benchmark, but they directly resemble the pain point FabPoser is meant to remove.
+
+### 2.2 Depth-based perspective is useful but limited
+
+The developer of [Tiefling’s single-image parallax viewer](https://www.reddit.com/r/StableDiffusion/comments/1idxsp9/i_made_a_2dto3d_parallax_image_converter_and/) describes a local browser workflow in which mouse movement changes perspective and a user can export or replace the depth map. In the discussion, the developer explicitly notes that large movement breaks the image, and that distortion can exaggerate features such as noses. The discussion also identifies depth-map expansion, mesh extrusion and inpainting of newly exposed gaps as relevant technical directions.
+
+This is important validation: users value fast, local, interactive perspective changes, but a simple depth map does not provide unlimited camera freedom.
+
+### 2.3 The layer decomposition workflow still has friction
+
+The [Stretchy Studio launch discussion](https://www.reddit.com/r/StableDiffusion/comments/1sjj7ta/free-opensource-tool-to-instantly-rig-and-animate/) describes a workflow in which See-through produces a multi-layer PSD, but artists still need to prepare and rig the output. The discussion specifically calls out manual processing after decomposition and the need for tools that consume the layered PSD.
+
+FabPoser should not try to become a full character animation/Live2D suite in its first release. It should reuse the decomposition ecosystem and focus on the missing camera-and-still-export workflow.
+
+### 2.4 What the discussions establish
+
+- Character identity and style consistency across separately generated views is a genuine pain point reported by users.
+- Local depth/parallax camera interaction is already useful and compelling.
+- People encounter limits from distortion and restricted movement.
+- Anime decomposition alone does not finish the workflow: layer cleanup, depth, rigging and editing still matter.
+
+Do not translate Reddit votes or anecdotal comments into market-size claims. Revalidate the target audience with prototype users after the first working build.
+
+## 3. Existing solutions and competitive landscape
+
+| Project | What it already does | What it does not solve for FabPoser's core user |
+|---|---|---|
+| [See-through](https://github.com/shitagaki-lab/see-through) | Research system for single-image anime illustration decomposition into up to 23 semantic, inpainted layers, estimated drawing order, anime pseudo-depth and layered PSD output. | It is a decomposition pipeline, not a polished general-purpose interactive camera-view editor/export studio. |
+| [Tiefling](https://github.com/combatwombat/tiefling) | Local, browser-based 2D-to-3D depth/parallax viewer using Depth Anything V2. It supports user depth maps and a camera that can rotate around a point. | Generic depth-based parallax, not anime body-part reconstruction or detailed manual semantic layer editing. It acknowledges stretched edge artifacts and bounded useful movement. |
+| [ComfyUI-See-through](https://github.com/jtydhr88/ComfyUI-See-through) | Exposes the See-through pipeline as ComfyUI nodes; outputs semantic layers, depth data, preview and PSD, with model-loading/VRAM controls. | Workflow-node integration is not a dedicated artist-facing camera editor with complete source-preserving project management. |
+| [Stretchy Studio](https://github.com/MangoLion/stretchystudio) | Imports See-through PSDs and provides auto-rigging, mesh deformation, timeline animation and Spine export. | Its center of gravity is rigging/animation, not a fast camera turntable for exporting a single still. |
+| [Anime2.5DRig](https://github.com/852wa/Anime2.5DRig) | Browser-side PSD auto-rigging, depth/parallax head movement, editable anchors and transparent PNG/video export. | Its motion model is a puppet/parallax rig, not a general editable camera reconstruction scene. |
+| [ManualPoser](https://github.com/TroyDoesAI/ManualPoser) | Manually manipulates anime character facial expressions, head rotation and body rotation using learned controls. | It targets a constrained character/pose workflow and is not a general image camera-orbit renderer. |
+| [3D Photo Inpainting](https://github.com/vt-vl-lab/3d-photo-inpainting) | Research foundation for turning a single RGB image plus depth into layered 3D photo geometry and filling disocclusion regions. | Not a polished current desktop editor and not specialized for anime character parts. |
+| [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) | High-end image-to-3D generation that can produce textured 3D assets with complex topology. | Heavy hardware/software requirements and generated geometry cannot promise preservation of the exact original line art. |
+
+### 3.1 The closest direct implementations
+
+**Tiefling is the closest product precedent for the mouse-controlled camera interaction.** Its implementation uses a depth map and an extruded mesh, and its settings explicitly include camera movement modes (plane strafe or rotation around a point). The project documents that imperfect depth maps stretch at edges and adds depth-map expansion to reduce the visible artifacts. The key FabPoser lesson is to treat camera movement as a continuous scene operation and to expose controls for fixing the depth map, not to invoke a text-to-image generator on every movement.
+
+**See-through is the closest anime-aware reconstruction backend.** It uses LayerDiff 3D and a fine-tuned Marigold depth model to generate a semantic layered representation. Its own documentation distinguishes layer decomposition from a fully rigged Live2D model: professional rigging, custom deformation meshes, motion curves and physics still require additional work. This makes See-through a strong adapter target, not an entire application to wrap without adding product value.
+
+### 3.2 Product whitespace
+
+The credible gap is the combined workflow:
+
+> One illustration → clean subject/mask → optional anime-aware reconstruction → live mouse-orbit camera → manual repair of depth/occlusion → transparent high-resolution still export.
+
+The app must outperform a loose collection of model demos through workflow quality, predictable output, editability, source preservation, crash recovery, offline operation and hardware fallback.
+
+## 4. Model and algorithm evaluation
+
+### 4.1 Recommended roles
+
+| Need | Candidate | Recommended use | Important constraint |
+|---|---|---|---|
+| Anime character decomposition | [See-through / LayerDiff 3D + fine-tuned Marigold](https://github.com/shitagaki-lab/see-through) | Primary high-quality anime path after a baseline editor exists. Import its semantic masks, layers, depth and PSD output. | Default pipeline documents about 12–16 GB VRAM at 1280. Group offload lowers peak use for some 12 GB setups but is slower. GPU runtime support and inherited model licenses must be verified. |
+| General monocular depth | [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) | First depth-estimation adapter and generic fallback. Its 24.8M-parameter Small encoder is a sensible size to evaluate first. | Relative depth is not physical geometry. Test anime outlines, hair, thin accessories and flat-colored regions. |
+| Anime instance segmentation | [AnimeInstanceSegmentation](https://huggingface.co/dreMaz/AnimeInstanceSegmentation) | Candidate for detecting separate anime objects/instances when See-through output is unavailable or partial. | It is not a substitute for a full semantic body-part reconstruction/inpainting pipeline. Audit each checkpoint and its training-data terms before distribution. |
+| General subject matting | [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) | Candidate fallback for foreground/background separation, subject edges and difficult silhouettes. | Benchmark its actual model weights and license; do not assume photo-trained segmentation is reliable on hair line-art or stylized translucent effects. |
+| Promptable segmentation | [SAM 3](https://github.com/facebookresearch/sam3) / SAM-family models | Optional manual-assisted segmentation where a user points at or names a region. | License and model access are not equivalent to permissive Apache/MIT redistribution. Do not make it the required default. |
+| Higher-quality multi-view geometry | [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3) | Benchmark as an advanced geometry/depth adapter, especially if future multi-view inputs are supported. | Validate its exact checkpoint license, supported runtimes and performance on Windows/AMD before selecting it. |
+| Fine detail / point-map geometry | [MoGe](https://github.com/microsoft/MoGe) / MoGe-3 | Research benchmark only unless the exact desired checkpoint's license permits the intended distribution and commercial use. | The referenced MoGe-3 checkpoint has non-commercial model-weight terms. Do not bundle it in a commercial build without separate permission. |
+| Optional image-to-3D | [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) | Experimental high-end path for users who accept inferred geometry and have supported hardware. | The repository currently documents Linux-only testing and NVIDIA GPUs with at least 24 GB memory. Its H100 timings are not consumer-PC timings. |
+
+### 4.2 Why Depth Anything V2 Small is the first generic depth candidate
+
+Depth Anything V2 has a clear licensing split: the **Small model weights are Apache-2.0**, while Base/Large/Giant weights are CC-BY-NC-4.0. The project repository publishes 24.8M parameters for the Small variant. This makes Small the safest starting candidate for a product that may eventually be distributed commercially, provided the selected checkpoint and its full provenance are recorded.
+
+A model license is not a quality guarantee. The agent must build a benchmark corpus containing anime illustrations with:
+- long and short hair against light and dark backgrounds;
+- thin outlines, translucent fabric and accessories;
+- overlapping arms, hands and clothing;
+- flat cel shading and strong cast shadows;
+- transparent PNG and flat-color keyed backgrounds;
+- both full-body and portrait crops.
+
+Score edge alignment, relative depth ordering, temporal-free determinism, fine detail retention and actual camera-render artifacts. Use human review alongside metrics; a generic depth metric may reward smooth but artistically incorrect depth.
+
+### 4.3 Why See-through should be the anime-specific quality path
+
+See-through is explicitly trained/designed for anime character illustrations and decomposes an image into as many as 23 meaningful layers, including face, hair, eyes, clothing and accessories. Its outputs include a layered PSD plus intermediate depth maps and masks. That is much closer to FabPoser's target content than a generic person detector.
+
+The public pipeline has a meaningful VRAM cost. The official repository documents 12–16 GB for its default bf16 1280-resolution flow; the group-offload route can reduce peak VRAM toward 10 GB on a 12 GB card, at a speed cost. These are project-reported values, not guarantees for every GPU/runtime.
+
+The first integration should use See-through's existing output contract (PSD/layers/masks/depth), preserving upstream provenance. FabPoser should not fork or reimplement its model internals in the first milestone.
+
+### 4.4 Why full 3D is not a first-release requirement
+
+TRELLIS.2 is a capable image-to-3D research option, but the official repository documents Linux-only testing and an NVIDIA GPU with at least 24 GB memory. The published generation times were measured on an NVIDIA H100. It is therefore not an appropriate mandatory backend for a Windows-first, broad-consumer 2.5D product.
+
+More importantly, even a strong image-to-3D model must invent information that is absent from a single flat illustration. It can create a plausible back or side but cannot guarantee that those unseen details match the artist's intent. Keep this as an optional “reconstructed 3D” mode, with an explicit provenance label and separate source asset.
+
+## 5. Hardware and runtime findings
+
+### 5.1 Do not equate VRAM size with model compatibility
+
+A 12 GB GPU may be large enough in memory terms for some See-through settings, but the runtime still must support the actual hardware and OS. The current official AMD ROCm Windows matrix documents Windows 11 and a specific list of Radeon architectures/cards. **RX 6700 XT is not on that Windows list.** FabPoser must not advertise See-through ROCm support on an RX 6700 XT simply because its memory capacity is 12 GB.
+
+### 5.2 Runtime strategy
+
+Keep AI inference behind adapters and capability detection:
+
+- **Always available:** CPU image import, mask/depth editing, camera, project save/load and export.
+- **First accelerator experiment:** ONNX Runtime CPU and DirectML where the chosen exported model actually validates on Windows. Do not assume that every PyTorch checkpoint can be converted to ONNX without operator or quality issues.
+- **NVIDIA:** CUDA worker for model adapters that support it.
+- **AMD:** ROCm only on officially supported OS/GPU combinations; document experimental alternatives separately and never make them a release gate for all users.
+- **Remote inference:** optional future provider only with explicit user choice, clear upload disclosure and no silent transfer of source art.
+
+The UI should show the active backend, model version, compute device, resolution, estimated memory and fallback state. Backend selection should be a diagnostic, not a user puzzle.
+
+## 6. Important reconstruction limits
+
+### 6.1 Depth is not a 3D character
+
+A single depth map assigns a distance to pixels or mesh vertices. It does not create hidden geometry, fill unseen body surfaces, or know whether one arm is in front of another if the depth model gets that ordering wrong.
+
+As the camera moves:
+- pixels become exposed that were behind the original silhouette;
+- texture stretches at depth discontinuities;
+- thin hair and clothing edges may tear;
+- facial proportions can appear exaggerated;
+- flat regions may acquire invented volume;
+- a back-facing view is not available from the source pixels.
+
+This is not a bug that can be fixed by simply increasing depth resolution. It is a limitation of the input information.
+
+### 6.2 Use explicit quality modes and bounded camera ranges
+
+- **Flat / exact:** no inferred geometry; source stays exact.
+- **Depth 2.5D:** one depth surface with user-editable depth and conservative camera movement. It is for small changes, not a full turntable.
+- **Layered anime 2.5D:** multiple semantic planes with inpainted layer regions and editable z-order. It gives better parallax and limited occlusion changes but still has missing surfaces.
+- **Reconstructed 3D:** optional AI-generated mesh and texture; allows wider views but may change details, shape and line art.
+- **Multi-view constrained 3D (future):** accept user-supplied side/back images and align them to reduce hallucinated geometry.
+
+Default to a bounded, quality-preserving movement range. Let experienced users extend the range, but display an artifact warning and show inferred regions.
+
+## 7. Recommended product workflow
+
+1. **Import:** open a character image or layered PSD. Preserve the original bytes, color profile, dimensions and alpha.
+2. **Choose background mode:** use existing alpha, pick a solid-color key, or run subject segmentation. Let the user correct the mask.
+3. **Choose reconstruction mode:** exact flat image, quick depth, anime layer decomposition or experimental 3D.
+4. **Inspect:** show original, mask, depth, layer stack and a diagnostic overlay. The user can paint mask/depth and reorder layers.
+5. **Orbit:** left-drag rotates; right/middle-drag pans; wheel zooms. Offer reset/front/side/three-quarter presets and numeric yaw/pitch/roll/FOV controls.
+6. **Repair:** identify exposed holes and artifacts. Permit a user to inpaint only the derived hidden region or accept a generated repair, without changing the original source.
+7. **Export:** save the current camera render at original or custom dimensions, with alpha or a selected background. Export a project that can be reopened and revised.
+
+## 8. Architecture recommendation
+
+Use **Tauri 2 + Rust + React + TypeScript + Three.js**, plus an isolated Python worker for AI inference.
+
+Responsibilities:
+- Rust host: file dialogs, safe file access, project persistence, atomic saves, process lifecycle, job cancellation, export paths and application updates.
+- React/TypeScript: editor layout, tool state, mask/layer/depth inspectors, settings and user feedback.
+- Three.js/WebGL: deterministic camera, depth mesh, layer cards, lighting-free compositing and render-to-texture.
+- Python model worker: model download/verification, segmentation, matting, depth estimation, See-through integration and optional 3D generation.
+- Versioned IPC: progress, cancellation, typed result references and structured errors; never arbitrary shell commands.
+- Model registry: model ID, revision, SHA-256, upstream URL, code license, weight license, source-model license, expected VRAM, supported backends and distribution mode.
+
+The editor must continue functioning even when the worker is not installed or starts unsuccessfully.
+
+## 9. Licensing and distribution risk register
+
+Model and code licenses must be reviewed separately. The following is an engineering screening result, not a substitute for checking the exact files and terms at the time of release.
+
+| Candidate | Preliminary signal | Engineering decision |
+|---|---|---|
+| See-through source code | Apache-2.0 repository license. | Preserve NOTICE/attribution requirements when reusing code. |
+| See-through LayerDiff / Marigold weights | Model cards describe inherited source-model licenses and restrictions; do not treat the repo's Apache code license as granting unrestricted rights to all weights. | Keep an explicit model install step, store the exact license per checkpoint, and do not bundle until reviewed. |
+| Depth Anything V2 Small | Apache-2.0 weights according to official repo/model card. Larger variants are CC-BY-NC-4.0. | Start with Small only; do not accidentally download or package larger non-commercial weights. |
+| AnimeInstanceSegmentation | Hugging Face model card declares MIT. | Keep model/checkpoint provenance and verify all files at packaging time. |
+| SAM 3 | Custom license with restrictions beyond a simple permissive open-source license. | Optional only; review license and access before any distribution. |
+| BiRefNet | Project repository has permissive licensing, but exact weight provenance must still be verified. | Optional after checkpoint/license audit. |
+| MoGe-3 | Model weights include CC-BY-NC-SA terms in the referenced release. | Research-only unless a separately licensed checkpoint is confirmed. |
+| TRELLIS.2 | Code repository is MIT, but model distribution, dependencies and generated-asset terms must be checked separately. | Optional experimental adapter; never conflate repo license with all dependency/model rights. |
+
+Additional requirements:
+- Maintain a machine-readable `models/registry.json` once models are integrated.
+- Do not silently download a model with incompatible or unknown terms.
+- Show license, model revision, source URL and SHA-256 in the model manager.
+- Do not include copyrighted sample character art in application bundles unless redistribution rights are documented.
+- Third-party dependency licenses belong in the release SBOM/notices.
+- Verify the model's actual acceptable-use terms before advertising any specific content category as supported.
+
+## 10. Open research questions for implementation
+
+These must be answered with small experiments and recorded results, not speculation:
+
+1. Does See-through run reliably on any supported backend available to the target Windows users? What is its actual peak VRAM/RAM/time on real sample images?
+2. Does Depth Anything V2 Small preserve anime line boundaries better or worse than See-through's fine-tuned Marigold at the same input size?
+3. Can the selected ONNX/DirectML path execute Depth Anything V2 Small correctly on Windows 10/11, including the target AMD GPU? If not, what is the graceful CPU baseline?
+4. Which mask/refinement method gives the best alpha edges for fine hair, translucent fabric and small accessories?
+5. How much camera yaw/pitch can be allowed before the output becomes visibly unreliable for (a) single depth surface and (b) semantic layer decomposition?
+6. Which PSD reader/writer preserves the layer effects, color profile and alpha information needed by FabPoser? Define exactly which unsupported PSD features produce warnings.
+7. Can depth and layer geometry be cached across sessions using source hash + model revision + complete inference parameters without unsafe cache collisions?
+8. Which generated-region inpainting path can repair disocclusions without repainting visible source pixels?
+9. Can we produce repeatable pixel-identical zero-angle renders across supported GPUs, or should the exact front image use a direct source-image compositor pass?
+10. Which export format best preserves project editability without forcing users to own Photoshop?
+
+## 11. Go / no-go recommendation
+
+**GO** for a deterministic camera editor with manual depth, optional AI depth and anime layer import.
+
+**GO** for See-through integration after a Windows/GPU compatibility experiment and license inventory.
+
+**NO-GO** for making a full 3D generator the foundation of the first release.
+
+**NO-GO** for marketing a single-image pipeline as a physically accurate full turntable or promising identity-perfect rear views.
+
+The first release succeeds when an artist can take an existing illustration, isolate it, make a useful controlled camera adjustment, save the project and export a transparent still without changing the character's original pixels.
+
+## 12. Source register
+
+Primary projects and papers:
+- [See-through GitHub repository](https://github.com/shitagaki-lab/see-through)
+- [See-through paper (arXiv)](https://arxiv.org/abs/2602.03749)
+- [See-through SIGGRAPH 2026 publication](https://dl.acm.org/doi/10.1145/3799902.3811209)
+- [See-through Hugging Face demo](https://huggingface.co/spaces/24yearsold/see-through-demo)
+- [ComfyUI-See-through](https://github.com/jtydhr88/ComfyUI-See-through)
+- [Tiefling](https://github.com/combatwombat/tiefling) and [live app](https://tiefling.app/)
+- [ManualPoser](https://github.com/TroyDoesAI/ManualPoser)
+- [Stretchy Studio](https://github.com/MangoLion/stretchystudio)
+- [Anime2.5DRig](https://github.com/852wa/Anime2.5DRig)
+- [3D Photo Inpainting](https://github.com/vt-vl-lab/3d-photo-inpainting)
+- [TRELLIS.2](https://github.com/microsoft/TRELLIS.2)
+
+Community discussions:
+- [Stable Diffusion: Best Character Turnaround Method?](https://www.reddit.com/r/StableDiffusion/comments/1f95aue/)
+- [Stable Diffusion: one character from three different angles](https://www.reddit.com/r/StableDiffusion/comments/1b38l0u/)
+- [Stable Diffusion: Tiefling 2D-to-3D parallax viewer discussion](https://www.reddit.com/r/StableDiffusion/comments/1idxsp9/i_made_a_2dto3d_parallax_image_converter_and/)
+- [Stable Diffusion: Stretchy Studio / See-through auto-rigging discussion](https://www.reddit.com/r/StableDiffusion/comments/1sjj7ta/free_opensource_tool_to_instantly_rig_and_animate/)
+
+Model and runtime documentation:
+- [Depth Anything V2 source and model variants](https://github.com/DepthAnything/Depth-Anything-V2)
+- [Depth Anything V2 Small model card](https://huggingface.co/depth-anything/Depth-Anything-V2-Small)
+- [Depth Anything V2 licensing statement](https://github.com/DepthAnything/Depth-Anything-V2#license)
+- [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3)
+- [AnimeInstanceSegmentation model card](https://huggingface.co/dreMaz/AnimeInstanceSegmentation)
+- [BiRefNet](https://github.com/ZhengPeng7/BiRefNet)
+- [SAM 3](https://github.com/facebookresearch/sam3)
+- [MoGe](https://github.com/microsoft/MoGe)
+- [AMD ROCm Windows compatibility matrix](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/windows/windows_compatibility.html)
+
+Development environment:
+- [OpenChamber](https://github.com/openchamber/openchamber)
+- [OpenChamber installation guide](https://docs.openchamber.dev/install/)
+- [OpenCode AGENTS.md documentation](https://opencode.ai/docs/agents/)
+- [Oh My OpenCode Slim](https://github.com/alvinunreal/oh-my-opencode-slim)
+- [OMO Slim configuration reference](https://github.com/alvinunreal/oh-my-opencode-slim/blob/master/docs/configuration.md)
+
+Recheck all model cards, weights, licenses and hardware matrices at the time of integration; upstream releases and licensing may change.
