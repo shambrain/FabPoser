@@ -1,0 +1,471 @@
+# FabPoser Product Specification
+
+**Version:** 0.1 — founding specification  
+**Date:** 2026-12-15  
+**Product class:** local-first desktop image reconstruction and camera-view editor  
+**Primary user:** digital illustrator / AI-art creator who has one finished character illustration and wants controlled new viewpoints without regenerating the character.
+
+## 1. Product purpose
+
+FabPoser converts an existing 2D character image into a user-editable scene that can be viewed from a controllable camera angle and exported as a still image.
+
+The user should not need to rewrite a prompt, reroll a seed, tune ControlNet or accept a new interpretation of the character just to view the existing image from a slightly different perspective.
+
+**Core promise:** *Move the camera. Keep the artwork.*
+
+FabPoser is not a text-to-image generator. It does not regenerate the source illustration when the camera moves. Its job is to prepare editable geometry/layers from a fixed image, then render the requested view.
+
+## 2. Product truth and quality contract
+
+A single 2D image has incomplete information. It does not reveal the rear of a character, the hidden side of an arm, the back of clothing, or regions occluded by hair and props.
+
+Therefore, FabPoser must not promise an exact, physically correct 360-degree turntable from one image.
+
+Use these terms consistently:
+
+- **Source-faithful:** pixels copied from the input.
+- **Masked/keyed:** pixels selected or removed through alpha/background segmentation.
+- **Depth-warped:** source pixels moved using estimated/painted depth; no new true surface is known.
+- **Layer-reconstructed:** separated parts with hidden regions inferred or inpainted.
+- **AI-inferred geometry:** a generated 3D shape/texture that may differ from the artist's unseen design.
+
+The UI must make those states visible. The app should show the original and reconstructed asset side-by-side or through an overlay. Inferred pixels/meshes must be inspectable and undoable.
+
+### 2.1 Non-negotiable quality promises
+
+1. The source file is immutable after import.
+2. Adjusting the camera does not invoke generative image models.
+3. A zero-angle/original view can reproduce the original image exactly when no edit is active.
+4. Camera movement is deterministic for a given project, camera state and renderer version.
+5. The user can inspect and correct masks, depth and layer order.
+6. Alpha is preserved through editing and export.
+7. A missing or unsupported AI backend never prevents manual editing, camera control or image export.
+8. The app never claims to have recovered details that were absent from the source.
+
+## 3. Target users and primary jobs
+
+### 3.1 Primary users
+
+- AI-art creators who want a different still camera angle without a new prompt.
+- Anime and manga illustrators who want to create reference views or thumbnails.
+- Character designers who need a quick 2.5D preview from a finished illustration.
+- VTuber/Live2D/2D rig artists who need a convenient way to inspect and adjust a layered character.
+- Game artists creating portraits, character cards, cutouts and promotional compositions.
+
+### 3.2 Jobs to be done
+
+- “I have a finished image; show me a modest three-quarter view while retaining the drawing.”
+- “Remove this plain green/white background and keep the fine hair edges.”
+- “The automatic depth is wrong on the arm; let me paint the depth myself.”
+- “The head and hair must move in front of the torso; let me edit the layer order.”
+- “I need a transparent PNG at the original resolution.”
+- “I want to save this setup and reopen it tomorrow without rerunning inference.”
+
+## 4. Core user journey
+
+**Import → Isolate → Reconstruct → Inspect → Orbit → Repair → Export**
+
+### 4.1 Import
+
+Initial supported input formats:
+- PNG (including RGBA).
+- JPEG/JPG.
+- WebP (static).
+- TIFF (common RGB/RGBA variants).
+- PSD/PSB as a later/advanced import path; clearly report unsupported features.
+
+Import requirements:
+- Preserve original bytes or a lossless copy of the source data.
+- Read image orientation and color profile correctly.
+- Preserve image dimensions, bit depth and alpha where the application pipeline supports them.
+- Handle malformed, truncated, enormous and unsupported images without process crashes.
+- Enforce configurable memory/pixel limits and explain when the input exceeds them.
+- Support drag-and-drop, file picker, recent projects and reopen.
+
+### 4.2 Background and subject isolation
+
+Offer three starting routes:
+1. **Existing alpha:** use the image alpha channel as the initial matte.
+2. **Solid-color key:** user samples a background color or chooses a preset; adjust tolerance, softness, edge spill, feather, expand/contract and holes.
+3. **AI selection:** automatic foreground mask with a manual brush/eraser correction.
+
+Manual mask tools:
+- Add/erase brush with adjustable radius and hardness.
+- Polygon/lasso selection for large boundaries.
+- Flood/select contiguous background.
+- Foreground/background toggle.
+- Edge refine controls for hair and thin accessories.
+- Feather, contract, expand, hole fill and edge decontamination.
+- Invert, reset and compare to original.
+- Show mask-only and alpha preview.
+- Zoom to 100%, pan, fit-to-view and pixel sampling.
+
+The automatic mask is only an initial suggestion. Manual user corrections always take precedence.
+
+### 4.3 Reconstruction modes
+
+The user selects a mode that matches the desired view range and acceptable quality trade-off.
+
+#### Mode A — Flat / Exact
+
+- Keep source artwork as a 2D plane.
+- Allow framing, scale, pan, crop, background switching and export.
+- No depth inference is required.
+- Source view remains pixel-accurate.
+
+#### Mode B — Depth 2.5D (first AI-assisted mode)
+
+- Generate or import a single depth map.
+- Visualize it as grayscale and as a colored depth heatmap.
+- Allow depth inversion, near/far remapping, contrast, smoothing and local paint/erase.
+- Build a mesh or equivalent depth surface from the image and depth map.
+- Provide controlled camera yaw/pitch and a restrained perspective range.
+- Use edge expansion and depth-discontinuity handling to reduce stretching.
+- Identify pixels/areas that become exposed when camera moves.
+- Do not fabricate a full rear surface.
+
+This mode is intended for subtle perspective changes, not a full character turntable.
+
+#### Mode C — Anime layer scene
+
+- Import an upstream See-through result or run an installed See-through backend.
+- Read semantic layers, masks, depth and drawing order.
+- Provide a layer tree with visibility, lock, rename, group, reorder and depth offset.
+- Show each layer's source/reconstructed status.
+- Allow manual mask refinement and layer-specific depth adjustment.
+- Let the user repair or replace inpainted regions.
+- Retain the untouched original composite for comparison and zero-angle fallback.
+
+This mode is the primary differentiator for anime-style illustrations.
+
+#### Mode D — Reconstructed 3D (experimental / later)
+
+- Accept an image-to-3D generated mesh and texture from a separately installed backend.
+- Allow full orbit only within the reconstructed mesh's useful limits.
+- Mark geometry and textures as AI-inferred.
+- Let the user compare the reconstruction with the source.
+- Never replace the original asset or claim unseen surfaces are artist-authored.
+- Treat export and project persistence as separate from the 2.5D workflow.
+
+### 4.4 Camera and viewport
+
+The viewport is the main workspace and must feel immediate.
+
+Mouse defaults:
+- Left drag: orbit around the selected camera target (arcball/trackball behaviour).
+- Right or middle drag: pan.
+- Mouse wheel: zoom/dolly.
+- Shift/Alt/Ctrl modifiers may be used for alternate navigation, with visible discoverable help.
+- Double-click / shortcut to frame the subject.
+
+Camera controls:
+- Yaw, pitch and roll numeric values/sliders.
+- Field of view and perspective/orthographic toggle.
+- Camera target/rotation pivot, editable by drag.
+- Orbit sensitivity.
+- Reset camera.
+- Front, left/right side and three-quarter presets.
+- Optional back preset only in modes that have geometry for it; otherwise display an explanatory unavailable/low-confidence state.
+- Camera range warning when movement exceeds a mode's validated limits.
+- Optional grid, axes, safe frame, transparent checkerboard and render bounds.
+
+The 2.5D viewport must not show a misleading “full 3D” label when it is only one depth surface.
+
+### 4.5 Scene and layer editing
+
+For layered mode:
+- Layer list with thumbnails and semantic labels.
+- Reordering and z-depth controls must be separate concepts.
+- Per-layer visibility, opacity and lock.
+- Per-layer local translation, rotation and scale.
+- Optional group hierarchy.
+- Mask preview and isolate-layer preview.
+- Layer duplication and merge as non-destructive derived operations.
+- Show overlap and occlusion warnings.
+- Do not automatically reorder a user-modified layer stack without explicit confirmation.
+
+For depth mode:
+- Depth-map brush with near/far tools.
+- Smooth, blur, sharpen and gradient tools.
+- Local depth values and inversion.
+- Depth profile display.
+- Brush edits must be saved as project data and undoable.
+
+### 4.6 Occlusion repair
+
+When orbiting exposes holes:
+- Display a clear warning/overlay on affected regions.
+- Offer options: reduce camera angle, patch with a derived inpainted region, manually paint a patch, or leave the gap.
+- Repair only the derived hidden/revealed region.
+- Never repaint visible source pixels by default.
+- Keep generated content as a separate layer/asset and mark it as inferred.
+- Support mask clipping, edge blending and color matching without silently modifying original pixels.
+
+The initial release may provide hole diagnostics and conservative edge-fill only. Generative inpainting can be a later opt-in operation.
+
+## 5. Export requirements
+
+### 5.1 First release
+
+- PNG export with RGBA transparency.
+- PNG export with a selected solid/gradient/original background.
+- Preserve source aspect ratio by default.
+- Export at original dimensions or user-specified width/height.
+- Transparent export must contain no checkerboard or UI overlays.
+- Allow selection of current camera, front/zero-angle and saved camera presets.
+- Preview final export dimensions and alpha before writing.
+- Export must not alter project state or source asset.
+
+### 5.2 Later formats
+
+- TIFF with alpha.
+- Layered PSD export when a stable writer can preserve the supported layer structure.
+- EXR/depth/normal outputs for downstream 3D use.
+- glTF/GLB for explicit 3D scenes only.
+- Project archive/package to transfer editable work.
+- Batch camera preset export / contact sheet.
+
+Do not promise complete PSD feature fidelity until blend modes, groups, masks, color profiles and layer effects have tests.
+
+## 6. Project format and persistence
+
+Define a versioned project format before adding advanced inference.
+
+Suggested structure:
+```
+<project>.fabposer/
+  project.json
+  source/
+    original.<ext>
+  derived/
+    masks/
+    depth/
+    layers/
+    meshes/
+    repairs/
+    previews/
+  exports/
+  cache/
+```
+
+The manifest must include:
+- Format schema version.
+- App version and renderer version.
+- Original source path metadata, dimensions, content hash, color profile and source hash.
+- Derived asset references and hashes.
+- Mask, depth and layer editing state.
+- Reconstruction mode, model ID/revision, inference parameters and runtime metadata.
+- Camera and saved camera presets.
+- Background and export settings.
+- Undo/redo-safe edit operations or versioned checkpoints.
+- Warnings for missing or unavailable model assets.
+
+Persistence rules:
+- Write to temporary files then atomically replace.
+- Verify file hashes on load.
+- Never deserialize untrusted project data into executable objects.
+- Prevent directory traversal and arbitrary external-path writes.
+- Recover the last valid autosave after an interrupted save.
+- Missing derived assets must not make the source image inaccessible.
+- Provide explicit “relink asset” and “rebuild derived output” actions.
+- Unknown newer project versions must fail safely and explain how to open them with a newer app.
+
+## 7. Desktop UX structure
+
+Recommended desktop layout:
+
+- **Top bar:** project name, undo/redo, mode switch, save, export.
+- **Center:** large 2.5D viewport.
+- **Left panel:** asset, subject mask, layer tree and scene hierarchy.
+- **Right panel:** active tool inspector (camera, mask, depth, layer, export).
+- **Bottom/status region:** processing progress, active model/backend, warnings and resource status.
+
+Prioritize viewport area. Panels should be resizable/collapsible, and the workspace should fit 1280×720 minimum with usable scrolling. Add high-DPI support and test common Windows scaling settings.
+
+Essential shortcuts:
+- Ctrl+O: open/import.
+- Ctrl+S: save project.
+- Ctrl+Shift+S: save project as / export depending on platform conventions; do not overload ambiguously.
+- Ctrl+Z / Ctrl+Y: undo/redo.
+- Space: toggle active viewport navigation mode only when no text input has focus.
+- F: frame subject.
+- 0: front/zero-angle view.
+- 1/2/3: saved camera presets only if discoverable; avoid hidden conflict.
+- Esc: cancel active selection/operation.
+
+All shortcuts must be discoverable in a help panel and must not steal keys from text inputs.
+
+## 8. Technical architecture
+
+### 8.1 Application structure
+
+**Native host:** Tauri 2 / Rust.
+- App lifecycle and process management.
+- File dialogs and safe paths.
+- Project read/write and atomic save.
+- Asset hashing, cache and cleanup.
+- Worker orchestration and cancellation.
+- Export destination and error reporting.
+
+**Frontend:** React + TypeScript.
+- Window/layout and panels.
+- Tool state and selection.
+- Project state and history.
+- Typed commands to the native host.
+- UI progress, diagnostics and accessible controls.
+
+**Renderer:** Three.js / WebGL.
+- Flat-image pass.
+- Depth-mesh pass.
+- Layered plane/mesh scene.
+- Camera transforms and controls.
+- Mask/depth/layer overlays.
+- Offscreen render and export.
+- Resource disposal and context-loss recovery.
+
+**Inference worker:** Python in a separate process.
+- Model adapters and versioned inference.
+- Model installation/download/checksum.
+- Segmentation, matting and depth.
+- See-through integration.
+- Optional image-to-3D integration.
+- No direct authority over arbitrary user files beyond scoped job input/output.
+
+### 8.2 IPC protocol
+
+Use a versioned typed protocol with:
+- Request ID and job ID.
+- Operation type and schema version.
+- Input asset references rather than unbounded base64 image payloads.
+- Progress updates with stage, fraction and user-facing status.
+- Cancellation request.
+- Structured error code, message, retryability and diagnostic details.
+- Output asset reference, dimensions, hash and metadata.
+
+Validate every message. Reject unexpected paths, missing fields, wrong types, oversized values and unsupported protocol versions. Do not accept shell commands or arbitrary Python snippets from the frontend.
+
+### 8.3 Model adapter interface
+
+Each adapter exposes:
+- Capability metadata.
+- Supported input dimensions/formats.
+- Device/runtime requirements.
+- Model ID, revision, file hashes and license metadata.
+- Estimate/validate method.
+- Inference with progress/cancellation.
+- Typed output asset references.
+- Cleanup and memory-release operation.
+
+Adapters should implement common outputs:
+- Subject mask / alpha matte.
+- Semantic instance or part masks.
+- Relative depth map.
+- Semantic layer set with depth ordering.
+- Optional mesh and texture.
+
+Never couple the viewport to a single model's output format.
+
+## 9. Performance and reliability targets
+
+Targets are initial engineering goals and must be validated on real hardware:
+
+- UI remains interactive during model loading, image decode, inference and export.
+- Camera interaction aims for smooth real-time feedback on a mainstream GPU for preview-resolution scenes.
+- Preview quality can be reduced during drag and restored after release.
+- Large images/layers are tiled or streamed where necessary; never allocate unbounded GPU buffers.
+- Cache immutable model outputs by source hash + model hash/revision + every inference parameter that can change the result.
+- Clean up GPU resources and worker processes after errors or project close.
+- Never run multiple high-VRAM inference jobs simultaneously without an explicit resource scheduler.
+- Keep a deterministic CPU/manual editing path.
+
+## 10. Privacy and safety
+
+- Process locally by default.
+- No automatic uploads of image files, masks, prompts, thumbnails or project archives.
+- No analytics payload that contains image content or paths.
+- Any future remote model must require opt-in and preview exactly what will be uploaded.
+- Store models separately from user projects.
+- Use HTTPS for model downloads, verify SHA-256 and pinned revisions, and preserve license files.
+- Do not execute embedded scripts or external links from a project file.
+- Keep logs useful but redact user paths and image content unless the user explicitly creates a diagnostic bundle.
+
+FabPoser is an image editor. Do not add a general content-generation pipeline or blanket content classifier as a prerequisite for ordinary local image editing. Any added model/provider must follow its own license and service terms.
+
+## 11. Accessibility, localization and usability
+
+- Keyboard access to all core actions.
+- High-contrast mask/depth overlays and configurable colors.
+- Do not use color alone to encode source vs inferred state; include labels/icons/patterns.
+- Tooltips that explain technical terms in plain language.
+- Responsive panel sizing and Windows display scaling.
+- English-first localization-ready resource strings.
+- Clear error language with a recovery action.
+- New-user flow with sample project, but only use licensed/generated sample content.
+
+## 12. Release scope
+
+### MVP (must work)
+
+1. Native desktop shell and automated build/test.
+2. Image import with correct orientation, color and alpha handling.
+3. Exact flat-image viewport.
+4. Manual solid-color key / mask editor with refinement.
+5. Manual depth map import and basic paint/smooth.
+6. Interactive depth-mesh camera orbit, pan and zoom.
+7. Pixel-identical source/front view.
+8. Save/reopen versioned project.
+9. Transparent PNG and background-filled PNG export.
+10. CPU/no-model operation.
+11. Diagnostics, progress, cancellation and reliable error reporting.
+
+### First major update
+
+- Depth Anything V2 Small adapter with validated local runtime.
+- Automatic mask fallback.
+- Quality comparison and camera artifact warnings.
+- Saved camera presets and batch export.
+- Improved depth repair and occlusion diagnostics.
+
+### Anime-specialized release
+
+- See-through pipeline adapter.
+- Layered PSD import.
+- Semantic layer inspector and depth ordering.
+- Manual layer repair.
+- Model installation manager and license manifest.
+- Benchmarks on supported hardware.
+
+### Future / experimental
+
+- Inferred 3D model generation.
+- Multi-view alignment.
+- Advanced occlusion inpainting.
+- PSD export with supported layers.
+- glTF/GLB export.
+- Plugin/adapter SDK only after the core APIs stabilize.
+
+## 13. MVP acceptance criteria
+
+A release candidate is not accepted until all are true:
+
+- A transparent character PNG imports without changing its RGBA pixel values in source storage.
+- A flat-color backdrop can be keyed and corrected manually without destroying edge pixels irreversibly.
+- A user can import or paint a depth map and see the depth surface.
+- Mouse orbit, pan and zoom work without blocking the UI.
+- At zero angle in exact mode, export is pixel-identical to the original source including alpha and dimensions.
+- A changed angle exports the current renderer output at the specified resolution with a correct alpha channel.
+- Saving, closing and reopening preserves the source, mask, depth, camera and export state.
+- A corrupted or unsupported model does not crash the app or corrupt the project.
+- The application remains useful when the inference worker is absent.
+- CI runs formatting, static analysis, unit tests, frontend tests, renderer tests and a release build.
+- A manual end-to-end QA pass records OS, GPU/backend, input, steps, output hash, observed issues and screenshot evidence.
+
+## 14. Explicit non-goals for the first release
+
+- Competing with full Photoshop or Clip Studio.
+- Full Live2D rigging, facial tracking, lip sync or timeline animation.
+- Prompt-to-image generation and character redesign.
+- Guaranteed anatomically correct full-circle 3D from one image.
+- Online accounts, cloud galleries or a hosted generation service.
+- A mandatory large 3D generative model.
+- Automatic modification of the imported source.
