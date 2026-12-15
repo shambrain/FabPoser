@@ -1,0 +1,64 @@
+# FabPoser FigCraft Design Source
+
+Use the already-enabled FigCraft integration in OpenChamber to create the **editable source design** for FabPoser.
+
+## Required editable source
+
+Save the native FigCraft document as:
+
+`design/FabPoser.figcraft`
+
+Do not substitute a PDF, PNG, SVG export, static HTML mockup or screenshot for the editable FigCraft project.
+
+## Required design scope
+
+Create a production-quality Windows desktop workspace, with:
+
+- Main application shell, title bar, navigation and document state.
+- Large central viewport with checkerboard transparency.
+- First renderer mode selector: **Tiefling Parallax**.
+- Later renderer mode selector: **Orbitable 2.5D** (visibly marked as a distinct camera mode).
+- Left-side document/assets and depth/layer panel.
+- Right-side settings inspector with focus, sensitivity, X/Y offset, depth-map size, expansion radius and render quality.
+- Source image and depth-map thumbnails/previews.
+- Raw versus expanded depth comparison.
+- Import, custom depth import, generation, cancel, save and export actions.
+- Progress, model/backend/device status, warnings, retry and error states.
+- Fullscreen and clean-preview state.
+- Empty, loading, ready, failed and unsupported-model states.
+- Light and dark appearance themes.
+- Reusable buttons, segmented controls, sliders, tooltips, panel headers, status indicators and dialogs.
+
+## Interaction prototype
+
+Prototype the main flow:
+
+1. Empty workspace.
+2. Import a local image.
+3. Add or generate a depth map.
+4. Switch into Tiefling Parallax and adjust focus/sensitivity.
+5. Inspect the raw and expanded depth map.
+6. Switch to the later Orbitable 2.5D mode and show camera controls.
+7. Save project and export a transparent PNG.
+8. Show cancellation and inference failure recovery.
+
+## Developer handoff
+
+Use FigCraft's inspect/developer handoff features to record:
+- Frame and component dimensions.
+- Typography, spacing, radii and color tokens.
+- Component names, variants and interaction states.
+- Responsive panel behavior and minimum window size.
+- Keyboard and focus behavior.
+- Exported design review screenshots.
+
+Save exported review images and the human-readable handoff under `docs/design/`. Keep the editable `.figcraft` source in `design/`.
+
+## Rules
+
+- Use the existing FigCraft MCP/agent connection and configured automation roots.
+- Do not search for installation paths, reinstall FigCraft, or bypass its file-scope restrictions.
+- Do not commit local credentials, connection tokens or FigCraft settings.
+- Do not treat mockup-generated code as production code; implement and test the actual application.
+- Keep the design aligned with `docs/PRODUCT-SPEC.md`, `docs/TIEFLING-ADAPTATION.md` and `docs/IMPLEMENTATION-ROADMAP.md`.
+- Update this file when the accepted interaction or design system changes.

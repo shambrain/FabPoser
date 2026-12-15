@@ -1,0 +1,492 @@
+# FabPoser Product Specification
+
+**Version:** 0.1 — founding specification  
+**Date:** 2026-12-15  
+**Product class:** local-first desktop image reconstruction and camera-view editor  
+**Primary user:** digital illustrator / AI-art creator who has one finished character illustration and wants controlled new viewpoints without regenerating the character.
+
+## 1. Product purpose
+
+FabPoser converts an existing 2D character image into a user-editable scene that can be viewed from a controllable camera angle and exported as a still image.
+
+The user should not need to rewrite a prompt, reroll a seed, tune ControlNet or accept a new interpretation of the character just to view the existing image from a slightly different perspective.
+
+**Core promise:** *Move the camera. Keep the artwork.*
+
+FabPoser is not a text-to-image generator. It does not regenerate the source illustration when the camera moves. Its job is to prepare editable geometry/layers from a fixed image, then render the requested view.
+
+## 2. Product truth and quality contract
+
+A single 2D image has incomplete information. It does not reveal the rear of a character, the hidden side of an arm, the back of clothing, or regions occluded by hair and props.
+
+Therefore, FabPoser must not promise an exact, physically correct 360-degree turntable from one image.
+
+Use these terms consistently:
+
+- **Source-faithful:** pixels copied from the input.
+- **Masked/keyed:** pixels selected or removed through alpha/background segmentation.
+- **Depth-warped:** source pixels moved using estimated/painted depth; no new true surface is known.
+- **Layer-reconstructed:** separated parts with hidden regions inferred or inpainted.
+- **AI-inferred geometry:** a generated 3D shape/texture that may differ from the artist's unseen design.
+
+The UI must make those states visible. The app should show the original and reconstructed asset side-by-side or through an overlay. Inferred pixels/meshes must be inspectable and undoable.
+
+### 2.1 Non-negotiable quality promises
+
+1. The source file is immutable after import.
+2. Adjusting the camera does not invoke generative image models.
+3. A zero-angle/original view can reproduce the original image exactly when no edit is active.
+4. Camera movement is deterministic for a given project, camera state and renderer version.
+5. The user can inspect and correct masks, depth and layer order.
+6. Alpha is preserved through editing and export.
+7. A missing or unsupported AI backend never prevents manual editing, camera control or image export.
+8. The app never claims to have recovered details that were absent from the source.
+
+## 3. Target users and primary jobs
+
+### 3.1 Primary users
+
+- AI-art creators who want a different still camera angle without a new prompt.
+- Anime and manga illustrators who want to create reference views or thumbnails.
+- Character designers who need a quick 2.5D preview from a finished illustration.
+- VTuber/Live2D/2D rig artists who need a convenient way to inspect and adjust a layered character.
+- Game artists creating portraits, character cards, cutouts and promotional compositions.
+
+### 3.2 Jobs to be done
+
+- “I have a finished image; show me a modest three-quarter view while retaining the drawing.”
+- “Remove this plain green/white background and keep the fine hair edges.”
+- “The automatic depth is wrong on the arm; let me paint the depth myself.”
+- “The head and hair must move in front of the torso; let me edit the layer order.”
+- “I need a transparent PNG at the original resolution.”
+- “I want to save this setup and reopen it tomorrow without rerunning inference.”
+
+## 4. Core user journey
+
+**Import → Isolate → Reconstruct → Inspect → Orbit → Repair → Export**
+
+### 4.1 Import
+
+Initial supported input formats:
+- PNG (including RGBA).
+- JPEG/JPG.
+- WebP (static).
+- TIFF (common RGB/RGBA variants).
+- PSD/PSB as a later/advanced import path; clearly report unsupported features.
+
+Import requirements:
+- Preserve original bytes or a lossless copy of the source data.
+- Read image orientation and color profile correctly.
+- Preserve image dimensions, bit depth and alpha where the application pipeline supports them.
+- Handle malformed, truncated, enormous and unsupported images without process crashes.
+- Enforce configurable memory/pixel limits and explain when the input exceeds them.
+- Support drag-and-drop, file picker, recent projects and reopen.
+
+### 4.2 Background and subject isolation
+
+Offer three starting routes:
+1. **Existing alpha:** use the image alpha channel as the initial matte.
+2. **Solid-color key:** user samples a background color or chooses a preset; adjust tolerance, softness, edge spill, feather, expand/contract and holes.
+3. **AI selection:** automatic foreground mask with a manual brush/eraser correction.
+
+Manual mask tools:
+- Add/erase brush with adjustable radius and hardness.
+- Polygon/lasso selection for large boundaries.
+- Flood/select contiguous background.
+- Foreground/background toggle.
+- Edge refine controls for hair and thin accessories.
+- Feather, contract, expand, hole fill and edge decontamination.
+- Invert, reset and compare to original.
+- Show mask-only and alpha preview.
+- Zoom to 100%, pan, fit-to-view and pixel sampling.
+
+The automatic mask is only an initial suggestion. Manual user corrections always take precedence.
+
+### 4.3 Reconstruction modes
+
+The user selects a mode that matches the desired view range and acceptable quality trade-off. Modes must share the same immutable source asset and project data, while making their reconstruction limits explicit.
+
+#### Mode A — Flat / Exact
+
+- Keep source artwork as a 2D plane.
+- Allow framing, scale, pan, crop, background switching and export.
+- No depth inference is required.
+- Source view remains pixel-accurate.
+
+#### Mode B — Tiefling Parallax (first renderer to recreate)
+
+- Recreate Tiefling's fast local image-to-depth-to-parallax workflow inside FabPoser.
+- Import a source image and either a user-supplied depth map or a generated Depth Anything V2 Small map.
+- Build a dense textured plane with UVs and per-vertex depth values.
+- Use a custom shader to displace vertices according to their depth relative to an adjustable focus plane, cursor position, sensitivity and edge-preservation factor.
+- Smooth pointer response through eased target values.
+- Recreate Tiefling's **Camera Movement** slider, with Strafe ↔ Rotate endpoint labels, range 0–0.5 and default 0.25. This is the upstream shader-focus/effect-balance control, not a physical camera rotation.
+- Expose depth-map size, movement blend, advanced numeric focus depth, sensitivity, X/Y offset, depth expansion radius and preview render quality.
+- Preview raw and expanded depth separately.
+- Run ONNX inference in a worker with WebGPU capability detection and WASM fallback.
+- Preserve custom grayscale and supported color/Turbo depth-map import.
+- Support fullscreen and clean-preview controls; optional idle movement is off by default while editing.
+
+This is a deliberately fast pseudo-3D/parallax effect. It is not full camera orbit and cannot reveal unseen surfaces. The first FabPoser implementation must prove this mode before moving to heavier reconstruction.
+
+#### Mode C — Orbitable Depth 2.5D
+
+- Reuse the source image and depth data from Mode B.
+- Build a perspective depth mesh with an explicit camera target/pivot.
+- Provide bounded yaw/pitch orbit, pan, dolly/zoom, roll and FOV/orthographic controls.
+- Separate camera transforms from depth editing and Tiefling Parallax settings.
+- Use conservative movement limits by default, with visible artifact warnings outside the validated range.
+- Identify disocclusion holes and stretched/ambiguous regions.
+- Do not fabricate a full rear surface or claim exact unseen geometry.
+
+This is a stronger camera mode built from one image/depth map, not a complete character model.
+
+#### Mode D — Anime layer scene
+
+- Import an upstream See-through result or run an installed See-through backend.
+- Read semantic layers, masks, depth and drawing order.
+- Provide a layer tree with visibility, lock, rename, group, reorder and depth offset.
+- Show each layer's source/reconstructed status.
+- Allow manual mask refinement and layer-specific depth adjustment.
+- Let the user repair or replace inpainted regions.
+- Retain the untouched original composite for comparison and zero-angle fallback.
+
+This mode is the primary differentiator for anime-style illustrations.
+
+#### Mode E — Reconstructed 3D (experimental / later)
+
+- Accept an image-to-3D generated mesh and texture from a separately installed backend.
+- Allow wider orbit only within the reconstructed mesh's useful limits.
+- Mark geometry and textures as AI-inferred.
+- Let the user compare reconstruction with the source.
+- Never replace the original asset or claim unseen surfaces are artist-authored.
+- Treat export and project persistence as separate from the 2.5D workflow.
+
+### 4.4 Camera and viewport
+
+The viewport is the main workspace and must feel immediate. Its input behavior is renderer-mode-specific so the fast Tiefling effect is not confused with real camera orbit.
+
+**Tiefling Parallax mode**
+- Track mouse position relative to the viewport and map it to a normalized parallax target.
+- Smooth movement through eased interpolation.
+- Provide the upstream-compatible Camera Movement slider labelled Strafe ↔ Rotate; explain that it controls the shader focus/effect balance and does not rotate the camera.
+- Keep advanced focus depth, movement sensitivity and edge preservation as distinct controls.
+- Optional idle motion is off by default while editing.
+- Do not present cursor movement as actual camera rotation.
+
+**Orbitable 2.5D mode**
+- Left drag: orbit a real perspective camera around the selected camera target using a stable arcball/trackball interaction.
+- Right or middle drag: pan.
+- Mouse wheel: zoom/dolly.
+- Shift/Alt/Ctrl modifiers may be used for alternate navigation, with visible discoverable help.
+- Double-click / shortcut to frame the subject.
+
+**Camera controls**
+- Yaw, pitch and roll numeric values/sliders.
+- Field of view and perspective/orthographic toggle.
+- Camera target/rotation pivot, editable by drag.
+- Orbit sensitivity.
+- Reset camera.
+- Front, left/right side and three-quarter presets.
+- Optional back preset only in modes that have geometry for it; otherwise display an explanatory unavailable/low-confidence state.
+- Camera range warning when movement exceeds a mode's validated limits.
+- Optional grid, axes, safe frame, transparent checkerboard and render bounds.
+
+The Tiefling Parallax mode is a depth-dependent image displacement, not a full camera orbit. The Orbitable 2.5D mode uses a perspective camera around a pivot, but remains a single-image depth surface unless semantic layers or reconstructed geometry are supplied. The viewport must not show a misleading “full 3D” label for either mode.
+
+### 4.5 Scene and layer editing
+
+For layered mode:
+- Layer list with thumbnails and semantic labels.
+- Reordering and z-depth controls must be separate concepts.
+- Per-layer visibility, opacity and lock.
+- Per-layer local translation, rotation and scale.
+- Optional group hierarchy.
+- Mask preview and isolate-layer preview.
+- Layer duplication and merge as non-destructive derived operations.
+- Show overlap and occlusion warnings.
+- Do not automatically reorder a user-modified layer stack without explicit confirmation.
+
+For depth mode:
+- Depth-map brush with near/far tools.
+- Smooth, blur, sharpen and gradient tools.
+- Local depth values and inversion.
+- Depth profile display.
+- Brush edits must be saved as project data and undoable.
+
+### 4.6 Occlusion repair
+
+When orbiting exposes holes:
+- Display a clear warning/overlay on affected regions.
+- Offer options: reduce camera angle, patch with a derived inpainted region, manually paint a patch, or leave the gap.
+- Repair only the derived hidden/revealed region.
+- Never repaint visible source pixels by default.
+- Keep generated content as a separate layer/asset and mark it as inferred.
+- Support mask clipping, edge blending and color matching without silently modifying original pixels.
+
+The initial release may provide hole diagnostics and conservative edge-fill only. Generative inpainting can be a later opt-in operation.
+
+## 5. Export requirements
+
+### 5.1 First release
+
+- PNG export with RGBA transparency.
+- PNG export with a selected solid/gradient/original background.
+- Preserve source aspect ratio by default.
+- Export at original dimensions or user-specified width/height.
+- Transparent export must contain no checkerboard or UI overlays.
+- Allow selection of current camera, front/zero-angle and saved camera presets.
+- Preview final export dimensions and alpha before writing.
+- Export must not alter project state or source asset.
+
+### 5.2 Later formats
+
+- TIFF with alpha.
+- Layered PSD export when a stable writer can preserve the supported layer structure.
+- EXR/depth/normal outputs for downstream 3D use.
+- glTF/GLB for explicit 3D scenes only.
+- Project archive/package to transfer editable work.
+- Batch camera preset export / contact sheet.
+
+Do not promise complete PSD feature fidelity until blend modes, groups, masks, color profiles and layer effects have tests.
+
+## 6. Project format and persistence
+
+Define a versioned project format before adding advanced inference.
+
+Suggested structure:
+```
+<project>.fabposer/
+  project.json
+  source/
+    original.<ext>
+  derived/
+    masks/
+    depth/
+    layers/
+    meshes/
+    repairs/
+    previews/
+  exports/
+  cache/
+```
+
+The manifest must include:
+- Format schema version.
+- App version and renderer version.
+- Original source path metadata, dimensions, content hash, color profile and source hash.
+- Derived asset references and hashes.
+- Mask, depth and layer editing state.
+- Reconstruction mode, model ID/revision, inference parameters and runtime metadata.
+- Camera and saved camera presets.
+- Background and export settings.
+- Undo/redo-safe edit operations or versioned checkpoints.
+- Warnings for missing or unavailable model assets.
+
+Persistence rules:
+- Write to temporary files then atomically replace.
+- Verify file hashes on load.
+- Never deserialize untrusted project data into executable objects.
+- Prevent directory traversal and arbitrary external-path writes.
+- Recover the last valid autosave after an interrupted save.
+- Missing derived assets must not make the source image inaccessible.
+- Provide explicit “relink asset” and “rebuild derived output” actions.
+- Unknown newer project versions must fail safely and explain how to open them with a newer app.
+
+## 7. Desktop UX structure
+
+Recommended desktop layout:
+
+- **Top bar:** project name, undo/redo, mode switch, save, export.
+- **Center:** large 2.5D viewport.
+- **Left panel:** asset, subject mask, layer tree and scene hierarchy.
+- **Right panel:** active tool inspector (camera, mask, depth, layer, export).
+- **Bottom/status region:** processing progress, active model/backend, warnings and resource status.
+
+Prioritize viewport area. Panels should be resizable/collapsible, and the workspace should fit 1280×720 minimum with usable scrolling. Add high-DPI support and test common Windows scaling settings.
+
+Essential shortcuts:
+- Ctrl+O: open/import.
+- Ctrl+S: save project.
+- Ctrl+Shift+S: save project as / export depending on platform conventions; do not overload ambiguously.
+- Ctrl+Z / Ctrl+Y: undo/redo.
+- Space: toggle active viewport navigation mode only when no text input has focus.
+- F: frame subject.
+- 0: front/zero-angle view.
+- 1/2/3: saved camera presets only if discoverable; avoid hidden conflict.
+- Esc: cancel active selection/operation.
+
+All shortcuts must be discoverable in a help panel and must not steal keys from text inputs.
+
+## 8. Technical architecture
+
+### 8.1 Application structure
+
+FabPoser uses a web-native rendering/editor core, because the first renderer is an adaptation of Tiefling's Three.js/ONNX Runtime Web workflow. The Windows desktop host remains polyglot-capable.
+
+**Editor and renderer: React + TypeScript + Three.js**
+- Editor workspace, panels, typed project state and undo/redo.
+- Tiefling Parallax compatibility renderer (dense textured depth mesh and custom shader).
+- Separate orbitable 2.5D depth-mesh renderer.
+- Layered anime scene and offscreen render/export.
+- Context-loss handling and explicit GPU resource disposal.
+
+**First inference path: ONNX Runtime Web worker**
+- Dedicated Web Worker for Depth Anything V2 Small ONNX inference.
+- WebGPU only after checking runtime/provider/model compatibility.
+- WASM fallback, and custom depth/manual editing always available.
+- Model revision/hash, preprocessing transform, backend, progress and duration recorded with outputs.
+- Worker sessions cached by exact model/provider key, with cancellation and stale-job rejection.
+
+**Native host: provisional Tauri 2 / Rust**
+- Safe file dialogs, scoped file operations and project persistence.
+- Atomic saves, checksums, cache/recovery and export paths.
+- Process lifecycle for optional workers and structured native errors.
+
+**Windows-native alternatives and helpers**
+- Visual Studio is a first-class supported development/debugging tool.
+- C#/.NET (including a measured WinUI/WPF + WebView2 host spike or DirectML worker) and C++ native components are allowed when they materially improve Windows integration, image processing or performance.
+- Do not force all logic into Rust, and do not create a second native stack without an evidence-backed benefit.
+
+**Later inference worker: Python**
+- See-through, anime-specific segmentation/decomposition, matting and optional high-memory research models.
+- Isolated process with typed versioned IPC, model checksums, progress, cancellation and structured errors.
+
+**Design tool: FigCraft**
+- Use the user's enabled FigCraft integration to design the application workspace, reusable components, interaction prototype and developer handoff.
+- Save an editable .figcraft design source and review screenshots/specs in the repo.
+- FigCraft is not shipped as an application dependency.
+
+### 8.2 IPC protocol
+
+Use a versioned typed protocol with:
+- Request ID and job ID.
+- Operation type and schema version.
+- Input asset references rather than unbounded base64 image payloads.
+- Progress updates with stage, fraction and user-facing status.
+- Cancellation request.
+- Structured error code, message, retryability and diagnostic details.
+- Output asset reference, dimensions, hash and metadata.
+
+Validate every message. Reject unexpected paths, missing fields, wrong types, oversized values and unsupported protocol versions. Do not accept shell commands or arbitrary Python snippets from the frontend.
+
+### 8.3 Model adapter interface
+
+Each adapter exposes:
+- Capability metadata.
+- Supported input dimensions/formats.
+- Device/runtime requirements.
+- Model ID, revision, file hashes and license metadata.
+- Estimate/validate method.
+- Inference with progress/cancellation.
+- Typed output asset references.
+- Cleanup and memory-release operation.
+
+The renderer must not depend on one model's internal outputs. Both ONNX Runtime Web and future Python/native adapters should normalize results into versioned image/depth/layer assets.
+
+## 9. Performance and reliability targets
+
+Targets are initial engineering goals and must be validated on real hardware:
+
+- UI remains interactive during model loading, image decode, inference and export.
+- Camera interaction aims for smooth real-time feedback on a mainstream GPU for preview-resolution scenes.
+- Preview quality can be reduced during drag and restored after release.
+- Large images/layers are tiled or streamed where necessary; never allocate unbounded GPU buffers.
+- Cache immutable model outputs by source hash + model hash/revision + every inference parameter that can change the result.
+- Clean up GPU resources and worker processes after errors or project close.
+- Never run multiple high-VRAM inference jobs simultaneously without an explicit resource scheduler.
+- Keep a deterministic CPU/manual editing path.
+
+## 10. Privacy and safety
+
+- Process locally by default.
+- No automatic uploads of image files, masks, prompts, thumbnails or project archives.
+- No analytics payload that contains image content or paths.
+- Any future remote model must require opt-in and preview exactly what will be uploaded.
+- Store models separately from user projects.
+- Use HTTPS for model downloads, verify SHA-256 and pinned revisions, and preserve license files.
+- Do not execute embedded scripts or external links from a project file.
+- Keep logs useful but redact user paths and image content unless the user explicitly creates a diagnostic bundle.
+
+FabPoser is an image editor. Do not add a general content-generation pipeline or blanket content classifier as a prerequisite for ordinary local image editing. Any added model/provider must follow its own license and service terms.
+
+## 11. Accessibility, localization and usability
+
+- Keyboard access to all core actions.
+- High-contrast mask/depth overlays and configurable colors.
+- Do not use color alone to encode source vs inferred state; include labels/icons/patterns.
+- Tooltips that explain technical terms in plain language.
+- Responsive panel sizing and Windows display scaling.
+- English-first localization-ready resource strings.
+- Clear error language with a recovery action.
+- New-user flow with sample project, but only use licensed/generated sample content.
+
+## 12. Release scope
+
+### MVP — Tiefling-based desktop image-to-parallax studio
+
+1. Windows desktop shell and CI.
+2. FigCraft-backed workspace design implemented in the real UI.
+3. Image import, local drag/drop and correct alpha/orientation.
+4. Tiefling Parallax renderer: dense depth plane, UV mesh, shader displacement, focus, easing, sensitivity and quality controls.
+5. Custom grayscale and supported color/Turbo depth-map import.
+6. Depth expansion with raw/expanded preview.
+7. Depth Anything V2 Small ONNX worker with WebGPU probe and WASM fallback.
+8. Flat/exact source mode and pixel-identical zero-angle view.
+9. Save/reopen versioned projects and preserve source hash.
+10. Transparent and background-filled PNG export.
+11. Fullscreen/clean preview, progress, cancellation, diagnostics and graceful model fallback.
+12. No AI requirement for custom-depth, flat view and export.
+
+### First major update — true camera control
+
+- Separate orbitable depth-mesh renderer with yaw/pitch/roll/pan/zoom/FOV.
+- Front/side/three-quarter presets and artifact/disocclusion overlays.
+- Manual depth editing and camera artifact diagnostics.
+- Optional stereo display modes and saved camera presets.
+
+### Anime-specialized release
+
+- See-through pipeline adapter.
+- Layered PSD import.
+- Semantic layer inspector and depth ordering.
+- Manual mask/layer repair.
+- Model installation manager and license manifest.
+- Benchmarks on supported hardware.
+
+### Future / experimental
+
+- Inferred 3D model generation.
+- Multi-view alignment.
+- Advanced occlusion inpainting.
+- PSD export with supported layers.
+- glTF/GLB export.
+- Plugin/adapter SDK only after core APIs stabilize.
+
+## 13. MVP acceptance criteria
+
+The Tiefling-based MVP is not accepted until all are true:
+
+- A transparent character PNG imports without changing its RGBA pixel values in source storage.
+- A flat-color backdrop can be keyed and corrected manually without destroying edge pixels irreversibly.
+- A user can import a custom depth map and see the Tiefling Parallax depth surface.
+- Cursor movement creates smooth, deterministic, focus-relative parallax without invoking image generation.
+- Depth expansion and render-quality/focus/sensitivity controls work and produce finite output for constant depth maps.
+- The ONNX depth worker generates a valid map using a verified WebGPU provider or the WASM fallback; model-free custom-depth operation remains available.
+- Exact/flat mode at zero angle exports pixel-identically to the original source including alpha and dimensions.
+- Save/reopen preserves source, depth, settings and renderer mode.
+- Transparent PNG export contains no checkerboard, panel or UI overlay.
+- Missing/corrupt model, failed worker or unsupported GPU does not crash or block flat/custom-depth operation.
+- Automated tests and an actual desktop end-to-end QA run are recorded.
+
+**Separate orbit acceptance gate:** the later Orbitable 2.5D release must prove that left-drag changes a real camera transform around a pivot, pan/zoom remain independent, the camera obeys measured movement limits, and disocclusion artifacts are surfaced. Do not hold Tiefling Parallax MVP acceptance hostage to the later orbit renderer.
+
+## 14. Explicit non-goals for the first release
+
+- Competing with full Photoshop or Clip Studio.
+- Full Live2D rigging, facial tracking, lip sync or timeline animation.
+- Prompt-to-image generation and character redesign.
+- Guaranteed anatomically correct full-circle 3D from one image.
+- Online accounts, cloud galleries or a hosted generation service.
+- A mandatory large 3D generative model.
+- Automatic modification of the imported source.

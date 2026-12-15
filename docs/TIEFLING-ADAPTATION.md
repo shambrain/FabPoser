@@ -1,0 +1,275 @@
+# Tiefling Framework Adaptation — FabPoser
+
+**Decision baseline:** 2026-12-15  
+**Upstream:** https://github.com/combatwombat/tiefling  
+**Inspected upstream revision:** 90095524e6f7b7b806e67a7379054c66d1b64a44  
+**Upstream license:** MIT — Copyright (c) 2024 Robert Gerlach  
+**Status:** source inspected; adaptation specified; port not yet implemented.
+
+## 1. Direction
+
+FabPoser will begin by recreating Tiefling's core image-to-depth-to-parallax workflow as a first-class FabPoser feature, not as an external link, optional plugin, or later model integration.
+
+The first working renderer must reproduce the useful Tiefling experience:
+- Drop an image into the viewport.
+- Generate a depth map locally, or load the user's own grayscale/color depth map.
+- Build a dense textured surface from image and depth.
+- Render immediate mouse-controlled depth parallax.
+- Adjust depth inference resolution, focus, movement sensitivity, render quality and depth expansion.
+- Keep inference off the UI thread.
+- Run locally/offline after model assets are installed.
+
+Then FabPoser extends that foundation with true bounded perspective orbit, editable depth, subject isolation, layered anime decomposition and reliable project/export behavior.
+
+**Important technical distinction:** the inspected Tiefling implementation is a fast pseudo-3D/parallax renderer, not a fully orbitable 3D character. Its TieflingView creates a THREE.PerspectiveCamera at a fixed position and a PlaneGeometry carrying per-vertex depth. Mouse coordinates are normalized and eased; a vertex shader offsets XY according to the vertex depth relative to a focus depth, sensitivity and an edge-preservation factor. The upstream UI exposes this focus parameter as a 0–0.5 slider labelled **Camera Movement**, with **Strafe** and **Rotate** at its endpoints and 0.25 as the default. In the inspected source, that slider changes shader focus/effect balance; it does not rotate the Three.js camera. This is why the effect feels immediate while not providing a physically complete camera orbit or unseen surfaces.
+
+FabPoser keeps this fast mode as a compatibility renderer and adds a genuinely orbitable 2.5D scene mode. The two modes have separate labels and controls so users understand what the image can and cannot reveal.
+
+## 2. Upstream implementation inspected
+
+The upstream repository at the inspected revision contains a compact static web application:
+
+| Upstream path | Responsibility | FabPoser treatment |
+|---|---|---|
+| site/public/index.html | Canvas host, controls, image and depth-map input, settings UI | Rebuild as FabPoser's desktop workspace; do not copy the old page wholesale |
+| site/public/js/main.js | Alpine state, image/drop handling, settings persistence, loading flow, fullscreen and sharing | Port the useful workflow into typed React state and project commands |
+| site/public/js/tiefling/tiefling.js | Three.js renderer, dense mesh, depth expansion, custom shaders, cursor movement, stereo views | Port/restructure into isolated renderer modules and retain upstream MIT attribution |
+| site/public/js/worker.js | ONNX Runtime Web inference in a worker; WebGPU or WASM session | Rebuild as a robust model worker with capability detection, caching, cancellation and typed results |
+| site/public/js/tiefling/package.json | Three.js and ONNX Runtime Web dependencies | Pin reviewed compatible versions in FabPoser's own package graph |
+| site/public/models/depthanythingv2-vits-dynamic-quant.onnx | Quantized Depth Anything V2 Small ONNX model | Treat as a separately versioned model asset; do not copy a large binary blindly into Git |
+
+Upstream documented dependencies include:
+- Three.js (MIT).
+- ONNX Runtime Web (MIT).
+- Depth Anything V2 Small model weights (Apache-2.0, subject to the exact model revision/card).
+- The DepthAnything-on-Browser adaptation (MIT).
+- Alpine.js and Simplebar (MIT).
+- Remix Icons (Apache-2.0).
+
+FabPoser will not bring over the upstream node_modules directory, build outputs, large model binaries, example artwork, or unrelated PHP sharing backend.
+
+## 3. Tiefling-compatible workflow contract
+
+### 3.1 Image and depth-map inputs
+
+Required:
+- Drag/drop an image onto the viewport.
+- Open image via file picker.
+- Import a custom depth map.
+- Accept grayscale depth maps (light/bright = near, dark = far by default).
+- Detect and convert supported color depth maps, including the documented Turbo palette workflow.
+- Preserve source alpha and image dimensions.
+- Show image and depth-map previews and allow replacing/removing the custom depth map.
+- Show the current depth-generation backend and job status.
+
+Desktop additions:
+- A blank project is the first-run state; do not randomly load an example or silently download a remote image.
+- URL image/depth import is an explicit secondary action with clear remote-fetch disclosure. Local files are the default.
+- Validate MIME/content, decoded dimensions and pixel limits; reject corrupt or unsupported input safely.
+- Revoke temporary object URLs / release textures and decoded bitmaps on replacement and close.
+
+### 3.2 Depth estimation
+
+Recreate the upstream processing concept:
+1. Decode input image.
+2. Scale/pad to a supported square model input while tracking the exact crop/pad transform.
+3. Preprocess RGB channels exactly as required by the selected pinned ONNX model (layout, normalization and channel ordering).
+4. Run Depth Anything V2 Small ONNX inference off the UI thread.
+5. Normalize the output depth tensor safely, including constant/near-constant maps and non-finite outputs.
+6. Map the model output back to the original image coordinate system without stretching aspect ratio.
+7. Return depth data, dimensions, model revision/hash, backend, duration and diagnostic metadata.
+8. Cache by source hash + model hash/revision + every relevant preprocessing/inference parameter.
+
+Backend order:
+- ONNX Runtime Web WebGPU when the browser/WebView2 runtime actually exposes and passes a compatibility probe for the selected model.
+- ONNX Runtime Web WASM as the dependable portable fallback.
+- Later, a native ONNX Runtime DirectML or CUDA adapter may be evaluated through C#/.NET or C++ if measured performance or operator compatibility warrants it.
+- CPU/manual workflow remains available if model execution is unavailable.
+
+Do not infer WebGPU/DirectML compatibility from the GPU vendor or VRAM amount. Report the selected execution provider. Keep the worker isolated and restartable.
+
+### 3.3 Depth-map expansion and mesh construction
+
+Recreate the visual purpose of Tiefling's Depth Map Expansion: expand/dilate depth around unreliable outer edges to reduce stretched background fragments during parallax.
+
+FabPoser improves the algorithm:
+- Make the expansion radius an explicit integer parameter with bounded limits.
+- Use a correct, deterministic morphological operation with a clearly documented near/far convention.
+- Keep the original estimated depth map immutable; expansion produces a derived render map.
+- Add mask-aware expansion so transparent background pixels do not become accidental foreground.
+- Support a preview overlay that compares raw and expanded depth.
+- Test at image borders, transparent hair edges and thin accessories.
+
+Construct a dense image surface with:
+- UVs, original texture coordinates and per-vertex depth.
+- A configurable preview mesh resolution independent of source/export resolution.
+- Typed arrays and predictable memory limits.
+- Stable index/triangle winding and correct UV orientation.
+- Edge/discontinuity handling and optional smoothing as named, independently adjustable operations.
+- A deterministic mapping from depth value to scene displacement.
+- Explicit disposal of geometry, materials, textures and render targets.
+
+Do not copy inefficient object-per-grid-cell loops or implicit resolution assumptions from upstream. Use compact typed buffers, checked dimensions and reusable allocations.
+
+### 3.4 Fast Tiefling-compatible parallax renderer
+
+Preserve the recognizable effect:
+- Cursor maps to normalized viewport coordinates.
+- Mouse input updates target parallax values.
+- Interpolation/easing smooths movement without laggy accumulation.
+- A focus depth defines the neutral plane.
+- Vertices nearer/farther than focus receive opposing depth-dependent screen displacement.
+- A controllable movement sensitivity scales the effect.
+- Edge-preservation reduces undesirable distortion at the outer image boundary.
+- GPU shader renders the textured depth mesh in real time.
+- Render pixel density / quality can be reduced during interaction.
+
+Use explicit uniforms and a documented coordinate convention. Do not permit NaN/Infinity, stale uniforms, or frame-loop work that allocates memory.
+
+This renderer is named **Tiefling Parallax** in FabPoser. It is the first renderer users can select and the first visual acceptance gate.
+
+### 3.5 Interaction and settings to adapt
+
+| Tiefling capability | FabPoser requirement |
+|---|---|
+| Drag image anywhere | Required |
+| Image file picker | Required |
+| Custom depth-map import | Required |
+| Auto-generate depth | Required after the initial renderer slice |
+| Maximum depth-map size | Required, with memory-aware presets |
+| Camera Movement slider (Strafe ↔ Rotate; upstream focus parameter) | Required |
+| Advanced numeric focus depth | Required in Advanced settings |
+| Mouse sensitivity | Required |
+| X/Y sensitivity and center offset | Required |
+| Depth-map expansion radius | Required |
+| Render quality / pixel density | Required |
+| Idle movement | Optional and off by default in editing mode; may be enabled for preview |
+| Fullscreen | Required |
+| Hide controls / clean preview | Required |
+| Saved local settings | Required; project-specific values belong in the project |
+| Full / Half-SBS / Full-SBS / Anaglyph | Preserve as a later stereo-view gate, not a blocker for the first desktop single-view slice |
+| Device orientation | Optional mobile/tablet extension; not a Windows desktop priority |
+| URL parameters | Replace with project state and explicit command-line/deep-link import if needed |
+| Bookmarklet | Do not port; it is a browser integration unrelated to the desktop core |
+| Catbox share/upload API and PHP proxy | Do not port by default; FabPoser is local-first and must never upload source art silently |
+| Random sample image at startup | Do not port; create an empty workspace and optional locally bundled synthetic sample |
+
+Settings need schema validation, sensible defaults, migration, project/global scopes and a Reset to defaults action. Persist them through FabPoser's project/settings store, not unvalidated localStorage strings.
+
+## 4. Tiefling camera limitations and FabPoser extensions
+
+### 4.1 Preserve the fast effect
+
+Do not discard the shader-displacement mode after adding orbit. It is a low-cost preview mode and an excellent user experience for small viewpoint changes.
+
+### 4.2 Add true bounded orbit as a separate renderer mode
+
+After Tiefling Parallax passes parity, construct an orbitable depth-mesh renderer:
+- Use an explicit camera target/pivot.
+- Orbit yaw and pitch around that target with mouse drag.
+- Pan and dolly/zoom independently.
+- Expose FOV and orthographic/perspective modes.
+- Keep mesh depth, camera distance and source framing as separate parameters.
+- Provide conservative validated movement limits per reconstruction mode and warn beyond them.
+- Preserve the same source texture and depth field; camera input must never trigger regeneration.
+- Use hole/disocclusion overlays where new pixels are exposed.
+- Provide an exact front/flat fallback at zero angle.
+
+A single-depth surface remains a 2.5D surface. It cannot recover a character's back, side anatomy or hidden clothing. Do not label it a full 3D turnaround.
+
+### 4.3 Add layered orbit later
+
+See-through semantic layers become a multi-plane/depth-ordered scene. This is the appropriate path for stronger occlusion changes and better anime character movement.
+
+## 5. Reuse and licensing rules
+
+Tiefling's repository declares MIT. FabPoser may adapt and redistribute covered source code under MIT, provided the MIT copyright and permission notice are retained in copies or substantial portions.
+
+Rules:
+- Pin the inspected upstream revision in the adaptation record.
+- Preserve Copyright (c) 2024 Robert Gerlach and the upstream MIT text in THIRD-PARTY-NOTICES.md.
+- Add a source/provenance header to files derived from upstream code, identifying the original path and the modifications made.
+- Keep adapted code in a recognizable compatibility module (for example src/renderer/tiefling-compat/) so future upstream attribution and diffs remain clear.
+- Do not copy upstream node_modules, minified third-party libraries, model binaries or sample art as if covered by the Tiefling MIT license.
+- Audit all transitive dependencies and model weights separately.
+- Prefer a reviewed, minimal port of the algorithm and feature behavior instead of wholesale copying the old UI/application shell.
+- Keep a pinned upstream URL and revision in documentation so provenance is reproducible.
+
+## 6. Correctness and performance problems to avoid while adapting
+
+The upstream is a useful foundation, not a requirement to preserve every implementation detail or defect. Explicitly improve:
+- Guard zero/constant depth range before min-max normalization.
+- Validate tensor dimensions, element count and output names before indexing.
+- Key inference-session caches by model revision and execution provider; close stale sessions on replacement.
+- Add job IDs and cancellation so an older inference result cannot overwrite a newer imported image.
+- Transfer buffers safely and avoid duplicate full-resolution RGBA/Float32 allocations.
+- Preserve aspect ratio and inverse preprocessing transforms when unpadding the depth map.
+- Revoke Blob/Object URLs and dispose previous Three.js assets on image change.
+- Handle image-load errors and depth-load errors independently with actionable UI states.
+- Bound mesh vertex count and render-target memory.
+- Avoid allocating nested arrays or per-vertex objects on every geometry build.
+- Ensure render loop cancellation and event-listener disposal on viewport unmount.
+- Handle WebGL context loss and recovery.
+- Clamp DPR/preview resolution for large/high-DPI displays.
+- Preserve image alpha in the fragment shader and output render target; test premultiplication and edge fringes.
+- Ensure the zero-angle path can render the original source directly for pixel-identical export.
+- Keep the original depth map separate from expanded/filtered render data.
+
+## 7. First implementation gates
+
+### Gate T0 — Tiefling renderer shell
+
+- Three.js viewport integrated in the FabPoser desktop workspace.
+- Import image, import custom depth map and local drag/drop.
+- Build depth mesh from a deterministic synthetic depth map.
+- Fast Tiefling Parallax shader produces live pointer-driven perspective effect.
+- The Camera Movement (Strafe ↔ Rotate) slider, advanced focus, sensitivity and render-quality controls work.
+- Resource disposal on document replacement and close.
+- Automated renderer/shader/math tests and a screenshot-based manual QA record.
+
+### Gate T1 — Depth inference parity
+
+- Isolated worker runs a pinned Depth Anything V2 Small ONNX model.
+- WebGPU provider is selected only after a runtime probe; WASM fallback is verified.
+- Preprocess/postprocess matches the selected model card/ONNX export.
+- Inference progress, cancellation, model caching and failure recovery work.
+- Generated depth feeds the T0 renderer without UI blocking.
+- Custom depth maps remain usable when no model is installed.
+
+### Gate T2 — Tiefling settings and UX parity
+
+- Full feature settings panel and persistence.
+- Depth-map expansion with raw/expanded previews.
+- Image/depth replacement, reset, fullscreen and hide-controls preview.
+- Optional idle motion.
+- Stereo display modes and their tests after the single-view renderer is stable.
+
+### Gate T3 — FabPoser camera upgrade
+
+- True bounded orbit/pan/zoom camera.
+- Numeric yaw/pitch/roll/FOV and view presets.
+- Camera controls independent of depth editing.
+- Artifact/disocclusion overlays and front exact view.
+- Legacy Tiefling Parallax remains selectable.
+
+### Gate T4 — Product-grade scene workflow
+
+- Versioned project save/reopen, exact source hash, transparent export.
+- Manual mask and depth editing.
+- Anime-specific See-through layer import/inference.
+- Layered camera scene, occlusion repair and export.
+
+No gate is complete until implementation, build, automated tests and observed manual QA results are recorded in docs/EXECUTION-STATE.md.
+
+## 8. Reference and provenance sources
+
+- [Tiefling repository](https://github.com/combatwombat/tiefling)
+- [Tiefling README](https://github.com/combatwombat/tiefling/blob/main/README.md)
+- [Tiefling architecture notes](https://github.com/combatwombat/tiefling/blob/main/info.md)
+- [Tiefling renderer source](https://github.com/combatwombat/tiefling/blob/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/js/tiefling/tiefling.js)
+- [Tiefling inference worker](https://github.com/combatwombat/tiefling/blob/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/js/worker.js)
+- [Tiefling app state and loading flow](https://github.com/combatwombat/tiefling/blob/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/js/main.js)
+- [Tiefling MIT license](https://github.com/combatwombat/tiefling/blob/main/LICENSE)
+- [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2)
+- [ONNX Runtime Web](https://onnxruntime.ai/docs/get-started/with-javascript/web.html)
+- [Three.js](https://threejs.org/)

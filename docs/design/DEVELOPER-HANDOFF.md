@@ -1,0 +1,90 @@
+# FabPoser — FigCraft Developer Handoff
+
+**Design source:** `design/FabPoser.figcraft` (native editable FigCraft document, 2 pages, 12 top-level frames)  
+**Authoring tool:** connected FigCraft MCP integration (created 2026-12-15, headless engine session)  
+**Exported review images:** this directory (`fabposer-*.png`)
+
+## Pages and frames
+
+| Page | Frame | Size | Purpose |
+|---|---|---|---|
+| 01 · Workspaces | `fabposer-workspace` | 1440×862 content inside 1440×900 | Ready state, dark theme: Tiefling Parallax active |
+| 01 · Workspaces | `fabposer-empty` | 1440×900 | First-run blank project and dropzone |
+| 01 · Workspaces | `fabposer-light` | 1440×900 | Ready state, light theme |
+| 01 · Workspaces | `fabposer-camera-orbit` | 1440×900 | Orbitable 2.5D active, camera inspector, reconstruction warning |
+| 02 · Detail, states & tokens | `fabposer-depth-inspector` | 960×760 | Raw vs expanded depth, expansion controls |
+| 02 · Detail, states & tokens | `fabposer-parallax-controls` | 420×860 | Close-up of parallax inspector + Camera Movement tooltip |
+| 02 · Detail, states & tokens | `fabposer-export-flow` | 1280×820 | Export PNG dialog and workflow stepper |
+| 02 · Detail, states & tokens | `fabposer-states-tokens` | 1440×900 | Loading, worker failure, model missing, cancelled states; tokens and component variants |
+
+## Layout
+
+- Desktop artboard 1440×900. Minimum usable window 1280×720.
+- Title bar: 48 px. Renderer mode switch (radio group): Tiefling Parallax | Orbitable 2.5D. Right actions: Undo, Redo, Save, Export PNG (primary).
+- Left panel: 248 px fixed — Document cards (source, depth map), Scene list, Depth Engine card.
+- Center viewport: flexible width (872 px at 1440). Image fit by contain with 16 px safe gutter. Checkerboard is UI-only.
+- Right inspector: 320 px fixed (collapse below 1360 px). Contains renderer card, parallax controls (Tiefling) or camera controls (Orbit).
+- Status bar: 40 px. Document readiness, source hash state, depth backend, performance.
+
+## Design tokens
+
+### Dark (default)
+| Token | Value |
+|---|---|
+| `--bg-app` | `#0E1116` |
+| `--bg-titlebar` | `#12161D` |
+| `--bg-panel` | `#12161D` |
+| `--bg-card` | `#171D26` |
+| `--bg-raised` | `#1A212B` |
+| `--bg-inset` | `#0B0E13` |
+| `--border` | `#222A35` |
+| `--border-strong` | `#2B3542` |
+| `--text` | `#E6ECF3` |
+| `--text-strong` | `#F2F5F9` |
+| `--text-muted` | `#7C8798` |
+| `--accent` (ember) | `#FF7A45` (hover `#FF9366`, on-accent `#1A0D08`) |
+| `--accent-orbit` (blue) | `#5B8DEF` (`#9CC0FF` text, `#07101F` on-accent) |
+| `--success` | `#3DD68C` |
+| `--warning` | `#F5A524` |
+| `--danger` | `#F05252` |
+
+### Light
+`#F4F6F9` app, `#FFFFFF` panels, `#F7F9FC` cards, `#E3E8EF` borders, `#18212D` text, `#677488` muted, `#1F6FEB` accent, `#12A66B` success.
+
+### Typography
+Segoe UI (Windows system UI font). Display 22/700, Title 20/700, Section 16/700, Body 12–12.5/400–500, UI control 11–11.5/600, Caption 10–10.5, Overline 10/700 with +1.1 px tracking. Numeric values use tabular figures.
+
+### Spacing and radii
+Spacing scale 4, 8, 12, 16, 20, 24, 32. Corner radii: chips 5–6, buttons/inputs 7–8, cards 8–10, panels/dialogs 12–16, illustration plate 24. Primary button height 34–36; toolbar buttons 30; inputs 28–30.
+
+## Components and variants
+
+- **Button**: primary (ember fill, dark label), secondary (raised fill + border), disabled (muted fill, `#5F6B7C` text), focus (2 px `#5B8DEF` ring), hover (lighter fill).
+- **Segmented control**: inset track `#0B0E13`, active pill ember for parallax / blue for orbit, 3 px inset.
+- **Slider**: label row (label left, tabular value right) + 4–6 px track + 14–20 px thumb; 24–30 px row pitch.
+- **Stepper**: − value + in 96×28 inset control.
+- **Toggle**: 28×14 (compact) or 44×24 (touch), on = accent, off = `#2A3340`.
+- **Chips / badges**: status dot + text; SOURCE (green), RAW (neutral), DERIVED (amber), SHADER (neutral), REAL CAMERA (blue).
+- **Cards**: renderer mode card, source image card, depth map card (raw + expanded side-by-side), depth engine card, warning card.
+- **Dialog**: 720×624 export dialog over dimmed scene; Esc/Close; Cancel + primary Export.
+- **Tooltips**: amber-tinted explanation card for Camera Movement (Strafe ↔ Rotate focus balance, not camera rotation).
+
+## Interaction prototype (implemented flow)
+
+1. Empty workspace: dropzone; `Open image` / `Import depth map`; disabled Export.
+2. Import local image: source thumbnail, dimensions/format metadata, source SHA-256 recorded and source bytes kept immutable.
+3. Add depth: `Import custom depth map` (grayscale or Turbo palette) or `Generate depth` (worker, progress + Cancel). Model missing, error and cancellation states keep the editor usable.
+4. Tiefling Parallax: Camera Movement slider 0–0.5 default 0.25, sensitivity, focus depth, X/Y offset, edge preservation; pointer drives eased shader displacement.
+5. Depth inspection: raw vs expanded (derived), expansion radius stepper, mask-aware toggle, edge-aware smoothing toggle, preview mode segmented (Raw / Expanded / Diff).
+6. Orbitable 2.5D: separate blue camera mode; yaw/pitch/roll, FOV, target pivot, presets (Front, Three-quarter, Left, Right, Back unavailable), orbit limits warning, gap overlay toggle.
+7. Save project (versioned `.fabposer` JSON) and Export PNG dialog with scope (current view / front exact), background (transparent / solid / original), dimensions, alpha summary.
+8. Failure recovery: loading, worker failure with Retry / Use custom depth, model missing with explicit install, cancelled with Generate again.
+
+## Keyboard and focus
+
+Ctrl+O open image, Ctrl+S save project, Ctrl+Shift+E export dialog, Ctrl+Z / Ctrl+Y undo/redo, F frame, 0 front/zero-angle, Esc cancel/close dialog. Shortcuts are ignored while a text input has focus. 2 px `#5B8DEF` focus ring. Controls expose labels, values and units.
+
+## Implementation alignment notes
+
+- The React/TypeScript application implements the same shell, tokens, renderer modes, inspector sections and export dialog. Runtime-only additions (model download panel, diagnostics, depth preview canvas, orbit warning banner) follow the same token system.
+- FigCraft is a design/handoff tool only; none of its generated output is bundled at runtime.
