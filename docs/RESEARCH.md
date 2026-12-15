@@ -83,6 +83,58 @@ The credible gap is the combined workflow:
 
 The app must outperform a loose collection of model demos through workflow quality, predictable output, editability, source preservation, crash recovery, offline operation and hardware fallback.
 
+## 3.3 Tiefling source-code findings: the first renderer to recreate
+
+Upstream source inspected at commit 90095524e6f7b7b806e67a7379054c66d1b64a44 (repository main, inspected 2026-12-15). The repository is MIT-licensed and explicitly credits Depth Anything V2 Small, DepthAnything-on-Browser, ONNX Runtime, Three.js and other dependencies. FabPoser may adapt its own covered code if the MIT copyright and license notice are retained; this does not grant rights to third-party models, assets or samples.
+
+The codebase is small and useful as a functional blueprint:
+
+- The public page and Alpine state manage image/depth inputs, drag/drop, depth quality, focus, sensitivity, render density, idle movement, display modes and fullscreen.
+- The renderer creates a dense Three.js PlaneGeometry with UVs and per-vertex depth values, loads the source image as a texture, and applies a custom ShaderMaterial.
+- Mouse coordinates are normalized to the viewport and eased toward target values. Vertex displacement is proportional to depth relative to a focus plane, then multiplied by sensitivity and an edge-preservation mask.
+- Depth-map expansion dilates nearby depth values to mitigate stretched pixels at the image boundary.
+- The inference worker uses ONNX Runtime Web, choosing WebGPU when the API and a compatible model are available, with quantized WASM as fallback.
+- The documented input flow supports user-provided grayscale depth maps and Turbo-colormapped depth maps; the renderer converts recognized color depth maps to scalar depth before mesh construction.
+- README options include depth map size, depth expansion, camera movement mode, render quality, full/half SBS and full SBS display, plus 3D strength/IPD adjustment.
+
+**Critical correction to the market description:** Tiefling is not a full 3D character orbit system. The inspected renderer initializes a PerspectiveCamera at a fixed z position and does not rotate that camera from mouse movement. Instead, the vertex shader displaces the image plane in screen space according to depth and cursor position. Its own architecture notes describe the movement as limited parallax/strafe rather than full rotation. FabPoser must call this mode Tiefling Parallax and must not describe it as genuine mesh orbit.
+
+### What should be recreated
+
+The first visible FabPoser renderer should reproduce the key effect and useful controls:
+- image and custom depth import;
+- dense depth mesh and textured shader;
+- cursor-based focus-relative parallax;
+- smooth easing;
+- sensitivity and focus controls;
+- depth expansion with an inspectable raw/expanded preview;
+- render-quality controls;
+- local ONNX inference in a worker;
+- automatic WebGPU/WASM selection based on actual support;
+- fullscreen and clean-preview controls;
+- idle movement as an optional preview feature;
+- stereo modes as a follow-up parity gate.
+
+### What should be improved rather than copied
+
+Source inspection also identifies reasons not to copy the old application wholesale:
+- normalize depth safely when max equals min, and reject NaN/Infinity;
+- ensure worker sessions are keyed by exact model and execution provider;
+- add cancellation and request IDs so stale results cannot replace newer documents;
+- validate tensor shapes, model input/output names and image bounds;
+- reduce intermediate image/Float32 allocations;
+- preserve aspect ratio through model preprocessing and inverse mapping;
+- release object URLs, listeners, WebGL buffers, textures and inference sessions;
+- use typed buffers rather than nested per-cell/per-vertex objects;
+- guard depth expansion at borders and preserve alpha;
+- implement deterministic zero-angle exact rendering and alpha-correct output.
+
+### Features not to carry over
+
+Do not carry over Tiefling's Catbox upload/PHP proxy as an enabled feature, random sample-image boot, browser bookmarklet, or implicit remote image workflow. FabPoser is a desktop/local-first product. Remote URLs may be an explicit import action with disclosure; sharing/upload must be a separate opt-in feature and never upload source artwork automatically.
+
+Reference: [Tiefling README](https://github.com/combatwombat/tiefling/blob/main/README.md), [architecture notes](https://github.com/combatwombat/tiefling/blob/main/info.md), [renderer at inspected revision](https://github.com/combatwombat/tiefling/blob/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/js/tiefling/tiefling.js), [worker](https://github.com/combatwombat/tiefling/blob/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/js/worker.js), and [MIT license](https://github.com/combatwombat/tiefling/blob/main/LICENSE).
+
 ## 4. Model and algorithm evaluation
 
 ### 4.1 Recommended roles
