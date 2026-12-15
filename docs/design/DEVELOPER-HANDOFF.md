@@ -1,6 +1,6 @@
 # FabPoser — FigCraft Developer Handoff
 
-**Design source:** `design/FabPoser.figcraft` (native editable FigCraft document, 2 pages, 12 top-level frames)  
+**Design source:** `design/FabPoser.figcraft` (native editable FigCraft document, 2 pages, 8 top-level frames)  
 **Authoring tool:** connected FigCraft MCP integration (created 2026-12-15, headless engine session)  
 **Exported review images:** this directory (`fabposer-*.png`)
 
