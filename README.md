@@ -27,6 +27,10 @@ The GitHub repository began empty. The initial product, research, architecture, 
 - [Research and model evaluation](docs/RESEARCH.md)
 - [Implementation roadmap and release gates](docs/IMPLEMENTATION-ROADMAP.md)
 - [Master execution directive for OpenCode / OpenChamber](docs/MASTER-EXECUTION-DIRECTIVE.md)
+- [Tiefling adaptation contract](docs/TIEFLING-ADAPTATION.md)
+- [Architecture decision](docs/adr/0001-tiefling-first-rendering.md)
+- [Third-party notices](THIRD-PARTY-NOTICES.md)
+- [FigCraft design requirements](design/README.md)
 - [Agent instructions](AGENTS.md)
 
 ## Initial technical direction
