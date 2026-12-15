@@ -56,4 +56,12 @@ The full decision is recorded in [ADR-0001](docs/adr/0001-tiefling-first-renderi
 
 ## Research snapshot
 
-Research last checked: **2026-12-15**. The closest anime-specific decomposition research is [See-through (SIGGRAPH 2026)](https://github.com/shitagaki-lab/see-through), while [Tiefling](https://github.com/combatwombat/tiefling) demonstrates local single-image depth/parallax with a camera that can rotate around a point. The opportunity is to combine anime-aware reconstruction, useful manual controls, a polished desktop camera editor and dependable exports in one coherent product. See [RESEARCH.md](docs/RESEARCH.md) for comparisons, community evidence, model choices and licensing constraints.
+Research last checked: **2026-12-15**. FabPoser will first recreate [Tiefling](https://github.com/combatwombat/tiefling)'s local depth-map, mesh and shader-based parallax experience. Its inspected renderer is fast but is not a true orbiting 3D character camera; that limitation is the reason FabPoser adds a separate bounded orbit renderer. [See-through (SIGGRAPH 2026)](https://github.com/shitagaki-lab/see-through) supplies the later anime-aware semantic layer path. See [RESEARCH.md](docs/RESEARCH.md), [TIEFLING-ADAPTATION.md](docs/TIEFLING-ADAPTATION.md), and [ADR-0001](docs/adr/0001-tiefling-first-rendering.md) for the evidence and implementation decisions.
+
+## Build order
+
+1. Recreate Tiefling Parallax and its custom-depth workflow.
+2. Add Depth Anything V2 Small ONNX depth generation.
+3. Complete project/save/export and Tiefling settings parity.
+4. Add true bounded camera orbit.
+5. Add See-through anime layers and occlusion repair.
