@@ -31,15 +31,16 @@ The GitHub repository began empty. The initial product, research, architecture, 
 
 ## Initial technical direction
 
-A Windows-first desktop application:
+FabPoser starts with a **Tiefling-compatible renderer**, then grows into a more capable desktop reconstruction studio.
 
-- **Tauri 2 + Rust** for the native host, project/file operations, process lifecycle and reliable exports.
-- **React + TypeScript** for the editor interface.
-- **Three.js / WebGL** for the interactive 2.5D viewport and camera.
-- **An isolated Python inference worker** for AI model adapters, with a typed, versioned IPC protocol. The worker is optional; core import, manual editing, camera control and export must remain usable without it.
-- **Model adapters** so anime decomposition, general depth estimation, segmentation and future image-to-3D backends can be replaced independently.
+- **Editor and viewport:** React + TypeScript + Three.js/WebGL, retaining Tiefling's dense image/depth mesh and fast shader-driven parallax as the first renderer mode.
+- **Depth inference:** ONNX Runtime Web in an isolated worker, using a pinned Depth Anything V2 Small ONNX model. Probe WebGPU, fall back to WASM, and never block the UI.
+- **Desktop shell:** Tauri 2/Rust remains the provisional host, but not a language mandate. A measured .NET 10 WinUI/WPF + WebView2 host or C++/C# native helper is allowed when Windows integration, image processing or DirectML profiling demonstrates a concrete advantage.
+- **Windows engineering:** Visual Studio is a first-class build/debug/profiling environment. Use C#/.NET or C++ for native capabilities when they solve a measured problem; do not rewrite the Three.js renderer merely to use one language.
+- **Design:** use the already-enabled FigCraft agent integration for the actual workspace design, component system, interaction prototype and developer handoff. FigCraft is a design tool, not a FabPoser runtime dependency.
+- **AI evolution:** See-through for anime-specific semantic decomposition follows the Tiefling renderer and depth-inference gates.
 
-This is the starting architecture, subject to an evidence-backed architecture decision record if implementation research demonstrates a better fit.
+The full decision is recorded in [ADR-0001](docs/adr/0001-tiefling-first-rendering.md). The implementation contract is in [TIEFLING-ADAPTATION.md](docs/TIEFLING-ADAPTATION.md).
 
 ## Non-negotiable product principles
 
