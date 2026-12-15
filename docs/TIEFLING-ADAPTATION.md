@@ -21,7 +21,7 @@ The first working renderer must reproduce the useful Tiefling experience:
 
 Then FabPoser extends that foundation with true bounded perspective orbit, editable depth, subject isolation, layered anime decomposition and reliable project/export behavior.
 
-**Important technical distinction:** the inspected Tiefling implementation is a fast pseudo-3D/parallax renderer, not a fully orbitable 3D character. Its TieflingView creates a THREE.PerspectiveCamera at a fixed position and a PlaneGeometry carrying per-vertex depth. Mouse coordinates are normalized and eased; a vertex shader offsets XY according to the vertex depth relative to a focus depth, sensitivity and an edge-preservation factor. This is why it feels immediate while not providing a physically complete camera orbit or unseen surfaces.
+**Important technical distinction:** the inspected Tiefling implementation is a fast pseudo-3D/parallax renderer, not a fully orbitable 3D character. Its TieflingView creates a THREE.PerspectiveCamera at a fixed position and a PlaneGeometry carrying per-vertex depth. Mouse coordinates are normalized and eased; a vertex shader offsets XY according to the vertex depth relative to a focus depth, sensitivity and an edge-preservation factor. The upstream UI exposes this focus parameter as a 0–0.5 slider labelled **Camera Movement**, with **Strafe** and **Rotate** at its endpoints and 0.25 as the default. In the inspected source, that slider changes shader focus/effect balance; it does not rotate the Three.js camera. This is why the effect feels immediate while not providing a physically complete camera orbit or unseen surfaces.
 
 FabPoser keeps this fast mode as a compatibility renderer and adds a genuinely orbitable 2.5D scene mode. The two modes have separate labels and controls so users understand what the image can and cannot reveal.
 
@@ -137,7 +137,8 @@ This renderer is named **Tiefling Parallax** in FabPoser. It is the first render
 | Custom depth-map import | Required |
 | Auto-generate depth | Required after the initial renderer slice |
 | Maximum depth-map size | Required, with memory-aware presets |
-| Focus depth | Required |
+| Camera Movement slider (Strafe ↔ Rotate; upstream focus parameter) | Required |
+| Advanced numeric focus depth | Required in Advanced settings |
 | Mouse sensitivity | Required |
 | X/Y sensitivity and center offset | Required |
 | Depth-map expansion radius | Required |
@@ -222,7 +223,7 @@ The upstream is a useful foundation, not a requirement to preserve every impleme
 - Import image, import custom depth map and local drag/drop.
 - Build depth mesh from a deterministic synthetic depth map.
 - Fast Tiefling Parallax shader produces live pointer-driven perspective effect.
-- Focus, sensitivity and render-quality controls work.
+- The Camera Movement (Strafe ↔ Rotate) slider, advanced focus, sensitivity and render-quality controls work.
 - Resource disposal on document replacement and close.
 - Automated renderer/shader/math tests and a screenshot-based manual QA record.
 
