@@ -87,12 +87,15 @@ The app must outperform a loose collection of model demos through workflow quali
 
 ### 4.1 Recommended roles
 
+**New candidate checked on 2026-12-15:** BiRefNet-V2 was released on December 5, 2026. Its maintainers state that code/models/weights are MIT, while also requiring DINOv3 license compliance for the backbone weights. This should enter the matting benchmark, but it is too new to select without controlled tests on the target anime corpus. Original BiRefNet licensing discussions also show why checkpoint training provenance should be tracked separately from a repository-level code license. [BiRefNet-V2 license](https://github.com/ZhengPeng7/BiRefNet-V2) · [maintainer clarification on original BiRefNet weights](https://github.com/ZhengPeng7/BiRefNet/issues/316) · [BRIA RMBG-2.0 license](https://huggingface.co/briaai/RMBG-2.0).
+
 | Need | Candidate | Recommended use | Important constraint |
 |---|---|---|---|
 | Anime character decomposition | [See-through / LayerDiff 3D + fine-tuned Marigold](https://github.com/shitagaki-lab/see-through) | Primary high-quality anime path after a baseline editor exists. Import its semantic masks, layers, depth and PSD output. | Default pipeline documents about 12–16 GB VRAM at 1280. Group offload lowers peak use for some 12 GB setups but is slower. GPU runtime support and inherited model licenses must be verified. |
 | General monocular depth | [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) | First depth-estimation adapter and generic fallback. Its 24.8M-parameter Small encoder is a sensible size to evaluate first. | Relative depth is not physical geometry. Test anime outlines, hair, thin accessories and flat-colored regions. |
 | Anime instance segmentation | [AnimeInstanceSegmentation](https://huggingface.co/dreMaz/AnimeInstanceSegmentation) | Candidate for detecting separate anime objects/instances when See-through output is unavailable or partial. | It is not a substitute for a full semantic body-part reconstruction/inpainting pipeline. Audit each checkpoint and its training-data terms before distribution. |
-| General subject matting | [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) | Candidate fallback for foreground/background separation, subject edges and difficult silhouettes. | Benchmark its actual model weights and license; do not assume photo-trained segmentation is reliable on hair line-art or stylized translucent effects. |
+| General subject matting | [BiRefNet-V2](https://github.com/ZhengPeng7/BiRefNet-V2) | Newer candidate for high-resolution foreground matting; evaluate its standard and lite checkpoints as a fallback. | Released in December 2026. The project states code/models/weights are MIT but explicitly says DINOv3 backbone terms must also be followed. Benchmark anime line art and inspect the exact checkpoint package before shipping. |
+| Commercially restricted matting | [BRIA RMBG-2.0](https://huggingface.co/briaai/RMBG-2.0) | High-quality background-removal benchmark candidate only for non-commercial evaluation, or under a separately purchased commercial license. | Hosted weights are CC BY-NC 4.0; the model card says commercial deployment requires a commercial agreement or its API. Do not bundle the free weights in a commercial FabPoser build. |
 | Promptable segmentation | [SAM 3](https://github.com/facebookresearch/sam3) / SAM-family models | Optional manual-assisted segmentation where a user points at or names a region. | License and model access are not equivalent to permissive Apache/MIT redistribution. Do not make it the required default. |
 | Higher-quality multi-view geometry | [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3) | Benchmark as an advanced geometry/depth adapter, especially if future multi-view inputs are supported. | Validate its exact checkpoint license, supported runtimes and performance on Windows/AMD before selecting it. |
 | Fine detail / point-map geometry | [MoGe](https://github.com/microsoft/MoGe) / MoGe-3 | Research benchmark only unless the exact desired checkpoint's license permits the intended distribution and commercial use. | The referenced MoGe-3 checkpoint has non-commercial model-weight terms. Do not bundle it in a commercial build without separate permission. |
@@ -205,7 +208,9 @@ Model and code licenses must be reviewed separately. The following is an enginee
 | Depth Anything V2 Small | Apache-2.0 weights according to official repo/model card. Larger variants are CC-BY-NC-4.0. | Start with Small only; do not accidentally download or package larger non-commercial weights. |
 | AnimeInstanceSegmentation | Hugging Face model card declares MIT. | Keep model/checkpoint provenance and verify all files at packaging time. |
 | SAM 3 | Custom license with restrictions beyond a simple permissive open-source license. | Optional only; review license and access before any distribution. |
-| BiRefNet | Project repository has permissive licensing, but exact weight provenance must still be verified. | Optional after checkpoint/license audit. |
+| BiRefNet-V2 | Project states code, models and weights are MIT, but specifically requires compliance with the DINOv3 license for the backbone weights. | Evaluate the complete checkpoint package, preserve DINOv3 notices/terms, and verify redistribution/commercial use before bundling. |
+| BiRefNet (original) | MIT code and an author statement that code/weights are MIT exist, but repository discussions document questions about training datasets and checkpoint provenance. | Prefer evaluating V2; do not treat the original model's code license as the entire provenance audit. |
+| BRIA RMBG-2.0 | Hosted weights are CC BY-NC 4.0; commercial use requires a commercial agreement/API. | Do not bundle free weights in the commercial default. |
 | MoGe-3 | Model weights include CC-BY-NC-SA terms in the referenced release. | Research-only unless a separately licensed checkpoint is confirmed. |
 | TRELLIS.2 | Code repository is MIT, but model distribution, dependencies and generated-asset terms must be checked separately. | Optional experimental adapter; never conflate repo license with all dependency/model rights. |
 
@@ -271,7 +276,9 @@ Model and runtime documentation:
 - [Depth Anything V2 licensing statement](https://github.com/DepthAnything/Depth-Anything-V2#license)
 - [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3)
 - [AnimeInstanceSegmentation model card](https://huggingface.co/dreMaz/AnimeInstanceSegmentation)
-- [BiRefNet](https://github.com/ZhengPeng7/BiRefNet)
+- [BiRefNet-V2](https://github.com/ZhengPeng7/BiRefNet-V2)
+- [BiRefNet original model and licensing discussion](https://github.com/ZhengPeng7/BiRefNet/issues/316)
+- [BRIA RMBG-2.0 model card and license](https://huggingface.co/briaai/RMBG-2.0)
 - [SAM 3](https://github.com/facebookresearch/sam3)
 - [MoGe](https://github.com/microsoft/MoGe)
 - [AMD ROCm Windows compatibility matrix](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/windows/windows_compatibility.html)
