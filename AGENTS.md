@@ -127,12 +127,10 @@ Do not start with full 3D generation, accounts, cloud storage, prompt authoring,
 - Use worktrees/feature branches for implementation; preserve the existing main branch and all user work. Commit coherent changes only after verification.
 - Use OMO Slim's configured agents/models for bounded exploration, design, implementation, testing and independent review. Do not invent model identifiers or rewrite the user's global OpenCode/OMO configuration.
 - **Visual Studio is installed and enabled.** Use its native debugger, profiler, MSBuild/.NET/C++ toolchain and diagnostics for relevant Windows work. Do not add tasks to discover or verify installation paths.
-- **FigCraft design source:** save the editable document at \`design/FabPoser.figcraft\`; save human-readable handoff and reviewed exports under \`docs/design/\`. Follow \`design/README.md\` and \`docs/design/README.md\`.
+- **FigCraft is already installed/enabled.** Use the existing FigCraft MCP/agent connection; do not reinstall it, search for its executable path, or reconfigure the user's global settings. Save the editable document at `design/FabPoser.figcraft`; save human-readable handoff and reviewed exports under `docs/design/`. Follow `design/README.md` and `docs/design/README.md`. Respect existing automation roots and file-scope restrictions.
 
 - FigCraft is a design/prototyping tool, not an app dependency. Treat generated code as a handoff reference; implement, typecheck and test the real React/TypeScript or native application code.
 - Keep repository-level instructions portable. AGENTS.md is the persistent project guide; machine-specific plugin/model paths and credentials must never be committed.
-
-## Completion report format
 
 ## Completion report format
 
