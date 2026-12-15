@@ -463,19 +463,21 @@ FabPoser is an image editor. Do not add a general content-generation pipeline or
 
 ## 13. MVP acceptance criteria
 
-A release candidate is not accepted until all are true:
+The Tiefling-based MVP is not accepted until all are true:
 
 - A transparent character PNG imports without changing its RGBA pixel values in source storage.
 - A flat-color backdrop can be keyed and corrected manually without destroying edge pixels irreversibly.
-- A user can import or paint a depth map and see the depth surface.
-- Mouse orbit, pan and zoom work without blocking the UI.
-- At zero angle in exact mode, export is pixel-identical to the original source including alpha and dimensions.
-- A changed angle exports the current renderer output at the specified resolution with a correct alpha channel.
-- Saving, closing and reopening preserves the source, mask, depth, camera and export state.
-- A corrupted or unsupported model does not crash the app or corrupt the project.
-- The application remains useful when the inference worker is absent.
-- CI runs formatting, static analysis, unit tests, frontend tests, renderer tests and a release build.
-- A manual end-to-end QA pass records OS, GPU/backend, input, steps, output hash, observed issues and screenshot evidence.
+- A user can import a custom depth map and see the Tiefling Parallax depth surface.
+- Cursor movement creates smooth, deterministic, focus-relative parallax without invoking image generation.
+- Depth expansion and render-quality/focus/sensitivity controls work and produce finite output for constant depth maps.
+- The ONNX depth worker generates a valid map using a verified WebGPU provider or the WASM fallback; model-free custom-depth operation remains available.
+- Exact/flat mode at zero angle exports pixel-identically to the original source including alpha and dimensions.
+- Save/reopen preserves source, depth, settings and renderer mode.
+- Transparent PNG export contains no checkerboard, panel or UI overlay.
+- Missing/corrupt model, failed worker or unsupported GPU does not crash or block flat/custom-depth operation.
+- Automated tests and an actual desktop end-to-end QA run are recorded.
+
+**Separate orbit acceptance gate:** the later Orbitable 2.5D release must prove that left-drag changes a real camera transform around a pivot, pan/zoom remain independent, the camera obeys measured movement limits, and disocclusion artifacts are surfaced. Do not hold Tiefling Parallax MVP acceptance hostage to the later orbit renderer.
 
 ## 14. Explicit non-goals for the first release
 
