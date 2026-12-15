@@ -1,0 +1,122 @@
+# FabPoser — Agent Operating Instructions
+
+These instructions apply to every coding agent working in this repository, including OpenCode agents launched through OpenChamber and Oh My OpenCode Slim (OMO Slim).
+
+## Mission
+
+Build FabPoser into a reliable, polished, local-first desktop application that lets an artist change the viewing camera of an existing 2D character illustration without regenerating the original artwork.
+
+The source image is immutable. Masking, inferred depth, layer decomposition, inpainting, meshes and optional generated 3D are derived project assets. Camera manipulation must render from those assets deterministically; it must never re-prompt or regenerate the source character.
+
+Read these documents before implementation:
+
+1. `docs/PRODUCT-SPEC.md` — user experience, product requirements and invariants.
+2. `docs/RESEARCH.md` — competing tools, community evidence, candidate models, runtime and licensing caveats.
+3. `docs/IMPLEMENTATION-ROADMAP.md` — ordered milestones, acceptance gates and tests.
+4. `docs/MASTER-EXECUTION-DIRECTIVE.md` — execution protocol and first vertical slice.
+
+Keep these documents synchronized with architecture and product decisions. Use an ADR for material changes to the selected architecture or model strategy.
+
+## Execution behaviour
+
+- Work autonomously from the real repository state. Inspect branch, working tree, history, files, toolchain and existing tests before changing anything.
+- Do not stop after producing a plan. Implement the highest-priority incomplete milestone that can be completed safely, build it, run the relevant tests, inspect the actual application where possible, and document evidence.
+- Do not claim an acceptance gate passed unless its commands and results were observed.
+- Do not ask the user to repeat information already present in the repository or the active task. When a detail is non-blocking, choose the safest reversible default and document it.
+- Make small, reviewable commits. Never rewrite published history, force-push, delete unrelated files, reset user work, or overwrite untracked data.
+- Before editing, inspect the exact files and their callers. Before finalizing, inspect the diff and run formatting, static analysis, unit tests, integration tests and the relevant build.
+- If a required tool/model/hardware backend is unavailable, implement and test the graceful fallback instead of leaving the app unusable.
+
+## Product invariants
+
+1. **Source immutability:** retain the original imported bytes or a lossless canonical source asset. Derived assets never replace it. The user can always revert to the original.
+2. **Deterministic camera:** camera changes are ordinary scene transforms and renders, not AI generation calls. Reprocessing is explicit and separately undoable.
+3. **Truthful reconstruction:** identify source pixels, keyed/masked pixels, depth-warped pixels, inpainted pixels and generated geometry. Never describe inferred back/side geometry as recovered truth.
+4. **Exact front view:** the unmodified flat/original view is pixel-identical to the source wherever no edit was requested. Establish golden-image tests before adding reconstruction.
+5. **Alpha correctness:** preserve transparency through import, mask edits, scene rendering and export. Do not premultiply/unpremultiply alpha incorrectly.
+6. **Non-destructive editing:** preserve original masks, depth maps and imported layers. Store edits as project state or derived versions.
+7. **No silent omission:** report unsupported formats, dropped PSD features, model failures, export failures and missing assets clearly.
+8. **Local-first privacy:** source art stays on the user's device by default. No remote inference, telemetry upload or external image request without an explicit user action and clear disclosure.
+9. **Model licensing:** audit code license, weight license, source model licenses, redistribution rights, commercial-use restrictions and acceptable-use terms independently. Never infer weight permission from a repository's code license.
+10. **Graceful hardware:** editor, viewport, manual mask/depth editing, project save/load and export remain available when no supported GPU exists.
+
+## Architecture boundaries
+
+Initial direction (validate actual current ecosystem versions during implementation):
+
+- Native host and file/process lifecycle: **Rust + Tauri 2**.
+- Frontend: **React + TypeScript**.
+- Viewport/compositing: **Three.js / WebGL** with explicit GPU resource ownership and a deterministic software/2D fallback for essential workflows.
+- AI inference: a separately launched **Python worker**, never imported into the UI process. Keep model adapters isolated behind typed interfaces.
+- Model providers: independent adapters for segmentation/matting, monocular depth, anime-specific layer decomposition and optional image-to-3D reconstruction.
+- Persistence: versioned project manifest plus managed immutable source asset and derived assets. Use atomic writes, checksums and recovery-safe saves.
+- IPC: versioned JSON or another explicitly specified schema, bounded payloads, request IDs, cancellation, progress events and structured errors. Never expose arbitrary shell execution through the worker protocol.
+
+Do not let frontend code import or manipulate raw Python model internals. Do not make AI a prerequisite for camera/render/export.
+
+## Engineering requirements
+
+- Use strict TypeScript, Rust error types and Python type hints. Validate all external input and deserialized project state.
+- Use descriptive names and small modules with one responsibility. Avoid monolithic React components, duplicated state, hidden global mutable state and unnecessary abstractions.
+- Bound image dimensions, total decoded pixels, layer count, mesh vertices, IPC payload sizes, VRAM allocations and concurrent jobs. Reject unsafe inputs before allocating large buffers.
+- Support cancellation and cleanup for every long-running inference/import/export operation. A cancelled or failed job must not leave a half-written project or corrupt the current scene.
+- Do not block the UI thread with image decoding, PSD parsing, inference, large mask operations or exports. Use workers/background tasks and report progress.
+- Cache expensive model sessions and immutable outputs by stable hashes and exact model versions. Never reuse a cache entry after source/model/parameters change.
+- Keep renderer state separate from project state. Camera preview changes should not dirty the project unless the user explicitly saves camera settings.
+- Prefer stable, maintained dependencies and pin model/runtime versions. Record upstream URL, commit/revision, SHA-256, license and expected hardware in the model registry.
+- Every third-party dependency and model must appear in a dependency/license inventory before release.
+- Avoid network access in import/render workflows. Downloads must be explicit, resumable, verified by checksum and stored outside project source paths.
+
+## UX requirements
+
+- Lead with a usable viewport, not a prompt box.
+- Mouse: left-drag orbit, right/middle-drag pan, wheel zoom. Provide keyboard modifiers, reset/front/side/three-quarter presets and editable yaw, pitch, roll, FOV and camera target.
+- Make orbit limits and perspective distortion visible and reversible. Do not imply a single-image 2.5D plane can show a physically correct back view.
+- Offer mask/depth previews and editable controls. A user's correction must take precedence over automatic inference.
+- Provide clear progress, cancel, retry and actionable error states.
+- Provide undo/redo for user-visible destructive-looking edits.
+- Export transparent PNG without UI overlays. Also support a visible background preview (checkerboard, solid/key color, original background).
+- Avoid shipping sample art without documented redistribution rights. Automated tests should use generated synthetic fixtures or appropriately licensed assets.
+
+## Test and acceptance discipline
+
+At minimum, test:
+
+- Source image hash remains unchanged after mask, depth, orbit, save/load and export.
+- Zero-angle/original mode preserves pixels and alpha exactly.
+- Camera orbit math: yaw/pitch/roll bounds, arcball stability, pan/zoom, aspect ratio and deterministic output.
+- Transparent, opaque, color-keyed and partially transparent images; EXIF orientation; premultiplied alpha; hair/line-art edges.
+- Large images, malformed images, corrupt projects, missing derived files, unknown project versions and disk-full/permission failures.
+- Manual mask creation/refinement, depth editing, layer ordering, undo/redo and persistence.
+- AI worker start/stop, unavailable backend, out-of-memory, corrupt model, cancellation, progress, restart and CPU fallback.
+- Export dimensions, output color profile, alpha channel, file integrity and repeatability.
+- End-to-end workflow: import → isolate → depth/layers → orbit → save → close → reopen → export.
+
+Benchmark on actual hardware and report GPU/backend, runtime, model revision, input size, time, peak RAM/VRAM and quality observations. Never extrapolate an unsupported GPU from VRAM capacity alone.
+
+## First implementation priority
+
+Start with the deterministic core vertical slice in the roadmap:
+
+1. Bootstrap the app and CI without committing an unbuildable shell.
+2. Import and display one image with pixel-accurate front view and transparency.
+3. Build a robust manual mask/background-key editor and a manual depth-map import/paint path.
+4. Build the Three.js 2.5D depth-mesh viewport with mouse orbit/pan/zoom.
+5. Save/reopen a versioned project and export a transparent PNG.
+6. Add a Depth Anything V2 Small adapter only after the deterministic core is tested.
+7. Add See-through PSD/layer decomposition as the anime-specialized path after testing the upstream pipeline and its runtime/license constraints.
+
+Do not start by attempting full 3D generation. Do not spend the first milestone on branding, account systems, cloud services, prompt management or an elaborate plugin marketplace.
+
+## OpenChamber / OMO Slim
+
+- Open the repository as a project in OpenChamber and start an OpenCode session with the goal in `docs/MASTER-EXECUTION-DIRECTIVE.md`.
+- OpenChamber is the agent workspace; it is not a runtime dependency of FabPoser.
+- OMO Slim is a user-level OpenCode plugin. Do not commit or overwrite the user's global `opencode.json`, `oh-my-opencode-slim.json[c]`, provider credentials or model assignments.
+- Use the models and agents actually configured in the user's OpenCode installation. Verify available model IDs with the local OpenCode CLI instead of inventing provider/model names.
+- Delegate bounded research, test and review tasks where useful; the primary agent owns integration, builds, regression testing and final acceptance.
+- Keep repository-level instructions portable. The root `AGENTS.md` is the persistent project guidance; do not depend on a machine-specific OMO Slim configuration to understand this project.
+
+## Completion report format
+
+Report: branch and commit; changed files; milestone and acceptance criteria; exact build/test commands with pass/fail counts; observed app/runtime result; model and hardware/backend used; known limitations; and next highest-priority task. Separate verified facts from assumptions and blockers.
