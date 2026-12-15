@@ -61,16 +61,18 @@ Do not let frontend code reach into model internals. Keep model adapters replace
 
 ## Engineering requirements
 
-- Use strict TypeScript, Rust error types and Python type hints. Validate all external input and deserialized project state.
-- Use descriptive names and small modules with one responsibility. Avoid monolithic React components, duplicated state, hidden global mutable state and unnecessary abstractions.
-- Bound image dimensions, total decoded pixels, layer count, mesh vertices, IPC payload sizes, VRAM allocations and concurrent jobs. Reject unsafe inputs before allocating large buffers.
-- Support cancellation and cleanup for every long-running inference/import/export operation. A cancelled or failed job must not leave a half-written project or corrupt the current scene.
-- Do not block the UI thread with image decoding, PSD parsing, inference, large mask operations or exports. Use workers/background tasks and report progress.
-- Cache expensive model sessions and immutable outputs by stable hashes and exact model versions. Never reuse a cache entry after source/model/parameters change.
-- Keep renderer state separate from project state. Camera preview changes should not dirty the project unless the user explicitly saves camera settings.
-- Prefer stable, maintained dependencies and pin model/runtime versions. Record upstream URL, commit/revision, SHA-256, license and expected hardware in the model registry.
-- Every third-party dependency and model must appear in a dependency/license inventory before release.
-- Avoid network access in import/render workflows. Downloads must be explicit, resumable, verified by checksum and stored outside project source paths.
+- Use strict TypeScript, explicit Rust/C# error types where those languages are used, and Python type hints for inference adapters. Validate external input and deserialized project state.
+- Keep modules small and single-purpose. Avoid monolithic components, duplicated state, hidden global mutable state and unnecessary abstractions.
+- Bound image dimensions, decoded pixels, depth-map resolution, mesh vertices, IPC payloads, GPU buffers and concurrent inference jobs. Validate before allocating.
+- Support cancellation and cleanup for every import/inference/export operation. A stale inference result must never replace a newer image or project.
+- Keep model inference off the UI thread. Reuse sessions only when the full model revision and execution-provider key match.
+- Cache immutable model outputs by source hash + model hash/revision + every inference parameter that affects output.
+- Use typed arrays and reusable buffers for image/depth/mesh processing; avoid per-pixel/per-vertex object allocation in hot loops.
+- Dispose Three.js geometry, textures, materials, render targets, workers and event listeners on replacement, close and failure.
+- Preserve alpha and color-space semantics. Add pixel/golden tests for front/zero-angle mode and transparent output.
+- Use Visual Studio and its installed toolchain for Windows-native debugging, profiling, C#/.NET or C++ work when useful. Do not add path-discovery or tool-installation tasks for the user's already-enabled Visual Studio environment.
+- Pin and inventory dependencies/models. Record exact revision, hash, license, supported runtime and model provenance.
+- Avoid network access during local import/render. Model downloads and remote URL imports must be explicit, resumable and verifiable.
 
 ## UX requirements
 
