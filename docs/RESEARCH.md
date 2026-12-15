@@ -237,17 +237,17 @@ Default to a bounded, quality-preserving movement range. Let experienced users e
 
 ## 8. Architecture recommendation
 
-Use **Tauri 2 + Rust + React + TypeScript + Three.js**, plus an isolated Python worker for AI inference.
+Adopt the Tiefling renderer as the first working application feature and preserve its JavaScript/WebGL strengths.
 
-Responsibilities:
-- Rust host: file dialogs, safe file access, project persistence, atomic saves, process lifecycle, job cancellation, export paths and application updates.
-- React/TypeScript: editor layout, tool state, mask/layer/depth inspectors, settings and user feedback.
-- Three.js/WebGL: deterministic camera, depth mesh, layer cards, lighting-free compositing and render-to-texture.
-- Python model worker: model download/verification, segmentation, matting, depth estimation, See-through integration and optional 3D generation.
-- Versioned IPC: progress, cancellation, typed result references and structured errors; never arbitrary shell commands.
-- Model registry: model ID, revision, SHA-256, upstream URL, code license, weight license, source-model license, expected VRAM, supported backends and distribution mode.
+- **Frontend and interactive rendering:** React + strict TypeScript + Three.js/WebGL. Create a dedicated Tiefling Parallax renderer with a textured depth mesh, UVs, per-vertex depth and a focus-relative cursor displacement shader. Keep it as a named mode.
+- **Depth inference:** ONNX Runtime Web in an isolated worker, using a pinned Depth Anything V2 Small ONNX model. Probe WebGPU compatibility at runtime; fall back to WASM. The viewport remains usable with a custom depth map or no AI model.
+- **Desktop host:** Tauri 2/Rust remains provisional, not a forced language choice. Use a short measured comparison against .NET 10 WinUI/WPF + WebView2 before locking Windows-specific shell investment. Visual Studio is a first-class build/debug/profiling tool. C#/.NET or C++ components are allowed for native integration, DirectML, image codecs or CPU/GPU processing when benchmarks justify them.
+- **Project and files:** native host owns safe file operations, atomic saves, source hashes, cache and project recovery.
+- **Later inference worker:** isolated Python adapters can host See-through, segmentation, matting and optional 3D models.
+- **Model registry:** model ID, revision, SHA-256, upstream URL, code license, weight license, source-model license, expected VRAM, supported backends and distribution mode.
+- **UI design:** use the user's already-enabled FigCraft integration to author the actual design system, workspace frames and interaction prototype. FigCraft is not a FabPoser runtime dependency.
 
-The editor must continue functioning even when the worker is not installed or starts unsuccessfully.
+Keep these boundaries typed and versioned. Do not force all logic into Rust, and do not add a second native stack without a measured benefit. The editor must continue working if the AI worker or accelerator is unavailable.
 
 ## 9. Licensing and distribution risk register
 
