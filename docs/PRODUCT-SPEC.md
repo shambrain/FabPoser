@@ -104,7 +104,7 @@ The automatic mask is only an initial suggestion. Manual user corrections always
 
 ### 4.3 Reconstruction modes
 
-The user selects a mode that matches the desired view range and acceptable quality trade-off.
+The user selects a mode that matches the desired view range and acceptable quality trade-off. Modes must share the same immutable source asset and project data, while making their reconstruction limits explicit.
 
 #### Mode A — Flat / Exact
 
@@ -113,20 +113,34 @@ The user selects a mode that matches the desired view range and acceptable quali
 - No depth inference is required.
 - Source view remains pixel-accurate.
 
-#### Mode B — Depth 2.5D (first AI-assisted mode)
+#### Mode B — Tiefling Parallax (first renderer to recreate)
 
-- Generate or import a single depth map.
-- Visualize it as grayscale and as a colored depth heatmap.
-- Allow depth inversion, near/far remapping, contrast, smoothing and local paint/erase.
-- Build a mesh or equivalent depth surface from the image and depth map.
-- Provide controlled camera yaw/pitch and a restrained perspective range.
-- Use edge expansion and depth-discontinuity handling to reduce stretching.
-- Identify pixels/areas that become exposed when camera moves.
-- Do not fabricate a full rear surface.
+- Recreate Tiefling's fast local image-to-depth-to-parallax workflow inside FabPoser.
+- Import a source image and either a user-supplied depth map or a generated Depth Anything V2 Small map.
+- Build a dense textured plane with UVs and per-vertex depth values.
+- Use a custom shader to displace vertices according to their depth relative to an adjustable focus plane, cursor position, sensitivity and edge-preservation factor.
+- Smooth pointer response through eased target values.
+- Expose depth-map size, focus, sensitivity, X/Y offset, depth expansion radius and preview render quality.
+- Preview raw and expanded depth separately.
+- Run ONNX inference in a worker with WebGPU capability detection and WASM fallback.
+- Preserve custom grayscale and supported color/Turbo depth-map import.
+- Support fullscreen and clean-preview controls; optional idle movement is off by default while editing.
 
-This mode is intended for subtle perspective changes, not a full character turntable.
+This is a deliberately fast pseudo-3D/parallax effect. It is not full camera orbit and cannot reveal unseen surfaces. The first FabPoser implementation must prove this mode before moving to heavier reconstruction.
 
-#### Mode C — Anime layer scene
+#### Mode C — Orbitable Depth 2.5D
+
+- Reuse the source image and depth data from Mode B.
+- Build a perspective depth mesh with an explicit camera target/pivot.
+- Provide bounded yaw/pitch orbit, pan, dolly/zoom, roll and FOV/orthographic controls.
+- Separate camera transforms from depth editing and Tiefling Parallax settings.
+- Use conservative movement limits by default, with visible artifact warnings outside the validated range.
+- Identify disocclusion holes and stretched/ambiguous regions.
+- Do not fabricate a full rear surface or claim exact unseen geometry.
+
+This is a stronger camera mode built from one image/depth map, not a complete character model.
+
+#### Mode D — Anime layer scene
 
 - Import an upstream See-through result or run an installed See-through backend.
 - Read semantic layers, masks, depth and drawing order.
@@ -138,12 +152,12 @@ This mode is intended for subtle perspective changes, not a full character turnt
 
 This mode is the primary differentiator for anime-style illustrations.
 
-#### Mode D — Reconstructed 3D (experimental / later)
+#### Mode E — Reconstructed 3D (experimental / later)
 
 - Accept an image-to-3D generated mesh and texture from a separately installed backend.
-- Allow full orbit only within the reconstructed mesh's useful limits.
+- Allow wider orbit only within the reconstructed mesh's useful limits.
 - Mark geometry and textures as AI-inferred.
-- Let the user compare the reconstruction with the source.
+- Let the user compare reconstruction with the source.
 - Never replace the original asset or claim unseen surfaces are artist-authored.
 - Treat export and project persistence as separate from the 2.5D workflow.
 
