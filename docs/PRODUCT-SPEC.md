@@ -120,7 +120,8 @@ The user selects a mode that matches the desired view range and acceptable quali
 - Build a dense textured plane with UVs and per-vertex depth values.
 - Use a custom shader to displace vertices according to their depth relative to an adjustable focus plane, cursor position, sensitivity and edge-preservation factor.
 - Smooth pointer response through eased target values.
-- Expose depth-map size, focus, sensitivity, X/Y offset, depth expansion radius and preview render quality.
+- Recreate Tiefling's **Camera Movement** slider, with Strafe ↔ Rotate endpoint labels, range 0–0.5 and default 0.25. This is the upstream shader-focus/effect-balance control, not a physical camera rotation.
+- Expose depth-map size, movement blend, advanced numeric focus depth, sensitivity, X/Y offset, depth expansion radius and preview render quality.
 - Preview raw and expanded depth separately.
 - Run ONNX inference in a worker with WebGPU capability detection and WASM fallback.
 - Preserve custom grayscale and supported color/Turbo depth-map import.
@@ -168,7 +169,8 @@ The viewport is the main workspace and must feel immediate. Its input behavior i
 **Tiefling Parallax mode**
 - Track mouse position relative to the viewport and map it to a normalized parallax target.
 - Smooth movement through eased interpolation.
-- Keep focus depth, sensitivity and edge preservation as distinct controls.
+- Provide the upstream-compatible Camera Movement slider labelled Strafe ↔ Rotate; explain that it controls the shader focus/effect balance and does not rotate the camera.
+- Keep advanced focus depth, movement sensitivity and edge preservation as distinct controls.
 - Optional idle motion is off by default while editing.
 - Do not present cursor movement as actual camera rotation.
 
