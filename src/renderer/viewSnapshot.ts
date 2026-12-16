@@ -33,6 +33,8 @@ export interface OrbitViewSnapshot {
   orbit: OrbitSettings;
   /** Immutable camera transform at lock time; survives viewport resize. */
   pose: CameraPoseSnapshot;
+  /** Viewport aspect at capture time, used to refit framing for other export aspects. */
+  captureAspect?: number;
   exactFront: boolean;
   capturedAt: number;
 }

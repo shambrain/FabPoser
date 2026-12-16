@@ -544,3 +544,51 @@ describe('v0.3 freeze view, model presets and v2 project persistence', () => {
     expect(migrated.manifest.parallax.shaderMode).toBe('tiefling-compat');
   });
 });
+
+describe('v0.3 review hardening', () => {
+  it('rejects inherited prototype keys for renderQuality and tampered/missing derived hashes', async () => {
+    const source = await makeSource();
+    const depth = makeDepth(2, 2, 10);
+    depth.rawFloat = new Float32Array(4).fill(0.5);
+    depth.confidence = new Uint8Array(4).fill(100);
+    const base = {
+      name: 'harden',
+      source,
+      depthRaw: depth,
+      rendererMode: 'tiefling' as const,
+      exactFront: false,
+      parallax: { ...DEFAULT_PARALLAX },
+      orbit: {
+        yawDeg: 0,
+        pitchDeg: 0,
+        rollDeg: 0,
+        fovDeg: 38,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        targetX: 0,
+        targetY: 0,
+        targetZ: 0,
+        sensitivity: 0.25,
+        gapOverlay: true,
+      },
+      theme: 'dark' as const,
+    };
+    const text = await serializeProject(base);
+    const proto = JSON.parse(text);
+    proto.parallax.renderQuality = 'constructor';
+    const parsed = await parseProject(JSON.stringify(proto));
+    expect(parsed.manifest.parallax.renderQuality).toBe('high');
+    const noRawHash = JSON.parse(text);
+    delete noRawHash.depth.rawFloatSha256;
+    await expect(parseProject(JSON.stringify(noRawHash))).rejects.toMatchObject({ code: 'INVALID_MANIFEST' });
+    const noConfHash = JSON.parse(text);
+    delete noConfHash.depth.confidenceSha256;
+    await expect(parseProject(JSON.stringify(noConfHash))).rejects.toMatchObject({ code: 'INVALID_MANIFEST' });
+    const badConf = JSON.parse(text);
+    const cb = Buffer.from(badConf.depth.confidenceBase64, 'base64');
+    cb[0] ^= 0xff;
+    badConf.depth.confidenceBase64 = cb.toString('base64');
+    await expect(parseProject(JSON.stringify(badConf))).rejects.toMatchObject({ code: 'HASH_MISMATCH' });
+  });
+});

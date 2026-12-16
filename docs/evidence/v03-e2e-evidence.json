@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-16T05:13:11.284Z",
+  "startedAt": "2026-12-16T05:24:25.277Z",
   "checks": [
     {
       "name": "empty dropzone and disabled actions",
@@ -24,7 +24,7 @@
     {
       "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.30 s · WebGPU validated · 3462 ms wall"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.33 s · WebGPU validated · 3469 ms wall"
     },
     {
       "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
@@ -84,17 +84,17 @@
     {
       "name": "repeat export of locked snapshot is byte-identical",
       "pass": true,
-      "detail": "a9fa95aa5fe9a183"
+      "detail": "de16cea9eea3a480"
     },
     {
       "name": "locked export keeps transparency/alpha (no checkerboard/UI)",
       "pass": true,
-      "detail": "alpha0 168359 opaque 81316 partial 12469"
+      "detail": "alpha0 168361 opaque 81315 partial 12468"
     },
     {
       "name": "unlock resumes steering smoothly (gradual change, no jump)",
       "pass": true,
-      "detail": "80ms diff 5.27 → settled 15.49"
+      "detail": "80ms diff 5.29 → settled 15.04"
     },
     {
       "name": "JPEG export produced valid JPEG at 512×512 with forced background option",
@@ -134,7 +134,7 @@
     {
       "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
       "pass": true,
-      "detail": "Depth cached · da3-small-onnx (fp32) · 3.95 s · WebGPU validated"
+      "detail": "Depth cached · da3-small-onnx (fp32) · 3.98 s · WebGPU validated"
     },
     {
       "name": "DA3 output tensor metadata recorded (1,1,504,504)",
@@ -179,7 +179,7 @@
     {
       "name": "retry after installing model succeeds automatically",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.09 s · WebGPU validated"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.07 s · WebGPU validated"
     },
     {
       "name": "saved project uses schema v2 with source hash, raw float depth, metadata and remembered export prefs",
@@ -214,7 +214,7 @@
     {
       "name": "orbit snapshot survives viewport resize; repeat export byte-identical",
       "pass": true,
-      "detail": "0505e57df7185aca"
+      "detail": "76d8bdefc65b2dd7"
     },
     {
       "name": "locked orbit export is transparent with zero diagnostic overlay pixels",
@@ -274,8 +274,8 @@
     },
     {
       "scope": "locked-tiefling-transparent",
-      "sha256": "a9fa95aa5fe9a183babeedee729508d93a712641dcab6069f072102c509056f6",
-      "bytes": 89536,
+      "sha256": "de16cea9eea3a480f61ef4ee1ffccc5272190624da6813e9979c5decf00b2443",
+      "bytes": 93341,
       "repeatable": true
     },
     {
@@ -285,18 +285,18 @@
     },
     {
       "format": "webp",
-      "sha256": "31b04df891ee4dd85154847f7581d38516ba1f238acef3276536e9ef61774210",
-      "bytes": 13590
+      "sha256": "065b760f698868d6ebae00499a879fb3142608a2aeb2a81c60e383aa19770621",
+      "bytes": 14678
     },
     {
       "format": "glb",
-      "sha256": "d3955ccc1bc5b1ef48bf3fb7b551ac21bdfaaedaebb5101785a968fadb81509e",
+      "sha256": "f73b8ec8a20f6f76131cef506e3ec63c103c59e10aa7521d786c6de86e123393",
       "bytes": 3105960,
       "validatorErrors": 0
     },
     {
       "scope": "locked-orbit-transparent",
-      "sha256": "0505e57df7185aca7956064ae3cc1434147b1a68cb27a54a862a5486e3975236",
+      "sha256": "76d8bdefc65b2dd7febc43113c66c3983ae0045670dacdf6247974974f7bd92f",
       "repeatable": true,
       "amber": 0
     }
@@ -304,22 +304,22 @@
   "inference": [
     {
       "step": "auto-fast-fp16-webgpu-1024",
-      "wallMs": 3462,
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.30 s · WebGPU validated"
+      "wallMs": 3469,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.33 s · WebGPU validated"
     },
     {
       "step": "balanced-da3-504",
-      "status": "Depth cached · da3-small-onnx (fp32) · 3.95 s · WebGPU validated"
+      "status": "Depth cached · da3-small-onnx (fp32) · 3.98 s · WebGPU validated"
     },
     {
       "step": "after-cancel-restart",
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.12 s · WebGPU validated"
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.10 s · WebGPU validated"
     }
   ],
   "benchmark": {
     "frames": 149,
     "avgFps": 60,
-    "p95FrameMs": 16.9,
+    "p95FrameMs": 17.1,
     "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
     "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
   },
@@ -330,7 +330,7 @@
     "webgpuVendor": "amd",
     "webgpuArch": "rdna-2"
   },
-  "finishedAt": "2026-12-16T05:13:48.262Z",
+  "finishedAt": "2026-12-16T05:25:02.276Z",
   "summary": {
     "total": 51,
     "passed": 51,

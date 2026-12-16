@@ -111,16 +111,25 @@ export function buildGlb2_5D(source: SourceAsset, depth: RawDepth, maxResolution
       let nx = ay * bz - az * by;
       let ny = az * bx - ax * bz;
       let nz = ax * by - ay * bx;
+      // glTF is right-handed with CCW front faces; our grid rows run top→down,
+      // so the computed cross product points −Z and must be negated to +Z.
       const len = Math.hypot(nx, ny, nz) || 1;
       nx /= len;
       ny /= len;
       nz /= len;
-      normals[i * 3] = nx;
-      normals[i * 3 + 1] = ny;
-      normals[i * 3 + 2] = nz;
+      normals[i * 3] = -nx;
+      normals[i * 3 + 1] = -ny;
+      normals[i * 3 + 2] = -nz;
     }
   }
   const texturePng = encodePng(source.rgba, source.width, source.height);
+  // glTF UV origin is top-left (v down); Three-style mesh UVs have v=1 at the
+  // top. Flip v so the embedded PNG is not displayed upside down.
+  const gltfUvs = new Float32Array(mesh.uvs.length);
+  for (let i = 0; i < mesh.uvs.length; i += 2) {
+    gltfUvs[i] = mesh.uvs[i];
+    gltfUvs[i + 1] = 1 - mesh.uvs[i + 1];
+  }
   const chunks: { data: Uint8Array; target?: number }[] = [];
   let offset = 0;
   const addChunk = (data: Uint8Array, target?: number) => {
@@ -132,7 +141,7 @@ export function buildGlb2_5D(source: SourceAsset, depth: RawDepth, maxResolution
   };
   const posView = addChunk(new Uint8Array(p.buffer, p.byteOffset, p.byteLength), 34962);
   const normView = addChunk(new Uint8Array(normals.buffer, normals.byteOffset, normals.byteLength), 34962);
-  const uvView = addChunk(new Uint8Array(mesh.uvs.buffer, mesh.uvs.byteOffset, mesh.uvs.byteLength), 34962);
+  const uvView = addChunk(new Uint8Array(gltfUvs.buffer, gltfUvs.byteOffset, gltfUvs.byteLength), 34962);
   const idxView = addChunk(new Uint8Array(mesh.indices.buffer, mesh.indices.byteOffset, mesh.indices.byteLength), 34963);
   const imgView = addChunk(texturePng);
 

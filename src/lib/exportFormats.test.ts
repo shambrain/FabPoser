@@ -162,3 +162,25 @@ describe('GLB 2.5D scene export', () => {
     expect(Array.from(a)).toEqual(Array.from(b));
   });
 });
+
+describe('GLB orientation (review fix)', () => {
+  it('stores glTF top-left UVs (v flipped) and +Z normals for CCW faces', () => {
+    const source = makeSource();
+    const depth = makeDepth(true).data;
+    const glb = buildGlb2_5D(source, { width: 8, height: 8, data: depth }, 4);
+    const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+    const jsonLen = dv.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLen)));
+    const binStart = 20 + jsonLen + 8;
+    const uvView = json.bufferViews[json.accessors[2].bufferView];
+    const uv = new Float32Array(glb.buffer, glb.byteOffset + binStart + uvView.byteOffset, uvView.byteLength / 4);
+    // Row 0 is the image top (Three v=1); glTF v must be 0 at the top.
+    expect(uv[1]).toBeCloseTo(0, 6);
+    expect(uv[uv.length - 1]).toBeCloseTo(1, 6);
+    const normView = json.bufferViews[json.accessors[1].bufferView];
+    const normals = new Float32Array(glb.buffer, glb.byteOffset + binStart + normView.byteOffset, normView.byteLength / 4);
+    let zSum = 0;
+    for (let i = 2; i < normals.length; i += 3) zSum += normals[i];
+    expect(zSum).toBeGreaterThan(0);
+  });
+});

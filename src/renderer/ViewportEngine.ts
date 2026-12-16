@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildDepthMesh, RENDER_QUALITY_RESOLUTION, type DepthMeshData, type RenderQuality } from './depthMesh';
 import { POINTER_EASING, easePointer, normalizePointer, parallaxTarget, type ParallaxMathSettings } from './tiefling-compat/parallaxMath';
 import { TIEFLING_FRAGMENT_SHADER, TIEFLING_VERTEX_SHADER } from './tiefling-compat/shaders';
-import { computeCameraPose, type OrbitSettings } from './orbitCamera';
+import { computeCameraPose, fitDistance, type OrbitSettings } from './orbitCamera';
 import type { CameraPoseSnapshot, OrbitViewSnapshot, TieflingViewSnapshot, ViewSnapshot } from './viewSnapshot';
 import type { RawDepth } from '../lib/depth';
 import type { ShaderMode, SourceAsset } from '../state/project';
@@ -136,7 +136,10 @@ export class ViewportEngine {
       antialias: true,
       alpha: true,
       preserveDrawingBuffer: true,
-      premultipliedAlpha: false,
+      // Blending writes premultiplied RGB into the framebuffer; telling the
+      // browser the backing store is premultiplied lets it un-premultiply
+      // correctly for compositing and PNG encoding (preserves edge colours).
+      premultipliedAlpha: true,
       powerPreference: 'high-performance',
     });
     renderer.setClearColor(0x000000, 0);
@@ -496,6 +499,23 @@ export class ViewportEngine {
     if (this.gapBacking) this.gapBacking.scale.set(scale, scale, 1);
   }
 
+  /** Refit a frozen orbit pose for a different output/viewport aspect without changing yaw/pitch/roll/zoom/pan/FOV. */
+  private orientedOrbitPose(
+    pose: CameraPoseSnapshot,
+    captureAspect: number | undefined,
+    targetAspect: number,
+    imageAspect: number,
+  ): CameraPoseSnapshot {
+    if (!captureAspect || !Number.isFinite(captureAspect) || Math.abs(captureAspect - targetAspect) < 1e-4) return pose;
+    const k = fitDistance(pose.fovDeg, targetAspect, imageAspect) / fitDistance(pose.fovDeg, captureAspect, imageAspect);
+    if (!Number.isFinite(k) || k <= 0) return pose;
+    const t = pose.target;
+    return {
+      ...pose,
+      position: [t[0] + (pose.position[0] - t[0]) * k, t[1] + (pose.position[1] - t[1]) * k, t[2] + (pose.position[2] - t[2]) * k],
+    };
+  }
+
   private applyOrbitPose(pose: CameraPoseSnapshot, aspect: number): void {
     const camera = this.camera;
     camera.fov = pose.fovDeg;
@@ -598,7 +618,9 @@ export class ViewportEngine {
         this.applyFitForTiefling(this.width / this.height);
       } else {
         if (lock && lock.mode === 'orbit') {
-          this.applyOrbitPose(lock.pose, this.width / this.height);
+          const aspect = this.width / this.height;
+          const imgAspect = this.geometry ? this.meshAspect : this.lastSource ? this.lastSource.width / this.lastSource.height : 1;
+          this.applyOrbitPose(this.orientedOrbitPose(lock.pose, lock.captureAspect, aspect, imgAspect), aspect);
         } else {
           this.applyOrbitCamera(this.width / this.height, state.orbit);
         }
@@ -659,6 +681,7 @@ export class ViewportEngine {
       mode: 'orbit',
       orbit: { ...state.orbit },
       pose: { position: pose.position, target: pose.target, up: pose.up, fovDeg: pose.fovDeg },
+      captureAspect: aspect,
       exactFront: state.exactFront,
       capturedAt: Date.now(),
     };
@@ -708,7 +731,7 @@ export class ViewportEngine {
         antialias: true,
         alpha: true,
         preserveDrawingBuffer: true,
-        premultipliedAlpha: false,
+        premultipliedAlpha: true,
         powerPreference: 'high-performance',
       });
       renderer.setPixelRatio(1);
@@ -824,7 +847,7 @@ export class ViewportEngine {
           const mesh = new THREE.Mesh(geometry, material);
           mesh.frustumCulled = false;
           mesh.scale.set(1, 1, ORBIT_DEPTH_Z_SCALE);
-          const pose = snapshot.pose;
+          const pose = this.orientedOrbitPose(snapshot.pose, snapshot.captureAspect, aspect, depthData.aspect);
           camera.fov = pose.fovDeg;
           camera.aspect = aspect;
           camera.position.set(pose.position[0], pose.position[1], pose.position[2]);

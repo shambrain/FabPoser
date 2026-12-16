@@ -143,6 +143,7 @@ export interface ProjectManifest {
     rawFloatBase64?: string | null;
     rawFloatSha256?: string | null;
     confidenceBase64?: string | null;
+    confidenceSha256?: string | null;
     metadata: DepthMetadata;
   } | null;
   rendererMode: RendererMode;
@@ -201,7 +202,9 @@ export const PARALLAX_LIMITS = {
   qualities: Object.keys(RENDER_QUALITY_RESOLUTION) as RenderQuality[],
 } as const;
 
-const MAX_PROJECT_CHARS = 160 * 1024 * 1024; // 160M chars base64 guard
+// Must accommodate a legal 32 MP source/project: source base64 + 8-bit depth
+// + float32 raw depth + confidence map can exceed 300M base64 characters.
+const MAX_PROJECT_CHARS = 400 * 1024 * 1024;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -220,7 +223,7 @@ export function sanitizeParallax(input: unknown): ParallaxSettings {
   const src = isRecord(input) ? input : {};
   const base = sanitizeParallaxSettings(src as Partial<ParallaxMathSettings>);
   const quality =
-    typeof src.renderQuality === 'string' && src.renderQuality in RENDER_QUALITY_RESOLUTION
+    typeof src.renderQuality === 'string' && Object.prototype.hasOwnProperty.call(RENDER_QUALITY_RESOLUTION, src.renderQuality)
       ? (src.renderQuality as RenderQuality)
       : DEFAULT_PARALLAX.renderQuality;
   const preview = src.depthPreview === 'expanded' || src.depthPreview === 'diff' || src.depthPreview === 'raw' ? src.depthPreview : 'raw';
@@ -312,6 +315,7 @@ export function buildManifest(state: {
             ? bytesToBase64(new Uint8Array(depthRaw.rawFloat.buffer, depthRaw.rawFloat.byteOffset, depthRaw.rawFloat.byteLength))
             : null,
           confidenceBase64: depthRaw.confidence ? bytesToBase64(depthRaw.confidence) : null,
+          confidenceSha256: null,
           metadata: { ...depthRaw.metadata },
         }
       : null,
@@ -331,6 +335,9 @@ export async function serializeProject(state: Parameters<typeof buildManifest>[0
     manifest.depth.sha256 = await sha256Hex(base64ToBytes(manifest.depth.dataBase64));
     if (manifest.depth.rawFloatBase64) {
       manifest.depth.rawFloatSha256 = await sha256Hex(base64ToBytes(manifest.depth.rawFloatBase64));
+    }
+    if (manifest.depth.confidenceBase64) {
+      manifest.depth.confidenceSha256 = await sha256Hex(base64ToBytes(manifest.depth.confidenceBase64));
     }
   }
   return JSON.stringify(manifest);
@@ -418,7 +425,7 @@ export async function parseProject(text: string): Promise<ParsedProject> {
     const d = raw.depth;
     const dw = Number(d.width);
     const dh = Number(d.height);
-    if (!Number.isInteger(dw) || !Number.isInteger(dh) || dw <= 0 || dh <= 0 || dw > 8192 || dh > 8192 || dw * dh > 16_000_000) {
+    if (!Number.isInteger(dw) || !Number.isInteger(dh) || dw <= 0 || dh <= 0 || dw > 8192 || dh > 8192 || dw * dh > 32_000_000) {
       throw new ProjectFormatError('INVALID_ASSET', 'Project depth dimensions are invalid or exceed limits.');
     }
     if (typeof d.dataBase64 !== 'string' || typeof d.sha256 !== 'string')
@@ -443,7 +450,11 @@ export async function parseProject(text: string): Promise<ParsedProject> {
         throw new ProjectFormatError('INVALID_ASSET', 'Project raw float depth is not valid base64.');
       }
       if (fb.byteLength !== dw * dh * 4) throw new ProjectFormatError('INVALID_ASSET', 'Project raw float depth length mismatch.');
-      if (typeof d.rawFloatSha256 === 'string' && /^[0-9a-f]{64}$/.test(d.rawFloatSha256)) {
+      const rawHashValid = typeof d.rawFloatSha256 === 'string' && /^[0-9a-f]{64}$/.test(d.rawFloatSha256);
+      if (projectVersion >= 2 && !rawHashValid) {
+        throw new ProjectFormatError('INVALID_MANIFEST', 'Project raw float depth is missing its integrity hash.');
+      }
+      if (rawHashValid) {
         const fh = await sha256Hex(fb);
         if (fh !== d.rawFloatSha256)
           throw new ProjectFormatError('HASH_MISMATCH', 'Raw float depth hash does not match the project manifest.');
@@ -460,6 +471,15 @@ export async function parseProject(text: string): Promise<ParsedProject> {
         throw new ProjectFormatError('INVALID_ASSET', 'Project confidence map is not valid base64.');
       }
       if (confidence.length !== dw * dh) throw new ProjectFormatError('INVALID_ASSET', 'Project confidence map length mismatch.');
+      const confHashValid = typeof d.confidenceSha256 === 'string' && /^[0-9a-f]{64}$/.test(d.confidenceSha256);
+      if (projectVersion >= 2 && !confHashValid) {
+        throw new ProjectFormatError('INVALID_MANIFEST', 'Project confidence map is missing its integrity hash.');
+      }
+      if (confHashValid) {
+        const ch = await sha256Hex(confidence);
+        if (ch !== d.confidenceSha256)
+          throw new ProjectFormatError('HASH_MISMATCH', 'Confidence map hash does not match the project manifest.');
+      }
     }
     const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
     const strOrNull = (v: unknown): string | null => (typeof v === 'string' ? v.slice(0, 2000) : null);
