@@ -6,3 +6,11 @@
 2026-12-15T05:16:13.8977642Z screenshot-saved path=<repo>\docs\evidence\desktop-app.png dom="{\"title\":\"FabPoser â€” Move the camera. Keep the artwork.\",\"ready\":true,\"hostBridge\":true,\"dropzone\":true}"
 2026-12-15T05:16:14.2409626Z save-ok bytes=70 path=<repo>\tests\e2e-output\host-smoke.png
 
+2026-12-16T05:14:08.9589978Z window-created baseDir=<repo>\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-16T05:14:09.0706302Z window=$1440x$900 workarea=2293.3333333333335x926
+2026-12-16T05:14:09.0822843Z webview2-runtime=159.0.4402.55
+2026-12-16T05:14:09.3182590Z web-root=<repo>\dist navigate=https://fabposer.local/index.html
+2026-12-16T05:14:11.3621237Z navigation-completed-success
+2026-12-16T05:14:14.0177262Z screenshot-saved path=<repo>\docs\evidence\desktop-app.png dom="{\"title\":\"FabPoser — Move the camera. Keep the artwork.\",\"ready\":true,\"hostBridge\":true,\"dropzone\":true}"
+2026-12-16T05:14:14.3631847Z save-ok bytes=70 path=<repo>\tests\e2e-output\host-smoke.png
+

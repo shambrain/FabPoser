@@ -1,0 +1,60 @@
+{
+  "fixture": "tests/fixtures/generated/synthetic-character-1024.png",
+  "fixtureSha256": "68e2ca40cbb6a7af61fe23fa875a1c7d9dd42751fe0f60e965b7aac4fac2001d",
+  "live": {
+    "sourceDims": "1024x1024",
+    "effectiveTieflingInput": 1024,
+    "depthOutput": {
+      "w": 1024,
+      "h": 1024,
+      "bit": 8,
+      "ct": 6
+    },
+    "zeroBorderRightBottomPx": 2,
+    "note": "Upstream places 1022x1022 model output at top-left of a 1024 canvas without rescaling; border pixels are zero."
+  },
+  "fabposer": {
+    "statusLine": "Depth cached · da2-vits-fp16 (fp16) · 3.48 s · WebGPU validated",
+    "inferenceInfo": "Depth output: 1024 × 1024 | Inference: 1024 × 1024",
+    "autoWallMs": 3791,
+    "depth": {
+      "w": 1024,
+      "h": 1024,
+      "bit": 16,
+      "ct": 0
+    },
+    "sha256": "d7c95857f1e193dbaa5b68331a33be4994e0d1a9190d040de2277988756f0402",
+    "sidecarModel": "da2-vits-fp16",
+    "sidecarPrecision": "fp16",
+    "sidecarProvider": "webgpu",
+    "sidecarOutputDims": [
+      1,
+      1022,
+      1022
+    ],
+    "sidecarBitDepth": 16
+  },
+  "metrics": [
+    {
+      "label": "live Tiefling 1024 (as rendered, incl. 2px zero border) vs FabPoser DA2 FP16 WebGPU 1024",
+      "pearson": 0.9858,
+      "meanAbsDiff8bit": 8.46,
+      "rmse8bit": 13.18,
+      "within5Pct": 49.5
+    },
+    {
+      "label": "excluding live zero border (x<1022,y<1022)",
+      "pearson": 0.9898,
+      "meanAbsDiff8bit": 8.15,
+      "rmse8bit": 11.71,
+      "within5Pct": 49.7
+    },
+    {
+      "label": "live 1022 region resampled to 1024 vs FabPoser proper inverse-letterbox 1024",
+      "pearson": 0.9906,
+      "meanAbsDiff8bit": 7.87,
+      "rmse8bit": 11.29,
+      "within5Pct": 49.9
+    }
+  ]
+}

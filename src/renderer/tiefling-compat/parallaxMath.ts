@@ -10,9 +10,13 @@ export const CAMERA_MOVEMENT_MAX = 0.5;
 export const CAMERA_MOVEMENT_DEFAULT = 0.25;
 export const POINTER_EASING = 0.05;
 
+export type ShaderMode = 'tiefling-compat' | 'enhanced';
+
 export interface ParallaxMathSettings {
   /** Upstream "Camera Movement" / focus parameter, 0 (Strafe) .. 0.5 (Rotate). */
   cameraMovement: number;
+  /** tiefling-compat = exact upstream shader; enhanced = FabPoser Strafe blend + edge controls. */
+  shaderMode?: ShaderMode;
   /** Focus plane depth used by the shader, 0..1 (defaults to cameraMovement). */
   focusDepth: number;
   /** Mouse sensitivity. */
@@ -83,12 +87,17 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /** Edge-preservation factor in [0, 1]: 1 in the interior, damped near image borders. */
-export function edgeFactor(u: number, v: number, edgePreservation: number): number {
+export function edgeFactor(u: number, v: number, edgePreservation: number, mode: ShaderMode = 'tiefling-compat'): number {
+  if (mode === 'tiefling-compat') {
+    // Upstream Tiefling: fixed 0.02 border band, no user edge control.
+    const width = 0.02;
+    const fu = smoothstep(0, width, u) * smoothstep(0, width, 1 - u);
+    const fv = smoothstep(0, width, v) * smoothstep(0, width, 1 - v);
+    return fu * fv;
+  }
   const e = clamp(finite(edgePreservation), 0, 1);
   if (e <= 0) return 1;
-  // The edgePreservation value widens the damped border band: at 1 the outer
-  // 25% of the image is damped to zero at the border; near 0 only the very
-  // edge is affected.
+  // Enhanced mode: edgePreservation widens the damped border band up to 25%.
   const width = 0.001 + 0.25 * e;
   const fu = smoothstep(0, width, u) * smoothstep(0, width, 1 - u);
   const fv = smoothstep(0, width, v) * smoothstep(0, width, 1 - v);
@@ -123,11 +132,14 @@ export function computeVertexDisplacement(
   // Strafe component: horizontal depth-plane slide with a small vertical component.
   const sx = mdx * sensitivity * delta * 1.2;
   const sy = mdy * sensitivity * delta * 0.15;
-  // Blend Strafe (balance 0) <-> Rotate (balance 1).
-  const dx = sx + (rx - sx) * balance;
-  const dy = sy + (ry - sy) * balance;
-  const ef = edgeFactor(clamp(finite(u), 0, 1), clamp(finite(v), 0, 1), p.edgePreservation);
-  return { x: dx * ef, y: dy * ef };
+  const mode: ShaderMode = p.shaderMode === 'enhanced' ? 'enhanced' : 'tiefling-compat';
+  // tiefling-compat: exact upstream rotate-only formula. enhanced: Strafe <-> Rotate blend.
+  const dx = mode === 'tiefling-compat' ? rx : sx + (rx - sx) * balance;
+  const dy = mode === 'tiefling-compat' ? ry : sy + (ry - sy) * balance;
+  const ef = edgeFactor(clamp(finite(u), 0, 1), clamp(finite(v), 0, 1), p.edgePreservation, mode);
+  const outX = dx * ef;
+  const outY = dy * ef;
+  return { x: outX === 0 ? 0 : outX, y: outY === 0 ? 0 : outY };
 }
 
 /** Clamp a parallax settings object into valid finite ranges. */

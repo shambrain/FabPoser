@@ -2,9 +2,11 @@
 // Copyright (c) 2024 Robert Gerlach), revision
 // 90095524e6f7b7b806e67a7379054c66d1b64a44, site/public/js/tiefling/tiefling.js
 // (ShaderMaterial vertex/fragment source). Modifications: explicit uniforms,
-// Strafe <-> Rotate blend from Camera Movement, documented edge widening,
-// finite guards, alpha-preserving straight RGBA passthrough (no color-space
-// conversion, matching the source pixels exactly at zero displacement).
+// finite guards, straight-alpha RGBA passthrough and a shader-mode uniform:
+//   uShaderMode = 0 -> tiefling-compat: upstream rotate-only displacement with
+//                      the upstream fixed 0.02 edge band (parity path).
+//   uShaderMode = 1 -> enhanced: FabPoser Strafe <-> Rotate blend with a
+//                      user-widenable edge-preservation band.
 
 export const TIEFLING_VERTEX_SHADER = /* glsl */ `
   uniform vec2 uMouseDelta;
@@ -13,6 +15,7 @@ export const TIEFLING_VERTEX_SHADER = /* glsl */ `
   uniform float uSensitivity;
   uniform float uMeshDepth;
   uniform float uEdgePreservation;
+  uniform float uShaderMode;
 
   attribute float depth;
 
@@ -31,20 +34,22 @@ export const TIEFLING_VERTEX_SHADER = /* glsl */ `
     float actualDepth = clamp(depth, 0.0, 1.0) * meshDepth;
     float focus = focusDepth * meshDepth;
     float delta = actualDepth - focus;
+    float compat = 1.0 - step(0.5, uShaderMode);
     float balance = clamp(cameraMovement / 0.5, 0.0, 1.0);
 
-    // Rotate: upstream focus-relative pivot displacement.
+    // Rotate: upstream focus-relative pivot displacement (identical in both modes).
     vec2 rotateDisp = uMouseDelta * sensitivity * (1.0 - cameraMovement) * delta * vec2(-1.0, 1.0);
-    // Strafe: horizontal depth-plane slide with a small vertical component.
+    // Strafe: enhanced-mode horizontal depth-plane slide with a small vertical component.
     vec2 strafeDisp = vec2(uMouseDelta.x, uMouseDelta.y * 0.15) * sensitivity * delta * 1.2;
-    vec2 disp = mix(strafeDisp, rotateDisp, balance);
+    vec2 disp = compat > 0.5 ? rotateDisp : mix(strafeDisp, rotateDisp, balance);
 
-    // Edge preservation: damp displacement toward the image borders.
     float e = clamp(uEdgePreservation, 0.0, 1.0);
-    float edgeWidth = 0.001 + 0.25 * e;
+    float edgeWidth = mix(0.001 + 0.25 * e, 0.02, compat);
     vec2 edgeVec = smoothstep(vec2(0.0), vec2(edgeWidth), vUv) *
                    smoothstep(vec2(0.0), vec2(edgeWidth), vec2(1.0) - vUv);
-    float edgeFactor = e <= 0.0001 ? 1.0 : edgeVec.x * edgeVec.y;
+    float rawEdge = edgeVec.x * edgeVec.y;
+    float enhancedEdge = e <= 0.0001 ? 1.0 : rawEdge;
+    float edgeFactor = compat > 0.5 ? rawEdge : enhancedEdge;
 
     pos.xy += disp * edgeFactor;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);

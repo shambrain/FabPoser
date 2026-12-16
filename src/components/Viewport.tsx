@@ -15,6 +15,7 @@ interface Props {
   onFps: (fps: number) => void;
   onOpenImage: () => void;
   onImportDepth: () => void;
+  onToggleLock: () => void;
   setEngine: (engine: ViewportEngine | null) => void;
 }
 
@@ -29,6 +30,7 @@ export function Viewport({
   onFps,
   onOpenImage,
   onImportDepth,
+  onToggleLock,
   setEngine,
 }: Props) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -106,8 +108,16 @@ export function Viewport({
 
   useEffect(() => {
     const res = meshResolutionForQuality(state.parallax.renderQuality);
-    engineRef.current?.setDepth(expandedDepth, `v${depthVersion}:md${state.parallax.meshDepth}`, res);
-  }, [expandedDepth, depthVersion, state.parallax.renderQuality, state.parallax.meshDepth]);
+    const smoothing = state.parallax.shaderMode === 'tiefling-compat';
+    engineRef.current?.setDepth(expandedDepth, `v${depthVersion}:md${state.parallax.meshDepth}`, res, smoothing);
+  }, [expandedDepth, depthVersion, state.parallax.renderQuality, state.parallax.meshDepth, state.parallax.shaderMode]);
+
+  useEffect(() => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    if (state.viewLocked && state.lockedView) eng.setViewLock(state.lockedView);
+    else eng.setViewLock(null);
+  }, [state.viewLocked, state.lockedView]);
 
   useEffect(() => {
     engineRef.current?.update({
@@ -128,9 +138,13 @@ export function Viewport({
 
   const hasSource = state.source !== null;
   const hasDepth = state.depthRaw !== null;
-  const exactActive = state.exactFront && hasSource && sourceUrl !== null;
+  const exactActive =
+    (state.viewLocked && state.lockedView ? state.lockedView.exactFront : state.exactFront) && hasSource && sourceUrl !== null;
   const activeLabel = state.rendererMode === 'tiefling' ? 'Tiefling Parallax' : 'Orbitable 2.5D';
-  const showOrbitWarning = state.rendererMode === 'orbit' && !state.exactFront && !isFrontView(state.orbit);
+  const viewMode = state.viewLocked && state.lockedView ? state.lockedView.mode : state.rendererMode;
+  const exactMode = state.viewLocked && state.lockedView ? state.lockedView.exactFront : state.exactFront;
+  const viewOrbit = state.viewLocked && state.lockedView?.mode === 'orbit' ? state.lockedView.orbit : state.orbit;
+  const showOrbitWarning = viewMode === 'orbit' && !exactMode && !isFrontView(viewOrbit);
 
   return (
     <main className={`viewport${state.ui.cleanPreview ? ' is-clean' : ''}`} data-testid="viewport" data-mode={state.rendererMode}>
@@ -152,11 +166,23 @@ export function Viewport({
             <span className="chip-strong">
               {exactActive ? 'Exact Front · Source pixels' : `${activeLabel}${hasDepth ? ' · Live' : ' · Import depth'}`}
             </span>
-            <span className={`mini-badge ${state.rendererMode === 'orbit' ? 'blue' : ''}`}>
-              {exactActive ? 'EXACT' : state.rendererMode === 'orbit' ? 'REAL CAMERA' : 'SHADER'}
+            <span className={`mini-badge ${state.viewLocked ? 'amber' : state.rendererMode === 'orbit' ? 'blue' : ''}`}>
+              {state.viewLocked ? 'VIEW LOCKED' : exactActive ? 'EXACT' : state.rendererMode === 'orbit' ? 'REAL CAMERA' : 'SHADER'}
             </span>
           </div>
           <div className="viewport-top-right">
+            <button
+              type="button"
+              className={`chip-toggle lock-btn${state.viewLocked ? ' is-active' : ''}`}
+              data-testid="lock-view-btn"
+              aria-pressed={state.viewLocked}
+              onClick={onToggleLock}
+              title={
+                state.viewLocked ? 'Unlock the view and resume camera steering' : 'Lock the current view pose (freezes steering for export)'
+              }
+            >
+              {state.viewLocked ? 'Unlock View' : 'Lock View'}
+            </button>
             <span className="chip-meta" data-testid="viewport-size-chip">
               {state.source!.width} × {state.source!.height}
             </span>
@@ -164,6 +190,7 @@ export function Viewport({
               type="button"
               className={`chip-toggle${state.exactFront ? ' is-active' : ''}`}
               data-testid="exact-front-toggle"
+              disabled={state.viewLocked}
               onClick={() => dispatch({ type: 'SET_EXACT_FRONT', value: !state.exactFront })}
               title="Show the untouched source pixels at zero angle (key: 0)"
             >
@@ -204,13 +231,15 @@ export function Viewport({
           <div className="viewport-bottom-left">
             <span className="hint-dot" aria-hidden="true" />
             <span data-testid="viewport-hint">
-              {exactActive
-                ? 'Exact front: unmodified source pixels. Toggle off to resume the depth renderer.'
-                : state.rendererMode === 'tiefling'
-                  ? hasDepth
-                    ? 'Move the pointer to steer depth parallax — cursor only, not a camera orbit'
-                    : 'Import or generate a depth map to light up the parallax shader'
-                  : 'Left-drag orbit · Right-drag pan · Wheel zoom · Double-click reset'}
+              {state.viewLocked
+                ? 'View locked: camera pose frozen. Move the cursor freely; export renders this exact pose.'
+                : exactActive
+                  ? 'Exact front: unmodified source pixels. Toggle off to resume the depth renderer.'
+                  : state.rendererMode === 'tiefling'
+                    ? hasDepth
+                      ? 'Move the pointer to steer depth parallax — cursor only, not a camera orbit'
+                      : 'Import or generate a depth map to light up the parallax shader'
+                    : 'Left-drag orbit · Right-drag pan · Wheel zoom · Double-click reset'}
             </span>
           </div>
           <div className="viewport-bottom-right">

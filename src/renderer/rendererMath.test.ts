@@ -35,6 +35,7 @@ const baseParallax: ParallaxMathSettings = {
   offsetY: 0,
   edgePreservation: 0.6,
   meshDepth: 1,
+  shaderMode: 'enhanced',
 };
 
 function rampDepth(w: number, h: number, fn: (x: number, y: number) => number) {
@@ -193,11 +194,13 @@ describe('Tiefling Parallax math', () => {
   });
 
   it('damps displacement toward edges according to edge preservation', () => {
-    expect(edgeFactor(0, 0.5, 0.6)).toBe(0);
-    expect(edgeFactor(1, 0.5, 0.6)).toBe(0);
+    expect(edgeFactor(0, 0.5, 0.6, 'enhanced')).toBe(0);
+    expect(edgeFactor(1, 0.5, 0.6, 'enhanced')).toBe(0);
     expect(edgeFactor(0.5, 0.5, 0.6)).toBe(1);
     expect(edgeFactor(0.5, 0.5, 0)).toBe(1);
-    expect(edgeFactor(0, 0.5, 0)).toBe(1); // no damping when preservation is 0
+    expect(edgeFactor(0, 0.5, 0, 'enhanced')).toBe(1); // no damping when preservation is 0
+    expect(edgeFactor(0, 0.5, 0.6, 'tiefling-compat')).toBe(0); // upstream fixed 0.02 band
+    expect(edgeFactor(0.5, 0.5, 0, 'tiefling-compat')).toBe(1);
     const mouse = { x: 0.6, y: 0.3 };
     const center = computeVertexDisplacement(0.9, 0.5, 0.5, mouse, baseParallax);
     const edge = computeVertexDisplacement(0.9, 0.01, 0.01, mouse, baseParallax);
@@ -299,5 +302,53 @@ describe('Orbitable 2.5D camera math', () => {
     const pose = computeCameraPose({ ...DEFAULT_ORBIT, rollDeg: 10 }, viewportAspect, imageAspect);
     expect(pose.up.every((n) => Number.isFinite(n))).toBe(true);
     expect(Math.hypot(...pose.up)).toBeCloseTo(1, 5);
+  });
+});
+
+describe('Tiefling compatibility path & mesh smoothing (v0.3)', () => {
+  it('reproduces the exact upstream rotate-only displacement formula with fixed 0.02 edge band', () => {
+    const p = {
+      ...baseParallax,
+      shaderMode: 'tiefling-compat' as const,
+      sensitivity: 0.5,
+      cameraMovement: 0.25,
+      focusDepth: 0.25,
+      edgePreservation: 1,
+    };
+    const mouse = { x: 0.3, y: -0.2 };
+    const d = computeVertexDisplacement(0.9, 0.5, 0.5, mouse, p);
+    const delta = 0.9 - 0.25;
+    expect(d.x).toBeCloseTo(mouse.x * 0.5 * (1 - 0.25) * delta * -1, 8);
+    expect(d.y).toBeCloseTo(mouse.y * 0.5 * (1 - 0.25) * delta * 1, 8);
+    // Focus plane stays neutral; near/far opposite.
+    expect(computeVertexDisplacement(0.25, 0.5, 0.5, mouse, p)).toEqual({ x: 0, y: 0 });
+    // cameraMovement 0 still rotates in compat mode (upstream has no Strafe blend).
+    const atZero = computeVertexDisplacement(0.9, 0.5, 0.5, mouse, { ...p, cameraMovement: 0, focusDepth: 0.25 });
+    expect(atZero.x).toBeCloseTo(mouse.x * 0.5 * 1 * delta * -1, 8);
+    // Fixed 0.02 border band regardless of edgePreservation (upstream edge behavior).
+    expect(edgeFactor(0.01, 0.01, 1, 'tiefling-compat')).toBeCloseTo(0.25, 6);
+    expect(edgeFactor(0.03, 0.03, 1, 'tiefling-compat')).toBe(1);
+    // Enhanced mode with preservation 1 widens the band to 25% and blends Strafe.
+    expect(edgeFactor(0.03, 0.5, 1, 'enhanced')).toBeLessThan(0.05);
+    expect(edgeFactor(0.5, 0.5, 1, 'enhanced')).toBe(1);
+  });
+
+  it('raises high quality to 1024-grid parity while staying in the vertex budget, and applies upstream smoothing only when requested', () => {
+    const depth = rampDepth(64, 64, (x) => (x < 32 ? 40 : 220));
+    const plain = buildDepthMesh({ depth, depthWidth: 64, depthHeight: 64, meshResolution: 64 });
+    const smooth = buildDepthMesh({ depth, depthWidth: 64, depthHeight: 64, meshResolution: 64, tieflingSmoothing: true });
+    expect(smooth.vertexCount).toBe(plain.vertexCount);
+    expect(Array.from(smooth.depths)).toEqual(Array.from(plain.depths));
+    let changed = 0;
+    for (let i = 0; i < plain.positions.length; i += 3) {
+      if (Math.abs(plain.positions[i + 2] - smooth.positions[i + 2]) > 1e-6) changed++;
+    }
+    expect(changed).toBeGreaterThan(0);
+    // Vertices away from the discontinuity remain untouched.
+    const topLeft = 0;
+    expect(smooth.positions[topLeft * 3 + 2]).toBeCloseTo(plain.positions[topLeft * 3 + 2], 6);
+    const { gridWidth, gridHeight } = computeGridSize(1024, 1024, RENDER_QUALITY_RESOLUTION.high);
+    expect(Math.max(gridWidth, gridHeight)).toBe(1024);
+    expect(gridWidth * gridHeight).toBeLessThanOrEqual(MAX_MESH_VERTICES);
   });
 });

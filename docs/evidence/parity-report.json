@@ -1,0 +1,578 @@
+{
+  "startedAt": "2026-12-16T05:07:21.206Z",
+  "live": {
+    "settings": {
+      "state": "idle",
+      "depthmapDataURL": "blob:https://tiefling.app/af54db07-a2fc-49a6-95aa-469f1626fb4a",
+      "hasDepthmap": true,
+      "focus": 0.25,
+      "baseMouseSensitivity": 0.5,
+      "expandDepthmapRadius": 7,
+      "depthmapSize": 1024,
+      "devicePixelRatio": 1,
+      "error": null
+    },
+    "modelRequests": [
+      "https://tiefling.app/models/depthanythingv2_model_fp16.onnx"
+    ],
+    "generationWallMs": 53954,
+    "depthImage": {
+      "type": "image/png",
+      "bytes": 127979
+    },
+    "finished": true
+  },
+  "capture": {
+    "fast-fp16-webgpu-1024": {
+      "label": "fast-fp16-webgpu-1024",
+      "preset": "fast",
+      "size": 1024,
+      "forceWasm": false,
+      "autoStartWallMs": 3525,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.35 s · WebGPU validated",
+      "statusLine": "Depth cached · da2-vits-fp16 (fp16) · 3.35 s · WebGPU validated",
+      "depthCard": "DEPTH MAPDA2 · WEBGPURawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 1024 × 1024WebGPU validated · 3.35 s · predicted_depthfetch 926 ms · session 1264 ms · inference 934 mstensor in [1,3,1024,1024] → out [1,1022,1022]WebGPU session created and validated by a real inference runRemove depth map",
+      "sourceLine": "Depth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 1024 × 1024WebGPU validated · 3.35 s · predicted_depthfetch 926 ms · session 1264 ms · inference 934 mstensor in [1,3,1024,1024] → out [1,1022,1022]WebGPU session created and validated by a real inference run",
+      "settings": {
+        "depthMapSize": "1024",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 1024 × 1024",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "1d2b0cb06d26766305f066cdf0ae42df67b2409986f60e9830a3988492f307a7",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da2-vits-fp16",
+        "sidecarProvider": "webgpu"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-fast-fp16-webgpu-1024.png"
+    },
+    "fast-fp16-webgpu-512": {
+      "label": "fast-fp16-webgpu-512",
+      "preset": "fast",
+      "size": 512,
+      "forceWasm": false,
+      "generateWallMs": 317,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 0.26 s · WebGPU validated",
+      "statusLine": "Depth cached · da2-vits-fp16 (fp16) · 0.26 s · WebGPU validated",
+      "depthCard": "DEPTH MAPDA2 · WEBGPURawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 512 × 512WebGPU validated · 0.26 s · predicted_depthfetch 0 ms · session 0 ms · inference 209 mstensor in [1,3,512,512] → out [1,504,504]WebGPU session created and validated by a real inference runRemove depth map",
+      "sourceLine": "Depth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 512 × 512WebGPU validated · 0.26 s · predicted_depthfetch 0 ms · session 0 ms · inference 209 mstensor in [1,3,512,512] → out [1,504,504]WebGPU session created and validated by a real inference run",
+      "settings": {
+        "depthMapSize": "512",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 512 × 512",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "eb86ebec75da1e0ff8da8daa749e254d1d502ad5eea57d661f37f191a509ca78",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da2-vits-fp16",
+        "sidecarProvider": "webgpu"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-fast-fp16-webgpu-512.png"
+    },
+    "fast-fp16-webgpu-768": {
+      "label": "fast-fp16-webgpu-768",
+      "preset": "fast",
+      "size": 768,
+      "forceWasm": false,
+      "generateWallMs": 342,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 0.27 s · WebGPU validated",
+      "statusLine": "Depth cached · da2-vits-fp16 (fp16) · 0.27 s · WebGPU validated",
+      "depthCard": "DEPTH MAPDA2 · WEBGPURawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 768 × 768WebGPU validated · 0.27 s · predicted_depthfetch 0 ms · session 0 ms · inference 221 mstensor in [1,3,768,768] → out [1,756,756]WebGPU session created and validated by a real inference runRemove depth map",
+      "sourceLine": "Depth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 768 × 768WebGPU validated · 0.27 s · predicted_depthfetch 0 ms · session 0 ms · inference 221 mstensor in [1,3,768,768] → out [1,756,756]WebGPU session created and validated by a real inference run",
+      "settings": {
+        "depthMapSize": "768",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 768 × 768",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "dc992edc380da332c852a22812c4c76bb1460023edcb745eb80f54e34c8469c8",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da2-vits-fp16",
+        "sidecarProvider": "webgpu"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-fast-fp16-webgpu-768.png"
+    },
+    "balanced-da3-webgpu-504": {
+      "label": "balanced-da3-webgpu-504",
+      "preset": "balanced",
+      "size": 504,
+      "forceWasm": false,
+      "generateWallMs": 3943,
+      "status": "Depth cached · da3-small-onnx (fp32) · 3.89 s · WebGPU validated",
+      "statusLine": "Depth cached · da3-small-onnx (fp32) · 3.89 s · WebGPU validated",
+      "depthCard": "DEPTH MAPDA3 · WEBGPURawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything 3 Small (ONNX community export) · fp32Depth output: 512 × 512 | Inference: 504 × 504WebGPU validated · 3.89 s · predicted_depthfetch 1951 ms · session 967 ms · inference 826 mstensor in [1,1,3,504,504] → out [1,1,504,504]WebGPU session created and validated by a real inference runRemove depth map",
+      "sourceLine": "Depth Anything 3 Small (ONNX community export) · fp32Depth output: 512 × 512 | Inference: 504 × 504WebGPU validated · 3.89 s · predicted_depthfetch 1951 ms · session 967 ms · inference 826 mstensor in [1,1,3,504,504] → out [1,1,504,504]WebGPU session created and validated by a real inference run",
+      "settings": {
+        "depthMapSize": "504",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 504 × 504",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "e7f6b65f72b60f4e65bbb7efa5ece0abcb5fb0f8c7d522e99a67ba7da2721cdd",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da3-small-onnx",
+        "sidecarProvider": "webgpu"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-balanced-da3-webgpu-504.png"
+    },
+    "fast-quant-wasm-1024": {
+      "label": "fast-quant-wasm-1024",
+      "preset": "fast",
+      "size": 1024,
+      "forceWasm": true,
+      "autoStartWallMs": 23323,
+      "status": "Depth cached · da2-vits-quant (int8-dynamic) · 23.22 s · WASM",
+      "statusLine": "Depth cached · da2-vits-quant (int8-dynamic) · 23.22 s · WASM",
+      "depthCard": "DEPTH MAPDA2 · WASMRawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything V2 Small (quantized dynamic) · int8-dynamicDepth output: 512 × 512 | Inference: 1024 × 1024WASM · 23.22 s · depthfetch 472 ms · session 1185 ms · inference 21525 mstensor in [1,3,1024,1024] → out [1,1022,1022]WASM path selected because no WebGPU adapter was availableRemove depth map",
+      "sourceLine": "Depth Anything V2 Small (quantized dynamic) · int8-dynamicDepth output: 512 × 512 | Inference: 1024 × 1024WASM · 23.22 s · depthfetch 472 ms · session 1185 ms · inference 21525 mstensor in [1,3,1024,1024] → out [1,1022,1022]WASM path selected because no WebGPU adapter was available",
+      "settings": {
+        "depthMapSize": "1024",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 1024 × 1024",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "9b3556edce747277028133e0365a9b514fd59f1f3ee8468d537d2bec573396cc",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da2-vits-quant",
+        "sidecarProvider": "wasm"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-fast-quant-wasm-1024.png"
+    },
+    "balanced-da3-wasm-504": {
+      "label": "balanced-da3-wasm-504",
+      "preset": "balanced",
+      "size": 504,
+      "forceWasm": true,
+      "generateWallMs": 6515,
+      "status": "Depth cached · da3-small-onnx (fp32) · 6.46 s · WASM",
+      "statusLine": "Depth cached · da3-small-onnx (fp32) · 6.46 s · WASM",
+      "depthCard": "DEPTH MAPDA3 · WASMRawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything 3 Small (ONNX community export) · fp32Depth output: 512 × 512 | Inference: 504 × 504WASM · 6.46 s · predicted_depthfetch 1930 ms · session 1120 ms · inference 3252 mstensor in [1,1,3,504,504] → out [1,1,504,504]WASM single-thread SIMD pathRemove depth map",
+      "sourceLine": "Depth Anything 3 Small (ONNX community export) · fp32Depth output: 512 × 512 | Inference: 504 × 504WASM · 6.46 s · predicted_depthfetch 1930 ms · session 1120 ms · inference 3252 mstensor in [1,1,3,504,504] → out [1,1,504,504]WASM single-thread SIMD path",
+      "settings": {
+        "depthMapSize": "504",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 504 × 504",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "ac7741b3378244a80f3245c8032e69c3f4b1d7e09583f80254be6a54adfca67e",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da3-small-onnx",
+        "sidecarProvider": "wasm"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-balanced-da3-wasm-504.png"
+    }
+  },
+  "metrics": [
+    {
+      "pair": "Live Tiefling (fp16 WebGPU 1024) vs FabPoser fast-fp16-webgpu-1024",
+      "pearson": 0.921,
+      "meanAbsDiff8bit": 19.28,
+      "rmse8bit": 30.94,
+      "maxDiff8bit": 149.4,
+      "within5Of255Pct": 24.8
+    },
+    {
+      "pair": "Live Tiefling (fp16 WebGPU 1024) vs FabPoser fast-fp16-webgpu-512",
+      "pearson": 0.9416,
+      "meanAbsDiff8bit": 12.76,
+      "rmse8bit": 27.11,
+      "maxDiff8bit": 230.6,
+      "within5Of255Pct": 56.9
+    },
+    {
+      "pair": "Live Tiefling (fp16 WebGPU 1024) vs FabPoser fast-fp16-webgpu-768",
+      "pearson": 0.9542,
+      "meanAbsDiff8bit": 13.68,
+      "rmse8bit": 24.11,
+      "maxDiff8bit": 173.5,
+      "within5Of255Pct": 41.5
+    },
+    {
+      "pair": "Live Tiefling (fp16 WebGPU 1024) vs FabPoser balanced-da3-webgpu-504",
+      "pearson": 0.8825,
+      "meanAbsDiff8bit": 34.75,
+      "rmse8bit": 44.53,
+      "maxDiff8bit": 138.1,
+      "within5Of255Pct": 9.6
+    },
+    {
+      "pair": "Live Tiefling (fp16 WebGPU 1024) vs FabPoser fast-quant-wasm-1024",
+      "pearson": 0.9397,
+      "meanAbsDiff8bit": 19.78,
+      "rmse8bit": 28.2,
+      "maxDiff8bit": 137.6,
+      "within5Of255Pct": 13.9
+    },
+    {
+      "pair": "Live Tiefling (fp16 WebGPU 1024) vs FabPoser balanced-da3-wasm-504",
+      "pearson": 0.8825,
+      "meanAbsDiff8bit": 34.75,
+      "rmse8bit": 44.53,
+      "maxDiff8bit": 138.1,
+      "within5Of255Pct": 9.6
+    },
+    {
+      "pair": "FabPoser fp16 1024 vs FabPoser fp16 512",
+      "pearson": 0.9335,
+      "meanAbsDiff8bit": 16.99,
+      "rmse8bit": 27.71,
+      "maxDiff8bit": 185,
+      "within5Of255Pct": 17.9
+    },
+    {
+      "pair": "FabPoser fp16 1024 vs FabPoser fp16 768",
+      "pearson": 0.9536,
+      "meanAbsDiff8bit": 14.15,
+      "rmse8bit": 23.33,
+      "maxDiff8bit": 179.6,
+      "within5Of255Pct": 16
+    },
+    {
+      "pair": "FabPoser DA2 fp16 1024 vs FabPoser DA3 Small 504",
+      "pearson": 0.8304,
+      "meanAbsDiff8bit": 34.25,
+      "rmse8bit": 50.62,
+      "maxDiff8bit": 192.3,
+      "within5Of255Pct": 12.7
+    },
+    {
+      "pair": "FabPoser fp16 WebGPU 1024 vs FabPoser INT8 WASM 1024",
+      "pearson": 0.9732,
+      "meanAbsDiff8bit": 13.65,
+      "rmse8bit": 20.76,
+      "maxDiff8bit": 89.5,
+      "within5Of255Pct": 39.2
+    }
+  ],
+  "steps": [
+    {
+      "label": "fast-fp16-webgpu-1024",
+      "preset": "fast",
+      "size": 1024,
+      "forceWasm": false,
+      "autoStartWallMs": 3525,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.35 s · WebGPU validated",
+      "statusLine": "Depth cached · da2-vits-fp16 (fp16) · 3.35 s · WebGPU validated",
+      "depthCard": "DEPTH MAPDA2 · WEBGPURawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 1024 × 1024WebGPU validated · 3.35 s · predicted_depthfetch 926 ms · session 1264 ms · inference 934 mstensor in [1,3,1024,1024] → out [1,1022,1022]WebGPU session created and validated by a real inference runRemove depth map",
+      "sourceLine": "Depth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 1024 × 1024WebGPU validated · 3.35 s · predicted_depthfetch 926 ms · session 1264 ms · inference 934 mstensor in [1,3,1024,1024] → out [1,1022,1022]WebGPU session created and validated by a real inference run",
+      "settings": {
+        "depthMapSize": "1024",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 1024 × 1024",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-1024-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "1d2b0cb06d26766305f066cdf0ae42df67b2409986f60e9830a3988492f307a7",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da2-vits-fp16",
+        "sidecarProvider": "webgpu"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-fast-fp16-webgpu-1024.png"
+    },
+    {
+      "label": "fast-fp16-webgpu-512",
+      "preset": "fast",
+      "size": 512,
+      "forceWasm": false,
+      "generateWallMs": 317,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 0.26 s · WebGPU validated",
+      "statusLine": "Depth cached · da2-vits-fp16 (fp16) · 0.26 s · WebGPU validated",
+      "depthCard": "DEPTH MAPDA2 · WEBGPURawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 512 × 512WebGPU validated · 0.26 s · predicted_depthfetch 0 ms · session 0 ms · inference 209 mstensor in [1,3,512,512] → out [1,504,504]WebGPU session created and validated by a real inference runRemove depth map",
+      "sourceLine": "Depth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 512 × 512WebGPU validated · 0.26 s · predicted_depthfetch 0 ms · session 0 ms · inference 209 mstensor in [1,3,512,512] → out [1,504,504]WebGPU session created and validated by a real inference run",
+      "settings": {
+        "depthMapSize": "512",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 512 × 512",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-512-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "eb86ebec75da1e0ff8da8daa749e254d1d502ad5eea57d661f37f191a509ca78",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da2-vits-fp16",
+        "sidecarProvider": "webgpu"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-fast-fp16-webgpu-512.png"
+    },
+    {
+      "label": "fast-fp16-webgpu-768",
+      "preset": "fast",
+      "size": 768,
+      "forceWasm": false,
+      "generateWallMs": 342,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 0.27 s · WebGPU validated",
+      "statusLine": "Depth cached · da2-vits-fp16 (fp16) · 0.27 s · WebGPU validated",
+      "depthCard": "DEPTH MAPDA2 · WEBGPURawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 768 × 768WebGPU validated · 0.27 s · predicted_depthfetch 0 ms · session 0 ms · inference 221 mstensor in [1,3,768,768] → out [1,756,756]WebGPU session created and validated by a real inference runRemove depth map",
+      "sourceLine": "Depth Anything V2 Small FP16 · fp16Depth output: 512 × 512 | Inference: 768 × 768WebGPU validated · 0.27 s · predicted_depthfetch 0 ms · session 0 ms · inference 221 mstensor in [1,3,768,768] → out [1,756,756]WebGPU session created and validated by a real inference run",
+      "settings": {
+        "depthMapSize": "768",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 768 × 768",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-fp16-webgpu-768-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "dc992edc380da332c852a22812c4c76bb1460023edcb745eb80f54e34c8469c8",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da2-vits-fp16",
+        "sidecarProvider": "webgpu"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-fast-fp16-webgpu-768.png"
+    },
+    {
+      "label": "balanced-da3-webgpu-504",
+      "preset": "balanced",
+      "size": 504,
+      "forceWasm": false,
+      "generateWallMs": 3943,
+      "status": "Depth cached · da3-small-onnx (fp32) · 3.89 s · WebGPU validated",
+      "statusLine": "Depth cached · da3-small-onnx (fp32) · 3.89 s · WebGPU validated",
+      "depthCard": "DEPTH MAPDA3 · WEBGPURawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything 3 Small (ONNX community export) · fp32Depth output: 512 × 512 | Inference: 504 × 504WebGPU validated · 3.89 s · predicted_depthfetch 1951 ms · session 967 ms · inference 826 mstensor in [1,1,3,504,504] → out [1,1,504,504]WebGPU session created and validated by a real inference runRemove depth map",
+      "sourceLine": "Depth Anything 3 Small (ONNX community export) · fp32Depth output: 512 × 512 | Inference: 504 × 504WebGPU validated · 3.89 s · predicted_depthfetch 1951 ms · session 967 ms · inference 826 mstensor in [1,1,3,504,504] → out [1,1,504,504]WebGPU session created and validated by a real inference run",
+      "settings": {
+        "depthMapSize": "504",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 504 × 504",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-webgpu-504-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "e7f6b65f72b60f4e65bbb7efa5ece0abcb5fb0f8c7d522e99a67ba7da2721cdd",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da3-small-onnx",
+        "sidecarProvider": "webgpu"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-balanced-da3-webgpu-504.png"
+    },
+    {
+      "label": "fast-quant-wasm-1024",
+      "preset": "fast",
+      "size": 1024,
+      "forceWasm": true,
+      "autoStartWallMs": 23323,
+      "status": "Depth cached · da2-vits-quant (int8-dynamic) · 23.22 s · WASM",
+      "statusLine": "Depth cached · da2-vits-quant (int8-dynamic) · 23.22 s · WASM",
+      "depthCard": "DEPTH MAPDA2 · WASMRawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything V2 Small (quantized dynamic) · int8-dynamicDepth output: 512 × 512 | Inference: 1024 × 1024WASM · 23.22 s · depthfetch 472 ms · session 1185 ms · inference 21525 mstensor in [1,3,1024,1024] → out [1,1022,1022]WASM path selected because no WebGPU adapter was availableRemove depth map",
+      "sourceLine": "Depth Anything V2 Small (quantized dynamic) · int8-dynamicDepth output: 512 × 512 | Inference: 1024 × 1024WASM · 23.22 s · depthfetch 472 ms · session 1185 ms · inference 21525 mstensor in [1,3,1024,1024] → out [1,1022,1022]WASM path selected because no WebGPU adapter was available",
+      "settings": {
+        "depthMapSize": "1024",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 1024 × 1024",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\fast-quant-wasm-1024-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "9b3556edce747277028133e0365a9b514fd59f1f3ee8468d537d2bec573396cc",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da2-vits-quant",
+        "sidecarProvider": "wasm"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-fast-quant-wasm-1024.png"
+    },
+    {
+      "label": "balanced-da3-wasm-504",
+      "preset": "balanced",
+      "size": 504,
+      "forceWasm": true,
+      "generateWallMs": 6515,
+      "status": "Depth cached · da3-small-onnx (fp32) · 6.46 s · WASM",
+      "statusLine": "Depth cached · da3-small-onnx (fp32) · 6.46 s · WASM",
+      "depthCard": "DEPTH MAPDA3 · WASMRawExpanded +7 pxRaw depth512 × 512 px · float sourceImmutable estimate / importRawExpandedDiffDepth Anything 3 Small (ONNX community export) · fp32Depth output: 512 × 512 | Inference: 504 × 504WASM · 6.46 s · predicted_depthfetch 1930 ms · session 1120 ms · inference 3252 mstensor in [1,1,3,504,504] → out [1,1,504,504]WASM single-thread SIMD pathRemove depth map",
+      "sourceLine": "Depth Anything 3 Small (ONNX community export) · fp32Depth output: 512 × 512 | Inference: 504 × 504WASM · 6.46 s · predicted_depthfetch 1930 ms · session 1120 ms · inference 3252 mstensor in [1,1,3,504,504] → out [1,1,504,504]WASM single-thread SIMD path",
+      "settings": {
+        "depthMapSize": "504",
+        "cameraMovement": "0.25",
+        "sensitivity": "0.5",
+        "expansion": "−7 px+",
+        "shaderModeCompat": true,
+        "qualityHigh": true
+      },
+      "inferenceInfo": "Depth output: 512 × 512 | Inference: 504 × 504",
+      "depthPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504__synthetic-character_depth_raw_16bit.png",
+      "sidecarPng": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504__synthetic-character_depth_raw_16bit.json",
+      "frames": {
+        "center": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504-canvas-center.png",
+        "left": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504-canvas-left.png",
+        "right": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\balanced-da3-wasm-504-canvas-right.png"
+      },
+      "depthExport": {
+        "w": 512,
+        "h": 512,
+        "bitDepth": 16,
+        "colorType": 0,
+        "sha256": "ac7741b3378244a80f3245c8032e69c3f4b1d7e09583f80254be6a54adfca67e",
+        "sidecarBitDepth": 16,
+        "sidecarModel": "da3-small-onnx",
+        "sidecarProvider": "wasm"
+      },
+      "diffImage": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\parity-output\\diff-live-vs-balanced-da3-wasm-504.png"
+    }
+  ],
+  "fixtureSource": "tests/fixtures/generated/synthetic-character.png (512x512 synthetic; the user-screenshot 2048x1593 source is not available locally)",
+  "fixtureSha256": "4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e",
+  "pageErrors": [],
+  "liveDepth": {
+    "w": 512,
+    "h": 512,
+    "bitDepth": 8,
+    "colorType": 6,
+    "note": "Live Tiefling canvas depth output PNG (8-bit RGBA, raw before expansion)"
+  },
+  "finishedAt": "2026-12-16T05:08:47.393Z"
+}

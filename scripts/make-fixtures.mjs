@@ -147,6 +147,22 @@ for (let y = 360; y < 470; y++)
 
 writeFileSync(join(outDir, 'synthetic-character.png'), encodePngDeflated(rgba, W, H));
 
+// 1024x1024 variant (2x nearest-neighbour) so Tiefling's default 1024 input
+// size is exercised without its 512 source clamp; used for parity tests.
+{
+  const W2 = 1024;
+  const H2 = 1024;
+  const up = new Uint8Array(W2 * H2 * 4);
+  for (let y = 0; y < H2; y++) {
+    for (let x = 0; x < W2; x++) {
+      const sx = Math.floor(x / 2);
+      const sy = Math.floor(y / 2);
+      up.set(rgba.subarray((sy * W + sx) * 4, (sy * W + sx) * 4 + 4), (y * W2 + x) * 4);
+    }
+  }
+  writeFileSync(join(outDir, 'synthetic-character-1024.png'), encodePngDeflated(up, W2, H2));
+}
+
 // Depth map: 0 far background, bright character, nearest scarf/eyes/horns.
 const depth = new Uint8Array(W * H).fill(24);
 for (let y = 0; y < H; y++)
@@ -163,6 +179,23 @@ for (let y = 0; y < H; y++)
     }
   }
 writeFileSync(join(outDir, 'synthetic-depth.png'), encodePngDeflated(grayToRgba(depth), W, H));
+{
+  // 1024x1024 depth fixture to pair with synthetic-character-1024.png.
+  const W2 = 1024;
+  const H2 = 1024;
+  const gray2 = new Uint8Array(W2 * H2 * 4);
+  for (let y = 0; y < H2; y++) {
+    for (let x = 0; x < W2; x++) {
+      const v = depth[Math.floor(y / 2) * W + Math.floor(x / 2)];
+      const o = (y * W2 + x) * 4;
+      gray2[o] = v;
+      gray2[o + 1] = v;
+      gray2[o + 2] = v;
+      gray2[o + 3] = 255;
+    }
+  }
+  writeFileSync(join(outDir, 'synthetic-depth-1024.png'), encodePngDeflated(gray2, W2, H2));
+}
 writeFileSync(join(outDir, 'flat-depth.png'), encodePngDeflated(grayToRgba(new Uint8Array(W * H).fill(128)), W, H));
 writeFileSync(join(outDir, 'ramp-depth.png'), encodePngDeflated(grayToRgba(rampDepth()), W, H));
 writeFileSync(join(outDir, 'turbo-depth.png'), encodePngDeflated(turboRgba(depth), W, H));

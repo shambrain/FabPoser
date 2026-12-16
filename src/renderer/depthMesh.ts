@@ -5,12 +5,12 @@
 // per-vertex objects), checked bounds, circular smoothing in linear buffers,
 // deterministic winding and explicit UV/depth conventions.
 
-export const MAX_MESH_VERTICES = 600_000;
+export const MAX_MESH_VERTICES = 1_100_000;
 
 export const RENDER_QUALITY_RESOLUTION = {
-  low: 128,
-  medium: 256,
-  high: 512,
+  low: 256,
+  medium: 512,
+  high: 1024,
 } as const;
 
 export type RenderQuality = keyof typeof RENDER_QUALITY_RESOLUTION;
@@ -24,6 +24,8 @@ export interface DepthMeshParams {
   meshResolution: number;
   /** Scene depth multiplier (upstream meshDepth, default 1). */
   meshDepth?: number;
+  /** Tiefling-compat: run the upstream high-gradient 2-pass vertex smoothing. */
+  tieflingSmoothing?: boolean;
 }
 
 export interface DepthMeshData {
@@ -124,6 +126,10 @@ export function buildDepthMesh(params: DepthMeshParams): DepthMeshData {
     }
   }
 
+  if (params.tieflingSmoothing) {
+    smoothTieflingHighGradients(positions, depths, gridWidth, gridHeight);
+  }
+
   const quadCount = resolutionX * resolutionY;
   const indices = new Uint32Array(quadCount * 6);
   let k = 0;
@@ -153,4 +159,57 @@ export function buildDepthMesh(params: DepthMeshParams): DepthMeshData {
     aspect,
     meshDepth,
   };
+}
+
+/**
+ * Upstream Tiefling smoothing pass (createGeometry): compute depth gradient
+ * magnitude per vertex from the sampled depth grid; for vertices with
+ * magnitude > 0.08 average XYZ with their 3x3 neighborhood, twice, in place.
+ * Implemented with flat typed arrays and identical row-major traversal.
+ */
+function smoothTieflingHighGradients(positions: Float32Array, depths: Float32Array, gridWidth: number, gridHeight: number): void {
+  const n = gridWidth * gridHeight;
+  const mag = new Float32Array(n);
+  for (let y = 0; y < gridHeight; y++) {
+    for (let x = 0; x < gridWidth; x++) {
+      const i = y * gridWidth + x;
+      const left = depths[y * gridWidth + (x > 0 ? x - 1 : x)];
+      const right = depths[y * gridWidth + (x < gridWidth - 1 ? x + 1 : x)];
+      const up = depths[(y > 0 ? y - 1 : y) * gridWidth + x];
+      const down = depths[(y < gridHeight - 1 ? y + 1 : y) * gridWidth + x];
+      const dx = right - left;
+      const dy = down - up;
+      mag[i] = Math.sqrt(dx * dx + dy * dy);
+    }
+  }
+  for (let iter = 0; iter < 2; iter++) {
+    for (let y = 0; y < gridHeight; y++) {
+      for (let x = 0; x < gridWidth; x++) {
+        const i = y * gridWidth + x;
+        if (mag[i] <= 0.08) continue;
+        let ax = 0;
+        let ay = 0;
+        let az = 0;
+        let count = 0;
+        const x0 = Math.max(0, x - 1);
+        const x1 = Math.min(gridWidth - 1, x + 1);
+        const y0 = Math.max(0, y - 1);
+        const y1 = Math.min(gridHeight - 1, y + 1);
+        for (let yy = y0; yy <= y1; yy++) {
+          for (let xx = x0; xx <= x1; xx++) {
+            const j = (yy * gridWidth + xx) * 3;
+            ax += positions[j];
+            ay += positions[j + 1];
+            az += positions[j + 2];
+            count++;
+          }
+        }
+        if (count > 0) {
+          positions[i * 3] = ax / count;
+          positions[i * 3 + 1] = ay / count;
+          positions[i * 3 + 2] = az / count;
+        }
+      }
+    }
+  }
 }

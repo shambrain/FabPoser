@@ -1,8 +1,7 @@
-import type { EditorAction, EditorState } from '../state/editorReducer';
+import type { EditorAction, EditorState, ModelPreset } from '../state/editorReducer';
 import { DepthThumb } from './DepthThumb';
-import { Badge, PanelHeader } from './ui';
-import { DEPTH_MODEL } from '../models/depthAnything';
-import { MODEL_INPUT_SIZES } from '../lib/preprocess';
+import { Badge, PanelHeader, Segmented } from './ui';
+import { DEPTH_MODELS, INTEGRATED_MODELS, getModel } from '../models/registry';
 
 export interface DepthPreviews {
   raw: Uint8Array | null;
@@ -14,18 +13,32 @@ interface Props {
   state: EditorState;
   dispatch: React.Dispatch<EditorAction>;
   previews: DepthPreviews;
+  installedModels: Record<string, boolean>;
   onOpenImage: () => void;
   onImportDepth: () => void;
   onGenerateDepth: () => void;
   onCancelDepth: () => void;
+  onModelPresetChange: (preset: ModelPreset) => void;
   onRemoveDepth: () => void;
 }
 
-export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDepth, onGenerateDepth, onCancelDepth, onRemoveDepth }: Props) {
+export function LeftPanel({
+  state,
+  dispatch,
+  previews,
+  installedModels,
+  onOpenImage,
+  onImportDepth,
+  onGenerateDepth,
+  onCancelDepth,
+  onModelPresetChange,
+  onRemoveDepth,
+}: Props) {
   const { source, depthRaw, depthStatus, parallax, depthProgress } = state;
   const loading = depthStatus === 'loading';
   const previewMode = parallax.depthPreview;
   const converted = depthRaw?.metadata.colorMapConverted;
+  const md = depthRaw?.metadata;
   const sourceLabel = source
     ? `${source.width} × ${source.height} · ${source.mime.replace('image/', '').toUpperCase()} · ${source.pngExact ? 'RGBA exact' : 'decoded'}`
     : 'No image loaded';
@@ -38,6 +51,18 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
         : previewMode === 'expanded'
           ? previews.expanded
           : previews.diff;
+
+  const primaryFastId = 'da2-vits-fp16';
+  const fastAvailable = Boolean(installedModels[primaryFastId] || installedModels['da2-vits-quant']);
+  const balancedAvailable = Boolean(installedModels['da3-small-onnx']);
+  const selectedModelId = state.modelPreset === 'balanced' ? 'da3-small-onnx' : primaryFastId;
+  const selectedModel = getModel(selectedModelId);
+  const presetMissing = state.modelPreset === 'balanced' ? !balancedAvailable : !fastAvailable;
+  const fetchCommand = state.modelPreset === 'balanced' ? 'npm run fetch:model -- da3-small-onnx' : 'npm run fetch:model';
+  const inferenceLabel =
+    md?.source === 'model' && md.inferenceWidth && md.inferenceHeight
+      ? `Depth output: ${md.outputWidth ?? depthRaw?.width} × ${md.outputHeight ?? depthRaw?.height} | Inference: ${md.inferenceWidth} × ${md.inferenceHeight}`
+      : null;
 
   return (
     <aside className="left-panel" data-testid="left-panel" aria-label="Document, depth and scene">
@@ -88,8 +113,10 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
         <div className="card-head-row">
           <span className="overline">DEPTH MAP</span>
           {depthRaw ? (
-            <Badge tone={depthRaw.metadata.source === 'model' ? 'amber' : 'neutral'}>
-              {depthRaw.metadata.source === 'model' ? 'MODEL DERIVED' : 'CUSTOM'}
+            <Badge tone={md?.source === 'model' ? 'amber' : 'neutral'}>
+              {md?.source === 'model'
+                ? `${md.family === 'da3' ? 'DA3' : 'DA2'} · ${md.provider === 'webgpu' ? 'WEBGPU' : 'WASM'}`
+                : 'CUSTOM'}
             </Badge>
           ) : (
             <Badge>NOT LOADED</Badge>
@@ -147,13 +174,13 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
                   {previewMode === 'raw' ? 'Raw depth' : previewMode === 'expanded' ? 'Expanded depth' : 'Difference overlay'}
                 </div>
                 <div className="card-meta">
-                  {depthRaw.width} × {depthRaw.height} px
+                  {depthRaw.width} × {depthRaw.height} px{md?.bitDepth === 16 ? ' · float source' : ''}
                 </div>
                 <div className="card-meta">
                   {previewMode === 'raw'
                     ? 'Immutable estimate / import'
                     : previewMode === 'expanded'
-                      ? `Derived render map · radius ${parallax.expansionRadius}`
+                      ? `Derived render map · radius ${parallax.expansionRadius} px (source pixels)`
                       : 'Amber = depth added by expansion'}
                 </div>
                 <div className="preview-mode-links">
@@ -171,21 +198,43 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
                 </div>
               </div>
             </div>
-            <div className="depth-source-line">
-              {depthRaw.metadata.source === 'model' ? (
+            <div className="depth-source-line" data-testid="depth-source-line">
+              {md?.source === 'model' ? (
                 <>
-                  <span>{DEPTH_MODEL.label}</span>
-                  <span className="status-dot-line">
-                    <i className={depthRaw.metadata.provider === 'webgpu' ? 'dot blue' : 'dot green'} />
-                    {depthRaw.metadata.provider === 'webgpu' ? 'WebGPU' : 'WASM'} ·{' '}
-                    {depthRaw.metadata.durationMs ? `${(depthRaw.metadata.durationMs / 1000).toFixed(1)} s` : '—'} ·{' '}
-                    {depthRaw.metadata.mapSize ? `${depthRaw.metadata.mapSize}px` : ''}
+                  <span>
+                    {getModel(md.modelId ?? '')?.name ?? md.modelId} · {md.precision ?? 'unknown'}
                   </span>
+                  {inferenceLabel && (
+                    <span className="depth-dims-line" data-testid="depth-inference-info">
+                      {inferenceLabel}
+                    </span>
+                  )}
+                  <span className="status-dot-line">
+                    <i className={md.provider === 'webgpu' ? 'dot blue' : 'dot green'} />
+                    {md.provider === 'webgpu' ? 'WebGPU validated' : 'WASM'} ·{' '}
+                    {md.durationMs ? `${(md.durationMs / 1000).toFixed(2)} s` : '—'} · {md.tensorOutput ?? 'depth'}
+                    {md.webgpuFailure ? ' · fallback' : ''}
+                  </span>
+                  {md.timings && (
+                    <span className="card-meta" data-testid="depth-timings">
+                      fetch {md.timings.fetchMs} ms · session {md.timings.sessionMs} ms · inference {md.timings.inferenceMs} ms
+                    </span>
+                  )}
+                  {md.inputDims && md.outputDims && (
+                    <span className="card-meta mono" data-testid="depth-tensor-dims">
+                      tensor in [{md.inputDims.join(',')}] → out [{md.outputDims.join(',')}]
+                    </span>
+                  )}
+                  {md.providerNote && (
+                    <span className="card-meta" data-testid="depth-provider-note" title={md.providerNote}>
+                      {md.providerNote}
+                    </span>
+                  )}
                 </>
               ) : (
                 <>
                   <span>Custom depth map{converted ? ' · Turbo/color converted' : ' · grayscale'}</span>
-                  <span className="card-meta">Bright = near</span>
+                  <span className="card-meta">Bright = near · 8-bit source</span>
                 </>
               )}
             </div>
@@ -201,7 +250,11 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
           </>
         ) : (
           <div className="empty-depth">
-            <p>No depth map yet. Import a grayscale / Turbo depth map, or generate one locally with Depth Anything V2 Small.</p>
+            <p>
+              {loading
+                ? 'Generating depth automatically… the imported image is already visible in the viewport.'
+                : 'No depth map yet. Importing an image starts depth generation automatically; custom depth maps are never overwritten.'}
+            </p>
             <div className="empty-depth-actions">
               <button type="button" className="btn btn-secondary btn-sm" onClick={onImportDepth} data-testid="import-depth-empty-btn">
                 Import depth map
@@ -233,10 +286,47 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
       </div>
 
       <div className="panel-section">
-        <span className="overline">DEPTH ENGINE</span>
+        <span className="overline">DEPTH MODEL</span>
         <div className="card engine-card" data-testid="depth-engine-card">
-          <div className="card-title">{DEPTH_MODEL.label}</div>
-          <div className="card-meta">ONNX Runtime Web · local worker · {MODEL_INPUT_SIZES.length} input sizes</div>
+          <Segmented
+            options={[
+              {
+                value: 'fast',
+                label: 'Fast · DA2 Small',
+                testId: 'model-preset-fast',
+                title: 'Depth Anything V2 Small — Tiefling parity artifacts (FP16 WebGPU / INT8 WASM fallback)',
+              },
+              {
+                value: 'balanced',
+                label: 'Balanced · DA3 Small',
+                testId: 'model-preset-balanced',
+                title: 'Depth Anything 3 Small 80M ONNX + confidence map (504×504)',
+              },
+            ]}
+            value={state.modelPreset}
+            onChange={(v) => onModelPresetChange(v as ModelPreset)}
+            ariaLabel="Depth model preset"
+            size="sm"
+          />
+          <div className="model-summary" data-testid="model-summary">
+            <div className="card-title">{selectedModel?.name ?? selectedModelId}</div>
+            <div className="card-meta">
+              {selectedModel?.variant} · {selectedModel?.precision} · {selectedModel?.defaultInputSize}px ·{' '}
+              {selectedModel?.providers.map((p) => p.toUpperCase()).join(' / ')}
+            </div>
+            <div className="status-dot-line card-meta">
+              <i className={presetMissing ? 'dot amber' : 'dot green'} />
+              {presetMissing
+                ? 'Model not installed — custom depth still works'
+                : state.modelPreset === 'balanced'
+                  ? 'DA3 Small installed (2 files, ~100 MB)'
+                  : installedModels[primaryFastId]
+                    ? 'FP16 (WebGPU) + quantized fallback installed'
+                    : 'Quantized WASM artifact installed (FP16 WebGPU missing)'}
+            </div>
+            <div className="card-meta">{selectedModel?.weightsLicense}</div>
+            <div className="card-meta">Model source unchanged until you press Generate; projects keep their previous depth asset.</div>
+          </div>
 
           {loading && (
             <div className="progress-block" data-testid="depth-progress">
@@ -251,7 +341,7 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
                 <button type="button" className="btn btn-secondary btn-sm" onClick={onCancelDepth} data-testid="cancel-depth-btn">
                   Cancel job
                 </button>
-                <span className="card-meta">Stale results are rejected</span>
+                <span className="card-meta">Stale results rejected</span>
               </div>
             </div>
           )}
@@ -261,20 +351,25 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
               <strong>
                 {state.depthErrorCode === 'model-missing'
                   ? 'Model not installed'
-                  : state.depthErrorCode === 'invalid-output'
-                    ? 'Invalid model output'
-                    : 'Depth generation failed'}
+                  : state.depthErrorCode === 'model-invalid'
+                    ? 'Model failed verification'
+                    : state.depthErrorCode === 'invalid-output'
+                      ? 'Invalid model output'
+                      : 'Depth generation failed'}
               </strong>
               <span>{state.depthError}</span>
+              {state.depthErrorCode === 'model-missing' && <code className="fetch-hint">{fetchCommand}</code>}
               <div className="alert-actions">
                 <button type="button" className="btn btn-primary btn-sm" onClick={onGenerateDepth} data-testid="retry-depth-btn">
-                  {state.depthErrorCode === 'model-missing' ? 'Retry' : 'Retry'}
+                  Retry
                 </button>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={onImportDepth}>
                   Use custom depth
                 </button>
               </div>
-              {state.depthErrorCode === 'model-missing' && <code className="fetch-hint">npm run fetch:model</code>}
+              {state.depthErrorCode === 'model-missing' && (
+                <span className="card-meta">Auto-retries when the model appears in public/models/installed.json.</span>
+              )}
             </div>
           )}
 
@@ -300,9 +395,9 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
               onClick={onGenerateDepth}
               disabled={!source || loading}
               data-testid="generate-depth-btn"
-              title="Runs locally in a worker; WebGPU after validation, WASM fallback"
+              title="Runs locally in a worker; WebGPU validated with WASM fallback. Model is fetched only if already installed."
             >
-              {loading ? 'Generating depth…' : 'Generate depth map'}
+              {loading ? 'Generating depth…' : `Generate with ${state.modelPreset === 'balanced' ? 'DA3 Small' : 'DA2 Small'}`}
             </button>
             <button
               type="button"
@@ -314,7 +409,60 @@ export function LeftPanel({ state, dispatch, previews, onOpenImage, onImportDept
               Import custom depth map
             </button>
           </div>
-          <div className="card-meta engine-footnote">Model missing? Custom depth maps, rendering and export still work fully offline.</div>
+
+          <details className="model-manager" data-testid="model-manager">
+            <summary>Model manager &amp; evaluated candidates</summary>
+            <div className="model-list">
+              {DEPTH_MODELS.map((m) => {
+                const available = m.evaluationStatus === 'integrated' && Boolean(installedModels[m.id]);
+                return (
+                  <div
+                    key={m.id}
+                    className={`model-row${m.evaluationStatus !== 'integrated' ? ' is-excluded' : ''}`}
+                    data-testid={`model-row-${m.id}`}
+                  >
+                    <div className="model-row-head">
+                      <strong>{m.name}</strong>
+                      <Badge
+                        tone={
+                          m.evaluationStatus === 'integrated'
+                            ? available
+                              ? 'green'
+                              : 'amber'
+                            : m.evaluationStatus === 'excluded'
+                              ? 'red'
+                              : 'neutral'
+                        }
+                      >
+                        {m.evaluationStatus === 'integrated'
+                          ? available
+                            ? 'INSTALLED'
+                            : 'NOT INSTALLED'
+                          : m.evaluationStatus.toUpperCase()}
+                      </Badge>
+                    </div>
+                    <div className="card-meta">
+                      {m.variant} · {m.precision} · ~{m.approxDownloadMB} MB · {m.providers.join('/') || 'n/a'} · revision{' '}
+                      {m.revision.slice(0, 12)}
+                    </div>
+                    <div className="card-meta">Weights: {m.weightsLicense}</div>
+                    {m.evaluationStatus === 'integrated' && !available && (
+                      <code className="fetch-hint">
+                        {m.id === 'da3-small-onnx' ? 'npm run fetch:model -- da3-small-onnx' : `npm run fetch:model -- ${m.id}`}
+                      </code>
+                    )}
+                    {(m.evaluationReason || m.limitations.length > 0) && (
+                      <div className="card-meta">{m.evaluationReason ?? m.limitations.join(' ')}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="card-meta">
+              Integrated downloadable: {INTEGRATED_MODELS.map((m) => m.id).join(', ')}. Downloads are explicit (`npm run fetch:model` / `--
+              all`), hash-verified and never started silently.
+            </div>
+          </details>
         </div>
       </div>
 

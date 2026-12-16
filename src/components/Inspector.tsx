@@ -1,7 +1,7 @@
 import type { EditorAction, EditorState } from '../state/editorReducer';
-import { MODEL_INPUT_SIZES } from '../lib/preprocess';
 import { ORBIT_LIMITS, orbitWarnings, isFrontView, type OrbitPreset } from '../renderer/orbitCamera';
 import { RENDER_QUALITY_RESOLUTION } from '../renderer/depthMesh';
+import { getModel } from '../models/registry';
 import { PanelHeader, Segmented, SliderRow, Stepper, Toggle } from './ui';
 
 interface Props {
@@ -12,13 +12,18 @@ interface Props {
   onGenerateDepth: () => void;
   onImportDepth: () => void;
   onOpenExport: () => void;
+  onToggleLock: () => void;
 }
 
-export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth, onImportDepth, onOpenExport }: Props) {
-  const { parallax, orbit, rendererMode, exactFront, source, depthRaw, depthStatus } = state;
+export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth, onImportDepth, onOpenExport, onToggleLock }: Props) {
+  const { parallax, orbit, rendererMode, exactFront, source, depthRaw, depthStatus, viewLocked } = state;
   const hasSource = source !== null;
+  const camDisabled = !hasSource || viewLocked;
   const loading = depthStatus === 'loading';
   const warnings = orbitWarnings(orbit);
+  const activeModelId = state.modelPreset === 'balanced' ? 'da3-small-onnx' : 'da2-vits-fp16';
+  const activeModel = getModel(activeModelId);
+  const inputSizes = activeModel?.inputSizes?.length ? activeModel.inputSizes : [512, 768, 1024];
   const updateP = (patch: Partial<typeof parallax>) => dispatch({ type: 'UPDATE_PARALLAX', patch });
   const updateO = (patch: Partial<typeof orbit>) => dispatch({ type: 'UPDATE_ORBIT', patch });
   const qualityOptions = (Object.keys(RENDER_QUALITY_RESOLUTION) as (keyof typeof RENDER_QUALITY_RESOLUTION)[]).map((q) => ({
@@ -32,9 +37,21 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
       <PanelHeader
         title="INSPECTOR"
         right={
-          <button type="button" className="link-btn" onClick={onReset} data-testid="reset-settings-btn" disabled={!hasSource}>
-            Reset
-          </button>
+          <div className="panel-header-actions">
+            <button
+              type="button"
+              className={`link-btn lock-inline-btn${viewLocked ? ' is-locked' : ''}`}
+              onClick={onToggleLock}
+              data-testid="inspector-lock-btn"
+              disabled={!hasSource}
+              aria-pressed={viewLocked}
+            >
+              {viewLocked ? 'Unlock View' : 'Lock View'}
+            </button>
+            <button type="button" className="link-btn" onClick={onReset} data-testid="reset-settings-btn" disabled={camDisabled}>
+              Reset
+            </button>
+          </div>
         }
       />
 
@@ -50,6 +67,31 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
             ? 'Depth-displaced 2D mesh. Moves with the cursor; no camera rotation.'
             : 'A real perspective camera orbits the depth surface. One image never reveals the back or hidden sides.'}
         </p>
+        {rendererMode === 'tiefling' && (
+          <div className="shader-mode-row">
+            <span className="overline">SHADER PATH</span>
+            <Segmented
+              options={[
+                {
+                  value: 'tiefling-compat',
+                  label: 'Tiefling compat',
+                  testId: 'shader-mode-compat',
+                  title: 'Exact upstream rotate-only shader + 0.02 edge band (parity path)',
+                },
+                {
+                  value: 'enhanced',
+                  label: 'Enhanced',
+                  testId: 'shader-mode-enhanced',
+                  title: 'FabPoser Strafe ↔ Rotate blend + user-widenable edge preservation',
+                },
+              ]}
+              value={parallax.shaderMode}
+              onChange={(v) => updateP({ shaderMode: v as 'tiefling-compat' | 'enhanced' })}
+              ariaLabel="Shader compatibility path"
+              size="sm"
+            />
+          </div>
+        )}
       </section>
 
       {rendererMode === 'tiefling' ? (
@@ -72,7 +114,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
                 step={0.01}
                 value={parallax.cameraMovement}
                 style={{ ['--fill' as string]: `${(parallax.cameraMovement / 0.5) * 100}%` }}
-                disabled={!hasSource}
+                disabled={camDisabled}
                 onChange={(e) => updateP({ cameraMovement: Number(e.target.value) })}
               />
               <div className="camera-movement-labels">
@@ -84,8 +126,8 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               </div>
             </div>
             <div className="note-box" data-testid="camera-movement-note">
-              Shader focus balance between Strafe and Rotate (0–0.5, default 0.25). It shifts depth layers relative to the focus plane — it
-              does not rotate a 3D camera or invent hidden surfaces.
+              Tiefling's focus parameter (0–0.5, default 0.25). In Tiefling-compat path it scales focus-relative rotate displacement exactly
+              like upstream (Strafe ↔ Rotate labels are inherited). It does not rotate a 3D camera or invent hidden surfaces.
             </div>
           </div>
 
@@ -99,7 +141,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               step={0.01}
               onChange={(v) => updateP({ sensitivity: v })}
               testId="sensitivity"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
             <SliderRow
               label="Focus depth"
@@ -109,7 +151,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               step={0.01}
               onChange={(v) => updateP({ focusDepth: v })}
               testId="focus-depth"
-              disabled={!hasSource}
+              disabled={camDisabled}
               hint="Neutral depth plane: vertices at this depth do not move."
             />
             <SliderRow
@@ -121,7 +163,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               format={(v) => v.toFixed(2)}
               onChange={(v) => updateP({ offsetX: v })}
               testId="offset-x"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
             <SliderRow
               label="Y offset"
@@ -132,7 +174,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               format={(v) => v.toFixed(2)}
               onChange={(v) => updateP({ offsetY: v })}
               testId="offset-y"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
             <SliderRow
               label="Edge preservation"
@@ -142,7 +184,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               step={0.01}
               onChange={(v) => updateP({ edgePreservation: v })}
               testId="edge-preservation"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
             <details className="advanced-details" data-testid="advanced-details">
               <summary>Advanced: X/Y sensitivity, edge smoothing &amp; masks</summary>
@@ -155,7 +197,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
                   step={0.05}
                   onChange={(v) => updateP({ sensitivityX: v })}
                   testId="sensitivity-x"
-                  disabled={!hasSource}
+                  disabled={camDisabled}
                 />
                 <SliderRow
                   label="Sensitivity Y"
@@ -165,7 +207,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
                   step={0.05}
                   onChange={(v) => updateP({ sensitivityY: v })}
                   testId="sensitivity-y"
-                  disabled={!hasSource}
+                  disabled={camDisabled}
                 />
               </div>
               <div className="field-row">
@@ -200,11 +242,11 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
                 data-testid="depth-map-size"
                 className="select"
                 value={parallax.depthMapSize}
-                disabled={!hasSource}
+                disabled={camDisabled}
                 onChange={(e) => updateP({ depthMapSize: Number(e.target.value) })}
                 title="Square model input size for automatic depth; larger = finer, slower"
               >
-                {MODEL_INPUT_SIZES.map((s) => (
+                {inputSizes.map((s) => (
                   <option key={s} value={s}>
                     {s} px
                   </option>
@@ -270,7 +312,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               disabled={!hasSource || loading}
               data-testid="inspector-generate-btn"
             >
-              {loading ? 'Generating depth…' : 'Generate depth map'}
+              {loading ? 'Generating depth…' : `Generate with ${state.modelPreset === 'balanced' ? 'DA3 Small' : 'DA2 Small'}`}
             </button>
             <button
               type="button"
@@ -287,7 +329,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
             <span>
               {depthRaw
                 ? depthRaw.metadata.source === 'model'
-                  ? `Depth cached · ${depthRaw.metadata.durationMs ? (depthRaw.metadata.durationMs / 1000).toFixed(2) + ' s' : 'reused'} · ${depthRaw.metadata.provider === 'webgpu' ? 'WebGPU validated' : 'WASM fallback'}`
+                  ? `Depth cached · ${depthRaw.metadata.modelId ?? 'model'} (${depthRaw.metadata.precision ?? '?'}) · ${depthRaw.metadata.durationMs ? (depthRaw.metadata.durationMs / 1000).toFixed(2) + ' s' : 'reused'} · ${depthRaw.metadata.provider === 'webgpu' ? 'WebGPU validated' : 'WASM'}`
                   : `Custom depth ready · ${depthRaw.width}×${depthRaw.height}`
                 : loading
                   ? 'Working in background worker…'
@@ -321,7 +363,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               format={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}°`}
               onChange={(v) => updateO({ yawDeg: v })}
               testId="orbit-yaw"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
             <SliderRow
               label="Pitch"
@@ -332,7 +374,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               format={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}°`}
               onChange={(v) => updateO({ pitchDeg: v })}
               testId="orbit-pitch"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
             <SliderRow
               label="Roll"
@@ -343,7 +385,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               format={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}°`}
               onChange={(v) => updateO({ rollDeg: v })}
               testId="orbit-roll"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
           </div>
           <div className="inspector-block">
@@ -357,7 +399,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               format={(v) => `${v.toFixed(0)}°`}
               onChange={(v) => updateO({ fovDeg: v })}
               testId="orbit-fov"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
             <SliderRow
               label="Zoom"
@@ -368,7 +410,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               format={(v) => `${v.toFixed(2)}×`}
               onChange={(v) => updateO({ zoom: v })}
               testId="orbit-zoom"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
             <SliderRow
               label="Orbit sensitivity"
@@ -379,7 +421,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               format={(v) => `${v.toFixed(2)}°/px`}
               onChange={(v) => updateO({ sensitivity: v })}
               testId="orbit-sensitivity"
-              disabled={!hasSource}
+              disabled={camDisabled}
             />
             <div className="target-grid">
               {(['targetX', 'targetY', 'targetZ'] as const).map((key) => (
@@ -402,21 +444,40 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
           <div className="inspector-block">
             <span className="overline">VIEW PRESETS</span>
             <div className="preset-grid">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPreset('front')} data-testid="preset-front">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={camDisabled}
+                onClick={() => onPreset('front')}
+                data-testid="preset-front"
+              >
                 Front
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
+                disabled={camDisabled}
                 onClick={() => onPreset('three-quarter')}
                 data-testid="preset-three-quarter"
               >
                 ¾ View
               </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPreset('left')} data-testid="preset-left">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={camDisabled}
+                onClick={() => onPreset('left')}
+                data-testid="preset-left"
+              >
                 Left
               </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPreset('right')} data-testid="preset-right">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={camDisabled}
+                onClick={() => onPreset('right')}
+                data-testid="preset-right"
+              >
                 Right
               </button>
               <button
@@ -454,7 +515,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               className="btn btn-orbit btn-block"
               onClick={() => onPreset('front')}
               data-testid="reset-camera-btn"
-              disabled={!hasSource}
+              disabled={camDisabled}
             >
               Reset camera to front
             </button>

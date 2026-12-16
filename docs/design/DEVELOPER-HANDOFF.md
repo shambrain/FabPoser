@@ -96,3 +96,6 @@ Ctrl+O open image, Ctrl+S save project, Ctrl+Shift+E export dialog, Ctrl+Z / Ctr
   - Left depth card shows a larger selected preview with Raw / Expanded / Diff mode chips under the raw+expanded thumbnails.
   - Runtime state screenshots (dark ready, exact front, export dialog, missing model, depth inspector, generated depth, orbit, orbit warning, light theme, empty) are recorded in `docs/evidence/app-*.png`.
 - FigCraft is a design/handoff tool only; none of its generated output is bundled at runtime.
+
+## v0.3 additions (2026-12-16)
+Frames on page 03: v03-freeze-and-model-manager (locked view, model manager, candidate statuses) and v03-export-workflow (format/resolution/depth-channel export). Exports: docs/design/v03-*.png. App implements all of these; installs are explicit via npm run fetch:model.

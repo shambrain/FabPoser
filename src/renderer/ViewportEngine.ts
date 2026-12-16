@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { buildDepthMesh, RENDER_QUALITY_RESOLUTION, type RenderQuality } from './depthMesh';
+import { buildDepthMesh, RENDER_QUALITY_RESOLUTION, type DepthMeshData, type RenderQuality } from './depthMesh';
 import { POINTER_EASING, easePointer, normalizePointer, parallaxTarget, type ParallaxMathSettings } from './tiefling-compat/parallaxMath';
 import { TIEFLING_FRAGMENT_SHADER, TIEFLING_VERTEX_SHADER } from './tiefling-compat/shaders';
 import { computeCameraPose, type OrbitSettings } from './orbitCamera';
+import type { CameraPoseSnapshot, OrbitViewSnapshot, TieflingViewSnapshot, ViewSnapshot } from './viewSnapshot';
 import type { RawDepth } from '../lib/depth';
-import type { SourceAsset } from '../state/project';
+import type { ShaderMode, SourceAsset } from '../state/project';
 
 export const TIEFLING_FOV = 45;
 /** Orbit camera uses the pure fit distance; mesh depth relief is compressed so
@@ -16,12 +17,20 @@ const ORBIT_GAP_COLOR = 0xf5a524;
 export interface ViewportFrameState {
   mode: 'tiefling' | 'orbit';
   exactFront: boolean;
-  parallax: ParallaxMathSettings;
+  parallax: ParallaxMathSettings & { shaderMode?: ShaderMode };
   orbit: OrbitSettings;
   idleMotion: boolean;
   renderQuality: RenderQuality;
   expansionRadius: number;
   meshKey: string;
+}
+
+export interface ExportRenderOptions {
+  width: number;
+  height: number;
+  format?: 'png' | 'jpeg' | 'webp';
+  quality?: number;
+  background: { type: 'transparent' } | { type: 'solid'; color: string };
 }
 
 export interface ViewportCallbacks {
@@ -76,6 +85,8 @@ export class ViewportEngine {
   private sourceBundleKey = '';
   private geometry: THREE.BufferGeometry | null = null;
   private geometryKey = '';
+  private meshData: DepthMeshData | null = null;
+  private lockedSnapshot: ViewSnapshot | null = null;
   private meshAspect = 1;
   private tieflingMaterial: THREE.ShaderMaterial | null = null;
   private orbitMaterial: THREE.MeshBasicMaterial | null = null;
@@ -155,6 +166,7 @@ export class ViewportEngine {
         uSensitivity: { value: 1 },
         uMeshDepth: { value: 1 },
         uEdgePreservation: { value: 0.6 },
+        uShaderMode: { value: 0 },
       },
       transparent: true,
       side: THREE.DoubleSide,
@@ -272,7 +284,7 @@ export class ViewportEngine {
 
   private onPointerDown = (e: PointerEvent): void => {
     const state = this.lastFrameState;
-    if (!state || state.exactFront || state.mode !== 'orbit') return;
+    if (!state || this.lockedSnapshot || state.exactFront || state.mode !== 'orbit') return;
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     this.dragState = { button: e.button, lastX: e.clientX, lastY: e.clientY };
     try {
@@ -295,6 +307,7 @@ export class ViewportEngine {
 
   private onPointerMove = (e: PointerEvent): void => {
     const state = this.lastFrameState;
+    if (this.lockedSnapshot) return; // frozen view ignores steering/drag
     const rect = this.container.getBoundingClientRect();
     const norm = normalizePointer(e.clientX, e.clientY, rect);
     this.normalizedPointer = norm;
@@ -322,12 +335,13 @@ export class ViewportEngine {
 
   private onWheel = (e: WheelEvent): void => {
     const state = this.lastFrameState;
-    if (!state || state.mode !== 'orbit' || state.exactFront) return;
+    if (!state || this.lockedSnapshot || state.mode !== 'orbit' || state.exactFront) return;
     e.preventDefault();
     this.callbacks.onOrbitWheel?.(e.deltaY);
   };
 
   private onDoubleClick = (): void => {
+    if (this.lockedSnapshot) return;
     this.callbacks.onDoubleClick?.();
   };
 
@@ -405,7 +419,7 @@ export class ViewportEngine {
    * Update depth geometry. `meshKey` encodes everything that affects geometry
    * (depth dimensions/hash, quality, meshDepth) so unchanged frames are cheap.
    */
-  setDepth(depth: RawDepth | null, meshKey: string, meshResolution: number): void {
+  setDepth(depth: RawDepth | null, meshKey: string, meshResolution: number, tieflingSmoothing = false): void {
     if (depth === null) {
       this.disposeGeometry();
       this.geometryKey = '';
@@ -413,7 +427,7 @@ export class ViewportEngine {
       this.frameDirty = true;
       return;
     }
-    const key = `${meshKey}:${meshResolution}`;
+    const key = `${meshKey}:${meshResolution}:s${tieflingSmoothing ? 1 : 0}`;
     if (key === this.geometryKey) return;
     this.geometryKey = key;
     this.disposeGeometry();
@@ -423,7 +437,9 @@ export class ViewportEngine {
       depthHeight: depth.height,
       meshResolution,
       meshDepth: 1,
+      tieflingSmoothing,
     });
+    this.meshData = data;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
@@ -449,6 +465,7 @@ export class ViewportEngine {
       this.geometry.dispose();
       this.geometry = null;
     }
+    this.meshData = null;
   }
 
   update(frameState: ViewportFrameState): void {
@@ -479,9 +496,7 @@ export class ViewportEngine {
     if (this.gapBacking) this.gapBacking.scale.set(scale, scale, 1);
   }
 
-  private applyOrbitCamera(aspect: number, orbit: OrbitSettings, forExport = false): void {
-    const geometryAspect = this.geometry ? this.meshAspect : this.lastSource ? this.lastSource.width / this.lastSource.height : 1;
-    const pose = computeCameraPose(orbit, aspect, geometryAspect);
+  private applyOrbitPose(pose: CameraPoseSnapshot, aspect: number): void {
     const camera = this.camera;
     camera.fov = pose.fovDeg;
     camera.aspect = aspect;
@@ -490,18 +505,24 @@ export class ViewportEngine {
     camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
     camera.updateProjectionMatrix();
     if (this.orbitMesh) this.orbitMesh.scale.set(1, 1, ORBIT_DEPTH_Z_SCALE);
+    const geometryAspect = this.geometry ? this.meshAspect : this.lastSource ? this.lastSource.width / this.lastSource.height : 1;
     if (this.flatMesh) {
       this.flatMesh.position.set(0, 0, 0);
       this.flatMesh.scale.set(geometryAspect, 1, 1);
     }
     if (this.gapBacking) {
-      void forExport;
       // Same transform as the depth mesh, pushed slightly behind z=0 so depth
       // surface vertices (z >= 0) render in front and holes reveal amber.
       this.gapBacking.quaternion.identity();
       this.gapBacking.position.set(0, 0, -0.04 * ORBIT_DEPTH_Z_SCALE);
       this.gapBacking.scale.set(1, 1, ORBIT_DEPTH_Z_SCALE);
     }
+  }
+
+  private applyOrbitCamera(aspect: number, orbit: OrbitSettings): void {
+    const geometryAspect = this.geometry ? this.meshAspect : this.lastSource ? this.lastSource.width / this.lastSource.height : 1;
+    const pose = computeCameraPose(orbit, aspect, geometryAspect);
+    this.applyOrbitPose({ position: pose.position, target: pose.target, up: pose.up, fovDeg: pose.fovDeg }, aspect);
   }
 
   private hasSourceTexture(): boolean {
@@ -517,8 +538,11 @@ export class ViewportEngine {
     if (!renderer || !state) return;
     const dt = this.lastFrameTime ? Math.min(0.1, (now - this.lastFrameTime) / 1000) : 1 / 60;
     this.lastFrameTime = now;
+    const lock = this.lockedSnapshot;
+    const effectiveMode = lock ? lock.mode : state.mode;
+    const exact = lock ? lock.exactFront : state.exactFront;
 
-    if (!state.exactFront && state.mode === 'tiefling') {
+    if (!lock && !exact && state.mode === 'tiefling') {
       // Idle motion: only when explicitly enabled; synthesizes a slow pointer path.
       if (state.idleMotion && now - this.lastPointerMoveTime > 1200) {
         this.idleTime += dt;
@@ -537,32 +561,47 @@ export class ViewportEngine {
     const depthRenderable = hasSource && Boolean(this.geometry);
     const flatRenderable = hasSource && !this.geometry;
     const renderable = depthRenderable || flatRenderable;
-    const exact = state.exactFront;
     if (this.flatMesh) {
       this.flatMesh.visible = flatRenderable && !exact;
     }
     if (this.tieflingMesh && this.tieflingMaterial) {
-      this.tieflingMesh.visible = depthRenderable && !exact && state.mode === 'tiefling';
+      this.tieflingMesh.visible = depthRenderable && !exact && effectiveMode === 'tiefling';
       const u = this.tieflingMaterial.uniforms;
-      (u.uMouseDelta.value as THREE.Vector2).set(this.pointerCurrent.x, this.pointerCurrent.y);
-      u.uFocusDepth.value = state.parallax.focusDepth;
-      u.uCameraMovement.value = state.parallax.cameraMovement;
-      u.uSensitivity.value = state.parallax.sensitivity;
-      u.uMeshDepth.value = state.parallax.meshDepth;
-      u.uEdgePreservation.value = state.parallax.edgePreservation;
+      if (lock && lock.mode === 'tiefling') {
+        (u.uMouseDelta.value as THREE.Vector2).set(lock.mouseDelta.x, lock.mouseDelta.y);
+        u.uFocusDepth.value = lock.parallax.focusDepth;
+        u.uCameraMovement.value = lock.parallax.cameraMovement;
+        u.uSensitivity.value = lock.parallax.sensitivity;
+        u.uMeshDepth.value = lock.parallax.meshDepth;
+        u.uEdgePreservation.value = lock.parallax.edgePreservation;
+        u.uShaderMode.value = lock.parallax.shaderMode === 'enhanced' ? 1 : 0;
+      } else {
+        (u.uMouseDelta.value as THREE.Vector2).set(this.pointerCurrent.x, this.pointerCurrent.y);
+        u.uFocusDepth.value = state.parallax.focusDepth;
+        u.uCameraMovement.value = state.parallax.cameraMovement;
+        u.uSensitivity.value = state.parallax.sensitivity;
+        u.uMeshDepth.value = state.parallax.meshDepth;
+        u.uEdgePreservation.value = state.parallax.edgePreservation;
+        u.uShaderMode.value = state.parallax.shaderMode === 'enhanced' ? 1 : 0;
+      }
     }
     if (this.orbitMesh) {
-      this.orbitMesh.visible = depthRenderable && !exact && state.mode === 'orbit';
+      this.orbitMesh.visible = depthRenderable && !exact && effectiveMode === 'orbit';
     }
+    const orbitSettings = lock && lock.mode === 'orbit' ? lock.orbit : state.orbit;
     if (this.gapBacking) {
-      this.gapBacking.visible = depthRenderable && !exact && state.mode === 'orbit' && state.orbit.gapOverlay;
+      this.gapBacking.visible = depthRenderable && !exact && effectiveMode === 'orbit' && orbitSettings.gapOverlay;
     }
 
     if (renderable && !exact) {
-      if (state.mode === 'tiefling') {
+      if (effectiveMode === 'tiefling') {
         this.applyFitForTiefling(this.width / this.height);
       } else {
-        this.applyOrbitCamera(this.width / this.height, state.orbit);
+        if (lock && lock.mode === 'orbit') {
+          this.applyOrbitPose(lock.pose, this.width / this.height);
+        } else {
+          this.applyOrbitCamera(this.width / this.height, state.orbit);
+        }
       }
     }
     renderer.setClearColor(0x000000, 0);
@@ -584,67 +623,244 @@ export class ViewportEngine {
   }
 
   /**
-   * Render the current view at export dimensions to a PNG blob directly from
-   * the WebGL canvas (no checkerboard or UI overlay), restoring viewport state.
+   * Capture the actual rendered pose at this moment: for Tiefling Parallax the
+   * interpolated shader pointer state (not just the target), for Orbitable 2.5D
+   * the concrete camera transform. Locking stores this immutable snapshot.
    */
-  async exportCurrentView(options: ExportViewOptions): Promise<Blob> {
-    const renderer = this.renderer;
+  captureViewSnapshot(): ViewSnapshot | null {
     const state = this.lastFrameState;
-    if (!renderer || !state) throw new Error('Renderer is not ready.');
-    if (!this.hasSourceTexture()) throw new Error('No image loaded.');
-    if (state.exactFront) throw new Error('Exact front view is exported via the pixel-exact path.');
-    const width = Math.max(1, Math.floor(options.width));
-    const height = Math.max(1, Math.floor(options.height));
-    if (width > 16384 || height > 16384 || width * height > 64_000_000) throw new Error('Export dimensions exceed limits.');
+    if (!state || !this.lastSource) return null;
+    if (state.mode === 'tiefling') {
+      const p = state.parallax;
+      const snap: TieflingViewSnapshot = {
+        mode: 'tiefling',
+        mouseDelta: { x: this.pointerCurrent.x, y: this.pointerCurrent.y },
+        parallax: {
+          cameraMovement: p.cameraMovement,
+          focusDepth: p.focusDepth,
+          sensitivity: p.sensitivity,
+          sensitivityX: p.sensitivityX,
+          sensitivityY: p.sensitivityY,
+          offsetX: p.offsetX,
+          offsetY: p.offsetY,
+          edgePreservation: p.edgePreservation,
+          meshDepth: p.meshDepth,
+          shaderMode: p.shaderMode ?? 'tiefling-compat',
+        },
+        exactFront: state.exactFront,
+        capturedAt: Date.now(),
+      };
+      return snap;
+    }
+    const aspect = this.width / this.height;
+    const imageAspect = this.geometry ? this.meshAspect : this.lastSource.width / this.lastSource.height;
+    const pose = computeCameraPose(state.orbit, aspect, imageAspect);
+    const snap: OrbitViewSnapshot = {
+      mode: 'orbit',
+      orbit: { ...state.orbit },
+      pose: { position: pose.position, target: pose.target, up: pose.up, fovDeg: pose.fovDeg },
+      exactFront: state.exactFront,
+      capturedAt: Date.now(),
+    };
+    return snap;
+  }
 
-    const prevDpr = this.dpr;
-    const prevAspect = this.camera.aspect;
-    const prevBackingVisible = this.gapBacking?.visible ?? false;
-    const prevTieflingVisible = this.tieflingMesh?.visible ?? false;
-    const prevOrbitVisible = this.orbitMesh?.visible ?? false;
-    const prevFlatVisible = this.flatMesh?.visible ?? false;
-
-    try {
-      // Render at exact output pixel size with DPR 1.
-      renderer.setPixelRatio(1);
-      renderer.setSize(width, height, false);
-      if (this.gapBacking) this.gapBacking.visible = false;
-      const aspect = width / height;
-      const hasDepthGeometry = Boolean(this.geometry);
-      if (this.flatMesh) this.flatMesh.visible = !hasDepthGeometry;
-      if (state.mode === 'tiefling' || !hasDepthGeometry) {
-        if (this.orbitMesh) this.orbitMesh.visible = false;
-        if (this.tieflingMesh) this.tieflingMesh.visible = state.mode === 'tiefling' && hasDepthGeometry;
-        if (hasDepthGeometry) this.applyFitForTiefling(aspect);
-        else this.applyFitForTiefling(aspect);
-      } else {
-        if (this.tieflingMesh) this.tieflingMesh.visible = false;
-        if (this.orbitMesh) this.orbitMesh.visible = hasDepthGeometry;
-        this.applyOrbitCamera(aspect, state.orbit, true);
-      }
-      if (options.background.type === 'transparent') {
-        renderer.setClearColor(0x000000, 0);
-      } else {
-        const c = parseHexColor(options.background.color);
-        renderer.setClearColor(c, 1);
-      }
-      renderer.render(this.scene, this.camera);
-      const canvas = renderer.domElement;
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('Canvas PNG encoding failed.');
-      return blob;
-    } finally {
-      // Restore viewport rendering state.
-      renderer.setPixelRatio(prevDpr);
-      renderer.setSize(this.width, this.height, false);
-      this.camera.aspect = prevAspect;
-      if (this.gapBacking) this.gapBacking.visible = prevBackingVisible;
-      if (this.tieflingMesh) this.tieflingMesh.visible = prevTieflingVisible;
-      if (this.orbitMesh) this.orbitMesh.visible = prevOrbitVisible;
-      if (this.flatMesh) this.flatMesh.visible = prevFlatVisible;
-      renderer.setClearColor(0x000000, 0);
+  /** Lock rendering to an immutable snapshot, or clear it to resume live steering. */
+  setViewLock(snapshot: ViewSnapshot | null): void {
+    const wasLocked = this.lockedSnapshot !== null;
+    this.lockedSnapshot = snapshot;
+    if (wasLocked && snapshot === null) {
+      // Resume smoothly from the frozen state: keep pointerCurrent so easing continues
+      // from the locked pose instead of jumping to a new target.
+      this.dragState = null;
       this.frameDirty = true;
     }
+  }
+
+  /**
+   * Render an immutable snapshot with a dedicated, isolated offscreen
+   * WebGLRenderer. The live viewport renderer, camera and canvas are never
+   * resized or mutated, and every temporary GPU resource is released in finally.
+   */
+  async exportSnapshot(snapshot: ViewSnapshot, options: ExportRenderOptions): Promise<Blob> {
+    if (!this.lastSource) throw new Error('No image loaded.');
+    const width = Math.max(1, Math.floor(options.width));
+    const height = Math.max(1, Math.floor(options.height));
+    if (width > 8192 || height > 8192 || width * height > 32_000_000)
+      throw new Error('Export dimensions exceed limits (max 8192 px / 32 MP).');
+    const format = options.format ?? 'png';
+    const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+    const quality = Math.max(0.05, Math.min(1, options.quality ?? 1));
+    const background =
+      format === 'jpeg' && options.background.type === 'transparent' ? { type: 'solid' as const, color: '#ffffff' } : options.background;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    let renderer: THREE.WebGLRenderer | null = null;
+    let geometry: THREE.BufferGeometry | null = null;
+    let material: THREE.Material | null = null;
+    let texture: THREE.DataTexture | null = null;
+    let flatGeo: THREE.BufferGeometry | null = null;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true,
+        premultipliedAlpha: false,
+        powerPreference: 'high-performance',
+      });
+      renderer.setPixelRatio(1);
+      renderer.setSize(width, height, false);
+      renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+      renderer.toneMapping = THREE.NoToneMapping;
+      const gl = renderer.getContext();
+      const maxRb = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || 0;
+      const maxTex = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 0;
+      const maxVp = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array | null;
+      const maxVpW = maxVp ? Number(maxVp[0]) : maxRb;
+      const maxVpH = maxVp ? Number(maxVp[1]) : maxRb;
+      if (
+        (maxRb && (width > maxRb || height > maxRb)) ||
+        (maxTex && (width > maxTex || height > maxTex)) ||
+        width > maxVpW ||
+        height > maxVpH
+      ) {
+        throw new Error(`Export ${width}×${height} exceeds this GPU's render limits (${Math.max(maxVpW, maxRb)} px).`);
+      }
+      if (background.type === 'transparent') renderer.setClearColor(0x000000, 0);
+      else renderer.setClearColor(parseHexColor(background.color), 1);
+
+      const src = this.lastSource;
+      texture = new THREE.DataTexture(
+        buildFlippedTextureData(src.rgba, src.width, src.height),
+        src.width,
+        src.height,
+        THREE.RGBAFormat,
+        THREE.UnsignedByteType,
+      );
+      texture.colorSpace = THREE.NoColorSpace;
+      texture.flipY = false;
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.generateMipmaps = true;
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.needsUpdate = true;
+
+      const scene = new THREE.Scene();
+      const aspect = width / height;
+      const camera = new THREE.PerspectiveCamera(TIEFLING_FOV, aspect, 0.05, 200);
+      const depthData = this.meshData;
+      const useFlat = snapshot.exactFront || !depthData;
+
+      if (useFlat) {
+        const srcAspect = src.width / src.height;
+        flatGeo = new THREE.PlaneGeometry(1, 1);
+        material = new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          side: THREE.DoubleSide,
+          depthTest: false,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        const mesh = new THREE.Mesh(flatGeo, material);
+        camera.fov = TIEFLING_FOV;
+        camera.position.set(0, 0, 4);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(0, 0, 0);
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+        const visH = 2 * Math.tan(THREE.MathUtils.degToRad(TIEFLING_FOV / 2)) * 4;
+        const visW = visH * aspect;
+        const s = Math.min(visH, visW / srcAspect);
+        mesh.scale.set(srcAspect * s, s, 1);
+        mesh.frustumCulled = false;
+        scene.add(mesh);
+      } else {
+        geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(depthData.positions, 3));
+        geometry.setAttribute('uv', new THREE.BufferAttribute(depthData.uvs, 2));
+        geometry.setAttribute('depth', new THREE.BufferAttribute(depthData.depths, 1));
+        geometry.setIndex(new THREE.BufferAttribute(depthData.indices, 1));
+        if (snapshot.mode === 'tiefling') {
+          const p = snapshot.parallax;
+          material = new THREE.ShaderMaterial({
+            vertexShader: TIEFLING_VERTEX_SHADER,
+            fragmentShader: TIEFLING_FRAGMENT_SHADER,
+            uniforms: {
+              map: { value: texture },
+              uMouseDelta: { value: new THREE.Vector2(snapshot.mouseDelta.x, snapshot.mouseDelta.y) },
+              uFocusDepth: { value: p.focusDepth },
+              uCameraMovement: { value: p.cameraMovement },
+              uSensitivity: { value: p.sensitivity },
+              uMeshDepth: { value: p.meshDepth },
+              uEdgePreservation: { value: p.edgePreservation },
+              uShaderMode: { value: p.shaderMode === 'enhanced' ? 1 : 0 },
+            },
+            transparent: true,
+            side: THREE.DoubleSide,
+            depthTest: false,
+            depthWrite: false,
+            blending: THREE.NormalBlending,
+          });
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.frustumCulled = false;
+          camera.fov = TIEFLING_FOV;
+          camera.position.set(0, 0, 4);
+          camera.up.set(0, 1, 0);
+          camera.lookAt(0, 0, 0);
+          camera.aspect = aspect;
+          camera.updateProjectionMatrix();
+          const visH = 2 * Math.tan(THREE.MathUtils.degToRad(TIEFLING_FOV / 2)) * 4;
+          const visW = visH * aspect;
+          const s = Math.min(visH, visW / depthData.aspect);
+          mesh.scale.set(s, s, 1);
+          scene.add(mesh);
+        } else {
+          material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, toneMapped: false });
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.frustumCulled = false;
+          mesh.scale.set(1, 1, ORBIT_DEPTH_Z_SCALE);
+          const pose = snapshot.pose;
+          camera.fov = pose.fovDeg;
+          camera.aspect = aspect;
+          camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
+          camera.up.set(pose.up[0], pose.up[1], pose.up[2]);
+          camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
+          camera.updateProjectionMatrix();
+          scene.add(mesh);
+        }
+      }
+      renderer.render(scene, camera);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
+      if (!blob) throw new Error(`Canvas ${format.toUpperCase()} encoding failed (unsupported encoder?).`);
+      return blob;
+    } finally {
+      geometry?.dispose();
+      flatGeo?.dispose();
+      material?.dispose();
+      texture?.dispose();
+      if (renderer) {
+        try {
+          renderer.dispose();
+          renderer.forceContextLoss();
+        } catch {
+          // ignore cleanup failures
+        }
+      }
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+  }
+
+  /** Live current-view export wrapper: captures a snapshot then renders it in isolation. */
+  async exportCurrentView(options: ExportViewOptions): Promise<Blob> {
+    const snapshot = this.captureViewSnapshot();
+    if (!snapshot) throw new Error('No image loaded.');
+    return this.exportSnapshot(snapshot, { ...options, format: 'png' });
   }
 
   /** Reset the eased pointer to neutral (used by exact/front reset shortcuts). */

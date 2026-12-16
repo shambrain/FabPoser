@@ -122,6 +122,56 @@ export function encodePng(rgba: Uint8Array, width: number, height: number): Uint
   return out;
 }
 
+/**
+ * Encode a grayscale PNG at 8- or 16-bit depth (color type 0). 16-bit samples
+ * are written big-endian from genuine 16-bit values (not an upsampled 8-bit
+ * buffer relabelled).
+ */
+export function encodePngGray(values: Uint8Array | Uint16Array, width: number, height: number, bitDepth: 8 | 16): Uint8Array {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0)
+    throw new RangeError('PNG dimensions must be positive integers');
+  if (width > 16384 || height > 16384) throw new RangeError('PNG dimensions exceed limit');
+  if (values.length !== width * height) throw new RangeError('Grayscale buffer length mismatch');
+  const bytesPerSample = bitDepth === 16 ? 2 : 1;
+  const rowBytes = width * bytesPerSample;
+  const raw = new Uint8Array((rowBytes + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const base = y * (rowBytes + 1);
+    raw[base] = 0;
+    if (bitDepth === 8) {
+      raw.set(values.subarray(y * width, (y + 1) * width), base + 1);
+    } else {
+      const src = values as Uint16Array;
+      for (let x = 0; x < width; x++) {
+        const v = src[y * width + x] & 0xffff;
+        raw[base + 1 + x * 2] = (v >>> 8) & 0xff;
+        raw[base + 2 + x * 2] = v & 0xff;
+      }
+    }
+  }
+  const ihdr = new Uint8Array(13);
+  const dv = new DataView(ihdr.buffer);
+  dv.setUint32(0, width, false);
+  dv.setUint32(4, height, false);
+  ihdr[8] = bitDepth;
+  ihdr[9] = 0; // grayscale
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+  const idat = zlibStore(raw);
+  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const chunks = [makeChunk('IHDR', ihdr), makeChunk('IDAT', idat), makeChunk('IEND', new Uint8Array(0))];
+  const total = sig.length + chunks.reduce((n, c) => n + c.length, 0);
+  const out = new Uint8Array(total);
+  out.set(sig, 0);
+  let p = sig.length;
+  for (const c of chunks) {
+    out.set(c, p);
+    p += c.length;
+  }
+  return out;
+}
+
 export interface DecodedPng {
   width: number;
   height: number;

@@ -4,7 +4,7 @@ import { LeftPanel } from './components/LeftPanel';
 import { Viewport } from './components/Viewport';
 import { Inspector } from './components/Inspector';
 import { StatusBar } from './components/StatusBar';
-import { ExportDialog, type ExportOptions } from './components/ExportDialog';
+import { ExportDialog, type ExportRequest } from './components/ExportDialog';
 import { HelpDialog } from './components/HelpDialog';
 import { editorReducer, initialEditorState, type EditorState } from './state/editorReducer';
 import {
@@ -19,8 +19,9 @@ import {
 import { decodeDepthImage, decodeSourceImage, ImageImportError } from './lib/image';
 import { depthDiffRGBA, depthFromRGBA, depthToGrayscaleRGBA, expandDepth, smoothDepthEdgeAware, type RawDepth } from './lib/depth';
 import { encodePng } from './lib/png';
+import { buildDepthExport, buildGlb2_5D } from './lib/exportFormats';
 import { DepthClient, DepthJobCancelledError, DepthJobError } from './worker/depthClient';
-import { DEPTH_MODEL } from './models/depthAnything';
+import { getModel } from './models/registry';
 import { ViewportEngine } from './renderer/ViewportEngine';
 import { DEFAULT_ORBIT, applyOrbitPreset, type OrbitPreset } from './renderer/orbitCamera';
 import { isNativeHost, saveLocalFile } from './nativeHost';
@@ -79,10 +80,48 @@ export default function App() {
   const engineRef = useRef<ViewportEngine | null>(null);
   const depthClientRef = useRef<DepthClient | null>(null);
   const depthJobIdRef = useRef<string | null>(null);
+  const runDepthRef = useRef<(source: SourceAsset) => void>(() => undefined);
+  const autoRetryKeyRef = useRef<string>('');
+  const forceWasmRef = useRef(typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('forceWasm'));
   const [fps, setFps] = useState(60);
   const [contextLost, setContextLost] = useState(false);
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [installedModels, setInstalledModels] = useState<Record<string, boolean>>({});
+  const installedModelsRef = useRef<Record<string, boolean>>({});
+  const prevInstalledRef = useRef<Record<string, boolean>>({});
+  const expandedRef = useRef<RawDepth | null>(null);
+  const sourceRef = useRef<SourceAsset | null>(null);
+
+  // Poll the local installed.json (written by `npm run fetch:model`) so the
+  // model manager reflects CLI installs and can retry a queued automatic depth
+  // request once a previously missing model becomes available.
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = async () => {
+      let next: Record<string, boolean> = {};
+      try {
+        const res = await fetch('./models/installed.json', { cache: 'no-store' });
+        if (res.ok) {
+          const json = (await res.json()) as { models?: Record<string, unknown> };
+          next = Object.fromEntries(Object.keys(json.models ?? {}).map((id) => [id, true]));
+        }
+      } catch {
+        next = {};
+      }
+      if (cancelled) return;
+      prevInstalledRef.current = installedModelsRef.current;
+      installedModelsRef.current = next;
+      setInstalledModels(next);
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 4000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+  installedModelsRef.current = installedModels;
 
   const toast = useCallback((tone: 'info' | 'success' | 'warning' | 'error', message: string) => {
     dispatch({ type: 'SET_TOAST', toast: { tone, message } });
@@ -152,6 +191,9 @@ export default function App() {
     };
   }, [state.depthRaw, expandedDepth]);
 
+  expandedRef.current = expandedDepth;
+  sourceRef.current = state.source;
+
   // ---------------- file handlers ----------------
 
   const cancelActiveDepthJob = useCallback(() => {
@@ -168,7 +210,10 @@ export default function App() {
         const decoded = await decodeSourceImage({ bytes, name: file.name, mime: file.type });
         const source: SourceAsset = { ...decoded, name: file.name, byteLength: bytes.length };
         dispatch({ type: 'SOURCE_LOADED', source });
-        toast('success', `Imported ${source.name} · ${source.width}×${source.height} · SHA-256 recorded, source immutable`);
+        toast('success', `Imported ${source.name} · ${source.width}×${source.height} · SHA-256 recorded · generating depth automatically…`);
+        // Auto depth generation starts immediately; viewport shows the flat
+        // source while inference runs in the worker.
+        window.setTimeout(() => runDepthRef.current(source), 0);
       } catch (err) {
         toast('error', errorMessage(err));
       }
@@ -232,7 +277,14 @@ export default function App() {
           byteLength: m.source.bytes.length,
         };
         const depth: DepthAsset | null = m.depth
-          ? { width: m.depth.width, height: m.depth.height, data: m.depth.data, metadata: m.depth.metadata }
+          ? {
+              width: m.depth.width,
+              height: m.depth.height,
+              data: m.depth.data,
+              rawFloat: m.depth.rawFloat,
+              confidence: m.depth.confidence,
+              metadata: m.depth.metadata,
+            }
           : null;
         dispatch({
           type: 'PROJECT_LOADED',
@@ -242,10 +294,12 @@ export default function App() {
           exactFront: m.exactFront,
           parallax: m.parallax,
           orbit: m.orbit,
+          exportPrefs: m.exportPrefs,
           theme: m.theme,
           name: m.name,
           savedAt: m.savedAt,
         });
+        if (!depth) window.setTimeout(() => runDepthRef.current(source), 0);
       } catch (err) {
         toast('error', errorMessage(err));
       }
@@ -255,68 +309,130 @@ export default function App() {
 
   // ---------------- depth generation ----------------
 
+  const runDepthJob = useCallback(
+    (source: SourceAsset) => {
+      const s = stateRef.current;
+      const client = depthClientRef.current;
+      if (!client) return;
+      cancelActiveDepthJob();
+      const preset = s.modelPreset;
+      const modelId = preset === 'balanced' ? 'da3-small-onnx' : 'da2-vits-fp16';
+      const fallbackModelId = preset === 'fast' ? 'da2-vits-quant' : undefined;
+      const model = getModel(modelId);
+      const requestedSize = s.parallax.depthMapSize;
+      const inputSize = model && model.inputSizes.includes(requestedSize) ? requestedSize : (model?.defaultInputSize ?? 1024);
+      let jobId = '';
+      const handle = client.start(
+        {
+          rgba: source.rgba,
+          width: source.width,
+          height: source.height,
+          modelId,
+          inputSize,
+          fallbackModelId,
+          preferWebgpu: !forceWasmRef.current,
+        },
+        (p) => {
+          if (jobId) dispatch({ type: 'DEPTH_JOB_PROGRESS', jobId, progress: p });
+        },
+      );
+      jobId = handle.jobId;
+      depthJobIdRef.current = jobId;
+      dispatch({ type: 'DEPTH_JOB_STARTED', jobId });
+      handle.promise
+        .then((res) => {
+          if (depthJobIdRef.current !== res.jobId) return;
+          depthJobIdRef.current = null;
+          const info = res.info;
+          const depth: DepthAsset = {
+            width: res.width,
+            height: res.height,
+            data: res.data,
+            rawFloat: res.rawFloat,
+            confidence: res.confidence,
+            metadata: {
+              source: 'model',
+              modelId: info.modelId,
+              modelSha256: info.sha256,
+              provider: info.provider,
+              durationMs: info.durationMs,
+              mapSize: info.inputSize,
+              colorMapConverted: false,
+              note: info.providerNote,
+              family: info.family,
+              precision: info.precision,
+              artifactId: info.artifactId,
+              inputSize: info.inputSize,
+              inferenceWidth: info.inferenceWidth,
+              inferenceHeight: info.inferenceHeight,
+              outputWidth: info.outputWidth,
+              outputHeight: info.outputHeight,
+              tensorInput: info.inputName,
+              tensorOutput: info.outputName,
+              inputDims: info.inputDims,
+              outputDims: info.outputDims,
+              providerNote: info.providerNote,
+              webgpuAttempted: info.webgpuAttempted,
+              webgpuFailure: info.webgpuFailure,
+              confidenceAvailable: info.confidenceAvailable,
+              timings: {
+                fetchMs: info.fetchMs,
+                hashMs: info.hashMs,
+                sessionMs: info.sessionMs,
+                inferenceMs: info.inferenceMs,
+                postprocessMs: info.postprocessMs,
+                totalMs: info.durationMs,
+              },
+              bitDepth: 16,
+            },
+          };
+          dispatch({
+            type: 'DEPTH_JOB_SUCCEEDED',
+            jobId: res.jobId,
+            depth,
+            backendLabel: `${info.modelId} · ${info.provider === 'webgpu' ? 'WebGPU' : 'WASM'} · ${(info.durationMs / 1000).toFixed(2)} s`,
+          });
+          toast(
+            'success',
+            `Depth ready · ${info.modelId} (${info.precision}) · ${info.provider === 'webgpu' ? 'WebGPU validated' : 'WASM'} · ${(info.inferenceMs / 1000).toFixed(2)} s inference`,
+          );
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DepthJobCancelledError || (err instanceof DepthJobError && err.code === 'cancelled')) return;
+          if (depthJobIdRef.current !== jobId) return;
+          depthJobIdRef.current = null;
+          const code =
+            err instanceof DepthJobError && (err.code === 'model-missing' || err.code === 'model-invalid' || err.code === 'invalid-output')
+              ? err.code
+              : 'inference-failed';
+          const message = errorMessage(err);
+          dispatch({ type: 'DEPTH_JOB_FAILED', jobId, message, code });
+          toast('error', message);
+        });
+    },
+    [cancelActiveDepthJob, toast],
+  );
+  runDepthRef.current = runDepthJob;
+
   const handleGenerateDepth = useCallback(() => {
     const s = stateRef.current;
-    const client = depthClientRef.current;
-    if (!s.source || !client) return;
-    cancelActiveDepthJob();
-    let jobId = '';
-    const handle = client.start(
-      {
-        rgba: s.source.rgba,
-        width: s.source.width,
-        height: s.source.height,
-        size: s.parallax.depthMapSize,
-      },
-      (p) => {
-        if (jobId) dispatch({ type: 'DEPTH_JOB_PROGRESS', jobId, progress: p });
-      },
-    );
-    jobId = handle.jobId;
-    depthJobIdRef.current = jobId;
-    dispatch({ type: 'DEPTH_JOB_STARTED', jobId });
-    handle.promise
-      .then((res) => {
-        if (depthJobIdRef.current !== res.jobId) return;
-        depthJobIdRef.current = null;
-        const meta = s.source ? stateRef.current.source : null;
-        const depth: DepthAsset = {
-          width: res.width,
-          height: res.height,
-          data: res.data,
-          metadata: {
-            source: 'model',
-            modelId: DEPTH_MODEL.id,
-            modelSha256: DEPTH_MODEL.sha256,
-            provider: res.backend,
-            durationMs: Math.round(res.durationMs),
-            mapSize: res.mapSize,
-            colorMapConverted: false,
-            note: res.backendNote,
-          },
-        };
-        dispatch({
-          type: 'DEPTH_JOB_SUCCEEDED',
-          jobId: res.jobId,
-          depth,
-          backendLabel: `${res.backend === 'webgpu' ? 'WebGPU' : 'WASM'} · ${(res.durationMs / 1000).toFixed(2)} s`,
-        });
-        toast(
-          'success',
-          `Depth map generated locally · ${res.backend === 'webgpu' ? 'WebGPU validated' : 'WASM fallback'} · ${(res.durationMs / 1000).toFixed(2)} s${meta ? '' : ''}`,
-        );
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DepthJobCancelledError || (err instanceof DepthJobError && err.code === 'cancelled')) return;
-        if (depthJobIdRef.current !== jobId) return;
-        depthJobIdRef.current = null;
-        const code =
-          err instanceof DepthJobError && (err.code === 'model-missing' || err.code === 'invalid-output') ? err.code : 'inference-failed';
-        const message = errorMessage(err);
-        dispatch({ type: 'DEPTH_JOB_FAILED', jobId, message, code });
-        toast('error', message);
-      });
-  }, [cancelActiveDepthJob, toast]);
+    if (!s.source) return;
+    runDepthJob(s.source);
+  }, [runDepthJob]);
+
+  // Auto-retry a queued automatic depth request when a missing model is installed.
+  useEffect(() => {
+    if (!state.source || !state.depthAutoPending || state.depthStatus !== 'error' || state.depthErrorCode !== 'model-missing') return;
+    const needed = state.modelPreset === 'balanced' ? 'da3-small-onnx' : 'da2-vits-fp16';
+    const altNeeded = state.modelPreset === 'fast' ? 'da2-vits-quant' : '';
+    const nowAvailable = Boolean(installedModels[needed] || (altNeeded && installedModels[altNeeded]));
+    const prevAvailable = Boolean(prevInstalledRef.current[needed] || (altNeeded && prevInstalledRef.current[altNeeded]));
+    const key = `${state.source.sha256}:${state.modelPreset}:${nowAvailable}`;
+    if (nowAvailable && !prevAvailable && autoRetryKeyRef.current !== key) {
+      autoRetryKeyRef.current = key;
+      runDepthRef.current(state.source);
+    }
+  }, [installedModels, state.source, state.depthAutoPending, state.depthStatus, state.depthErrorCode, state.modelPreset]);
 
   const handleCancelDepth = useCallback(() => {
     const jobId = depthJobIdRef.current ?? stateRef.current.depthJobId;
@@ -339,6 +455,7 @@ export default function App() {
         exactFront: s.exactFront,
         parallax: s.parallax,
         orbit: s.orbit,
+        exportPrefs: s.exportPrefs,
         theme: s.theme,
       });
       const bytes = new TextEncoder().encode(text);
@@ -360,34 +477,104 @@ export default function App() {
   }, [toast]);
 
   const handleExport = useCallback(
-    async (options: ExportOptions) => {
+    async (options: ExportRequest) => {
       const s = stateRef.current;
       if (!s.source) return;
       dispatch({ type: 'UI_SET_EXPORT_BUSY', value: true });
       try {
+        const engine = engineRef.current;
+        const base = basenameNoExt(s.source.name);
+        const lockedSnap = s.viewLocked && s.lockedView ? s.lockedView : null;
+        const snapshot = lockedSnap ?? engine?.captureViewSnapshot() ?? null;
         let bytes: Uint8Array;
+        let suggested: string;
+        let mime: string;
         let label: string;
-        if (options.scope === 'front') {
-          const rgba =
-            options.background.type === 'solid'
-              ? compositeSolid(s.source.rgba, s.source.width, s.source.height, options.background.color)
-              : s.source.rgba;
-          bytes = encodePng(rgba, s.source.width, s.source.height);
-          label =
-            options.background.type === 'solid' ? 'front / zero angle (flattened over solid)' : 'front / zero angle (pixel-exact RGBA)';
-        } else {
-          const engine = engineRef.current;
-          if (!engine) throw new Error('Viewport renderer is not ready.');
-          const blob = await engine.exportCurrentView({ width: options.width, height: options.height, background: options.background });
-          bytes = new Uint8Array(await blob.arrayBuffer());
-          label = `${options.width}×${options.height} · ${options.background.type === 'transparent' ? 'transparent' : 'solid'} · ${s.rendererMode === 'orbit' ? 'orbit camera' : 'parallax'}`;
+
+        if (options.format === 'depth-png') {
+          if (!s.depthRaw) throw new Error('No depth map is loaded.');
+          const payload = buildDepthExport({
+            source: s.source,
+            depthRaw: s.depthRaw,
+            expanded: expandedRef.current,
+            depthSource: options.depthSource,
+            snapshot,
+          });
+          const savedPng = await saveLocalFile(payload.filename, payload.bytes, 'image/png');
+          if (!savedPng) return;
+          const sidecarName = payload.filename.replace(/\.png$/, '.json');
+          await saveLocalFile(sidecarName, new TextEncoder().encode(JSON.stringify(payload.sidecar, null, 2)), 'application/json');
+          dispatch({ type: 'UI_SET_EXPORT_OPEN', open: false });
+          toast('success', `Exported depth ${options.depthSource} · ${payload.bitDepth}-bit PNG + JSON sidecar · ${payload.note}`);
+          return;
         }
+        if (options.format === 'glb') {
+          if (!s.depthRaw) throw new Error('No depth map is loaded.');
+          bytes = buildGlb2_5D(
+            s.source,
+            expandedRef.current ?? { width: s.depthRaw.width, height: s.depthRaw.height, data: s.depthRaw.data },
+            192,
+          );
+          suggested = `${base}_scene.glb`;
+          const savedGlb = await saveLocalFile(suggested, bytes, 'model/gltf-binary');
+          if (!savedGlb) return;
+          dispatch({ type: 'UI_SET_EXPORT_OPEN', open: false });
+          toast('success', `Exported 2.5D GLB scene · ${(bytes.length / 1024).toFixed(1)} KB · surface mesh + embedded source texture`);
+          return;
+        }
+
+        const format = options.format;
+        if (!engine) throw new Error('Viewport renderer is not ready.');
+        const background =
+          format === 'jpeg' && options.background.type === 'transparent'
+            ? ({ type: 'solid', color: options.color || '#ffffff' } as const)
+            : options.background;
+        if (options.scope === 'front') {
+          const nativeDims = options.width === s.source.width && options.height === s.source.height;
+          if (format === 'png' && nativeDims) {
+            const rgba =
+              background.type === 'solid'
+                ? compositeSolid(s.source.rgba, s.source.width, s.source.height, background.color)
+                : s.source.rgba;
+            bytes = encodePng(rgba, s.source.width, s.source.height);
+            label = background.type === 'solid' ? 'front / zero angle (flattened over solid)' : 'front / zero angle (pixel-exact RGBA)';
+          } else {
+            const baseSnap = lockedSnap ?? snapshot;
+            if (!baseSnap) throw new Error('No source image loaded.');
+            const frontSnap = { ...baseSnap, exactFront: true } as typeof baseSnap;
+            const blob = await engine.exportSnapshot(frontSnap, {
+              width: options.width,
+              height: options.height,
+              format,
+              quality: options.quality,
+              background,
+            });
+            bytes = new Uint8Array(await blob.arrayBuffer());
+            label = `front / zero angle · ${format.toUpperCase()} · ${options.width}×${options.height}`;
+          }
+        } else {
+          if (!snapshot) throw new Error('No source image loaded.');
+          const blob = await engine.exportSnapshot(snapshot, {
+            width: options.width,
+            height: options.height,
+            format,
+            quality: options.quality,
+            background,
+          });
+          bytes = new Uint8Array(await blob.arrayBuffer());
+          label = `${options.width}×${options.height} · ${background.type === 'transparent' ? 'transparent' : 'solid'} · ${snapshot.mode === 'orbit' ? 'orbit camera' : 'parallax'}${lockedSnap ? ' · locked snapshot' : ''}`;
+        }
+        const ext = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
+        mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
         const suffix = options.scope === 'front' ? 'front_exact' : s.rendererMode === 'orbit' ? 'orbit_view' : 'parallax_view';
-        const suggested = `${basenameNoExt(s.source.name)}_${suffix}.png`;
-        const saved = await saveLocalFile(suggested, bytes, 'image/png');
+        suggested = `${base}_${suffix}.${ext}`;
+        const saved = await saveLocalFile(suggested, bytes, mime);
         if (!saved) return;
         dispatch({ type: 'UI_SET_EXPORT_OPEN', open: false });
-        toast('success', `Exported PNG · ${label} · ${(bytes.length / 1024).toFixed(1)} KB${isNativeHost() ? ` → ${saved}` : ''}`);
+        toast(
+          'success',
+          `Exported ${format.toUpperCase()} · ${label} · ${(bytes.length / 1024).toFixed(1)} KB${isNativeHost() ? ` → ${saved}` : ''}`,
+        );
       } catch (err) {
         toast('error', `Export failed: ${errorMessage(err)}`);
       } finally {
@@ -446,6 +633,21 @@ export default function App() {
     if (s.exactFront) dispatch({ type: 'SET_EXACT_FRONT', value: false });
     dispatch({ type: 'SET_ORBIT', orbit: applyOrbitPreset(s.orbit, preset), tag: 'orbit-preset' });
   }, []);
+
+  const handleToggleLock = useCallback(() => {
+    const s = stateRef.current;
+    if (s.viewLocked) {
+      dispatch({ type: 'SET_VIEW_LOCK', locked: false, snapshot: null });
+      return;
+    }
+    const engine = engineRef.current;
+    const snapshot = engine?.captureViewSnapshot();
+    if (!snapshot) {
+      toast('warning', 'Import an image first to lock a view.');
+      return;
+    }
+    dispatch({ type: 'SET_VIEW_LOCK', locked: true, snapshot });
+  }, [toast]);
 
   const handleNewProject = useCallback(() => {
     cancelActiveDepthJob();
@@ -510,6 +712,12 @@ export default function App() {
         return;
       }
       if (!s.source) return;
+      if (e.key.toLowerCase() === 'l' && !ctrl) {
+        e.preventDefault();
+        handleToggleLock();
+        return;
+      }
+      if (s.viewLocked) return;
       if (e.key === '0') {
         if (s.rendererMode === 'orbit' && !s.exactFront) handlePreset('front');
         dispatch({ type: 'SET_EXACT_FRONT', value: true });
@@ -531,7 +739,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handlePreset, handleSaveProject, openImagePicker, toast, updateOrbit]);
+  }, [handlePreset, handleSaveProject, handleToggleLock, openImagePicker, toast, updateOrbit]);
 
   const hasSource = state.source !== null;
 
@@ -571,6 +779,12 @@ export default function App() {
             onImportDepth={openDepthPicker}
             onGenerateDepth={handleGenerateDepth}
             onCancelDepth={handleCancelDepth}
+            installedModels={installedModels}
+            onModelPresetChange={(preset) => {
+              dispatch({ type: 'SET_MODEL_PRESET', preset });
+              const modelName = preset === 'balanced' ? 'Depth Anything 3 Small' : 'Depth Anything V2 Small';
+              toast('info', `Depth model preset: ${modelName}. Existing depth is kept until you generate again.`);
+            }}
             onRemoveDepth={() => {
               cancelActiveDepthJob();
               dispatch({ type: 'DEPTH_REMOVED' });
@@ -589,6 +803,7 @@ export default function App() {
           onFps={setFps}
           onOpenImage={openImagePicker}
           onImportDepth={openDepthPicker}
+          onToggleLock={handleToggleLock}
           setEngine={(engine) => {
             engineRef.current = engine;
           }}
@@ -603,6 +818,7 @@ export default function App() {
             onGenerateDepth={handleGenerateDepth}
             onImportDepth={openDepthPicker}
             onOpenExport={openExport}
+            onToggleLock={handleToggleLock}
           />
         )}
       </div>
@@ -659,6 +875,7 @@ export default function App() {
         <ExportDialog
           state={state}
           onClose={() => dispatch({ type: 'UI_SET_EXPORT_OPEN', open: false })}
+          onPrefsChange={(patch) => dispatch({ type: 'UPDATE_EXPORT_PREFS', patch })}
           onExport={(opts) => void handleExport(opts)}
         />
       )}

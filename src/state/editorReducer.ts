@@ -1,15 +1,34 @@
 // Pure editor state reducer with stale-job rejection and coalesced undo/redo.
 import {
+  DEFAULT_EXPORT_PREFS,
   DEFAULT_PARALLAX,
+  sanitizeExportPrefs,
   sanitizeOrbitSettings,
   sanitizeParallax,
   type DepthAsset,
+  type ExportPrefs,
   type ParallaxSettings,
   type RendererMode,
   type SourceAsset,
   type ThemeMode,
 } from './project';
 import { DEFAULT_ORBIT, sanitizeOrbit, type OrbitSettings } from '../renderer/orbitCamera';
+import type { ViewSnapshot } from '../renderer/viewSnapshot';
+import { defaultInputSizeFor } from '../models/registry';
+
+export type ModelPreset = 'fast' | 'balanced';
+const CAMERA_PARALLAX_KEYS: (keyof ParallaxSettings)[] = [
+  'cameraMovement',
+  'focusDepth',
+  'sensitivity',
+  'sensitivityX',
+  'sensitivityY',
+  'offsetX',
+  'offsetY',
+  'edgePreservation',
+  'meshDepth',
+  'shaderMode',
+];
 
 export type DepthStatus = 'idle' | 'loading' | 'ready' | 'error' | 'cancelled';
 
@@ -45,9 +64,15 @@ export interface EditorState extends EditorSnapshot {
   depthStatus: DepthStatus;
   depthProgress: DepthProgress | null;
   depthError: string | null;
-  depthErrorCode: 'inference-failed' | 'model-missing' | 'invalid-output' | null;
+  depthErrorCode: 'inference-failed' | 'model-missing' | 'model-invalid' | 'invalid-output' | null;
   depthJobId: string | null;
   lastDepthBackend: string | null;
+  /** Queued automatic depth request for the current source (retried when a missing model is installed). */
+  depthAutoPending: boolean;
+  modelPreset: ModelPreset;
+  viewLocked: boolean;
+  lockedView: ViewSnapshot | null;
+  exportPrefs: ExportPrefs;
   dirty: boolean;
   savedAt: string | null;
   history: {
@@ -78,16 +103,27 @@ export type EditorAction =
       exactFront: boolean;
       parallax: ParallaxSettings;
       orbit: OrbitSettings;
+      exportPrefs?: ExportPrefs;
       theme: ThemeMode;
       name: string;
       savedAt: string;
+      modelPreset?: ModelPreset;
     }
   | { type: 'DEPTH_IMPORTED'; depth: DepthAsset }
   | { type: 'DEPTH_REMOVED' }
   | { type: 'DEPTH_JOB_STARTED'; jobId: string }
+  | { type: 'DEPTH_JOB_SUPERSEDED' }
+  | { type: 'SET_MODEL_PRESET'; preset: ModelPreset }
+  | { type: 'SET_VIEW_LOCK'; locked: boolean; snapshot: ViewSnapshot | null }
+  | { type: 'UPDATE_EXPORT_PREFS'; patch: Partial<ExportPrefs> }
   | { type: 'DEPTH_JOB_PROGRESS'; jobId: string; progress: DepthProgress }
   | { type: 'DEPTH_JOB_SUCCEEDED'; jobId: string; depth: DepthAsset; backendLabel: string }
-  | { type: 'DEPTH_JOB_FAILED'; jobId: string; message: string; code: 'inference-failed' | 'model-missing' | 'invalid-output' }
+  | {
+      type: 'DEPTH_JOB_FAILED';
+      jobId: string;
+      message: string;
+      code: 'inference-failed' | 'model-missing' | 'model-invalid' | 'invalid-output';
+    }
   | { type: 'DEPTH_JOB_CANCELLED'; jobId: string }
   | { type: 'UPDATE_PARALLAX'; patch: Partial<ParallaxSettings>; tag?: string; now?: number }
   | { type: 'UPDATE_ORBIT'; patch: Partial<OrbitSettings>; tag?: string; now?: number }
@@ -118,6 +154,11 @@ export function initialEditorState(theme: ThemeMode = 'dark'): EditorState {
     depthErrorCode: null,
     depthJobId: null,
     lastDepthBackend: null,
+    depthAutoPending: false,
+    modelPreset: 'fast',
+    viewLocked: false,
+    lockedView: null,
+    exportPrefs: { ...DEFAULT_EXPORT_PREFS },
     parallax: { ...DEFAULT_PARALLAX },
     orbit: { ...DEFAULT_ORBIT },
     rendererMode: 'tiefling',
@@ -179,6 +220,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         depthErrorCode: null,
         depthJobId: null,
         lastDepthBackend: null,
+        depthAutoPending: true,
+        viewLocked: false,
+        lockedView: null,
         exactFront: false,
         dirty: true,
         savedAt: null,
@@ -189,7 +233,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'NEW_PROJECT': {
       const fresh = initialEditorState(state.theme);
-      return { ...fresh, ui: state.ui };
+      return { ...fresh, ui: state.ui, exportPrefs: state.exportPrefs, modelPreset: state.modelPreset };
     }
 
     case 'PROJECT_LOADED':
@@ -207,8 +251,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         exactFront: action.exactFront,
         parallax: sanitizeParallax(action.parallax),
         orbit: sanitizeOrbit(action.orbit),
+        exportPrefs: action.exportPrefs ? sanitizeExportPrefs(action.exportPrefs) : state.exportPrefs,
+        modelPreset: action.modelPreset ?? (action.depthRaw?.metadata.family === 'da3' ? 'balanced' : 'fast'),
         theme: action.theme,
         name: action.name,
+        depthAutoPending: false,
+        viewLocked: false,
+        lockedView: null,
         dirty: false,
         savedAt: action.savedAt,
         history: { past: [], future: [], lastTag: null, lastTime: 0 },
@@ -224,6 +273,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         depthError: null,
         depthErrorCode: null,
         depthJobId: null,
+        depthAutoPending: false,
         lastDepthBackend: null,
         dirty: true,
         ui: { ...state.ui, exportOpen: false },
@@ -238,10 +288,47 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         depthError: null,
         depthErrorCode: null,
         depthJobId: null,
+        depthAutoPending: false,
         lastDepthBackend: null,
         dirty: true,
         toast: { tone: 'info', message: 'Depth map removed. Import or generate another depth map.' },
       };
+
+    case 'DEPTH_JOB_SUPERSEDED':
+      if (state.depthJobId === null) return state;
+      return {
+        ...state,
+        depthJobId: null,
+        depthProgress: null,
+        depthStatus: state.depthRaw ? 'ready' : 'idle',
+        depthAutoPending: false,
+      };
+
+    case 'SET_MODEL_PRESET': {
+      const preset = action.preset;
+      const modelId = preset === 'balanced' ? 'da3-small-onnx' : 'da2-vits-fp16';
+      const size = defaultInputSizeFor(modelId, state.parallax.shaderMode === 'tiefling-compat');
+      return {
+        ...state,
+        modelPreset: preset,
+        parallax: sanitizeParallax({ ...state.parallax, depthMapSize: size }),
+        dirty: true,
+      };
+    }
+
+    case 'SET_VIEW_LOCK':
+      if (action.locked && !action.snapshot) return state;
+      return {
+        ...state,
+        viewLocked: action.locked,
+        lockedView: action.locked ? action.snapshot : null,
+        toast: action.locked
+          ? { tone: 'info', message: 'View locked. Camera pose is frozen for inspection and export; move the cursor freely.' }
+          : { tone: 'info', message: 'View unlocked. Camera steering resumed smoothly.' },
+      };
+
+    case 'UPDATE_EXPORT_PREFS':
+      return { ...state, exportPrefs: sanitizeExportPrefs({ ...state.exportPrefs, ...action.patch }) };
 
     case 'DEPTH_JOB_STARTED':
       if (!state.source) return state;
@@ -249,6 +336,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         ...state,
         depthJobId: action.jobId,
         depthStatus: 'loading',
+        depthAutoPending: true,
         depthProgress: { stage: 'starting', fraction: 0, message: 'Preparing depth worker…' },
         depthError: null,
         depthErrorCode: null,
@@ -270,6 +358,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         depthError: null,
         depthErrorCode: null,
         depthJobId: null,
+        depthAutoPending: false,
         lastDepthBackend: action.backendLabel,
         dirty: true,
       };
@@ -283,6 +372,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         depthError: action.message,
         depthErrorCode: action.code,
         depthJobId: null,
+        depthAutoPending: action.code === 'model-missing' && state.depthAutoPending,
       };
 
     case 'DEPTH_JOB_CANCELLED':
@@ -292,6 +382,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         depthStatus: 'cancelled',
         depthProgress: null,
         depthJobId: null,
+        depthAutoPending: false,
         depthError: null,
         depthErrorCode: null,
         toast: { tone: 'info', message: 'Depth generation cancelled. Previous depth map kept.' },
@@ -299,9 +390,16 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'UPDATE_PARALLAX': {
       const now = action.now ?? Date.now();
-      const tag = action.tag ?? `parallax:${Object.keys(action.patch).sort().join(',')}`;
-      const next = withHistory(state, tag, now);
       const patch: Partial<ParallaxSettings> = { ...action.patch };
+      // While locked, camera-affecting controls are frozen; non-camera settings still apply.
+      if (state.viewLocked) {
+        for (const key of CAMERA_PARALLAX_KEYS) {
+          if (key in patch) delete patch[key];
+        }
+        if (Object.keys(patch).length === 0) return state;
+      }
+      const tag = action.tag ?? `parallax:${Object.keys(patch).sort().join(',')}`;
+      const next = withHistory(state, tag, now);
       // Camera Movement drives the default focus plane unless focus is explicitly patched.
       if (typeof patch.cameraMovement === 'number' && patch.focusDepth === undefined) {
         patch.focusDepth = patch.cameraMovement;
@@ -310,6 +408,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'UPDATE_ORBIT': {
+      if (state.viewLocked) return state;
       const now = action.now ?? Date.now();
       const tag = action.tag ?? `orbit:${Object.keys(action.patch).sort().join(',')}`;
       const next = withHistory(state, tag, now);
@@ -317,6 +416,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'SET_ORBIT': {
+      if (state.viewLocked) return state;
       const now = action.now ?? Date.now();
       const tag = action.tag ?? 'orbit';
       const next = withHistory(state, tag, now);
@@ -324,18 +424,19 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'SET_RENDERER_MODE': {
-      if (state.rendererMode === action.mode) return state;
+      if (state.viewLocked || state.rendererMode === action.mode) return state;
       const next = withHistory(state, 'renderer-mode', action.now ?? Date.now());
       return { ...next, rendererMode: action.mode, exactFront: false, dirty: true };
     }
 
     case 'SET_EXACT_FRONT': {
-      if (state.exactFront === action.value) return state;
+      if (state.viewLocked || state.exactFront === action.value) return state;
       const next = withHistory(state, 'exact-front', action.now ?? Date.now());
       return { ...next, exactFront: action.value, dirty: true };
     }
 
     case 'UNDO': {
+      if (state.viewLocked) return state;
       const h = state.history;
       if (h.past.length === 0) return state;
       const entry = h.past[h.past.length - 1];
@@ -354,6 +455,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'REDO': {
+      if (state.viewLocked) return state;
       const h = state.history;
       if (h.future.length === 0) return state;
       const entry = h.future[0];

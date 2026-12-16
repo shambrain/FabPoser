@@ -1,7 +1,7 @@
 node_modules/
 dist/
 public/ort/
-public/models/*.onnx
+public/models/
 tests/fixtures/generated/
 tests/e2e-output/
 docs/evidence/*.webm
@@ -13,3 +13,8 @@ desktop/.vs/
 *.suo
 *.log
 .DS_Store
+
+tools/**/bin/
+tools/**/obj/
+tests/parity-output/
+

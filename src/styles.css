@@ -2142,3 +2142,263 @@ kbd {
     display: none;
   }
 }
+
+/* ---------- v0.3 additions: model manager, freeze view, export formats, scaling ---------- */
+.mini-badge.amber {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.chip-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chip-toggle.lock-btn.is-active,
+.lock-inline-btn.is-locked {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: #1a1305;
+  font-weight: 700;
+}
+
+.lock-inline-btn.is-locked {
+  background: transparent;
+  border: 1px solid var(--warning-border);
+  border-radius: 5px;
+  padding: 2px 6px;
+  color: var(--warning-text);
+}
+
+.panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shader-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.engine-card .segmented {
+  display: flex;
+  width: 100%;
+}
+
+.engine-card .segmented-item {
+  flex: 1;
+}
+
+.model-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.depth-dims-line {
+  color: var(--text-soft);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.model-manager {
+  border-top: 1px dashed var(--border);
+  padding-top: 6px;
+  margin-top: 2px;
+}
+
+.model-manager summary {
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 3px 0;
+  user-select: none;
+}
+
+.model-manager summary:hover {
+  color: var(--text);
+}
+
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.model-row {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg-inset);
+}
+
+.model-row.is-excluded {
+  opacity: 0.82;
+}
+
+.model-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.model-row-head strong {
+  font-size: 10.5px;
+  color: var(--text);
+}
+
+.export-mem {
+  font-size: 10px;
+  color: var(--text-muted);
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.format-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.format-segmented .segmented-item {
+  flex: 1 1 auto;
+  padding: 0 7px;
+  font-size: 10px;
+}
+
+.quality-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.lock-aspect-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.export-preview-col .inline-alert {
+  margin-top: 4px;
+}
+
+/* Windows display scaling: keep all primary actions reachable at 125% / 150%. */
+.app {
+  min-width: 960px;
+}
+
+@media (max-width: 1400px) {
+  .titlebar {
+    gap: 8px;
+    padding: 0 10px;
+  }
+  .brand {
+    min-width: 170px;
+  }
+  .brand-sub {
+    max-width: 210px;
+  }
+  .mode-tab {
+    padding: 0 10px;
+  }
+  .btn-sm {
+    padding: 0 9px;
+  }
+  .ghost-btn {
+    padding: 5px 6px;
+  }
+  .left-panel {
+    width: 214px;
+    flex-basis: 214px;
+    padding: 12px 10px;
+  }
+  .right-panel {
+    width: 280px;
+    flex-basis: 280px;
+    padding: 12px 12px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .brand-sub {
+    display: none;
+  }
+  .brand {
+    min-width: 130px;
+  }
+  .brand-title {
+    font-size: 13px;
+  }
+  .file-actions .ghost-btn {
+    font-size: 10.5px;
+    padding: 5px 4px;
+  }
+  .mode-tab {
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+  .icon-text-btn {
+    padding: 6px 4px;
+    font-size: 10.5px;
+  }
+  .left-panel {
+    width: 200px;
+    flex-basis: 200px;
+  }
+  .right-panel {
+    width: 264px;
+    flex-basis: 264px;
+  }
+  .viewport-top-right .chip-meta {
+    display: none;
+  }
+}
+
+@media (max-height: 760px) {
+  .source-thumb-wrap {
+    height: 58px;
+  }
+  .source-thumb {
+    max-height: 58px;
+  }
+  .depth-thumb {
+    height: 48px;
+  }
+  .panel-header {
+    height: 18px;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--track);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}

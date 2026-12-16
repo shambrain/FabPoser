@@ -5,14 +5,16 @@
 import { base64ToBytes, bytesToBase64 } from '../lib/base64';
 import { sha256Hex } from '../lib/sha256';
 import { MAX_EXPANSION_RADIUS } from '../lib/depth';
-import { MODEL_INPUT_SIZES } from '../lib/preprocess';
 import { sanitizeParallaxSettings, type ParallaxMathSettings, CAMERA_MOVEMENT_DEFAULT } from '../renderer/tiefling-compat/parallaxMath';
 import { DEFAULT_ORBIT, sanitizeOrbit, type OrbitSettings } from '../renderer/orbitCamera';
 import { RENDER_QUALITY_RESOLUTION, type RenderQuality } from '../renderer/depthMesh';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 export const PROJECT_FORMAT = 'fabposer-project';
-export const PROJECT_SCHEMA_VERSION = 1;
+export const PROJECT_SCHEMA_VERSION = 2;
+export type ShaderMode = 'tiefling-compat' | 'enhanced';
+export type ExportFormat = 'png' | 'jpeg' | 'webp' | 'depth-png' | 'glb';
+export type ExportResolutionPreset = '50' | '100' | '150' | '200' | 'custom';
 
 export type RendererMode = 'tiefling' | 'orbit';
 export type DepthPreviewMode = 'raw' | 'expanded' | 'diff';
@@ -26,6 +28,17 @@ export interface ParallaxSettings extends ParallaxMathSettings {
   edgeAwareSmoothing: boolean;
   idleMotion: boolean;
   depthPreview: DepthPreviewMode;
+  /** Tiefling-compat reproduces upstream shader math; enhanced adds Strafe blend & wider edge damping. */
+  shaderMode: ShaderMode;
+}
+
+export interface DepthTimings {
+  fetchMs: number;
+  hashMs: number;
+  sessionMs: number;
+  inferenceMs: number;
+  postprocessMs: number;
+  totalMs: number;
 }
 
 export interface DepthMetadata {
@@ -37,14 +50,63 @@ export interface DepthMetadata {
   mapSize: number | null;
   colorMapConverted: boolean;
   note: string | null;
+  family?: 'da2' | 'da3' | null;
+  precision?: string | null;
+  artifactId?: string | null;
+  inputSize?: number | null;
+  inferenceWidth?: number | null;
+  inferenceHeight?: number | null;
+  outputWidth?: number | null;
+  outputHeight?: number | null;
+  tensorInput?: string | null;
+  tensorOutput?: string | null;
+  inputDims?: number[] | null;
+  outputDims?: number[] | null;
+  providerNote?: string | null;
+  webgpuAttempted?: boolean | null;
+  webgpuFailure?: string | null;
+  confidenceAvailable?: boolean;
+  timings?: DepthTimings | null;
+  bitDepth?: 8 | 16;
 }
 
 export interface DepthAsset {
   width: number;
   height: number;
   data: Uint8Array;
+  /** Optional true float depth normalized 0..1 at source dimensions (from model float output). */
+  rawFloat?: Float32Array | null;
+  /** Optional 8-bit confidence map at source dimensions (DA3). */
+  confidence?: Uint8Array | null;
   metadata: DepthMetadata;
 }
+
+export interface ExportPrefs {
+  format: ExportFormat;
+  scope: 'current' | 'front';
+  background: 'transparent' | 'solid';
+  color: string;
+  quality: number;
+  resolutionPreset: ExportResolutionPreset;
+  customWidth: number;
+  customHeight: number;
+  lockAspect: boolean;
+  /** Which depth asset the depth-png export encodes. */
+  depthSource: 'raw' | 'expanded';
+}
+
+export const DEFAULT_EXPORT_PREFS: ExportPrefs = {
+  format: 'png',
+  scope: 'current',
+  background: 'transparent',
+  color: '#ffffff',
+  quality: 0.92,
+  resolutionPreset: '100',
+  customWidth: 1024,
+  customHeight: 1024,
+  lockAspect: true,
+  depthSource: 'raw',
+};
 
 export interface SourceAsset {
   name: string;
@@ -78,12 +140,16 @@ export interface ProjectManifest {
     height: number;
     sha256: string;
     dataBase64: string;
+    rawFloatBase64?: string | null;
+    rawFloatSha256?: string | null;
+    confidenceBase64?: string | null;
     metadata: DepthMetadata;
   } | null;
   rendererMode: RendererMode;
   exactFront: boolean;
   parallax: ParallaxSettings;
   orbit: OrbitSettings;
+  exportPrefs?: ExportPrefs;
   theme: ThemeMode;
 }
 
@@ -96,10 +162,16 @@ export class ProjectFormatError extends Error {
   }
 }
 
+export const TIEFLING_COMPAT_DEFAULTS = {
+  depthMapSize: 1024,
+  sensitivity: 0.5,
+  expansionRadius: 7,
+} as const;
+
 export const DEFAULT_PARALLAX: ParallaxSettings = {
   cameraMovement: CAMERA_MOVEMENT_DEFAULT,
   focusDepth: CAMERA_MOVEMENT_DEFAULT,
-  sensitivity: 1,
+  sensitivity: TIEFLING_COMPAT_DEFAULTS.sensitivity,
   sensitivityX: 1,
   sensitivityY: 1,
   offsetX: 0,
@@ -107,12 +179,13 @@ export const DEFAULT_PARALLAX: ParallaxSettings = {
   edgePreservation: 0.6,
   meshDepth: 1,
   renderQuality: 'high',
-  depthMapSize: 512,
-  expansionRadius: 4,
+  depthMapSize: TIEFLING_COMPAT_DEFAULTS.depthMapSize,
+  expansionRadius: TIEFLING_COMPAT_DEFAULTS.expansionRadius,
   maskAwareExpansion: true,
   edgeAwareSmoothing: false,
   idleMotion: false,
   depthPreview: 'raw',
+  shaderMode: 'tiefling-compat',
 };
 
 export const PARALLAX_LIMITS = {
@@ -124,7 +197,7 @@ export const PARALLAX_LIMITS = {
   edgePreservation: [0, 1] as const,
   meshDepth: [0.05, 4] as const,
   expansionRadius: [0, MAX_EXPANSION_RADIUS] as const,
-  depthMapSizes: [...MODEL_INPUT_SIZES],
+  depthMapSizes: [504, 512, 768, 1024],
   qualities: Object.keys(RENDER_QUALITY_RESOLUTION) as RenderQuality[],
 } as const;
 
@@ -152,7 +225,7 @@ export function sanitizeParallax(input: unknown): ParallaxSettings {
       : DEFAULT_PARALLAX.renderQuality;
   const preview = src.depthPreview === 'expanded' || src.depthPreview === 'diff' || src.depthPreview === 'raw' ? src.depthPreview : 'raw';
   const depthMapSize =
-    typeof src.depthMapSize === 'number' && (MODEL_INPUT_SIZES as readonly number[]).includes(src.depthMapSize)
+    typeof src.depthMapSize === 'number' && (PARALLAX_LIMITS.depthMapSizes as readonly number[]).includes(src.depthMapSize)
       ? src.depthMapSize
       : DEFAULT_PARALLAX.depthMapSize;
   return {
@@ -165,7 +238,36 @@ export function sanitizeParallax(input: unknown): ParallaxSettings {
     edgeAwareSmoothing: boolOr(src.edgeAwareSmoothing, false),
     idleMotion: boolOr(src.idleMotion, false),
     depthPreview: preview,
+    shaderMode: src.shaderMode === 'enhanced' ? 'enhanced' : 'tiefling-compat',
   };
+}
+
+export function sanitizeExportPrefs(input: unknown): ExportPrefs {
+  const src = isRecord(input) ? input : {};
+  const format: ExportFormat =
+    src.format === 'jpeg' || src.format === 'webp' || src.format === 'depth-png' || src.format === 'glb' || src.format === 'png'
+      ? src.format
+      : 'png';
+  const preset: ExportResolutionPreset =
+    src.resolutionPreset === '50' || src.resolutionPreset === '150' || src.resolutionPreset === '200' || src.resolutionPreset === 'custom'
+      ? src.resolutionPreset
+      : '100';
+  return {
+    format,
+    scope: src.scope === 'front' ? 'front' : 'current',
+    background: src.background === 'solid' ? 'solid' : 'transparent',
+    color: typeof src.color === 'string' && /^#[0-9a-f]{6}$/i.test(src.color) ? src.color : '#ffffff',
+    quality: clampNum(numberIn(src.quality, 0.1, 1, 0.92), 0.1, 1),
+    resolutionPreset: preset,
+    customWidth: Math.round(numberIn(src.customWidth, 1, 8192, 1024)),
+    customHeight: Math.round(numberIn(src.customHeight, 1, 8192, 1024)),
+    lockAspect: src.lockAspect !== false,
+    depthSource: src.depthSource === 'expanded' ? 'expanded' : 'raw',
+  };
+}
+
+function clampNum(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v));
 }
 
 export function sanitizeOrbitSettings(input: unknown): OrbitSettings {
@@ -181,6 +283,7 @@ export function buildManifest(state: {
   exactFront: boolean;
   parallax: ParallaxSettings;
   orbit: OrbitSettings;
+  exportPrefs?: ExportPrefs;
   theme: ThemeMode;
 }): ProjectManifest {
   const { source, depthRaw } = state;
@@ -205,6 +308,10 @@ export function buildManifest(state: {
           height: depthRaw.height,
           sha256: '',
           dataBase64: bytesToBase64(depthRaw.data),
+          rawFloatBase64: depthRaw.rawFloat
+            ? bytesToBase64(new Uint8Array(depthRaw.rawFloat.buffer, depthRaw.rawFloat.byteOffset, depthRaw.rawFloat.byteLength))
+            : null,
+          confidenceBase64: depthRaw.confidence ? bytesToBase64(depthRaw.confidence) : null,
           metadata: { ...depthRaw.metadata },
         }
       : null,
@@ -212,6 +319,7 @@ export function buildManifest(state: {
     exactFront: state.exactFront,
     parallax: state.parallax,
     orbit: state.orbit,
+    exportPrefs: state.exportPrefs,
     theme: state.theme,
   };
 }
@@ -221,6 +329,9 @@ export async function serializeProject(state: Parameters<typeof buildManifest>[0
   const manifest = buildManifest(state);
   if (manifest.depth) {
     manifest.depth.sha256 = await sha256Hex(base64ToBytes(manifest.depth.dataBase64));
+    if (manifest.depth.rawFloatBase64) {
+      manifest.depth.rawFloatSha256 = await sha256Hex(base64ToBytes(manifest.depth.rawFloatBase64));
+    }
   }
   return JSON.stringify(manifest);
 }
@@ -233,8 +344,12 @@ export interface ParsedProject {
       height: number;
       sha256: string;
       data: Uint8Array;
+      rawFloat: Float32Array | null;
+      confidence: Uint8Array | null;
       metadata: DepthMetadata;
     } | null;
+    exportPrefs: ExportPrefs;
+    schemaMigratedFrom?: number;
   };
 }
 
@@ -262,6 +377,7 @@ export async function parseProject(text: string): Promise<ParsedProject> {
       `This project uses schema v${raw.schemaVersion}, newer than this version of FabPoser supports (v${PROJECT_SCHEMA_VERSION}). Update FabPoser to open it safely.`,
     );
   }
+  const projectVersion = raw.schemaVersion; // v1 files are migrated on load (raw float/export prefs optional)
   if (!isRecord(raw.source)) throw new ProjectFormatError('INVALID_MANIFEST', 'Project source asset is missing.');
   const src = raw.source;
   const width = Number(src.width);
@@ -318,20 +434,79 @@ export async function parseProject(text: string): Promise<ParsedProject> {
     const depthHash = await sha256Hex(data);
     if (depthHash !== d.sha256) throw new ProjectFormatError('HASH_MISMATCH', 'Depth map hash does not match the project manifest.');
     const meta = isRecord(d.metadata) ? d.metadata : {};
+    let rawFloat: Float32Array | null = null;
+    if (typeof d.rawFloatBase64 === 'string' && d.rawFloatBase64.length > 0) {
+      let fb: Uint8Array;
+      try {
+        fb = base64ToBytes(d.rawFloatBase64);
+      } catch {
+        throw new ProjectFormatError('INVALID_ASSET', 'Project raw float depth is not valid base64.');
+      }
+      if (fb.byteLength !== dw * dh * 4) throw new ProjectFormatError('INVALID_ASSET', 'Project raw float depth length mismatch.');
+      if (typeof d.rawFloatSha256 === 'string' && /^[0-9a-f]{64}$/.test(d.rawFloatSha256)) {
+        const fh = await sha256Hex(fb);
+        if (fh !== d.rawFloatSha256)
+          throw new ProjectFormatError('HASH_MISMATCH', 'Raw float depth hash does not match the project manifest.');
+      }
+      const copy = new Uint8Array(fb.byteLength);
+      copy.set(fb);
+      rawFloat = new Float32Array(copy.buffer);
+    }
+    let confidence: Uint8Array | null = null;
+    if (typeof d.confidenceBase64 === 'string' && d.confidenceBase64.length > 0) {
+      try {
+        confidence = base64ToBytes(d.confidenceBase64);
+      } catch {
+        throw new ProjectFormatError('INVALID_ASSET', 'Project confidence map is not valid base64.');
+      }
+      if (confidence.length !== dw * dh) throw new ProjectFormatError('INVALID_ASSET', 'Project confidence map length mismatch.');
+    }
+    const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    const strOrNull = (v: unknown): string | null => (typeof v === 'string' ? v.slice(0, 2000) : null);
+    const timings = isRecord(meta.timings)
+      ? {
+          fetchMs: numOrNull(meta.timings.fetchMs) ?? 0,
+          hashMs: numOrNull(meta.timings.hashMs) ?? 0,
+          sessionMs: numOrNull(meta.timings.sessionMs) ?? 0,
+          inferenceMs: numOrNull(meta.timings.inferenceMs) ?? 0,
+          postprocessMs: numOrNull(meta.timings.postprocessMs) ?? 0,
+          totalMs: numOrNull(meta.timings.totalMs) ?? 0,
+        }
+      : null;
     depth = {
       width: dw,
       height: dh,
       sha256: d.sha256,
       data,
+      rawFloat,
+      confidence,
       metadata: {
         source: meta.source === 'model' ? 'model' : 'custom',
-        modelId: typeof meta.modelId === 'string' ? meta.modelId : null,
-        modelSha256: typeof meta.modelSha256 === 'string' ? meta.modelSha256 : null,
+        modelId: strOrNull(meta.modelId),
+        modelSha256: strOrNull(meta.modelSha256),
         provider: meta.provider === 'webgpu' || meta.provider === 'wasm' ? meta.provider : null,
-        durationMs: typeof meta.durationMs === 'number' && Number.isFinite(meta.durationMs) ? meta.durationMs : null,
-        mapSize: typeof meta.mapSize === 'number' && Number.isFinite(meta.mapSize) ? meta.mapSize : null,
+        durationMs: numOrNull(meta.durationMs),
+        mapSize: numOrNull(meta.mapSize),
         colorMapConverted: meta.colorMapConverted === true,
-        note: typeof meta.note === 'string' ? meta.note.slice(0, 400) : null,
+        note: strOrNull(meta.note),
+        family: meta.family === 'da2' || meta.family === 'da3' ? meta.family : null,
+        precision: strOrNull(meta.precision),
+        artifactId: strOrNull(meta.artifactId),
+        inputSize: numOrNull(meta.inputSize),
+        inferenceWidth: numOrNull(meta.inferenceWidth),
+        inferenceHeight: numOrNull(meta.inferenceHeight),
+        outputWidth: numOrNull(meta.outputWidth) ?? dw,
+        outputHeight: numOrNull(meta.outputHeight) ?? dh,
+        tensorInput: strOrNull(meta.tensorInput),
+        tensorOutput: strOrNull(meta.tensorOutput),
+        inputDims: Array.isArray(meta.inputDims) ? meta.inputDims.filter((n): n is number => typeof n === 'number') : null,
+        outputDims: Array.isArray(meta.outputDims) ? meta.outputDims.filter((n): n is number => typeof n === 'number') : null,
+        providerNote: strOrNull(meta.providerNote),
+        webgpuAttempted: typeof meta.webgpuAttempted === 'boolean' ? meta.webgpuAttempted : null,
+        webgpuFailure: strOrNull(meta.webgpuFailure),
+        confidenceAvailable: meta.confidenceAvailable === true,
+        timings,
+        bitDepth: meta.bitDepth === 16 ? 16 : 8,
       },
     };
   }
@@ -354,7 +529,9 @@ export async function parseProject(text: string): Promise<ParsedProject> {
       exactFront: raw.exactFront === true,
       parallax: sanitizeParallax(raw.parallax),
       orbit: sanitizeOrbitSettings(raw.orbit),
+      exportPrefs: sanitizeExportPrefs(raw.exportPrefs),
       theme,
+      schemaMigratedFrom: projectVersion < 2 ? projectVersion : undefined,
     },
   };
 }

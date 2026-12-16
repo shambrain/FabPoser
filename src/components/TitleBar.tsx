@@ -61,7 +61,7 @@ export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSavePr
           aria-checked={state.rendererMode === 'tiefling'}
           data-testid="mode-tiefling"
           className={`mode-tab${state.rendererMode === 'tiefling' ? ' is-active ember' : ''}`}
-          disabled={!hasSource}
+          disabled={!hasSource || state.viewLocked}
           onClick={() => dispatch({ type: 'SET_RENDERER_MODE', mode: 'tiefling' })}
           title="Tiefling Parallax — fast cursor-driven shader displacement (not a camera orbit)"
         >
@@ -73,7 +73,7 @@ export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSavePr
           aria-checked={state.rendererMode === 'orbit'}
           data-testid="mode-orbit"
           className={`mode-tab${state.rendererMode === 'orbit' ? ' is-active blue' : ''}`}
-          disabled={!hasSource}
+          disabled={!hasSource || state.viewLocked}
           onClick={() => dispatch({ type: 'SET_RENDERER_MODE', mode: 'orbit' })}
           title="Orbitable 2.5D — a real bounded perspective camera around a pivot"
         >
@@ -106,7 +106,7 @@ export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSavePr
           className="icon-text-btn"
           data-testid="undo-btn"
           onClick={() => dispatch({ type: 'UNDO' })}
-          disabled={!canUndo}
+          disabled={!canUndo || state.viewLocked}
           title="Undo (Ctrl+Z)"
         >
           Undo
@@ -116,7 +116,7 @@ export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSavePr
           className="icon-text-btn"
           data-testid="redo-btn"
           onClick={() => dispatch({ type: 'REDO' })}
-          disabled={!canRedo}
+          disabled={!canRedo || state.viewLocked}
           title="Redo (Ctrl+Y)"
         >
           Redo
@@ -137,9 +137,9 @@ export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSavePr
           data-testid="export-btn"
           onClick={onOpenExport}
           disabled={!hasSource}
-          title="Export PNG (Ctrl+Shift+E)"
+          title="Export (Ctrl+Shift+E)"
         >
-          Export PNG
+          Export
         </button>
       </div>
     </header>

@@ -147,7 +147,11 @@ export function normalizeDepthOutput(values: ArrayLike<number>, dims: readonly n
 }
 
 /** Detect the model's input/output tensor names from a session description. */
-export function pickTensorNames(inputNames: readonly string[], outputNames: readonly string[]): { inputName: string; outputName: string } {
+export function pickTensorNames(
+  inputNames: readonly string[],
+  outputNames: readonly string[],
+  _family?: string,
+): { inputName: string; outputName: string } {
   if (inputNames.length === 0) throw new ModelOutputError('ONNX model has no inputs');
   if (outputNames.length === 0) throw new ModelOutputError('ONNX model has no outputs');
   const inputName = inputNames.find((n) => n === 'image') ?? inputNames.find((n) => n === 'pixel_values') ?? inputNames[0];
@@ -195,6 +199,46 @@ export function cropDepthToSource(square: Uint8Array, transform: ModelInputTrans
       const top = p00 + (p10 - p00) * wx;
       const bot = p01 + (p11 - p01) * wx;
       out[y * sourceWidth + x] = Math.max(0, Math.min(255, Math.round(top + (bot - top) * wy)));
+    }
+  }
+  return out;
+}
+
+/** Same inverse-letterbox sampling as cropDepthToSource, preserving float precision. */
+export function cropFloatToSource(
+  plane: Float32Array,
+  transform: ModelInputTransform,
+  outWidth?: number,
+  outHeight?: number,
+): Float32Array {
+  const { size, scaledWidth, scaledHeight, offsetX, offsetY, sourceWidth, sourceHeight } = transform;
+  const ow = outWidth ?? size;
+  const oh = outHeight ?? size;
+  if (plane.length !== ow * oh) throw new RangeError('Float plane buffer mismatch');
+  const sx = ow / size;
+  const sy = oh / size;
+  const clampX = (v: number) => Math.max(0, Math.min(ow - 1, v));
+  const clampY = (v: number) => Math.max(0, Math.min(oh - 1, v));
+  const out = new Float32Array(sourceWidth * sourceHeight);
+  for (let y = 0; y < sourceHeight; y++) {
+    const vIn = offsetY + ((y + 0.5) / sourceHeight) * scaledHeight;
+    const vOut = clampY(vIn * sy - 0.5);
+    const y0 = Math.floor(vOut);
+    const y1 = Math.min(oh - 1, y0 + 1);
+    const wy = vOut - y0;
+    for (let x = 0; x < sourceWidth; x++) {
+      const uIn = offsetX + ((x + 0.5) / sourceWidth) * scaledWidth;
+      const uOut = clampX(uIn * sx - 0.5);
+      const x0 = Math.floor(uOut);
+      const x1 = Math.min(ow - 1, x0 + 1);
+      const wx = uOut - x0;
+      const p00 = plane[y0 * ow + x0];
+      const p10 = plane[y0 * ow + x1];
+      const p01 = plane[y1 * ow + x0];
+      const p11 = plane[y1 * ow + x1];
+      const top = p00 + (p10 - p00) * wx;
+      const bot = p01 + (p11 - p01) * wx;
+      out[y * sourceWidth + x] = top + (bot - top) * wy;
     }
   }
   return out;

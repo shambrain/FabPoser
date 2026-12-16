@@ -144,7 +144,7 @@ describe('editor reducer', () => {
     s = editorReducer(s, { type: 'UNDO' });
     expect(s.parallax.sensitivity).toBe(1.8);
     s = editorReducer(s, { type: 'UNDO' });
-    expect(s.parallax.sensitivity).toBe(1);
+    expect(s.parallax.sensitivity).toBe(0.5);
     expect(s.history.past).toHaveLength(0);
     s = editorReducer(s, { type: 'REDO' });
     expect(s.parallax.sensitivity).toBe(1.8);
@@ -189,7 +189,7 @@ describe('editor reducer', () => {
     expect(s.parallax.sensitivity).toBe(0);
     expect(s.parallax.expansionRadius).toBe(24);
     expect(s.parallax.renderQuality).toBe('high');
-    expect(s.parallax.depthMapSize).toBe(512);
+    expect(s.parallax.depthMapSize).toBe(1024);
     s = reduce(s, { type: 'DEPTH_JOB_STARTED', jobId: 'old' });
     const source2 = await makeSource();
     s = reduce(s, { type: 'SOURCE_LOADED', source: source2 });
@@ -336,5 +336,211 @@ describe('project persistence format', () => {
     const parsed = await parseProject(text);
     expect(parsed.manifest.depth).toBeNull();
     expect(parsed.manifest.exactFront).toBe(true);
+  });
+});
+
+describe('v0.3 freeze view, model presets and v2 project persistence', () => {
+  const snapshot = {
+    mode: 'tiefling' as const,
+    mouseDelta: { x: 0.4, y: -0.2 },
+    parallax: {
+      cameraMovement: 0.25,
+      focusDepth: 0.25,
+      sensitivity: 0.5,
+      sensitivityX: 1,
+      sensitivityY: 1,
+      offsetX: 0,
+      offsetY: 0,
+      edgePreservation: 0.6,
+      meshDepth: 1,
+      shaderMode: 'tiefling-compat' as const,
+    },
+    exactFront: false,
+    capturedAt: 123,
+  };
+
+  it('defaults match Tiefling compatibility (1024 inference, sensitivity 0.5, expansion 7, compat shader)', () => {
+    const s = initialEditorState();
+    expect(s.parallax.depthMapSize).toBe(1024);
+    expect(s.parallax.sensitivity).toBe(0.5);
+    expect(s.parallax.expansionRadius).toBe(7);
+    expect(s.parallax.shaderMode).toBe('tiefling-compat');
+    expect(s.modelPreset).toBe('fast');
+    expect(s.viewLocked).toBe(false);
+    expect(s.exportPrefs.format).toBe('png');
+  });
+
+  it('locks the view: camera edits, orbit changes, mode switches and undo are ignored while locked', async () => {
+    const source = await makeSource();
+    let s = reduce(initialEditorState(), { type: 'SOURCE_LOADED', source });
+    s = reduce(s, { type: 'SET_VIEW_LOCK', locked: true, snapshot });
+    expect(s.viewLocked).toBe(true);
+    expect(s.lockedView).toEqual(snapshot);
+    const before = s.parallax;
+    s = reduce(s, {
+      type: 'UPDATE_PARALLAX',
+      patch: { cameraMovement: 0.5, sensitivity: 2, focusDepth: 0.9, edgePreservation: 0.1, shaderMode: 'enhanced' },
+    });
+    expect(s.parallax).toEqual(before);
+    // Non-camera depth display settings still work while locked.
+    s = reduce(s, { type: 'UPDATE_PARALLAX', patch: { depthPreview: 'expanded' } });
+    expect(s.parallax.depthPreview).toBe('expanded');
+    s = reduce(s, { type: 'SET_ORBIT', orbit: { ...s.orbit, yawDeg: 30 } });
+    s = reduce(s, { type: 'UPDATE_ORBIT', patch: { pitchDeg: 12 } });
+    expect(s.orbit.yawDeg).toBe(0);
+    expect(s.orbit.pitchDeg).toBe(0);
+    s = reduce(s, { type: 'SET_RENDERER_MODE', mode: 'orbit' });
+    expect(s.rendererMode).toBe('tiefling');
+    s = reduce(s, { type: 'SET_EXACT_FRONT', value: true });
+    expect(s.exactFront).toBe(false);
+    s = reduce(s, { type: 'UNDO' });
+    expect(s.viewLocked).toBe(true);
+    // Unlocking clears the snapshot and camera edits work again.
+    s = reduce(s, { type: 'SET_VIEW_LOCK', locked: false, snapshot: null });
+    expect(s.viewLocked).toBe(false);
+    expect(s.lockedView).toBeNull();
+    s = reduce(s, { type: 'SET_RENDERER_MODE', mode: 'orbit' });
+    s = reduce(s, { type: 'SET_ORBIT', orbit: { ...s.orbit, yawDeg: 24 } });
+    expect(s.rendererMode).toBe('orbit');
+    expect(s.orbit.yawDeg).toBe(24);
+  });
+
+  it('keeps a queued automatic depth request only for missing models and updates size with model preset', async () => {
+    const source = await makeSource();
+    let s = reduce(initialEditorState(), { type: 'SOURCE_LOADED', source });
+    expect(s.depthAutoPending).toBe(true);
+    s = reduce(s, { type: 'DEPTH_JOB_STARTED', jobId: 'j1' });
+    s = reduce(s, { type: 'DEPTH_JOB_FAILED', jobId: 'j1', message: 'missing', code: 'model-missing' });
+    expect(s.depthStatus).toBe('error');
+    expect(s.depthErrorCode).toBe('model-missing');
+    expect(s.depthAutoPending).toBe(true);
+    s = reduce(s, { type: 'DEPTH_JOB_STARTED', jobId: 'j2' });
+    s = reduce(s, { type: 'DEPTH_JOB_FAILED', jobId: 'j2', message: 'crash', code: 'inference-failed' });
+    expect(s.depthAutoPending).toBe(false);
+    // Custom depth import cancels the pending auto request and clears job id.
+    s = reduce(s, { type: 'DEPTH_JOB_STARTED', jobId: 'j3' });
+    s = reduce(s, { type: 'DEPTH_IMPORTED', depth: makeDepth() });
+    expect(s.depthAutoPending).toBe(false);
+    expect(s.depthJobId).toBeNull();
+    s = reduce(s, { type: 'SET_MODEL_PRESET', preset: 'balanced' });
+    expect(s.modelPreset).toBe('balanced');
+    expect(s.parallax.depthMapSize).toBe(504);
+    s = reduce(s, { type: 'SET_MODEL_PRESET', preset: 'fast' });
+    expect(s.parallax.depthMapSize).toBe(1024);
+  });
+
+  it('persists float raw depth, extended metadata, export prefs and migrates schema v1 projects', async () => {
+    const source = await makeSource();
+    const depth = makeDepth(4, 3, 90);
+    depth.width = 4;
+    depth.height = 3;
+    depth.data = new Uint8Array(12).fill(90);
+    depth.rawFloat = new Float32Array(12).map((_, i) => i / 11);
+    depth.confidence = new Uint8Array(12).fill(200);
+    depth.metadata = {
+      ...depth.metadata,
+      source: 'model',
+      family: 'da3',
+      precision: 'fp32',
+      artifactId: 'da3-small-onnx:model',
+      modelId: 'da3-small-onnx',
+      provider: 'wasm',
+      inputSize: 504,
+      inferenceWidth: 504,
+      inferenceHeight: 504,
+      outputWidth: 4,
+      outputHeight: 3,
+      bitDepth: 16,
+      timings: { fetchMs: 1, hashMs: 2, sessionMs: 3, inferenceMs: 4, postprocessMs: 1, totalMs: 11 },
+    };
+    const text = await serializeProject({
+      name: 'v3 project',
+      source,
+      depthRaw: depth,
+      rendererMode: 'tiefling',
+      exactFront: false,
+      parallax: { ...DEFAULT_PARALLAX, shaderMode: 'enhanced', sensitivity: 1.1 },
+      orbit: {
+        yawDeg: 0,
+        pitchDeg: 0,
+        rollDeg: 0,
+        fovDeg: 38,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        targetX: 0,
+        targetY: 0,
+        targetZ: 0,
+        sensitivity: 0.25,
+        gapOverlay: true,
+      },
+      exportPrefs: {
+        format: 'webp',
+        scope: 'front',
+        background: 'solid',
+        color: '#112233',
+        quality: 0.8,
+        resolutionPreset: '150',
+        customWidth: 100,
+        customHeight: 50,
+        lockAspect: false,
+        depthSource: 'expanded',
+      },
+      theme: 'dark',
+    });
+    const raw = JSON.parse(text);
+    expect(raw.schemaVersion).toBe(2);
+    expect(raw.depth.rawFloatBase64).toBeTruthy();
+    expect(raw.depth.confidenceBase64).toBeTruthy();
+    expect(raw.depth.rawFloatSha256).toMatch(/^[0-9a-f]{64}$/);
+    const parsed = await parseProject(text);
+    expect(parsed.manifest.depth?.rawFloat?.length).toBe(12);
+    expect(parsed.manifest.depth?.rawFloat?.[11]).toBeCloseTo(1, 5);
+    expect(parsed.manifest.depth?.confidence?.length).toBe(12);
+    expect(parsed.manifest.depth?.metadata.family).toBe('da3');
+    expect(parsed.manifest.depth?.metadata.bitDepth).toBe(16);
+    expect(parsed.manifest.depth?.metadata.timings?.totalMs).toBe(11);
+    expect(parsed.manifest.parallax.shaderMode).toBe('enhanced');
+    expect(parsed.manifest.parallax.sensitivity).toBe(1.1);
+    expect(parsed.manifest.exportPrefs).toMatchObject({
+      format: 'webp',
+      scope: 'front',
+      background: 'solid',
+      color: '#112233',
+      resolutionPreset: '150',
+      lockAspect: false,
+      depthSource: 'expanded',
+    });
+    expect(parsed.manifest.schemaMigratedFrom).toBeUndefined();
+    // Tampering raw float triggers its hash check.
+    const tampered = JSON.parse(text);
+    const fb = Buffer.from(tampered.depth.rawFloatBase64, 'base64');
+    fb[0] ^= 0xff;
+    tampered.depth.rawFloatBase64 = fb.toString('base64');
+    await expect(parseProject(JSON.stringify(tampered))).rejects.toMatchObject({ code: 'HASH_MISMATCH' });
+    // Schema v1 migration: drop v2 fields, keep old depth metadata only.
+    const v1 = JSON.parse(text);
+    v1.schemaVersion = 1;
+    delete v1.depth.rawFloatBase64;
+    delete v1.depth.rawFloatSha256;
+    delete v1.depth.confidenceBase64;
+    delete v1.exportPrefs;
+    delete v1.parallax.shaderMode;
+    v1.depth.metadata = {
+      source: 'model',
+      modelId: 'da2-vits-fp16',
+      modelSha256: 'c'.repeat(64),
+      provider: 'webgpu',
+      durationMs: 5,
+      mapSize: 1024,
+      colorMapConverted: false,
+      note: null,
+    };
+    const migrated = await parseProject(JSON.stringify(v1));
+    expect(migrated.manifest.schemaMigratedFrom).toBe(1);
+    expect(migrated.manifest.depth?.rawFloat).toBeNull();
+    expect(migrated.manifest.depth?.metadata.family).toBeNull();
+    expect(migrated.manifest.exportPrefs.format).toBe('png');
+    expect(migrated.manifest.parallax.shaderMode).toBe('tiefling-compat');
   });
 });
