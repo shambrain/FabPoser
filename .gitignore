@@ -17,4 +17,6 @@ desktop/.vs/
 tools/**/bin/
 tools/**/obj/
 tests/parity-output/
+__pycache__/
+*.pyc
 

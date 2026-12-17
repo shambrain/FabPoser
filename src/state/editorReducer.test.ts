@@ -594,3 +594,117 @@ describe('v0.3 review hardening', () => {
     await expect(parseProject(JSON.stringify(badConf))).rejects.toMatchObject({ code: 'HASH_MISMATCH' });
   });
 });
+
+describe('v0.5 Tiefling stereo persistence and lock behavior', () => {
+  const orbit = {
+    yawDeg: 0,
+    pitchDeg: 0,
+    rollDeg: 0,
+    fovDeg: 38,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    targetX: 0,
+    targetY: 0,
+    targetZ: 0,
+    sensitivity: 0.25,
+    gapOverlay: true,
+  };
+
+  it('persists stereo mode/strength/eye-swap and sanitizes invalid project values', async () => {
+    const source = await makeSource();
+    const text = await serializeProject({
+      name: 'Stereo project',
+      source,
+      depthRaw: null,
+      rendererMode: 'tiefling',
+      exactFront: false,
+      parallax: { ...DEFAULT_PARALLAX, stereoMode: 'anaglyph', stereoStrength: 0.18, stereoSwapEyes: true },
+      orbit,
+      theme: 'dark',
+    });
+    const raw = JSON.parse(text);
+    expect(raw.parallax.stereoMode).toBe('anaglyph');
+    expect(raw.parallax.stereoStrength).toBe(0.18);
+    expect(raw.parallax.stereoSwapEyes).toBe(true);
+    const parsed = await parseProject(text);
+    expect(parsed.manifest.parallax.stereoMode).toBe('anaglyph');
+    expect(parsed.manifest.parallax.stereoStrength).toBe(0.18);
+    expect(parsed.manifest.parallax.stereoSwapEyes).toBe(true);
+    // Older projects / unknown values safely fall back to mono defaults.
+    const legacy = JSON.parse(text);
+    delete legacy.parallax.stereoMode;
+    delete legacy.parallax.stereoStrength;
+    delete legacy.parallax.stereoSwapEyes;
+    const legacyParsed = await parseProject(JSON.stringify(legacy));
+    expect(legacyParsed.manifest.parallax.stereoMode).toBe('full');
+    expect(legacyParsed.manifest.parallax.stereoStrength).toBe(0.04);
+    expect(legacyParsed.manifest.parallax.stereoSwapEyes).toBe(false);
+    const bad = JSON.parse(text);
+    bad.parallax.stereoMode = 'vr-native';
+    bad.parallax.stereoStrength = 999;
+    bad.parallax.stereoSwapEyes = 'yes';
+    const badParsed = await parseProject(JSON.stringify(bad));
+    expect(badParsed.manifest.parallax.stereoMode).toBe('full');
+    expect(badParsed.manifest.parallax.stereoStrength).toBe(0.4);
+    expect(badParsed.manifest.parallax.stereoSwapEyes).toBe(false);
+  });
+
+  it('freezes stereo controls while view-locked and restores edits after unlock', () => {
+    let s = reduce(initialEditorState(), {
+      type: 'UPDATE_PARALLAX',
+      patch: { stereoMode: 'hsbs', stereoStrength: 0.12, stereoSwapEyes: false },
+      tag: 'stereo-prep',
+    });
+    expect(s.parallax.stereoMode).toBe('hsbs');
+    const snapshot = {
+      mode: 'tiefling' as const,
+      mouseDelta: { x: 0.4, y: -0.2 },
+      parallax: {
+        cameraMovement: 0.25,
+        focusDepth: 0.25,
+        sensitivity: 0.5,
+        sensitivityX: 1,
+        sensitivityY: 1,
+        offsetX: 0,
+        offsetY: 0,
+        edgePreservation: 0.6,
+        meshDepth: 1,
+        stereoMode: 'hsbs' as const,
+        stereoStrength: 0.12,
+        stereoSwapEyes: false,
+        shaderMode: 'tiefling-compat' as const,
+      },
+      stereoEyes: { left: { x: 0.1, y: -0.2 }, right: { x: 0.7, y: -0.2 } },
+      exactFront: false,
+      capturedAt: 42,
+    };
+    s = reduce(s, { type: 'SET_VIEW_LOCK', locked: true, snapshot });
+    expect(s.lockedView).toEqual(snapshot);
+    s = reduce(s, {
+      type: 'UPDATE_PARALLAX',
+      patch: { stereoMode: 'anaglyph', stereoStrength: 0.3, stereoSwapEyes: true },
+      tag: 'stereo-locked',
+    });
+    expect(s.parallax.stereoMode).toBe('hsbs');
+    expect(s.parallax.stereoStrength).toBe(0.12);
+    expect(s.parallax.stereoSwapEyes).toBe(false);
+    s = reduce(s, { type: 'SET_VIEW_LOCK', locked: false, snapshot: null });
+    s = reduce(s, {
+      type: 'UPDATE_PARALLAX',
+      patch: { stereoMode: 'fsbs', stereoStrength: 0.3, stereoSwapEyes: true },
+      tag: 'stereo-after-unlock',
+    });
+    expect(s.parallax.stereoMode).toBe('fsbs');
+    expect(s.parallax.stereoStrength).toBe(0.3);
+    expect(s.parallax.stereoSwapEyes).toBe(true);
+    s = reduce(s, {
+      type: 'UPDATE_PARALLAX',
+      patch: { stereoMode: 'full', stereoStrength: 0.04, stereoSwapEyes: false },
+      tag: 'stereo-reset',
+    });
+    expect(s.parallax.stereoMode).toBe('full');
+    expect(s.parallax.stereoStrength).toBe(0.04);
+    expect(s.parallax.stereoSwapEyes).toBe(false);
+  });
+});

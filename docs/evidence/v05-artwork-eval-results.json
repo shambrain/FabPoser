@@ -1,0 +1,1032 @@
+{
+  "startedAt": "2026-12-17T20:50:03.333Z",
+  "evaluator": "scripts/evaluate-artwork.mjs (real built app via Playwright + Chrome)",
+  "authorizationNote": "User-supplied local art under FposerLabs/ was explicitly authorized for local evaluation. Originals and review sheets are NOT committed or redistributed; review exports live under ignored tests/e2e-output/artwork-eval/.",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpuAdapter": true,
+    "webgpuVendor": "amd",
+    "webgpuArch": "rdna-2"
+  },
+  "corpusExcluded": [
+    {
+      "path": "FposerLabs/projectfile.png",
+      "reason": "Branding/project icon asset, not an illustration evaluation target."
+    },
+    {
+      "path": "FposerLabs/GenerateImage_lxs2vhmh_parallax_view.png",
+      "reason": "Existing app parallax export, not a source illustration."
+    }
+  ],
+  "items": [
+    {
+      "id": "champ",
+      "relPath": "champ.png",
+      "scenario": "Opaque square illustration (RGB PNG, no alpha)",
+      "tags": [
+        "opaque",
+        "1024-square"
+      ],
+      "source": {
+        "relPath": "FposerLabs/champ.png",
+        "bytes": 585868,
+        "sha256": "3cc098130d2411281ab115c9e942af2d7285d60305cbdc8465c9e8e90f4df652",
+        "sourceHashUnchanged": true,
+        "mtimeUnchanged": true,
+        "width": 1024,
+        "height": 1024,
+        "mode": "RGBA",
+        "alpha": {
+          "transparent": 0,
+          "opaque": 1048576,
+          "partial": 0,
+          "total": 1048576,
+          "transparentFraction": 0.0
+        }
+      },
+      "license": {
+        "status": "user-supplied project-local art / evaluation-only",
+        "authorization": "Present in local FposerLabs/ workspace and authorized for this local evaluation; no third-party license is asserted and originals are not redistributed or committed."
+      },
+      "app": {
+        "sourceName": "champ.png",
+        "depthLabel": "Depth Anything V2 Small FP16 \u00b7 fp16Depth output: 1024 \u00d7 1024 | Inference: 1024 \u00d7 1024WebGPU validated \u00b7 3.25 s \u00b7 predicted_depthfetch 985 ms \u00b7 session 1281 ms \u00b7 inference 905 mstensor in [1,3,1024,1024] \u2192 out [1,1022,1022]WebGPU session created and validated by a real inference run",
+        "depthStatus": "Depth cached \u00b7 da2-vits-fp16 (fp16) \u00b7 3.25 s \u00b7 WebGPU validated",
+        "depthInfo": "Depth output: 1024 \u00d7 1024 | Inference: 1024 \u00d7 1024",
+        "depthWallMs": 3526,
+        "orbitWarning": true,
+        "orbitYaw": 24,
+        "orbitPitch": 8,
+        "fps": 59.9,
+        "pageErrors": [],
+        "screenshot": "tests/e2e-output/artwork-eval/champ-app.png"
+      },
+      "exports": {
+        "front": {
+          "name": "champ_front_exact.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 4195716,
+          "sha256": "3aff03a61ef158daca0cce4887d82643217b32e4241eb4e792c1e4f96aec2691",
+          "path": "tests/e2e-output/artwork-eval/champ-front.png"
+        },
+        "parallax": {
+          "name": "champ_parallax_view.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 258847,
+          "sha256": "7c1a2eb9d96a5a44a6f817c09a98674fe63c0e5ac5f058b92e1e2317f5638d8e",
+          "path": "tests/e2e-output/artwork-eval/champ-parallax.png"
+        },
+        "hsbs": {
+          "name": "champ_parallax_view_hsbs.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 247725,
+          "sha256": "d175aa5e341725e610a820c86d02c72e9d5a8f9ed6ba769b0caf096afc706cfc",
+          "path": "tests/e2e-output/artwork-eval/champ-hsbs.png"
+        },
+        "anaglyph": {
+          "name": "champ_parallax_view_anaglyph.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 252429,
+          "sha256": "1f27bcbc1bdc5be4859fc8ebf26b11d21f839ec0a97b0c18101e2444bcc38fc5",
+          "path": "tests/e2e-output/artwork-eval/champ-anaglyph.png"
+        },
+        "orbit": {
+          "name": "champ_orbit_view.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 192124,
+          "sha256": "3b9408589357d6db4b9f8999f646c2d0c303dd8d281ef732720cd6ae0c1edb20",
+          "path": "tests/e2e-output/artwork-eval/champ-orbit.png"
+        }
+      },
+      "metrics": {
+        "exactFront": {
+          "pixelIdentical": true,
+          "mismatchedRgbaBytes": 0,
+          "dimensionsMatch": true
+        },
+        "exports": {
+          "front": {
+            "alpha": {
+              "transparent": 0,
+              "opaque": 1048576,
+              "partial": 0,
+              "total": 1048576,
+              "transparentFraction": 0.0
+            }
+          },
+          "parallax": {
+            "alpha": {
+              "transparent": 0,
+              "opaque": 262144,
+              "partial": 0,
+              "total": 262144,
+              "transparentFraction": 0.0
+            }
+          },
+          "hsbs": {
+            "alpha": {
+              "transparent": 0,
+              "opaque": 262144,
+              "partial": 0,
+              "total": 262144,
+              "transparentFraction": 0.0
+            }
+          },
+          "anaglyph": {
+            "alpha": {
+              "transparent": 0,
+              "opaque": 262144,
+              "partial": 0,
+              "total": 262144,
+              "transparentFraction": 0.0
+            }
+          },
+          "orbit": {
+            "alpha": {
+              "transparent": 58119,
+              "opaque": 202748,
+              "partial": 1277,
+              "total": 262144,
+              "transparentFraction": 0.2217
+            }
+          }
+        },
+        "hsbsEyeMeanAbsDiff": 5.125,
+        "orbitAmberOverlayPixels": 0
+      },
+      "reviewSheet": "tests/e2e-output/artwork-eval/sheets/champ-review-sheet.png"
+    },
+    {
+      "id": "default-large",
+      "relPath": "DEFAULT.png",
+      "scenario": "Large opaque RGBA illustration (2164\u00d72159)",
+      "tags": [
+        "opaque",
+        "large",
+        "non-square"
+      ],
+      "source": {
+        "relPath": "FposerLabs/DEFAULT.png",
+        "bytes": 3221358,
+        "sha256": "ed268ee3aa71e96c95098ce16a0139c4b0e310202fdb58d3bc9c704361a32acf",
+        "sourceHashUnchanged": true,
+        "mtimeUnchanged": true,
+        "width": 2164,
+        "height": 2159,
+        "mode": "RGBA",
+        "alpha": {
+          "transparent": 0,
+          "opaque": 4672076,
+          "partial": 0,
+          "total": 4672076,
+          "transparentFraction": 0.0
+        }
+      },
+      "license": {
+        "status": "user-supplied project-local art / evaluation-only",
+        "authorization": "Present in local FposerLabs/ workspace and authorized for this local evaluation; no third-party license is asserted and originals are not redistributed or committed."
+      },
+      "app": {
+        "sourceName": "DEFAULT.png",
+        "depthLabel": "Depth Anything V2 Small FP16 \u00b7 fp16Depth output: 2164 \u00d7 2159 | Inference: 1024 \u00d7 1022WebGPU validated \u00b7 0.58 s \u00b7 predicted_depthfetch 0 ms \u00b7 session 0 ms \u00b7 inference 527 mstensor in [1,3,1024,1024] \u2192 out [1,1022,1022]WebGPU session created and validated by a real inference run",
+        "depthStatus": "Depth cached \u00b7 da2-vits-fp16 (fp16) \u00b7 0.58 s \u00b7 WebGPU validated",
+        "depthInfo": "Depth output: 2164 \u00d7 2159 | Inference: 1024 \u00d7 1022",
+        "depthWallMs": 1091,
+        "orbitWarning": true,
+        "orbitYaw": 24,
+        "orbitPitch": 8,
+        "fps": 59.9,
+        "pageErrors": [],
+        "screenshot": "tests/e2e-output/artwork-eval/default-large-app.png"
+      },
+      "exports": {
+        "front": {
+          "name": "DEFAULT_front_exact.png",
+          "width": 2164,
+          "height": 2159,
+          "bytes": 18691956,
+          "sha256": "0f076d6eec988105844ca385487182e2a90eb3e52d0d1084d1d8ea3c816ca772",
+          "path": "tests/e2e-output/artwork-eval/default-large-front.png"
+        },
+        "parallax": {
+          "name": "DEFAULT_parallax_view.png",
+          "width": 1082,
+          "height": 1080,
+          "bytes": 843433,
+          "sha256": "5f1bfd3c969b603a9a4e6b81976e80156605ac0c9aa83ddf2cf767e31fcd2e5f",
+          "path": "tests/e2e-output/artwork-eval/default-large-parallax.png"
+        },
+        "hsbs": {
+          "name": "DEFAULT_parallax_view_hsbs.png",
+          "width": 1082,
+          "height": 1080,
+          "bytes": 826140,
+          "sha256": "db8f3ec97419023937a635d3a2b0420bc7e3d5d58aeffdc8aa30a4003f48b868",
+          "path": "tests/e2e-output/artwork-eval/default-large-hsbs.png"
+        },
+        "anaglyph": {
+          "name": "DEFAULT_parallax_view_anaglyph.png",
+          "width": 1082,
+          "height": 1080,
+          "bytes": 843139,
+          "sha256": "33fc533cf6b650bc45dde498f8f14f8248f327f51c5e089cb8a80112031d9d02",
+          "path": "tests/e2e-output/artwork-eval/default-large-anaglyph.png"
+        },
+        "orbit": {
+          "name": "DEFAULT_orbit_view.png",
+          "width": 1082,
+          "height": 1080,
+          "bytes": 806009,
+          "sha256": "b411c868fbe6b7864d1f599c71784046216e1d5d944724358da66c027dac74f6",
+          "path": "tests/e2e-output/artwork-eval/default-large-orbit.png"
+        }
+      },
+      "metrics": {
+        "exactFront": {
+          "pixelIdentical": true,
+          "mismatchedRgbaBytes": 0,
+          "dimensionsMatch": true
+        },
+        "exports": {
+          "front": {
+            "alpha": {
+              "transparent": 0,
+              "opaque": 4672076,
+              "partial": 0,
+              "total": 4672076,
+              "transparentFraction": 0.0
+            }
+          },
+          "parallax": {
+            "alpha": {
+              "transparent": 3,
+              "opaque": 1166396,
+              "partial": 2161,
+              "total": 1168560,
+              "transparentFraction": 0.0
+            }
+          },
+          "hsbs": {
+            "alpha": {
+              "transparent": 4,
+              "opaque": 1168556,
+              "partial": 0,
+              "total": 1168560,
+              "transparentFraction": 0.0
+            }
+          },
+          "anaglyph": {
+            "alpha": {
+              "transparent": 7,
+              "opaque": 1168553,
+              "partial": 0,
+              "total": 1168560,
+              "transparentFraction": 0.0
+            }
+          },
+          "orbit": {
+            "alpha": {
+              "transparent": 210772,
+              "opaque": 955243,
+              "partial": 2545,
+              "total": 1168560,
+              "transparentFraction": 0.1804
+            }
+          }
+        },
+        "hsbsEyeMeanAbsDiff": 5.046,
+        "orbitAmberOverlayPixels": 0
+      },
+      "reviewSheet": "tests/e2e-output/artwork-eval/sheets/default-large-review-sheet.png"
+    },
+    {
+      "id": "full-test-wide",
+      "relPath": "Full test by auto assignign and creating objects with masking.png",
+      "scenario": "Wide opaque RGBA illustration (2063\u00d71286)",
+      "tags": [
+        "opaque",
+        "wide",
+        "large"
+      ],
+      "source": {
+        "relPath": "FposerLabs/Full test by auto assignign and creating objects with masking.png",
+        "bytes": 2114777,
+        "sha256": "d42a8ac7bdcfc3083d74a52b4fea9ae798a4aec4778212bc1f59685fcdac183c",
+        "sourceHashUnchanged": true,
+        "mtimeUnchanged": true,
+        "width": 2063,
+        "height": 1286,
+        "mode": "RGBA",
+        "alpha": {
+          "transparent": 0,
+          "opaque": 2653018,
+          "partial": 0,
+          "total": 2653018,
+          "transparentFraction": 0.0
+        }
+      },
+      "license": {
+        "status": "user-supplied project-local art / evaluation-only",
+        "authorization": "Present in local FposerLabs/ workspace and authorized for this local evaluation; no third-party license is asserted and originals are not redistributed or committed."
+      },
+      "app": {
+        "sourceName": "Full test by auto assignign and creating objects with masking.png",
+        "depthLabel": "Depth Anything V2 Small FP16 \u00b7 fp16Depth output: 2063 \u00d7 1286 | Inference: 1024 \u00d7 638WebGPU validated \u00b7 0.57 s \u00b7 predicted_depthfetch 0 ms \u00b7 session 0 ms \u00b7 inference 521 mstensor in [1,3,1024,1024] \u2192 out [1,1022,1022]WebGPU session created and validated by a real inference run",
+        "depthStatus": "Depth cached \u00b7 da2-vits-fp16 (fp16) \u00b7 0.57 s \u00b7 WebGPU validated",
+        "depthInfo": "Depth output: 2063 \u00d7 1286 | Inference: 1024 \u00d7 638",
+        "depthWallMs": 977,
+        "orbitWarning": true,
+        "orbitYaw": 24,
+        "orbitPitch": 8,
+        "fps": 59.9,
+        "pageErrors": [],
+        "screenshot": "tests/e2e-output/artwork-eval/full-test-wide-app.png"
+      },
+      "exports": {
+        "front": {
+          "name": "Full_test_by_auto_assignign_and_creating_objects_with_masking_front_exact.png",
+          "width": 2063,
+          "height": 1286,
+          "bytes": 10614231,
+          "sha256": "f3da974dd1cc2e1e52fc42529552f3a98bad11c193755777efd3fb9a9d3317a6",
+          "path": "tests/e2e-output/artwork-eval/full-test-wide-front.png"
+        },
+        "parallax": {
+          "name": "Full_test_by_auto_assignign_and_creating_objects_with_masking_parallax_view.png",
+          "width": 1032,
+          "height": 643,
+          "bytes": 595582,
+          "sha256": "22859cf5be2d75438e90598daa30adaeb299696871948c9246b0ecf43dc60edc",
+          "path": "tests/e2e-output/artwork-eval/full-test-wide-parallax.png"
+        },
+        "hsbs": {
+          "name": "Full_test_by_auto_assignign_and_creating_objects_with_masking_parallax_view_hsbs.png",
+          "width": 1032,
+          "height": 643,
+          "bytes": 586181,
+          "sha256": "a3cc308b6a97963fbc8e7deb4248c39fc64d65830a5f2c662f7106cf0738be95",
+          "path": "tests/e2e-output/artwork-eval/full-test-wide-hsbs.png"
+        },
+        "anaglyph": {
+          "name": "Full_test_by_auto_assignign_and_creating_objects_with_masking_parallax_view_anaglyph.png",
+          "width": 1032,
+          "height": 643,
+          "bytes": 609226,
+          "sha256": "3f66e2ecbeea99bf13a325fa21d8c8857e057c40a956b693bf1bccde3b2c54d9",
+          "path": "tests/e2e-output/artwork-eval/full-test-wide-anaglyph.png"
+        },
+        "orbit": {
+          "name": "Full_test_by_auto_assignign_and_creating_objects_with_masking_orbit_view.png",
+          "width": 1032,
+          "height": 643,
+          "bytes": 583541,
+          "sha256": "ff220aec9b54d76e0fbc943765fce52d2477a5a64c94425eb773f56008178b0f",
+          "path": "tests/e2e-output/artwork-eval/full-test-wide-orbit.png"
+        }
+      },
+      "metrics": {
+        "exactFront": {
+          "pixelIdentical": true,
+          "mismatchedRgbaBytes": 0,
+          "dimensionsMatch": true
+        },
+        "exports": {
+          "front": {
+            "alpha": {
+              "transparent": 0,
+              "opaque": 2653018,
+              "partial": 0,
+              "total": 2653018,
+              "transparentFraction": 0.0
+            }
+          },
+          "parallax": {
+            "alpha": {
+              "transparent": 0,
+              "opaque": 662290,
+              "partial": 1286,
+              "total": 663576,
+              "transparentFraction": 0.0
+            }
+          },
+          "hsbs": {
+            "alpha": {
+              "transparent": 0,
+              "opaque": 663576,
+              "partial": 0,
+              "total": 663576,
+              "transparentFraction": 0.0
+            }
+          },
+          "anaglyph": {
+            "alpha": {
+              "transparent": 0,
+              "opaque": 663576,
+              "partial": 0,
+              "total": 663576,
+              "transparentFraction": 0.0
+            }
+          },
+          "orbit": {
+            "alpha": {
+              "transparent": 123057,
+              "opaque": 539229,
+              "partial": 1290,
+              "total": 663576,
+              "transparentFraction": 0.1854
+            }
+          }
+        },
+        "hsbsEyeMeanAbsDiff": 0.665,
+        "orbitAmberOverlayPixels": 0
+      },
+      "reviewSheet": "tests/e2e-output/artwork-eval/sheets/full-test-wide-review-sheet.png"
+    },
+    {
+      "id": "tempjet",
+      "relPath": "tempjet.png",
+      "scenario": "Transparent RGBA jet cutout (1024\u00b2)",
+      "tags": [
+        "transparent",
+        "cutout"
+      ],
+      "source": {
+        "relPath": "FposerLabs/tempjet.png",
+        "bytes": 747146,
+        "sha256": "a344c9f76573076e66184c80a832f3fc6b21c9df2fe2b0cfd1ff999a215b889f",
+        "sourceHashUnchanged": true,
+        "mtimeUnchanged": true,
+        "width": 1024,
+        "height": 1024,
+        "mode": "RGBA",
+        "alpha": {
+          "transparent": 561806,
+          "opaque": 482360,
+          "partial": 4410,
+          "total": 1048576,
+          "transparentFraction": 0.5358
+        }
+      },
+      "license": {
+        "status": "user-supplied project-local art / evaluation-only",
+        "authorization": "Present in local FposerLabs/ workspace and authorized for this local evaluation; no third-party license is asserted and originals are not redistributed or committed."
+      },
+      "app": {
+        "sourceName": "tempjet.png",
+        "depthLabel": "Depth Anything V2 Small FP16 \u00b7 fp16Depth output: 1024 \u00d7 1024 | Inference: 1024 \u00d7 1024WebGPU validated \u00b7 0.53 s \u00b7 predicted_depthfetch 0 ms \u00b7 session 0 ms \u00b7 inference 473 mstensor in [1,3,1024,1024] \u2192 out [1,1022,1022]WebGPU session created and validated by a real inference run",
+        "depthStatus": "Depth cached \u00b7 da2-vits-fp16 (fp16) \u00b7 0.53 s \u00b7 WebGPU validated",
+        "depthInfo": "Depth output: 1024 \u00d7 1024 | Inference: 1024 \u00d7 1024",
+        "depthWallMs": 688,
+        "orbitWarning": true,
+        "orbitYaw": 24,
+        "orbitPitch": 8,
+        "fps": 59.9,
+        "pageErrors": [],
+        "screenshot": "tests/e2e-output/artwork-eval/tempjet-app.png"
+      },
+      "exports": {
+        "front": {
+          "name": "tempjet_front_exact.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 4195716,
+          "sha256": "b0172a747ab05c911dbec15d39f55dbba595093b9122fb396838ed8b19d7f6d1",
+          "path": "tests/e2e-output/artwork-eval/tempjet-front.png"
+        },
+        "parallax": {
+          "name": "tempjet_parallax_view.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 290028,
+          "sha256": "dcd5720fd9507219c45bce2051445aa61ec008fa10d370e959b48e98580858b1",
+          "path": "tests/e2e-output/artwork-eval/tempjet-parallax.png"
+        },
+        "hsbs": {
+          "name": "tempjet_parallax_view_hsbs.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 259666,
+          "sha256": "6887dcc7a577472505af606b2823763681acdec68dde337075049fbbf6b93bca",
+          "path": "tests/e2e-output/artwork-eval/tempjet-hsbs.png"
+        },
+        "anaglyph": {
+          "name": "tempjet_parallax_view_anaglyph.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 273184,
+          "sha256": "2ef36bd30d1bd4b675ef2f114bf1d5414e796a8c7d28c77d9bfaefe8142c25d0",
+          "path": "tests/e2e-output/artwork-eval/tempjet-anaglyph.png"
+        },
+        "orbit": {
+          "name": "tempjet_orbit_view.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 256422,
+          "sha256": "ac8c5d3a6dacbb0a8ff31ebfae8c83a40a090148994d92c35eb0e62ca7a6ace5",
+          "path": "tests/e2e-output/artwork-eval/tempjet-orbit.png"
+        }
+      },
+      "metrics": {
+        "exactFront": {
+          "pixelIdentical": true,
+          "mismatchedRgbaBytes": 0,
+          "dimensionsMatch": true
+        },
+        "exports": {
+          "front": {
+            "alpha": {
+              "transparent": 561806,
+              "opaque": 482360,
+              "partial": 4410,
+              "total": 1048576,
+              "transparentFraction": 0.5358
+            }
+          },
+          "parallax": {
+            "alpha": {
+              "transparent": 130807,
+              "opaque": 113965,
+              "partial": 17372,
+              "total": 262144,
+              "transparentFraction": 0.499
+            }
+          },
+          "hsbs": {
+            "alpha": {
+              "transparent": 135206,
+              "opaque": 114877,
+              "partial": 12061,
+              "total": 262144,
+              "transparentFraction": 0.5158
+            }
+          },
+          "anaglyph": {
+            "alpha": {
+              "transparent": 137153,
+              "opaque": 119963,
+              "partial": 5028,
+              "total": 262144,
+              "transparentFraction": 0.5232
+            }
+          },
+          "orbit": {
+            "alpha": {
+              "transparent": 152850,
+              "opaque": 80252,
+              "partial": 29042,
+              "total": 262144,
+              "transparentFraction": 0.5831
+            }
+          }
+        },
+        "hsbsEyeMeanAbsDiff": 5.675,
+        "orbitAmberOverlayPixels": 0
+      },
+      "reviewSheet": "tests/e2e-output/artwork-eval/sheets/tempjet-review-sheet.png"
+    },
+    {
+      "id": "sss2",
+      "relPath": "sss2.png",
+      "scenario": "Non-power-of-two transparent RGBA illustration (768\u00b2)",
+      "tags": [
+        "transparent",
+        "768-npot"
+      ],
+      "source": {
+        "relPath": "FposerLabs/sss2.png",
+        "bytes": 359885,
+        "sha256": "f61ae2264573e9670cae3234749b7fc5c6d9b33ed12e8b5b49af7e0a8e187ddc",
+        "sourceHashUnchanged": true,
+        "mtimeUnchanged": true,
+        "width": 768,
+        "height": 768,
+        "mode": "RGBA",
+        "alpha": {
+          "transparent": 348157,
+          "opaque": 238786,
+          "partial": 2881,
+          "total": 589824,
+          "transparentFraction": 0.5903
+        }
+      },
+      "license": {
+        "status": "user-supplied project-local art / evaluation-only",
+        "authorization": "Present in local FposerLabs/ workspace and authorized for this local evaluation; no third-party license is asserted and originals are not redistributed or committed."
+      },
+      "app": {
+        "sourceName": "sss2.png",
+        "depthLabel": "Depth Anything V2 Small FP16 \u00b7 fp16Depth output: 768 \u00d7 768 | Inference: 1024 \u00d7 1024WebGPU validated \u00b7 0.51 s \u00b7 predicted_depthfetch 0 ms \u00b7 session 0 ms \u00b7 inference 458 mstensor in [1,3,1024,1024] \u2192 out [1,1022,1022]WebGPU session created and validated by a real inference run",
+        "depthStatus": "Depth cached \u00b7 da2-vits-fp16 (fp16) \u00b7 0.51 s \u00b7 WebGPU validated",
+        "depthInfo": "Depth output: 768 \u00d7 768 | Inference: 1024 \u00d7 1024",
+        "depthWallMs": 600,
+        "orbitWarning": true,
+        "orbitYaw": 24,
+        "orbitPitch": 8,
+        "fps": 59.9,
+        "pageErrors": [],
+        "screenshot": "tests/e2e-output/artwork-eval/sss2-app.png"
+      },
+      "exports": {
+        "front": {
+          "name": "sss2_front_exact.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 2360312,
+          "sha256": "5e0f66d0e8548b5bb95f0474be68e116cded83315264b6a44a8ea52a41ac738b",
+          "path": "tests/e2e-output/artwork-eval/sss2-front.png"
+        },
+        "parallax": {
+          "name": "sss2_parallax_view.png",
+          "width": 384,
+          "height": 384,
+          "bytes": 131913,
+          "sha256": "69c9d414e9c385494d2ed44805172e6c80f732a2fc22dc4ae5cde157725a6364",
+          "path": "tests/e2e-output/artwork-eval/sss2-parallax.png"
+        },
+        "hsbs": {
+          "name": "sss2_parallax_view_hsbs.png",
+          "width": 384,
+          "height": 384,
+          "bytes": 114347,
+          "sha256": "cde72e7cd7bfd93268ad42ec2e2685fa6df24ae7d778251aa0c48bbff0790bfc",
+          "path": "tests/e2e-output/artwork-eval/sss2-hsbs.png"
+        },
+        "anaglyph": {
+          "name": "sss2_parallax_view_anaglyph.png",
+          "width": 384,
+          "height": 384,
+          "bytes": 130191,
+          "sha256": "bf1f0bd3e5145b529a7190e4bec0f288a763861b2145a5ddaeb575ce0383339f",
+          "path": "tests/e2e-output/artwork-eval/sss2-anaglyph.png"
+        },
+        "orbit": {
+          "name": "sss2_orbit_view.png",
+          "width": 384,
+          "height": 384,
+          "bytes": 118015,
+          "sha256": "05807e16620a5e31751832b07304fe8591dd41ad1a479a4d468a92d41f20a480",
+          "path": "tests/e2e-output/artwork-eval/sss2-orbit.png"
+        }
+      },
+      "metrics": {
+        "exactFront": {
+          "pixelIdentical": true,
+          "mismatchedRgbaBytes": 0,
+          "dimensionsMatch": true
+        },
+        "exports": {
+          "front": {
+            "alpha": {
+              "transparent": 348157,
+              "opaque": 238786,
+              "partial": 2881,
+              "total": 589824,
+              "transparentFraction": 0.5903
+            }
+          },
+          "parallax": {
+            "alpha": {
+              "transparent": 81587,
+              "opaque": 60166,
+              "partial": 5703,
+              "total": 147456,
+              "transparentFraction": 0.5533
+            }
+          },
+          "hsbs": {
+            "alpha": {
+              "transparent": 83934,
+              "opaque": 57251,
+              "partial": 6271,
+              "total": 147456,
+              "transparentFraction": 0.5692
+            }
+          },
+          "anaglyph": {
+            "alpha": {
+              "transparent": 85074,
+              "opaque": 59100,
+              "partial": 3282,
+              "total": 147456,
+              "transparentFraction": 0.5769
+            }
+          },
+          "orbit": {
+            "alpha": {
+              "transparent": 93463,
+              "opaque": 41390,
+              "partial": 12603,
+              "total": 147456,
+              "transparentFraction": 0.6338
+            }
+          }
+        },
+        "hsbsEyeMeanAbsDiff": 1.374,
+        "orbitAmberOverlayPixels": 0
+      },
+      "reviewSheet": "tests/e2e-output/artwork-eval/sheets/sss2-review-sheet.png"
+    },
+    {
+      "id": "benjamin",
+      "relPath": "rabbit with objects/Benjamin.png",
+      "scenario": "Transparent character with objects (1024\u00b2)",
+      "tags": [
+        "transparent",
+        "character"
+      ],
+      "source": {
+        "relPath": "FposerLabs/rabbit with objects/Benjamin.png",
+        "bytes": 259700,
+        "sha256": "72b80a5c7a42a4642600a08bc0da813bfa827abb9a8e4470b5a8a60b0fbd886f",
+        "sourceHashUnchanged": true,
+        "mtimeUnchanged": true,
+        "width": 1024,
+        "height": 1024,
+        "mode": "RGBA",
+        "alpha": {
+          "transparent": 871478,
+          "opaque": 171839,
+          "partial": 5259,
+          "total": 1048576,
+          "transparentFraction": 0.8311
+        }
+      },
+      "license": {
+        "status": "user-supplied project-local art / evaluation-only",
+        "authorization": "Present in local FposerLabs/ workspace and authorized for this local evaluation; no third-party license is asserted and originals are not redistributed or committed."
+      },
+      "app": {
+        "sourceName": "Benjamin.png",
+        "depthLabel": "Depth Anything V2 Small FP16 \u00b7 fp16Depth output: 1024 \u00d7 1024 | Inference: 1024 \u00d7 1024WebGPU validated \u00b7 0.52 s \u00b7 predicted_depthfetch 0 ms \u00b7 session 0 ms \u00b7 inference 462 mstensor in [1,3,1024,1024] \u2192 out [1,1022,1022]WebGPU session created and validated by a real inference run",
+        "depthStatus": "Depth cached \u00b7 da2-vits-fp16 (fp16) \u00b7 0.52 s \u00b7 WebGPU validated",
+        "depthInfo": "Depth output: 1024 \u00d7 1024 | Inference: 1024 \u00d7 1024",
+        "depthWallMs": 636,
+        "orbitWarning": true,
+        "orbitYaw": 24,
+        "orbitPitch": 8,
+        "fps": 59.9,
+        "pageErrors": [],
+        "screenshot": "tests/e2e-output/artwork-eval/benjamin-app.png"
+      },
+      "exports": {
+        "front": {
+          "name": "Benjamin_front_exact.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 4195716,
+          "sha256": "3bd6aa5191493be72c34e5f255abf2b13d31a8ebeaf97414e977bdc3fc544d71",
+          "path": "tests/e2e-output/artwork-eval/benjamin-front.png"
+        },
+        "parallax": {
+          "name": "Benjamin_parallax_view.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 120306,
+          "sha256": "edf58c88817c57b3121cd999719af8ed4e372ca19fb8f17f447598d271062a51",
+          "path": "tests/e2e-output/artwork-eval/benjamin-parallax.png"
+        },
+        "hsbs": {
+          "name": "Benjamin_parallax_view_hsbs.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 107242,
+          "sha256": "671b331c2f68608b13ddefc9c37b1fbfa0fa66f666ea46444f914343124b3837",
+          "path": "tests/e2e-output/artwork-eval/benjamin-hsbs.png"
+        },
+        "anaglyph": {
+          "name": "Benjamin_parallax_view_anaglyph.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 110492,
+          "sha256": "294719e16c6007d06ba45ae62bd31eedd187a3521403a95daaa0b3dc7b37757e",
+          "path": "tests/e2e-output/artwork-eval/benjamin-anaglyph.png"
+        },
+        "orbit": {
+          "name": "Benjamin_orbit_view.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 117138,
+          "sha256": "758f91cd61c70cede6e111d2e55a83326ae65f5edda467aa8bcc3b39b9d28098",
+          "path": "tests/e2e-output/artwork-eval/benjamin-orbit.png"
+        }
+      },
+      "metrics": {
+        "exactFront": {
+          "pixelIdentical": true,
+          "mismatchedRgbaBytes": 0,
+          "dimensionsMatch": true
+        },
+        "exports": {
+          "front": {
+            "alpha": {
+              "transparent": 871478,
+              "opaque": 171839,
+              "partial": 5259,
+              "total": 1048576,
+              "transparentFraction": 0.8311
+            }
+          },
+          "parallax": {
+            "alpha": {
+              "transparent": 212814,
+              "opaque": 40677,
+              "partial": 8653,
+              "total": 262144,
+              "transparentFraction": 0.8118
+            }
+          },
+          "hsbs": {
+            "alpha": {
+              "transparent": 215653,
+              "opaque": 40313,
+              "partial": 6178,
+              "total": 262144,
+              "transparentFraction": 0.8227
+            }
+          },
+          "anaglyph": {
+            "alpha": {
+              "transparent": 216539,
+              "opaque": 42841,
+              "partial": 2764,
+              "total": 262144,
+              "transparentFraction": 0.826
+            }
+          },
+          "orbit": {
+            "alpha": {
+              "transparent": 219940,
+              "opaque": 26945,
+              "partial": 15259,
+              "total": 262144,
+              "transparentFraction": 0.839
+            }
+          }
+        },
+        "hsbsEyeMeanAbsDiff": 2.939,
+        "orbitAmberOverlayPixels": 0
+      },
+      "reviewSheet": "tests/e2e-output/artwork-eval/sheets/benjamin-review-sheet.png"
+    },
+    {
+      "id": "hammer",
+      "relPath": "rabbit with objects/hammer.png",
+      "scenario": "Transparent character/prop with soft partial-alpha edges (1024\u00b2)",
+      "tags": [
+        "transparent",
+        "partial-alpha",
+        "soft-edges"
+      ],
+      "source": {
+        "relPath": "FposerLabs/rabbit with objects/hammer.png",
+        "bytes": 236730,
+        "sha256": "f6507f32627522b77c25908589d320b179c9288ca297c43bb4a16ecd9df5d84c",
+        "sourceHashUnchanged": true,
+        "mtimeUnchanged": true,
+        "width": 1024,
+        "height": 1024,
+        "mode": "RGBA",
+        "alpha": {
+          "transparent": 808936,
+          "opaque": 176042,
+          "partial": 63598,
+          "total": 1048576,
+          "transparentFraction": 0.7715
+        }
+      },
+      "license": {
+        "status": "user-supplied project-local art / evaluation-only",
+        "authorization": "Present in local FposerLabs/ workspace and authorized for this local evaluation; no third-party license is asserted and originals are not redistributed or committed."
+      },
+      "app": {
+        "sourceName": "hammer.png",
+        "depthLabel": "Depth Anything V2 Small FP16 \u00b7 fp16Depth output: 1024 \u00d7 1024 | Inference: 1024 \u00d7 1024WebGPU validated \u00b7 0.52 s \u00b7 predicted_depthfetch 0 ms \u00b7 session 0 ms \u00b7 inference 467 mstensor in [1,3,1024,1024] \u2192 out [1,1022,1022]WebGPU session created and validated by a real inference run",
+        "depthStatus": "Depth cached \u00b7 da2-vits-fp16 (fp16) \u00b7 0.52 s \u00b7 WebGPU validated",
+        "depthInfo": "Depth output: 1024 \u00d7 1024 | Inference: 1024 \u00d7 1024",
+        "depthWallMs": 636,
+        "orbitWarning": true,
+        "orbitYaw": 24,
+        "orbitPitch": 8,
+        "fps": 59.9,
+        "pageErrors": [],
+        "screenshot": "tests/e2e-output/artwork-eval/hammer-app.png"
+      },
+      "exports": {
+        "front": {
+          "name": "hammer_front_exact.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 4195716,
+          "sha256": "459d09082b068471299b6028f4c66e479661e6808abba20ec172b7a0cd845c0c",
+          "path": "tests/e2e-output/artwork-eval/hammer-front.png"
+        },
+        "parallax": {
+          "name": "hammer_parallax_view.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 104986,
+          "sha256": "470c9d3e777668e74cfad70db0993b217be31442e16d51bfb880a138370eee72",
+          "path": "tests/e2e-output/artwork-eval/hammer-parallax.png"
+        },
+        "hsbs": {
+          "name": "hammer_parallax_view_hsbs.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 112983,
+          "sha256": "b9dc426ff8ff4267337568c0319795352f26e0d875736f36535dc92d66cf8f28",
+          "path": "tests/e2e-output/artwork-eval/hammer-hsbs.png"
+        },
+        "anaglyph": {
+          "name": "hammer_parallax_view_anaglyph.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 105030,
+          "sha256": "02c0643403bb1900afda3cc0755e4bbd9f764ca4987e99ef42a31a7487b5f366",
+          "path": "tests/e2e-output/artwork-eval/hammer-anaglyph.png"
+        },
+        "orbit": {
+          "name": "hammer_orbit_view.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 92551,
+          "sha256": "91282e418b6c9182c5c8ca94a30295c05c104e97d56da06251f58cc9de5d15e8",
+          "path": "tests/e2e-output/artwork-eval/hammer-orbit.png"
+        }
+      },
+      "metrics": {
+        "exactFront": {
+          "pixelIdentical": true,
+          "mismatchedRgbaBytes": 0,
+          "dimensionsMatch": true
+        },
+        "exports": {
+          "front": {
+            "alpha": {
+              "transparent": 808936,
+              "opaque": 176042,
+              "partial": 63598,
+              "total": 1048576,
+              "transparentFraction": 0.7715
+            }
+          },
+          "parallax": {
+            "alpha": {
+              "transparent": 202191,
+              "opaque": 39320,
+              "partial": 20633,
+              "total": 262144,
+              "transparentFraction": 0.7713
+            }
+          },
+          "hsbs": {
+            "alpha": {
+              "transparent": 201257,
+              "opaque": 35898,
+              "partial": 24989,
+              "total": 262144,
+              "transparentFraction": 0.7677
+            }
+          },
+          "anaglyph": {
+            "alpha": {
+              "transparent": 201390,
+              "opaque": 44178,
+              "partial": 16576,
+              "total": 262144,
+              "transparentFraction": 0.7682
+            }
+          },
+          "orbit": {
+            "alpha": {
+              "transparent": 213297,
+              "opaque": 28134,
+              "partial": 20713,
+              "total": 262144,
+              "transparentFraction": 0.8137
+            }
+          }
+        },
+        "hsbsEyeMeanAbsDiff": 2.148,
+        "orbitAmberOverlayPixels": 0
+      },
+      "reviewSheet": "tests/e2e-output/artwork-eval/sheets/hammer-review-sheet.png"
+    }
+  ],
+  "finishedAt": "2026-12-17T20:51:05.065Z",
+  "pageErrors": [],
+  "summary": {
+    "illustrations": 7,
+    "sourceHashUnchangedCount": 7,
+    "totalPageErrors": 0,
+    "exactFrontPixelIdenticalCount": 7,
+    "reviewSheets": 8,
+    "privacy": "Review sheets and exports are local-only under ignored tests/e2e-output/artwork-eval/; only metrics/hashes are written to docs/evidence."
+  },
+  "corpusContactSheet": "tests/e2e-output/artwork-eval/sheets/corpus-contact-sheet.png"
+}

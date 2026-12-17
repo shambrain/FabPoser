@@ -4,6 +4,7 @@ import { RENDER_QUALITY_RESOLUTION } from '../renderer/depthMesh';
 import { getModel } from '../models/registry';
 import { PanelHeader, Segmented, SliderRow, Stepper, Toggle } from './ui';
 import { VIEW_ZOOM_LIMITS } from '../state/project';
+import { DEFAULT_STEREO, STEREO_LIMITS, stereoOutputDimensions, type StereoDisplayMode } from '../renderer/stereo';
 
 interface Props {
   state: EditorState;
@@ -97,6 +98,101 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
 
       {rendererMode === 'tiefling' ? (
         <>
+          <div className="inspector-block stereo-block" data-testid="stereo-panel">
+            <div className="block-head">
+              <span className="overline">STEREO DISPLAY · TIEFLING COMPAT</span>
+              <span className="value-pill" data-testid="stereo-mode-value">
+                {parallax.stereoMode === 'full'
+                  ? 'FULL'
+                  : parallax.stereoMode === 'hsbs'
+                    ? 'HSBS'
+                    : parallax.stereoMode === 'fsbs'
+                      ? 'FSBS'
+                      : 'ANAGLYPH'}
+              </span>
+            </div>
+            <Segmented
+              options={[
+                { value: 'full', label: 'Full', testId: 'stereo-mode-full', title: 'Single mono Tiefling view (no stereo)' },
+                {
+                  value: 'hsbs',
+                  label: 'Half SBS',
+                  testId: 'stereo-mode-hsbs',
+                  title: 'Half Side-by-Side: both eyes compressed horizontally into one output width',
+                },
+                {
+                  value: 'fsbs',
+                  label: 'Full SBS',
+                  testId: 'stereo-mode-fsbs',
+                  title: 'Full Side-by-Side: two full-resolution eyes adjacent (2× output width)',
+                },
+                {
+                  value: 'anaglyph',
+                  label: 'Anaglyph',
+                  testId: 'stereo-mode-anaglyph',
+                  title: 'Red/cyan anaglyph: left eye red channel, right eye green+blue channels',
+                },
+              ]}
+              value={parallax.stereoMode}
+              onChange={(v) => updateP({ stereoMode: v as StereoDisplayMode })}
+              ariaLabel="Stereo display mode"
+              size="sm"
+              disabled={camDisabled}
+            />
+            <SliderRow
+              label="3D strength (IPD)"
+              value={parallax.stereoStrength}
+              min={STEREO_LIMITS.strengthMin}
+              max={STEREO_LIMITS.strengthMax}
+              step={STEREO_LIMITS.strengthStep}
+              onChange={(v) => updateP({ stereoStrength: v })}
+              format={(v) => v.toFixed(3)}
+              testId="stereo-strength"
+              disabled={camDisabled}
+              hint="Tiefling-style horizontal eye-offset strength (0–0.4, default 0.04). Not physical binocular reconstruction."
+            />
+            <div className="toggle-row">
+              <span>Swap left / right eye views</span>
+              <Toggle
+                label="Swap stereo eyes"
+                checked={parallax.stereoSwapEyes}
+                onChange={(v) => updateP({ stereoSwapEyes: v })}
+                testId="stereo-swap-eyes"
+                disabled={camDisabled}
+              />
+            </div>
+            <div className="field-row stereo-actions">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                data-testid="stereo-reset-btn"
+                disabled={camDisabled}
+                onClick={() =>
+                  updateP({
+                    stereoMode: DEFAULT_STEREO.displayMode,
+                    stereoStrength: DEFAULT_STEREO.strength,
+                    stereoSwapEyes: DEFAULT_STEREO.swapEyes,
+                  })
+                }
+              >
+                Reset stereo
+              </button>
+              <span className="muted-small" data-testid="stereo-dims-info">
+                {(() => {
+                  const d = stereoOutputDimensions(parallax.stereoMode, hasSource ? source!.width : 1, hasSource ? source!.height : 1);
+                  return parallax.stereoMode === 'full'
+                    ? `Mono ${d.combinedWidth} × ${d.combinedHeight}`
+                    : `Combined ${d.combinedWidth} × ${d.combinedHeight} · per eye ${d.perEyeWidth} × ${d.perEyeHeight}`;
+                })()}
+              </span>
+            </div>
+            <div className="note-box" data-testid="stereo-note">
+              Tiefling-compatible stereo is a presentation of Tiefling Parallax: two eye views evaluate opposing horizontal offsets from the
+              same source and depth. It is not a reconstructed binocular 3D camera. HSBS compresses horizontally, FSBS doubles output width,
+              Anaglyph uses red (left) / cyan (right). Lock View freezes both eye states.
+            </div>
+          </div>
+
           <div className="inspector-block">
             <div className="block-head">
               <span className="overline">CAMERA MOVEMENT</span>

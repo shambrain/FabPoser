@@ -54,8 +54,9 @@ export function Segmented<T extends string>(props: {
   ariaLabel: string;
   size?: 'sm' | 'md';
   accent?: 'ember' | 'blue';
+  disabled?: boolean;
 }) {
-  const { options, value, onChange, ariaLabel, size = 'md', accent = 'ember' } = props;
+  const { options, value, onChange, ariaLabel, size = 'md', accent = 'ember', disabled } = props;
   return (
     <div className={`segmented segmented-${size} accent-${accent}`} role="radiogroup" aria-label={ariaLabel}>
       {options.map((opt) => (
@@ -67,6 +68,7 @@ export function Segmented<T extends string>(props: {
           title={opt.title}
           data-testid={opt.testId}
           className={`segmented-item${value === opt.value ? ' is-active' : ''}`}
+          disabled={disabled}
           onClick={() => onChange(opt.value)}
         >
           {opt.label}
@@ -76,7 +78,14 @@ export function Segmented<T extends string>(props: {
   );
 }
 
-export function Toggle(props: { checked: boolean; onChange: (value: boolean) => void; label: string; testId?: string; id?: string }) {
+export function Toggle(props: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  testId?: string;
+  id?: string;
+  disabled?: boolean;
+}) {
   return (
     <button
       id={props.id}
@@ -85,6 +94,7 @@ export function Toggle(props: { checked: boolean; onChange: (value: boolean) => 
       aria-checked={props.checked}
       aria-label={props.label}
       data-testid={props.testId}
+      disabled={props.disabled}
       className={`toggle${props.checked ? ' is-on' : ''}`}
       onClick={() => props.onChange(!props.checked)}
     >

@@ -3,6 +3,7 @@ import type { EditorState } from '../state/editorReducer';
 import type { ExportFormat, ExportPrefs, ExportResolutionPreset } from '../state/project';
 import { DepthThumb } from './DepthThumb';
 import { isFrontView } from '../renderer/orbitCamera';
+import { STEREO_MODES, stereoOutputDimensions, stereoOutputModeLabel, type StereoDisplayMode } from '../renderer/stereo';
 
 export interface ExportRequest {
   format: ExportFormat;
@@ -13,6 +14,7 @@ export interface ExportRequest {
   quality: number;
   depthSource: 'raw' | 'expanded';
   color: string;
+  stereoMode?: StereoDisplayMode;
 }
 
 interface Props {
@@ -20,6 +22,7 @@ interface Props {
   onClose: () => void;
   onPrefsChange: (patch: Partial<ExportPrefs>) => void;
   onExport: (options: ExportRequest) => void;
+  onStereoModeChange: (mode: StereoDisplayMode) => void;
 }
 
 const FORMATS: { value: ExportFormat; label: string; title: string; testId: string }[] = [
@@ -63,7 +66,7 @@ function validateDims(w: number, h: number): string | null {
   return null;
 }
 
-export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props) {
+export function ExportDialog({ state, onClose, onPrefsChange, onExport, onStereoModeChange }: Props) {
   const { source, rendererMode, ui, exportPrefs: prefs, depthRaw, viewLocked, parallax } = state;
   const [webpSupported, setWebpSupported] = useState(true);
   useEffect(() => {
@@ -98,15 +101,25 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
   const baseH = prefs.resolutionPreset === 'custom' ? prefs.customHeight : Math.round(source.height * presetFactor[prefs.resolutionPreset]);
   const width = frontLocked ? source.width : baseW;
   const height = frontLocked ? source.height : baseH;
-  const dimError = isRaster ? validateDims(width, height) : null;
+  const stereoApplicable = isRaster && rendererMode === 'tiefling' && scope === 'current';
+  const lockedStereoMode = viewLocked && state.lockedView?.mode === 'tiefling' ? (state.lockedView.parallax.stereoMode ?? 'full') : null;
+  const stereoMode: StereoDisplayMode = stereoApplicable ? (lockedStereoMode ?? parallax.stereoMode ?? 'full') : 'full';
+  const stereoDims = stereoOutputDimensions(stereoMode, width, height);
+  const outWidth = stereoMode === 'full' ? width : stereoDims.combinedWidth;
+  const outHeight = stereoMode === 'full' ? height : stereoDims.combinedHeight;
+  const stereoDimError =
+    stereoMode !== 'full' && (outWidth > 8192 || outHeight > 8192 || outWidth * outHeight > 32_000_000)
+      ? `Combined stereo output ${outWidth}×${outHeight} exceeds 8192 px side / 32 MP limits; reduce the base dimensions.`
+      : null;
+  const dimError = isRaster ? validateDims(width, height) || stereoDimError : null;
   const backgroundType = format === 'jpeg' ? 'solid' : prefs.background;
   const depthBitDepth = prefs.depthSource === 'raw' && depthRaw?.rawFloat ? 16 : 8;
-  const pixels = isRaster ? width * height : isDepth ? (depthRaw ? depthRaw.width * depthRaw.height : 0) : 192 * 192;
+  const pixels = isRaster ? outWidth * outHeight : isDepth ? (depthRaw ? depthRaw.width * depthRaw.height : 0) : 192 * 192;
   const memMB = ((pixels * 4 * 2) / (1024 * 1024)).toFixed(1);
 
   const outBase = `${source.name.replace(/\.[^.]+$/, '') || 'fabposer'}`;
   const dimsLabel = isRaster
-    ? `${width} × ${height}`
+    ? `${outWidth} × ${outHeight}`
     : isDepth
       ? depthRaw
         ? `${depthRaw.width} × ${depthRaw.height}`
@@ -142,14 +155,15 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
       return {
         filename: `${outBase}_layers.ora`,
         lines: [
-          `OpenRaster 0.0.3 ZIP · mimetype first · stack.xml · ${state.scene.layers.length} layer PNG(s) · mergedimage.png · thumbnail`,
+          `OpenRaster 0.0.6 ZIP · mimetype first · stack.xml · ${state.scene.layers.length} layer PNG(s) · mergedimage.png · thumbnail`,
           'Merged composite is computed deterministically from the same layer scene as FabPoser (exact at front view).',
           'Hidden pixels revealed by layer manipulation stay transparent; nothing is fabricated.',
         ],
       };
     }
     const ext = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
-    const suffix = scope === 'front' ? 'front_exact' : rendererMode === 'orbit' ? 'orbit_view' : 'parallax_view';
+    const baseSuffix = scope === 'front' ? 'front_exact' : rendererMode === 'orbit' ? 'orbit_view' : 'parallax_view';
+    const suffix = stereoMode !== 'full' ? `${baseSuffix}_${stereoMode}` : baseSuffix;
     const alphaLine =
       format === 'jpeg'
         ? `Flattened over solid ${prefs.color} (JPEG has no alpha channel)`
@@ -167,13 +181,16 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
     return {
       filename: `${outBase}_${suffix}.${ext}`,
       lines: [
-        `${format.toUpperCase()} · ${width} × ${height} · ${alphaLine}`,
+        `${format.toUpperCase()} · ${outWidth} × ${outHeight} · ${alphaLine}`,
         format === 'webp'
           ? `Lossy WebP quality ${Math.round(prefs.quality * 100)}% (canvas encoder; lossless WebP is not exposed by the browser encoder)`
           : '',
         format === 'png' ? 'Lossless RGBA' : format === 'jpeg' ? `JPEG quality ${Math.round(prefs.quality * 100)}%` : '',
+        stereoMode === 'full'
+          ? ''
+          : `Stereo ${stereoMode.toUpperCase()} · combined ${outWidth}×${outHeight} · per eye ${stereoDims.perEyeWidth}×${stereoDims.perEyeHeight}${stereoMode === 'hsbs' ? ' (horizontally compressed)' : stereoMode === 'fsbs' ? ' (full resolution adjacent)' : ' (red/cyan anaglyph)'}`,
         modeLine,
-        `Tiefling shader path: ${parallax.shaderMode === 'tiefling-compat' ? 'Tiefling compat' : 'Enhanced'}`,
+        `Tiefling shader path: ${parallax.shaderMode === 'tiefling-compat' ? 'Tiefling compat' : 'Enhanced'}${stereoMode !== 'full' ? ` · stereo ${stereoMode}` : ''}`,
       ].filter(Boolean),
     };
   }, [
@@ -197,6 +214,11 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
     source.height,
     viewLocked,
     parallax.shaderMode,
+    stereoMode,
+    outWidth,
+    outHeight,
+    stereoDims.perEyeWidth,
+    stereoDims.perEyeHeight,
   ]);
 
   const setPrefs = (patch: Partial<ExportPrefs>) => onPrefsChange(patch);
@@ -213,6 +235,7 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
       quality: prefs.quality,
       depthSource: prefs.depthSource,
       color: prefs.color,
+      stereoMode,
     });
   };
 
@@ -324,6 +347,39 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
                     Front / zero angle
                   </button>
                 </div>
+
+                {stereoApplicable && (
+                  <>
+                    <span className="overline">STEREO DISPLAY · TIEFLING COMPAT</span>
+                    <div className="segmented segmented-sm accent-ember" role="radiogroup" aria-label="Export stereo display mode">
+                      {STEREO_MODES.map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          role="radio"
+                          aria-checked={stereoMode === mode}
+                          className={`segmented-item${stereoMode === mode ? ' is-active' : ''}`}
+                          data-testid={`export-stereo-${mode}`}
+                          disabled={ui.exportBusy || (viewLocked && mode !== stereoMode)}
+                          title={viewLocked ? 'Unlock the view to change stereo display mode' : stereoOutputModeLabel(mode)}
+                          onClick={() => onStereoModeChange(mode)}
+                        >
+                          {mode === 'full' ? 'Full' : mode === 'hsbs' ? 'HSBS' : mode === 'fsbs' ? 'FSBS' : 'Anaglyph'}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="muted-small" data-testid="export-stereo-dims">
+                      {stereoMode === 'full'
+                        ? `Mono output ${outWidth} × ${outHeight}`
+                        : `${stereoOutputModeLabel(stereoMode)} · combined ${outWidth} × ${outHeight} · per eye ${stereoDims.perEyeWidth} × ${stereoDims.perEyeHeight}`}
+                    </span>
+                    {viewLocked && (
+                      <span className="muted-small" data-testid="export-stereo-locked">
+                        Locked view captures both eye states and the stereo mode used at lock time.
+                      </span>
+                    )}
+                  </>
+                )}
 
                 <span className="overline">BACKGROUND</span>
                 <div className="segmented segmented-md accent-ember" role="radiogroup" aria-label="Export background">

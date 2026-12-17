@@ -32,6 +32,7 @@ import { DepthClient, DepthJobCancelledError, DepthJobError } from './worker/dep
 import { getModel } from './models/registry';
 import { ViewportEngine } from './renderer/ViewportEngine';
 import { DEFAULT_ORBIT, ORBIT_LIMITS, applyOrbitPreset, type OrbitPreset } from './renderer/orbitCamera';
+import { stereoOutputDimensions, type StereoDisplayMode } from './renderer/stereo';
 import { isNativeHost, saveLocalFile } from './nativeHost';
 import { composeScene } from './lib/compositor';
 import { buildOpenRaster } from './lib/openRaster';
@@ -694,6 +695,7 @@ export default function App() {
           format === 'jpeg' && options.background.type === 'transparent'
             ? ({ type: 'solid', color: options.color || '#ffffff' } as const)
             : options.background;
+        let exportStereoMode: StereoDisplayMode = 'full';
         if (options.scope === 'front') {
           const nativeDims = options.width === s.source.width && options.height === s.source.height;
           if (format === 'png' && nativeDims) {
@@ -718,7 +720,15 @@ export default function App() {
           }
         } else {
           if (!snapshot) throw new Error('No source image loaded.');
-          const blob = await engine.exportSnapshot(snapshot, {
+          // Locked exports use the frozen snapshot exactly; for an unlocked
+          // Tiefling view apply the dialog's chosen stereo presentation mode.
+          const exportSnap =
+            !lockedSnap && snapshot.mode === 'tiefling' && options.stereoMode
+              ? { ...snapshot, parallax: { ...snapshot.parallax, stereoMode: options.stereoMode } }
+              : snapshot;
+          exportStereoMode = exportSnap.mode === 'tiefling' && !exportSnap.exactFront ? (exportSnap.parallax.stereoMode ?? 'full') : 'full';
+          const effective = stereoOutputDimensions(exportStereoMode, options.width, options.height);
+          const blob = await engine.exportSnapshot(exportSnap, {
             width: options.width,
             height: options.height,
             format,
@@ -726,11 +736,12 @@ export default function App() {
             background,
           });
           bytes = new Uint8Array(await blob.arrayBuffer());
-          label = `${options.width}×${options.height} · ${background.type === 'transparent' ? 'transparent' : 'solid'} · ${snapshot.mode === 'orbit' ? 'orbit camera' : 'parallax'}${lockedSnap ? ' · locked snapshot' : ''}`;
+          label = `${effective.combinedWidth}×${effective.combinedHeight}${exportStereoMode !== 'full' ? ` (${exportStereoMode.toUpperCase()}, per eye ${effective.perEyeWidth}×${effective.perEyeHeight})` : ''} · ${background.type === 'transparent' ? 'transparent' : 'solid'} · ${exportSnap.mode === 'orbit' ? 'orbit camera' : 'parallax'}${lockedSnap ? ' · locked snapshot' : ''}`;
         }
         const ext = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
         mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-        const suffix = options.scope === 'front' ? 'front_exact' : s.rendererMode === 'orbit' ? 'orbit_view' : 'parallax_view';
+        const baseSuffix = options.scope === 'front' ? 'front_exact' : s.rendererMode === 'orbit' ? 'orbit_view' : 'parallax_view';
+        const suffix = exportStereoMode !== 'full' ? `${baseSuffix}_${exportStereoMode}` : baseSuffix;
         suggested = `${base}_${suffix}.${ext}`;
         const saved = await saveLocalFile(suggested, bytes, mime);
         if (!saved) return;
@@ -1147,6 +1158,7 @@ export default function App() {
           onClose={() => dispatch({ type: 'UI_SET_EXPORT_OPEN', open: false })}
           onPrefsChange={(patch) => dispatch({ type: 'UPDATE_EXPORT_PREFS', patch })}
           onExport={(opts) => void handleExport(opts)}
+          onStereoModeChange={(mode) => dispatch({ type: 'UPDATE_PARALLAX', patch: { stereoMode: mode }, tag: 'stereo-mode' })}
         />
       )}
       {state.ui.helpOpen && (

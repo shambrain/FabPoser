@@ -21,6 +21,8 @@ export interface SceneGroup {
   name: string;
   visible: boolean;
   locked: boolean;
+  /** Optional parent group for nested OpenRaster stacks (v0.5). */
+  parentId?: string | null;
 }
 
 export interface SceneLayer {
@@ -183,22 +185,51 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
     const o = g as Record<string, unknown>;
     const id = typeof o.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(o.id) ? o.id : `group-${i + 1}`;
     if (groups.some((x) => x.id === id)) continue;
-    groups.push({
+    const group: SceneGroup = {
       id,
       name: typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 80) : 'Group',
       visible: o.visible !== false,
       locked: o.locked === true,
-    });
+    };
+    if (typeof o.parentId === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(o.parentId) && o.parentId !== id) {
+      group.parentId = o.parentId;
+    }
+    groups.push(group);
+  }
+  // Resolve nested groups: drop dangling parents, self references and cycles.
+  const groupIds = new Set(groups.map((g) => g.id));
+  for (const g of groups) {
+    if (!g.parentId) continue;
+    if (!groupIds.has(g.parentId)) {
+      delete g.parentId;
+      continue;
+    }
+    const seen = new Set<string>([g.id]);
+    let cur: string | null | undefined = g.parentId;
+    let valid = true;
+    while (cur) {
+      if (seen.has(cur)) {
+        valid = false;
+        break;
+      }
+      seen.add(cur);
+      cur = groups.find((x) => x.id === cur)?.parentId ?? null;
+    }
+    if (!valid) delete g.parentId;
   }
   // Drop dangling group references safely.
-  for (const l of layers) if (l.groupId && !groups.some((g) => g.id === l.groupId)) l.groupId = null;
+  for (const l of layers) if (l.groupId && !groupIds.has(l.groupId)) l.groupId = null;
   return { version: 1, layers, groups };
 }
 
 export function serializeScene(scene: LayerScene): unknown {
   return {
     version: 1,
-    groups: scene.groups ?? [],
+    groups: (scene.groups ?? []).map((g) => {
+      const out: SceneGroup = { id: g.id, name: g.name, visible: g.visible, locked: g.locked };
+      if (g.parentId) out.parentId = g.parentId;
+      return out;
+    }),
     layers: scene.layers.map((l) => ({
       id: l.id,
       name: l.name,

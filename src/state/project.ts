@@ -10,6 +10,7 @@ import { DEFAULT_ORBIT, sanitizeOrbit, type OrbitSettings } from '../renderer/or
 import { RENDER_QUALITY_RESOLUTION, type RenderQuality } from '../renderer/depthMesh';
 import { createDefaultScene, sanitizeScene, serializeScene, type LayerScene } from './editing';
 import { sanitizeTheme, type ThemeId } from '../theme/themes';
+import { STEREO_LIMITS, sanitizeStereoDisplayMode, sanitizeStereoStrength, type StereoDisplayMode } from '../renderer/stereo';
 
 export const APP_VERSION = '0.5.3';
 export const PROJECT_FORMAT = 'fabposer-project';
@@ -32,6 +33,12 @@ export interface ParallaxSettings extends ParallaxMathSettings {
   depthPreview: DepthPreviewMode;
   /** Picture zoom for the Tiefling / flat viewport (1 = fit, Ctrl+wheel zooms the artwork, never the UI). */
   viewZoom: number;
+  /** Tiefling-compatible stereo presentation mode (Full / HSBS / FSBS / Anaglyph). */
+  stereoMode: StereoDisplayMode;
+  /** Tiefling-style opposing horizontal eye offset, 0..0.4 (default 0.04). */
+  stereoStrength: number;
+  /** Swap which eye view is presented on the left. */
+  stereoSwapEyes: boolean;
   /** Tiefling-compat reproduces upstream shader math; enhanced adds Strafe blend & wider edge damping. */
   shaderMode: ShaderMode;
 }
@@ -201,6 +208,9 @@ export const DEFAULT_PARALLAX: ParallaxSettings = {
   idleMotion: false,
   depthPreview: 'raw',
   viewZoom: 1,
+  stereoMode: 'full',
+  stereoStrength: STEREO_LIMITS.defaultStrength,
+  stereoSwapEyes: false,
   shaderMode: 'tiefling-compat',
 };
 
@@ -215,6 +225,7 @@ export const PARALLAX_LIMITS = {
   edgePreservation: [0, 1] as const,
   meshDepth: [0.05, 4] as const,
   viewZoom: [VIEW_ZOOM_LIMITS.min, VIEW_ZOOM_LIMITS.max] as const,
+  stereoStrength: [STEREO_LIMITS.strengthMin, STEREO_LIMITS.strengthMax] as const,
   expansionRadius: [0, MAX_EXPANSION_RADIUS] as const,
   depthMapSizes: [504, 512, 768, 1024],
   qualities: Object.keys(RENDER_QUALITY_RESOLUTION) as RenderQuality[],
@@ -260,6 +271,9 @@ export function sanitizeParallax(input: unknown): ParallaxSettings {
     idleMotion: boolOr(src.idleMotion, false),
     depthPreview: preview,
     viewZoom: numberIn(src.viewZoom, VIEW_ZOOM_LIMITS.min, VIEW_ZOOM_LIMITS.max, DEFAULT_PARALLAX.viewZoom),
+    stereoMode: sanitizeStereoDisplayMode(src.stereoMode),
+    stereoStrength: sanitizeStereoStrength(src.stereoStrength),
+    stereoSwapEyes: src.stereoSwapEyes === true,
     shaderMode: src.shaderMode === 'enhanced' ? 'enhanced' : 'tiefling-compat',
   };
 }

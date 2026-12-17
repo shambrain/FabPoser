@@ -1,0 +1,86 @@
+{
+  "validator": "validate-ora.py (stdlib+Pillow independent)",
+  "results": [
+    {
+      "file": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\v05-openraster-export.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 6,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 512,
+      "height": 512,
+      "imageName": "synthetic-character.png",
+      "layerCount": 2,
+      "groupCount": 0,
+      "maxGroupDepth": 0,
+      "groups": [],
+      "layers": [
+        {
+          "name": "Face cutout",
+          "src": "data/layer0.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Original composite",
+          "src": "data/layer1.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png",
+        "data/layer1.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer1.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 512,
+        "h": 512,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 256,
+        "h": 256,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 1,
+        "meanMaxChannelDiff": 0.0021,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 262144,
+        "rebuiltLayerImages": 2
+      }
+    }
+  ]
+}

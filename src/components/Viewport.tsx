@@ -203,6 +203,41 @@ export function Viewport({
               {state.viewLocked ? 'VIEW LOCKED' : exactActive ? 'EXACT' : state.rendererMode === 'orbit' ? 'REAL CAMERA' : 'SHADER'}
             </span>
           </div>
+          {state.rendererMode === 'tiefling' && !state.ui.cleanPreview && (
+            <div className="viewport-stereo-bar" data-testid="stereo-mode-bar" role="group" aria-label="Stereo display mode">
+              <span className="stereo-bar-label">STEREO</span>
+              {(
+                [
+                  { mode: 'full', label: 'Full', testId: 'stereo-bar-full' },
+                  { mode: 'hsbs', label: 'HSBS', testId: 'stereo-bar-hsbs' },
+                  { mode: 'fsbs', label: 'FSBS', testId: 'stereo-bar-fsbs' },
+                  { mode: 'anaglyph', label: 'Anaglyph', testId: 'stereo-bar-anaglyph' },
+                ] as const
+              ).map((m) => {
+                const active = state.parallax.stereoMode === m.mode;
+                return (
+                  <button
+                    key={m.mode}
+                    type="button"
+                    className={`stereo-bar-btn${active ? ' is-active' : ''}`}
+                    data-testid={m.testId}
+                    aria-pressed={active}
+                    disabled={state.viewLocked || exactActive}
+                    title={
+                      state.viewLocked
+                        ? 'Unlock view to change stereo mode'
+                        : exactActive
+                          ? 'Exit Exact Front to preview stereo'
+                          : `Stereo display: ${m.label}`
+                    }
+                    onClick={() => dispatch({ type: 'UPDATE_PARALLAX', patch: { stereoMode: m.mode }, tag: 'stereo-mode' })}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="viewport-top-right">
             <button
               type="button"

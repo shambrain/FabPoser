@@ -193,16 +193,123 @@ export function buildOpenRaster(options: {
   const topDown = [...scene.layers].reverse();
   const entries: ZipEntry[] = [];
   entries.push({ name: 'mimetype', data: new TextEncoder().encode('image/openraster') });
-  const layersXml: string[] = [];
+  interface LayerItem {
+    kind: 'layer';
+    layer: SceneLayer;
+    topIndex: number;
+    path: string;
+  }
+  interface GroupItem {
+    kind: 'group';
+    group: { id: string; name: string; visible: boolean; locked: boolean; parentId?: string | null };
+    childIds: string[];
+    minIndex: number;
+  }
+  type StackItem = LayerItem | GroupItem;
+
+  const layerItems: LayerItem[] = [];
   topDown.forEach((layer, i) => {
     const path = `data/layer${i}.png`;
     const png = encodePng(renderLayerRgba(layer, sourceRgba, width, height), width, height);
     entries.push({ name: path, data: png });
-    layersXml.push(
-      `    <layer name="${xmlEscape(layer.name)}" src="${path}" x="0" y="0" opacity="${layer.opacity.toFixed(3)}" visibility="${layer.visible ? 'visible' : 'hidden'}" composite-op="svg:src-over"${layer.locked ? ' edit-locked="true"' : ''}/>`,
-    );
+    layerItems.push({ kind: 'layer', layer, topIndex: i, path });
   });
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<image version="0.0.3" w="${width}" h="${height}" name="${xmlEscape(options.documentName ?? 'FabPoser scene')}" xres="72" yres="72">\n  <stack>\n${layersXml.join('\n')}\n  </stack>\n</image>\n`;
+
+  // Normalize groups defensively (direct callers/tests may bypass sanitizeScene).
+  const groupsRaw = scene.groups ?? [];
+  const groupById = new Map<string, { id: string; name: string; visible: boolean; locked: boolean; parentId?: string | null }>();
+  for (const g of groupsRaw) {
+    if (!g || typeof g.id !== 'string' || groupById.has(g.id)) continue;
+    groupById.set(g.id, { ...g });
+  }
+  const parentOf = new Map<string, string | null>();
+  for (const g of groupById.values()) {
+    let parent = typeof g.parentId === 'string' && g.parentId !== g.id && groupById.has(g.parentId) ? g.parentId : null;
+    if (parent) {
+      const seen = new Set<string>([g.id]);
+      let cur: string | null = parent;
+      let valid = true;
+      while (cur) {
+        if (seen.has(cur) || !parentOf.has(cur)) {
+          if (cur !== parent || seen.has(cur)) valid = false;
+          break;
+        }
+        seen.add(cur);
+        cur = parentOf.get(cur) ?? null;
+      }
+      if (!valid) parent = null;
+    }
+    parentOf.set(g.id, parent);
+  }
+
+  const layersByParent = new Map<string | null, LayerItem[]>();
+  for (const item of layerItems) {
+    const gid = item.layer.groupId && groupById.has(item.layer.groupId) ? item.layer.groupId : null;
+    const list = layersByParent.get(gid) ?? [];
+    list.push(item);
+    layersByParent.set(gid, list);
+  }
+  const groupsByParent = new Map<string | null, GroupItem[]>();
+  const minIndexCache = new Map<string, number>();
+  const groupItems = new Map<string, GroupItem>();
+  for (const id of groupById.keys()) {
+    groupItems.set(id, { kind: 'group', group: groupById.get(id)!, childIds: [], minIndex: Number.POSITIVE_INFINITY });
+  }
+  for (const [id, parent] of parentOf) {
+    const list = groupsByParent.get(parent) ?? [];
+    list.push(groupItems.get(id)!);
+    groupsByParent.set(parent, list);
+  }
+  const computeMinIndex = (groupId: string, visiting = new Set<string>()): number => {
+    if (minIndexCache.has(groupId)) return minIndexCache.get(groupId)!;
+    if (visiting.has(groupId)) return Number.POSITIVE_INFINITY;
+    visiting.add(groupId);
+    let min = Number.POSITIVE_INFINITY;
+    for (const item of layersByParent.get(groupId) ?? []) min = Math.min(min, item.topIndex);
+    for (const child of groupsByParent.get(groupId) ?? []) min = Math.min(min, computeMinIndex(child.group.id, visiting));
+    visiting.delete(groupId);
+    minIndexCache.set(groupId, min);
+    return min;
+  };
+  for (const id of groupById.keys()) groupItems.get(id)!.minIndex = computeMinIndex(id);
+
+  const layerLine = (item: LayerItem, indent: string): string =>
+    `${indent}<layer name="${xmlEscape(item.layer.name)}" src="${item.path}" x="0" y="0" opacity="${item.layer.opacity.toFixed(3)}" visibility="${item.layer.visible ? 'visible' : 'hidden'}" composite-op="svg:src-over"${item.layer.locked ? ' edit-locked="true"' : ''}/>`;
+  const stackLine = (item: GroupItem): string =>
+    `<stack name="${xmlEscape(item.group.name)}" visibility="${item.group.visible ? 'visible' : 'hidden'}" isolation="isolate">`;
+
+  const emitStack = (parentId: string | null, depth: number, lines: string[]): void => {
+    const indent = '  '.repeat(depth);
+    const items: StackItem[] = [...(layersByParent.get(parentId) ?? []), ...(groupsByParent.get(parentId) ?? [])].filter(
+      (item) => item.kind === 'layer' || Number.isFinite(item.minIndex),
+    );
+    items.sort((a, b) => {
+      const ai = a.kind === 'layer' ? a.topIndex : a.minIndex;
+      const bi = b.kind === 'layer' ? b.topIndex : b.minIndex;
+      return ai - bi;
+    });
+    for (const item of items) {
+      if (item.kind === 'layer') {
+        lines.push(layerLine(item, `${indent}  `));
+      } else {
+        lines.push(`${indent}  ${stackLine(item)}`);
+        emitStack(item.group.id, depth + 2, lines);
+        lines.push(`${indent}  </stack>`);
+      }
+    }
+  };
+  const rootLines: string[] = [];
+  emitStack(null, 0, rootLines);
+  if (rootLines.length === 0) {
+    // Baseline OpenRaster stacks are non-empty; represent an empty scene as a
+    // single transparent layer so archive/stack validation stays valid.
+    const emptyPath = 'data/empty.png';
+    entries.push({ name: emptyPath, data: encodePng(new Uint8Array(width * height * 4), width, height) });
+    rootLines.push(
+      `    <layer name="Empty (transparent)" src="${emptyPath}" x="0" y="0" opacity="1.000" visibility="visible" composite-op="svg:src-over"/>`,
+    );
+  }
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<image version="0.0.6" w="${width}" h="${height}" name="${xmlEscape(options.documentName ?? 'FabPoser scene')}" xres="72" yres="72">\n  <stack>\n${rootLines.join('\n')}\n  </stack>\n</image>\n`;
   entries.push({ name: 'stack.xml', data: new TextEncoder().encode(xml) });
   entries.push({ name: 'mergedimage.png', data: encodePng(composite.rgba, width, height) });
   const thumb = makeThumbnail(composite.rgba, width, height);

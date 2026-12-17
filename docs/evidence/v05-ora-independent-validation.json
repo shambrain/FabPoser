@@ -1,0 +1,414 @@
+{
+  "validator": "validate-ora.py (stdlib+Pillow independent)",
+  "results": [
+    {
+      "file": "tests\\e2e-output\\ora-conformance\\single.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 5,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 4,
+      "height": 4,
+      "imageName": "Fixture single",
+      "layerCount": 1,
+      "groupCount": 0,
+      "maxGroupDepth": 0,
+      "groups": [],
+      "layers": [
+        {
+          "name": "Original composite",
+          "src": "data/layer0.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 0,
+        "meanMaxChannelDiff": 0.0,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 16,
+        "rebuiltLayerImages": 1
+      }
+    },
+    {
+      "file": "tests\\e2e-output\\ora-conformance\\empty.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 5,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 4,
+      "height": 4,
+      "imageName": "Fixture empty",
+      "layerCount": 1,
+      "groupCount": 0,
+      "maxGroupDepth": 0,
+      "groups": [],
+      "layers": [
+        {
+          "name": "Empty (transparent)",
+          "src": "data/empty.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        }
+      ],
+      "referencedData": [
+        "data/empty.png"
+      ],
+      "layerHeaders": {
+        "data/empty.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 0,
+        "meanMaxChannelDiff": 0.0,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 16,
+        "rebuiltLayerImages": 1
+      }
+    },
+    {
+      "file": "tests\\e2e-output\\ora-conformance\\multi-opacity-mask-transform-hidden.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 7,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 4,
+      "height": 4,
+      "imageName": "Fixture multi-opacity-mask-transform-hidden",
+      "layerCount": 3,
+      "groupCount": 0,
+      "maxGroupDepth": 0,
+      "groups": [],
+      "layers": [
+        {
+          "name": "Hidden copy",
+          "src": "data/layer0.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "hidden",
+          "locked": false
+        },
+        {
+          "name": "Masked cutout",
+          "src": "data/layer1.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 0.7,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Original composite",
+          "src": "data/layer2.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png",
+        "data/layer1.png",
+        "data/layer2.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer1.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer2.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 0,
+        "meanMaxChannelDiff": 0.0,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 16,
+        "rebuiltLayerImages": 2
+      }
+    },
+    {
+      "file": "tests\\e2e-output\\ora-conformance\\nested-groups.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 8,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 4,
+      "height": 4,
+      "imageName": "Fixture nested-groups",
+      "layerCount": 4,
+      "groupCount": 3,
+      "maxGroupDepth": 2,
+      "groups": [
+        "root/stack0/stack[Outer Group]",
+        "root/stack0/stack1/stack[Hidden Group]",
+        "root/stack0/stack2/stack[Inner Group]"
+      ],
+      "layers": [
+        {
+          "name": "Outer direct layer",
+          "src": "data/layer0.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 0.9,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Hidden group layer",
+          "src": "data/layer1.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Inner layer",
+          "src": "data/layer2.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 0.6,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Original composite",
+          "src": "data/layer3.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png",
+        "data/layer1.png",
+        "data/layer2.png",
+        "data/layer3.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer1.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer2.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer3.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 0,
+        "meanMaxChannelDiff": 0.0,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 16,
+        "rebuiltLayerImages": 3
+      }
+    },
+    {
+      "file": "tests\\e2e-output\\ora-conformance\\large-transparent-1024x512.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 5,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 1024,
+      "height": 512,
+      "imageName": "Fixture large-transparent-1024x512",
+      "layerCount": 1,
+      "groupCount": 0,
+      "maxGroupDepth": 0,
+      "groups": [],
+      "layers": [
+        {
+          "name": "Original composite",
+          "src": "data/layer0.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 1024,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 1024,
+        "h": 512,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 256,
+        "h": 128,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 0,
+        "meanMaxChannelDiff": 0.0,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 524288,
+        "rebuiltLayerImages": 1
+      }
+    }
+  ]
+}

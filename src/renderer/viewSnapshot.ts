@@ -24,7 +24,16 @@ export interface TieflingViewSnapshot {
     meshDepth: number;
     /** Picture zoom captured at lock time; absent in older snapshots = 1. */
     viewZoom?: number;
+    /** Tiefling-compatible stereo settings captured at lock time (absent in older snapshots = full). */
+    stereoMode?: 'full' | 'hsbs' | 'fsbs' | 'anaglyph';
+    stereoStrength?: number;
+    stereoSwapEyes?: boolean;
     shaderMode: ShaderMode;
+  };
+  /** Both eased eye shader states captured at lock time (absent in older snapshots = mono base). */
+  stereoEyes?: {
+    left: { x: number; y: number };
+    right: { x: number; y: number };
   };
   exactFront: boolean;
   capturedAt: number;

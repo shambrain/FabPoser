@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { buildOpenRaster, buildZip, readZipStored } from './openRaster';
 import { composeScene } from './compositor';
-import { createDefaultScene, sceneFromMask } from '../state/editing';
+import { cloneScene, createDefaultScene, IDENTITY_TRANSFORM, sanitizeScene, sceneFromMask, type LayerScene } from '../state/editing';
 
 const W = 4;
 const H = 4;
@@ -45,7 +47,7 @@ describe('OpenRaster layered export', () => {
     expect(names).toContain('data/layer0.png');
     expect(names).toContain('data/layer1.png');
     const xml = new TextDecoder().decode(entries.get('stack.xml'));
-    expect(xml).toContain('<image version="0.0.3" w="4" h="4"');
+    expect(xml).toContain('<image version="0.0.6" w="4" h="4"');
     expect(xml).toContain('Doc &amp; &lt;Test&gt;');
     // Top→bottom order in stack.xml: cutout first, source second.
     expect(result.layerNamesTopToBottom).toEqual(['Cutout <Hair & Face>', 'Original composite']);
@@ -106,5 +108,301 @@ describe('OpenRaster layered export', () => {
     const corrupt = new Uint8Array(tiny);
     new DataView(corrupt.buffer).setUint16(8, 8, true); // deflate method
     expect(() => readZipStored(corrupt)).toThrow();
+  });
+
+  it('serializes an empty scene as a valid non-empty stack with a transparent placeholder layer', () => {
+    const source = new Uint8Array(W * H * 4);
+    const result = buildOpenRaster({
+      scene: { version: 1, layers: [], groups: [] },
+      sourceRgba: source,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'empty',
+    });
+    const entries = readZipStored(result.bytes);
+    const xml = new TextDecoder().decode(entries.get('stack.xml'));
+    expect(xml).toContain('<image version="0.0.6" w="4" h="4"');
+    expect(xml).toContain('<layer name="Empty (transparent)" src="data/empty.png"');
+    expect(entries.has('data/empty.png')).toBe(true);
+    expect([...result.mergedRgba].every((v) => v === 0)).toBe(true);
+    expect([...readZipStored(result.bytes).get('data/empty.png')!.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  });
+
+  it('nests group stacks with parentId, preserves top-down order, and hides nested hidden groups in XML and merged output', () => {
+    const source = src();
+    const base = createDefaultScene();
+    const scene: LayerScene = cloneScene(base);
+    scene.layers = [
+      { ...base.layers[0] },
+      {
+        ...base.layers[0],
+        id: 'layer-1',
+        name: 'Inner cutout',
+        kind: 'cutout',
+        nodeType: 'image-layer',
+        locked: false,
+        opacity: 0.5,
+        mask: new Uint8Array(W * H).fill(255),
+        transform: { ...IDENTITY_TRANSFORM, x: 1 },
+        groupId: 'g-inner',
+      },
+      {
+        ...base.layers[0],
+        id: 'layer-2',
+        name: 'Outer direct',
+        kind: 'cutout',
+        nodeType: 'image-layer',
+        locked: false,
+        opacity: 1,
+        mask: null,
+        transform: { ...IDENTITY_TRANSFORM },
+        groupId: 'g-outer',
+      },
+      {
+        ...base.layers[0],
+        id: 'layer-3',
+        name: 'Hidden nested',
+        kind: 'cutout',
+        nodeType: 'image-layer',
+        locked: false,
+        opacity: 1,
+        mask: null,
+        transform: { ...IDENTITY_TRANSFORM },
+        groupId: 'g-hidden',
+      },
+      {
+        ...base.layers[0],
+        id: 'layer-4',
+        name: 'Hidden top',
+        kind: 'cutout',
+        nodeType: 'image-layer',
+        locked: false,
+        visible: false,
+        opacity: 1,
+        mask: null,
+        transform: { ...IDENTITY_TRANSFORM },
+        groupId: null,
+      },
+    ];
+    scene.groups = [
+      { id: 'g-outer', name: 'Outer <Group>', visible: true, locked: false },
+      { id: 'g-inner', name: 'Inner Group', visible: true, locked: false, parentId: 'g-outer' },
+      { id: 'g-hidden', name: 'Hidden Group', visible: false, locked: false, parentId: 'g-outer' },
+    ];
+    const built = buildOpenRaster({
+      scene,
+      sourceRgba: source,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'nested',
+      documentName: 'Nested',
+    });
+    const entries = readZipStored(built.bytes);
+    const xml = new TextDecoder().decode(entries.get('stack.xml'));
+    expect(xml).toContain('<stack name="Outer &lt;Group&gt;" visibility="visible" isolation="isolate">');
+    expect(xml).toContain('<stack name="Hidden Group" visibility="hidden" isolation="isolate">');
+    expect(xml).toContain('<stack name="Inner Group" visibility="visible" isolation="isolate">');
+    // Root order top->bottom and nested structure: hidden nested group before direct layer before inner group.
+    const iTopHidden = xml.indexOf('Hidden top');
+    const iOuter = xml.indexOf('Outer &lt;Group&gt;');
+    const iHiddenNested = xml.indexOf('Hidden nested');
+    const iOuterDirect = xml.indexOf('Outer direct');
+    const iInner = xml.indexOf('Inner Group');
+    const iInnerCut = xml.indexOf('Inner cutout');
+    const iSource = xml.indexOf('Original composite');
+    expect(iTopHidden).toBeGreaterThan(-1);
+    expect(iTopHidden).toBeLessThan(iOuter);
+    expect(iOuter).toBeLessThan(iHiddenNested);
+    expect(iHiddenNested).toBeLessThan(iOuterDirect);
+    expect(iOuterDirect).toBeLessThan(iInner);
+    expect(iInner).toBeLessThan(iInnerCut);
+    expect(iInnerCut).toBeLessThan(iSource);
+    // Indentation verifies real nesting (inner stack is deeper than outer).
+    const lineOf = (needle: string) => xml.split('\n').find((l) => l.includes(needle)) || '';
+    expect(lineOf('Inner Group').search(/\S/)).toBeGreaterThan(lineOf('Outer &lt;Group&gt;').search(/\S/));
+    expect(lineOf('Hidden nested').search(/\S/)).toBeGreaterThan(lineOf('Hidden Group').search(/\S/));
+    // Merged output matches the compositor, which also hides nested hidden groups.
+    const comp = composeScene({ scene, sourceRgba: source, width: W, height: H, rawDepth: null, workingDepth: null, revisionKey: 'ora' });
+    expect(built.mergedRgba).toEqual(comp.rgba);
+    // The hidden nested layer contributes no pixels even when the source is hidden.
+    const hiddenScene = cloneScene(scene);
+    hiddenScene.layers[0].visible = false;
+    hiddenScene.layers[1].visible = false;
+    hiddenScene.layers[2].visible = false;
+    const hiddenComp = composeScene({
+      scene: hiddenScene,
+      sourceRgba: source,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'hidden',
+    });
+    expect([...hiddenComp.rgba].every((v) => v === 0)).toBe(true);
+    // Every referenced data PNG is present and stack.xml is the only XML file.
+    const dataNames = [...entries.keys()].filter((n) => n.startsWith('data/'));
+    expect(dataNames.length).toBe(5);
+    expect([...entries.keys()].filter((n) => n.endsWith('.xml'))).toEqual(['stack.xml']);
+  });
+
+  it('sanitizes nested group parents: drops dangling refs and breaks cycles', () => {
+    const sanitized = sanitizeScene(
+      {
+        version: 1,
+        groups: [
+          { id: 'a', name: 'A', visible: true, parentId: 'b' },
+          { id: 'b', name: 'B', visible: true, parentId: 'a' },
+          { id: 'c', name: 'C', visible: true, parentId: 'missing' },
+          { id: 'd', name: 'D', visible: true, parentId: 'd' },
+        ],
+        layers: [{ id: 'source', kind: 'source', sourceAssetId: 'source' }],
+      },
+      W,
+      H,
+    );
+    const parentById = new Map(sanitized.groups!.map((g) => [g.id, g.parentId ?? null]));
+    // A cycle must not survive: following parent pointers must terminate.
+    for (const g of sanitized.groups!) {
+      let cur = g.parentId ?? null;
+      const seen = new Set([g.id]);
+      while (cur) {
+        expect(seen.has(cur)).toBe(false);
+        seen.add(cur);
+        cur = parentById.get(cur) ?? null;
+      }
+    }
+    expect(parentById.get('c') ?? null).toBeNull();
+    expect(parentById.get('d') ?? null).toBeNull();
+  });
+
+  it('exports a large 2048x1024 image with transparency and bounded thumbnail', () => {
+    const Wl = 2048;
+    const Hl = 1024;
+    const rgba = new Uint8Array(Wl * Hl * 4);
+    for (let i = 0; i < Wl * Hl; i++) {
+      const x = i % Wl;
+      const y = Math.floor(i / Wl);
+      rgba[i * 4] = (x >> 3) & 255;
+      rgba[i * 4 + 1] = (y >> 2) & 255;
+      rgba[i * 4 + 2] = 120;
+      rgba[i * 4 + 3] = x < 32 || y < 16 ? 0 : 255;
+    }
+    const result = buildOpenRaster({
+      scene: createDefaultScene(),
+      sourceRgba: rgba,
+      width: Wl,
+      height: Hl,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'large',
+      documentName: 'Large',
+    });
+    const entries = readZipStored(result.bytes);
+    const xml = new TextDecoder().decode(entries.get('stack.xml'));
+    expect(xml).toContain(`<image version="0.0.6" w="${Wl}" h="${Hl}"`);
+    expect(entries.has('data/layer0.png')).toBe(true);
+    expect(result.mergedRgba).toEqual(rgba);
+    // PNG IHDR dimensions + thumbnail bounded to <=256 preserving aspect ratio.
+    const pngDims = (bytes: Uint8Array) => ({
+      w: (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19],
+      h: (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23],
+      bit: bytes[24],
+      colorType: bytes[25],
+      interlace: bytes[28],
+    });
+    expect(pngDims(entries.get('data/layer0.png')!)).toMatchObject({ w: Wl, h: Hl, bit: 8, colorType: 6, interlace: 0 });
+    expect(pngDims(entries.get('mergedimage.png')!)).toMatchObject({ w: Wl, h: Hl });
+    expect(pngDims(entries.get('Thumbnails/thumbnail.png')!)).toMatchObject({ w: 256, h: 128, bit: 8, interlace: 0 });
+  });
+
+  it('writes external conformance fixtures for the independent Python validator when requested', () => {
+    if (process.env.FABPOSER_WRITE_ORA_FIXTURES !== '1') return;
+    const outDir = join(process.cwd(), 'tests', 'e2e-output', 'ora-conformance');
+    mkdirSync(outDir, { recursive: true });
+    const write = (name: string, scene: LayerScene, sourceRgba: Uint8Array, w: number, h: number) => {
+      const result = buildOpenRaster({
+        scene,
+        sourceRgba,
+        width: w,
+        height: h,
+        rawDepth: null,
+        workingDepth: null,
+        revisionKey: `fixture-${name}`,
+        documentName: `Fixture ${name}`,
+      });
+      writeFileSync(join(outDir, `${name}.ora`), result.bytes);
+    };
+    // Single layer.
+    write('single', createDefaultScene(), src(), W, H);
+    // Empty scene -> transparent placeholder layer.
+    write('empty', { version: 1, layers: [], groups: [] }, new Uint8Array(W * H * 4), W, H);
+    // Multi-layer with visibility, opacity, mask, transform, locked and top-level ordering.
+    const mask = new Uint8Array(W * H).fill(255);
+    mask[1] = 0;
+    mask[5] = 128;
+    const built = sceneFromMask({ scene: createDefaultScene(), mask, width: W, height: H, name: 'Masked cutout' });
+    built.scene.layers[0].visible = true;
+    built.scene.layers[1].opacity = 0.7;
+    built.scene.layers[1].transform = { ...IDENTITY_TRANSFORM, x: 1, y: 1, rotation: 0, scale: 1, depthOffset: 0 };
+    built.scene.layers.push({
+      ...built.scene.layers[0],
+      id: 'layer-2',
+      name: 'Hidden copy',
+      kind: 'cutout',
+      nodeType: 'image-layer',
+      locked: false,
+      visible: false,
+      mask: null,
+      transform: { ...IDENTITY_TRANSFORM },
+    });
+    write('multi-opacity-mask-transform-hidden', built.scene, src(), W, H);
+    // Nested groups including a hidden parent, a hidden nested child group and a visible inner group.
+    const nested: LayerScene = cloneScene(built.scene);
+    nested.layers = nested.layers.map((l) => ({ ...l, mask: l.mask ? new Uint8Array(l.mask) : null }));
+    nested.layers[1] = { ...nested.layers[1], id: 'inner-layer', name: 'Inner layer', visible: true, groupId: 'g-inner', opacity: 0.6 };
+    nested.layers[2] = {
+      ...nested.layers[2],
+      id: 'hidden-layer',
+      name: 'Hidden group layer',
+      visible: true,
+      groupId: 'g-hidden',
+      opacity: 1,
+    };
+    nested.layers.push({
+      ...nested.layers[0],
+      id: 'outer-layer',
+      name: 'Outer direct layer',
+      kind: 'cutout',
+      nodeType: 'image-layer',
+      locked: false,
+      visible: true,
+      opacity: 0.9,
+      mask: null,
+      transform: { ...IDENTITY_TRANSFORM, rotation: 0 },
+      groupId: 'g-outer',
+    });
+    nested.groups = [
+      { id: 'g-outer', name: 'Outer Group', visible: true, locked: false },
+      { id: 'g-inner', name: 'Inner Group', visible: true, locked: false, parentId: 'g-outer' },
+      { id: 'g-hidden', name: 'Hidden Group', visible: false, locked: false, parentId: 'g-outer' },
+    ];
+    write('nested-groups', nested, src(), W, H);
+    // Transparency + large dimensions (1024x512), with checker/alpha pattern.
+    const wl = 1024;
+    const hl = 512;
+    const large = new Uint8Array(wl * hl * 4);
+    for (let i = 0; i < wl * hl; i++) {
+      const x = i % wl;
+      const y = Math.floor(i / wl);
+      large[i * 4] = (x * 3 + y) & 255;
+      large[i * 4 + 1] = (y * 5) & 255;
+      large[i * 4 + 2] = 180;
+      large[i * 4 + 3] = x < 48 || y < 24 ? 0 : i % 37 === 0 ? 128 : 255;
+    }
+    write('large-transparent-1024x512', createDefaultScene(), large, wl, hl);
   });
 });

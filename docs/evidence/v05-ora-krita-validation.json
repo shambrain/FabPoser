@@ -1,0 +1,130 @@
+{
+  "kritaVersion": "5.3.2.1 (git 0619060)",
+  "method": "krita.com --nosplash --export --export-filename <png> <ora> (non-interactive CLI; no manual GUI click-through)",
+  "fixtures": [
+    {
+      "name": "single",
+      "oraBytes": 1270,
+      "oraSha256": "954f0535340c402982a58d9078d61fb61d3c020cfec5668e517941a9c40562c7",
+      "sceneSha256": "f39f0b52780b18d5c3cced6a4abab06008d6ef542704ebcac45ccfe08dd5fb07",
+      "kritaExportPngSha256": "a1bd03d6adf55b6c0bc6a60196033571766b2e5f410cee2a338e2d29863b37b0",
+      "width": 4,
+      "height": 4,
+      "kritaAlphaExtrema": [
+        128,
+        255
+      ],
+      "mergedAlphaExtrema": [
+        128,
+        255
+      ],
+      "maxChannelDiff": 0,
+      "pixelsOverTolerance2": 0
+    },
+    {
+      "name": "empty",
+      "oraBytes": 1250,
+      "oraSha256": "2b2b15a8e61b0080d5c66588ec3e676c70c6e54d0ae928c87ecfbf093f818f3c",
+      "sceneSha256": "072b3f0552d03edcbd9ef3b589bac223ab20c521f69db844cdc8da8a6c506230",
+      "kritaExportPngSha256": "8ee00cbb6e629fde1e4ec228b0858457e21916d81dced6970e439d4eba775198",
+      "width": 4,
+      "height": 4,
+      "kritaAlphaExtrema": [
+        0,
+        0
+      ],
+      "mergedAlphaExtrema": [
+        0,
+        0
+      ],
+      "maxChannelDiff": 0,
+      "pixelsOverTolerance2": 0
+    },
+    {
+      "name": "multi-opacity-mask-transform-hidden",
+      "oraBytes": 2042,
+      "oraSha256": "a4d88ca83c937093806a4a1c5751001d3708e012efb8a570bef71518f2f4bd97",
+      "sceneSha256": "d2ab64932a23b79e7383f75162100d1b959b684a791d5f5d2807e60a81c4e2d9",
+      "kritaExportPngSha256": "a1bd03d6adf55b6c0bc6a60196033571766b2e5f410cee2a338e2d29863b37b0",
+      "width": 4,
+      "height": 4,
+      "kritaAlphaExtrema": [
+        128,
+        255
+      ],
+      "mergedAlphaExtrema": [
+        128,
+        255
+      ],
+      "maxChannelDiff": 0,
+      "pixelsOverTolerance2": 0
+    },
+    {
+      "name": "nested-groups",
+      "oraBytes": 2683,
+      "oraSha256": "8a6c50b8010c8f4f2b5b75275e7182f4fa79db98d46cd442093cdd0d06708189",
+      "sceneSha256": "ca314d3da0c6cacc62380cbc6ce44914e62928e0af1f157e2b34e2a47e733133",
+      "kritaExportPngSha256": "1e8e1416ea95d1a65195893e221a6c5ed30abb8c84918fa7d64c6eda666eb494",
+      "width": 4,
+      "height": 4,
+      "kritaAlphaExtrema": [
+        185,
+        255
+      ],
+      "mergedAlphaExtrema": [
+        185,
+        255
+      ],
+      "maxChannelDiff": 0,
+      "pixelsOverTolerance2": 0
+    },
+    {
+      "name": "large-transparent-1024x512",
+      "oraBytes": 4327949,
+      "oraSha256": "ca0e01e0ab10e42193f195c5a100a6402657f599ad433f40e80059ef7c673639",
+      "sceneSha256": "edf8e6092a11ec1573d90fb22ecfe1899e738064df2d7b48db0fa68fe10744f2",
+      "kritaExportPngSha256": "d34d05adc6bd02affee680492930e1b205162ab6a7071f673ba77986fe840ed5",
+      "width": 1024,
+      "height": 512,
+      "kritaAlphaExtrema": [
+        0,
+        255
+      ],
+      "mergedAlphaExtrema": [
+        0,
+        255
+      ],
+      "maxChannelDiff": 0,
+      "pixelsOverTolerance2": 0
+    }
+  ],
+  "roundtrip": {
+    "file": "tests/e2e-output/ora-conformance/krita-nested-roundtrip.ora",
+    "sha256": "0b8b6ed97e16862c8e5f94a0f7c611040d39723322a3f42f4717d6375a0181a9",
+    "entries": [
+      "mimetype",
+      "data/layer0.png",
+      "data/layer1.png",
+      "data/layer2.png",
+      "data/layer3.png",
+      "stack.xml",
+      "Thumbnails/thumbnail.png",
+      "mergedimage.png"
+    ],
+    "firstEntry": "mimetype",
+    "firstEntryCompression": 0,
+    "kritaReportsVersion": "0.0.1 (extracted from stack.xml)",
+    "preservesNestedGroupNames": true,
+    "preservesHiddenGroup": false,
+    "preservesOpacity": true,
+    "preservesTransformOffsets": true,
+    "preservesLock": true,
+    "note": "Krita writes legacy/draft ORA fields (version 0.0.1, root stack attributes, x/y on stacks) and upscales its thumbnail to 256x256; our validator correctly rejects that as non-0.0.6 baseline. FabPoser's own writer output passes the 0.0.6 baseline validator."
+  },
+  "notTested": [
+    "GIMP",
+    "MyPaint",
+    "Scribus",
+    "Interactive manual GUI editing/saving in Krita (CLI open/export and ORA round-trip only)"
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-17T18:56:26.426Z",
+  "startedAt": "2026-12-17T20:45:17.941Z",
   "checks": [
     {
       "name": "empty dropzone and disabled actions",
@@ -24,7 +24,7 @@
     {
       "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.61 s · WebGPU validated · 3750 ms wall"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.33 s · WebGPU validated · 3455 ms wall"
     },
     {
       "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
@@ -134,7 +134,7 @@
     {
       "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
       "pass": true,
-      "detail": "Depth cached · da3-small-onnx (fp32) · 4.34 s · WebGPU validated"
+      "detail": "Depth cached · da3-small-onnx (fp32) · 3.96 s · WebGPU validated"
     },
     {
       "name": "DA3 output tensor metadata recorded (1,1,504,504)",
@@ -179,7 +179,7 @@
     {
       "name": "retry after installing model succeeds automatically",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.25 s · WebGPU validated"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.11 s · WebGPU validated"
     },
     {
       "name": "saved project downloads as .fposer with schema v3, source hash, raw float depth, metadata and prefs",
@@ -307,6 +307,11 @@
       "detail": "mismatched bytes 0"
     },
     {
+      "name": "OpenRaster export is independently parsed and reconstructed by scripts/validate-ora.py (stdlib+Pillow)",
+      "pass": true,
+      "detail": "[PASS] C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\v05-openraster-export.ora: version=0.0.6 512x512 layers=2 groups=0 depth=0, composite maxΔ=1, meanΔ=0.0021, overTol=0"
+    },
+    {
       "name": "Project schema v3 saves mask/edited-depth hashes, scene graph, transforms, mode and selection",
       "pass": true,
       "detail": "layers 2"
@@ -392,9 +397,134 @@
       "detail": ""
     },
     {
+      "name": "Stereo panel defaults to Full/mono, strength 0.04, no eye swap, mono source dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stereo presentation is Tiefling Parallax only (Orbit mode has no stereo controls)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Full mono export remains the existing 512×512 *_parallax_view.png path",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view.png 512x512 alpha0=165280"
+    },
+    {
+      "name": "3D strength control accepts 0..0.4 values (set to 0.25)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Viewport stereo bar + Inspector switch to HSBS and show per-eye dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog shows HSBS combined/per-eye dimensions, stereo filename and effective output summary",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "HSBS export is 512×512 with two opposing eye halves, suffix _hsbs and transparency preserved",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view_hsbs.png; halves mean abs diff 6.878, max 255"
+    },
+    {
+      "name": "Eye swap exchanges left/right HSBS eye halves (cross-swapped views match; same-half differs)",
+      "pass": true,
+      "detail": "aria=true crossMean=0 sameHalfMean~=6.878 sameHalfChangedBytes=189562"
+    },
+    {
+      "name": "Export dialog shows FSBS effective combined 1024×512 and 512×512 per eye",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "FSBS export is 1024×512 (two full-resolution 512×512 eyes) with suffix _fsbs and transparency",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view_fsbs.png; halves mean abs diff 6.953"
+    },
+    {
+      "name": "Anaglyph export is 512×512 with red/cyan channel separation, suffix _anaglyph and transparency union",
+      "pass": true,
+      "detail": "red-dominant 51133, cyan-dominant 17127, transparent 161472"
+    },
+    {
+      "name": "Eye swap in Anaglyph changes the red/cyan composite",
+      "pass": true,
+      "detail": "f0b5a5ed82435336"
+    },
+    {
+      "name": "Returning to Full restores byte-identical mono output (no renderer regression)",
+      "pass": true,
+      "detail": "948082510af3ba62 vs 948082510af3ba62"
+    },
+    {
+      "name": "Exact Front stays pixel-identical 512x512 composite even while HSBS is selected",
+      "pass": true,
+      "detail": "2808c64d78f50083 vs 2808c64d78f50083"
+    },
+    {
+      "name": "Lock View disables stereo mode/strength/eye-swap/reset controls and captures the stereo snapshot",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Locked stereo view ignores pointer movement (both eye states frozen)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog disables stereo mode switching while locked and shows locked HSBS dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Locked HSBS export is repeatable byte-identically across pointer/viewport changes",
+      "pass": true,
+      "detail": "6156f76a1089a350"
+    },
+    {
+      "name": "Unlock restores live stereo steering (export differs from the frozen snapshot)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Reset stereo restores Full, strength 0.04 and swap off",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "All four stereo modes maintain interactive frame loop and report measurements",
+      "pass": true,
+      "detail": "full 59.9 fps p95 16.9ms, hsbs 59.9 fps p95 16.8ms, fsbs 59.9 fps p95 16.9ms, anaglyph 59.9 fps p95 16.8ms"
+    },
+    {
+      "name": "Saved .fposer project persists stereoMode, stereoStrength and stereoSwapEyes",
+      "pass": true,
+      "detail": "mode anaglyph strength 0.125 swap true"
+    },
+    {
+      "name": "Reopened project restores stereo controls and renders stereo output",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Reopened stereo project exports correct Anaglyph suffix and dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stereo comparison sheet written from actual Full/HSBS/FSBS/Anaglyph exports",
+      "pass": true,
+      "detail": ""
+    },
+    {
       "name": "interactive frame loop",
       "pass": true,
-      "detail": "60 fps avg"
+      "detail": "59.9 fps avg"
     },
     {
       "name": "final source hash unchanged and no uncaught page errors",
@@ -430,8 +560,8 @@
     },
     {
       "format": "webp",
-      "sha256": "61ae45c3e4bf792c765999f031581e542371660fc4a326f85caa48706d44e976",
-      "bytes": 14664
+      "sha256": "b7c5a6e30837ffc3f6eae8d5fb7ee090bcab156b20a8fdf14be4f31f12a6f0d0",
+      "bytes": 14688
     },
     {
       "format": "glb",
@@ -447,7 +577,7 @@
     },
     {
       "scope": "openraster",
-      "sha256": "792e1dae51d12ab7dce31a3492315669c73143549bbbb3697fbfc174e28684d3",
+      "sha256": "b32be2e352eea92d08a10ab0b482a8cc71dff132b0b41f2bc3bb7ae9bd9f639d",
       "layers": 2,
       "oraMismatch": 0
     }
@@ -455,21 +585,21 @@
   "inference": [
     {
       "step": "auto-fast-fp16-webgpu-1024",
-      "wallMs": 3750,
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.61 s · WebGPU validated"
+      "wallMs": 3455,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.33 s · WebGPU validated"
     },
     {
       "step": "balanced-da3-504",
-      "status": "Depth cached · da3-small-onnx (fp32) · 4.34 s · WebGPU validated"
+      "status": "Depth cached · da3-small-onnx (fp32) · 3.96 s · WebGPU validated"
     },
     {
       "step": "after-cancel-restart",
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.25 s · WebGPU validated"
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.14 s · WebGPU validated"
     }
   ],
   "benchmark": {
-    "frames": 149,
-    "avgFps": 60,
+    "frames": 148,
+    "avgFps": 59.9,
     "p95FrameMs": 16.9,
     "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
     "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
@@ -481,10 +611,10 @@
     "webgpuVendor": "amd",
     "webgpuArch": "rdna-2"
   },
-  "finishedAt": "2026-12-17T18:57:14.464Z",
+  "finishedAt": "2026-12-17T20:46:30.409Z",
   "summary": {
-    "total": 80,
-    "passed": 80,
+    "total": 106,
+    "passed": 106,
     "failed": 0
   }
 }

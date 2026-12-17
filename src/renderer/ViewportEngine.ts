@@ -6,6 +6,15 @@ import { computeCameraPose, fitDistance, type OrbitSettings } from './orbitCamer
 import type { CameraPoseSnapshot, OrbitViewSnapshot, TieflingViewSnapshot, ViewSnapshot } from './viewSnapshot';
 import type { RawDepth } from '../lib/depth';
 import type { ShaderMode, SourceAsset } from '../state/project';
+import {
+  resolveStereoEyeDeltas,
+  stereoEyeDeltas,
+  stereoOutputDimensions,
+  stereoSettingsFromParallax,
+  type StereoDisplayMode,
+  type StereoEyeDeltas,
+  type StereoSettings,
+} from './stereo';
 
 export const TIEFLING_FOV = 45;
 /** Orbit camera uses the pure fit distance; mesh depth relief is compressed so
@@ -17,7 +26,13 @@ const ORBIT_GAP_COLOR = 0xf5a524;
 export interface ViewportFrameState {
   mode: 'tiefling' | 'orbit';
   exactFront: boolean;
-  parallax: ParallaxMathSettings & { shaderMode?: ShaderMode; viewZoom?: number };
+  parallax: ParallaxMathSettings & {
+    shaderMode?: ShaderMode;
+    viewZoom?: number;
+    stereoMode?: StereoDisplayMode;
+    stereoStrength?: number;
+    stereoSwapEyes?: boolean;
+  };
   orbit: OrbitSettings;
   idleMotion: boolean;
   renderQuality: RenderQuality;
@@ -47,6 +62,81 @@ export interface ExportViewOptions {
   width: number;
   height: number;
   background: { type: 'transparent' } | { type: 'solid'; color: string };
+}
+
+const STEREO_COMPOSITE_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+// Eye render targets contain premultiplied RGBA from NormalBlending over a
+// transparent (or solid) clear. For anaglyph composition the red channel comes
+// from the left eye and green+blue from the right eye in straight colour space,
+// with union alpha; values are converted back to premultiplied before writing
+// to the premultiplied-alpha drawing buffer (the browser un-premultiplies for
+// the canvas and PNG encoder). NoBlending writes the values directly.
+const STEREO_COMPOSITE_FRAGMENT = /* glsl */ `
+  uniform sampler2D tLeft;
+  uniform sampler2D tRight;
+  uniform float uAnaglyph;
+  varying vec2 vUv;
+  void main() {
+    if (uAnaglyph > 0.5) {
+      vec4 L = texture2D(tLeft, vUv);
+      vec4 R = texture2D(tRight, vUv);
+      float la = L.a;
+      float ra = R.a;
+      float a = max(la, ra);
+      if (a <= 0.0001) discard;
+      vec3 lStraight = la > 0.0001 ? L.rgb / la : vec3(0.0);
+      vec3 rStraight = ra > 0.0001 ? R.rgb / ra : vec3(0.0);
+      vec3 straight = vec3(lStraight.r, rStraight.g, rStraight.b);
+      gl_FragColor = vec4(straight * a, a);
+      return;
+    }
+    float lx = step(vUv.x, 0.5);
+    vec2 uv = vec2(mix((vUv.x - 0.5) * 2.0, vUv.x * 2.0, lx), vUv.y);
+    vec4 c = lx > 0.5 ? texture2D(tLeft, uv) : texture2D(tRight, uv);
+    if (c.a <= 0.0001) discard;
+    gl_FragColor = c;
+  }
+`;
+
+function createStereoCompositeMesh(): THREE.Mesh {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      tLeft: { value: null },
+      tRight: { value: null },
+      uAnaglyph: { value: 0 },
+    },
+    vertexShader: STEREO_COMPOSITE_VERTEX,
+    fragmentShader: STEREO_COMPOSITE_FRAGMENT,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
+    toneMapped: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+function makeEyeTarget(width: number, height: number): THREE.WebGLRenderTarget {
+  const target = new THREE.WebGLRenderTarget(Math.max(1, Math.floor(width)), Math.max(1, Math.floor(height)), {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    type: THREE.UnsignedByteType,
+    depthBuffer: false,
+    stencilBuffer: false,
+    generateMipmaps: false,
+  });
+  target.texture.colorSpace = THREE.NoColorSpace;
+  return target;
 }
 
 function parseHexColor(hex: string): THREE.Color {
@@ -118,6 +208,13 @@ export class ViewportEngine {
   private fpsLastReport = 0;
   private frameDirty = true;
   private dragState: { button: number; lastX: number; lastY: number } | null = null;
+  private compositeScene = new THREE.Scene();
+  private compositeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private compositeMesh: THREE.Mesh | null = null;
+  private liveEyeLeft: THREE.WebGLRenderTarget | null = null;
+  private liveEyeRight: THREE.WebGLRenderTarget | null = null;
+  private liveEyeKey = '';
+  private drawSize = new THREE.Vector2();
 
   constructor(container: HTMLElement, callbacks: ViewportCallbacks = {}) {
     this.container = container;
@@ -245,6 +342,38 @@ export class ViewportEngine {
     this.gapBacking.visible = false;
     this.gapBacking.renderOrder = 0;
     this.scene.add(this.gapBacking, this.tieflingMesh, this.orbitMesh, this.flatMesh);
+    this.compositeMesh = createStereoCompositeMesh();
+    this.compositeMesh.visible = false;
+    this.compositeScene.add(this.compositeMesh);
+  }
+
+  private disposeLiveStereo(): void {
+    this.liveEyeLeft?.dispose();
+    this.liveEyeRight?.dispose();
+    this.liveEyeLeft = null;
+    this.liveEyeRight = null;
+    this.liveEyeKey = '';
+  }
+
+  private ensureLiveStereo(key: string, eyeW: number, eyeH: number): void {
+    if (this.liveEyeLeft && this.liveEyeRight && this.liveEyeKey === key) return;
+    this.disposeLiveStereo();
+    this.liveEyeLeft = makeEyeTarget(eyeW, eyeH);
+    this.liveEyeRight = makeEyeTarget(eyeW, eyeH);
+    this.liveEyeKey = key;
+  }
+
+  private setTieflingUniformForEye(eyeDelta: { x: number; y: number }, parallax: ViewportFrameState['parallax']): void {
+    const mat = this.tieflingMaterial;
+    if (!mat) return;
+    const u = mat.uniforms;
+    (u.uMouseDelta.value as THREE.Vector2).set(eyeDelta.x, eyeDelta.y);
+    u.uFocusDepth.value = parallax.focusDepth;
+    u.uCameraMovement.value = parallax.cameraMovement;
+    u.uSensitivity.value = parallax.sensitivity;
+    u.uMeshDepth.value = parallax.meshDepth;
+    u.uEdgePreservation.value = parallax.edgePreservation;
+    u.uShaderMode.value = parallax.shaderMode === 'enhanced' ? 1 : 0;
   }
 
   private onContextLost = (event: Event): void => {
@@ -376,6 +505,7 @@ export class ViewportEngine {
     this.dpr = this.targetDpr();
     renderer.setPixelRatio(this.dpr);
     renderer.setSize(this.width, this.height, false);
+    this.disposeLiveStereo();
   }
 
   setSource(source: SourceAsset | null): void {
@@ -621,10 +751,24 @@ export class ViewportEngine {
       this.gapBacking.visible = depthRenderable && !exact && effectiveMode === 'orbit' && orbitSettings.gapOverlay;
     }
 
+    const tieflingParallax = lock && lock.mode === 'tiefling' ? lock.parallax : state.parallax;
+    const stereo: StereoSettings =
+      lock && lock.mode === 'tiefling' ? stereoSettingsFromParallax(lock.parallax) : stereoSettingsFromParallax(state.parallax);
+    const baseAspect = this.width / this.height;
+    const stereoActive = effectiveMode === 'tiefling' && !exact && renderable && stereo.displayMode !== 'full';
+    let eyeDeltas: StereoEyeDeltas | null = null;
+    if (stereoActive) {
+      if (lock && lock.mode === 'tiefling') {
+        eyeDeltas = resolveStereoEyeDeltas(lock.mouseDelta, lock.parallax, lock.stereoEyes);
+      } else {
+        eyeDeltas = stereoEyeDeltas(this.pointerCurrent, state.parallax);
+      }
+    }
+
     if (renderable && !exact) {
       if (effectiveMode === 'tiefling') {
         const tieflingZoom = lock && lock.mode === 'tiefling' ? (lock.parallax.viewZoom ?? 1) : (state.parallax.viewZoom ?? 1);
-        this.applyFitForTiefling(this.width / this.height, tieflingZoom);
+        this.applyFitForTiefling(baseAspect, tieflingZoom);
       } else {
         if (lock && lock.mode === 'orbit') {
           const aspect = this.width / this.height;
@@ -635,8 +779,61 @@ export class ViewportEngine {
         }
       }
     }
-    renderer.setClearColor(0x000000, 0);
-    renderer.render(this.scene, this.camera);
+
+    if (stereoActive && eyeDeltas && this.compositeMesh && renderer) {
+      renderer.getDrawingBufferSize(this.drawSize);
+      const pixelW = Math.max(1, Math.floor(this.drawSize.x));
+      const pixelH = Math.max(1, Math.floor(this.drawSize.y));
+      let eyeW: number;
+      let eyeH: number;
+      let quadScaleX = 1;
+      let quadScaleY = 1;
+      if (stereo.displayMode === 'hsbs') {
+        eyeW = Math.max(1, Math.floor(pixelW / 2));
+        eyeH = pixelH;
+      } else if (stereo.displayMode === 'fsbs') {
+        // Fit the 2× full-resolution combined image into the live viewport at
+        // half scale on both axes; no squeezing/clipping in the preview.
+        eyeW = Math.max(1, Math.floor(pixelW / 2));
+        eyeH = Math.max(1, Math.floor(pixelH / 2));
+        quadScaleX = 1;
+        quadScaleY = 0.5;
+      } else {
+        eyeW = pixelW;
+        eyeH = pixelH;
+      }
+      this.ensureLiveStereo(`${stereo.displayMode}:${eyeW}x${eyeH}`, eyeW, eyeH);
+      const leftTarget = this.liveEyeLeft!;
+      const rightTarget = this.liveEyeRight!;
+      const drawEye = (target: THREE.WebGLRenderTarget, delta: { x: number; y: number }) => {
+        if (this.tieflingMesh?.visible) this.setTieflingUniformForEye(delta, tieflingParallax);
+        renderer.setRenderTarget(target);
+        renderer.setScissorTest(false);
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear();
+        renderer.render(this.scene, this.camera);
+      };
+      drawEye(leftTarget, eyeDeltas.left);
+      drawEye(rightTarget, eyeDeltas.right);
+      renderer.setRenderTarget(null);
+      renderer.setScissorTest(false);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      const compositeMaterial = this.compositeMesh.material as THREE.ShaderMaterial;
+      compositeMaterial.uniforms.tLeft.value = leftTarget.texture;
+      compositeMaterial.uniforms.tRight.value = rightTarget.texture;
+      compositeMaterial.uniforms.uAnaglyph.value = stereo.displayMode === 'anaglyph' ? 1 : 0;
+      this.compositeMesh.scale.set(quadScaleX, quadScaleY, 1);
+      this.compositeMesh.position.set(0, 0, 0);
+      this.compositeMesh.visible = true;
+      renderer.render(this.compositeScene, this.compositeCamera);
+      this.compositeMesh.visible = false;
+    } else {
+      renderer.setRenderTarget(null);
+      renderer.setScissorTest(false);
+      renderer.setClearColor(0x000000, 0);
+      renderer.render(this.scene, this.camera);
+    }
 
     // FPS reporting (EMA per second) only while the engine is active.
     this.fpsAccum += dt;
@@ -663,6 +860,8 @@ export class ViewportEngine {
     if (!state || !this.lastSource) return null;
     if (state.mode === 'tiefling') {
       const p = state.parallax;
+      const stereo = stereoSettingsFromParallax(p);
+      const stereoEyes = stereoEyeDeltas(this.pointerCurrent, p);
       const snap: TieflingViewSnapshot = {
         mode: 'tiefling',
         mouseDelta: { x: this.pointerCurrent.x, y: this.pointerCurrent.y },
@@ -677,8 +876,12 @@ export class ViewportEngine {
           edgePreservation: p.edgePreservation,
           meshDepth: p.meshDepth,
           viewZoom: Math.max(0.25, Math.min(8, Number.isFinite(p.viewZoom) ? (p.viewZoom as number) : 1)),
+          stereoMode: stereo.displayMode,
+          stereoStrength: stereo.strength,
+          stereoSwapEyes: stereo.swapEyes,
           shaderMode: p.shaderMode ?? 'tiefling-compat',
         },
+        stereoEyes,
         exactFront: state.exactFront,
         capturedAt: Date.now(),
       };
@@ -726,15 +929,28 @@ export class ViewportEngine {
     const quality = Math.max(0.05, Math.min(1, options.quality ?? 1));
     const background =
       format === 'jpeg' && options.background.type === 'transparent' ? { type: 'solid' as const, color: '#ffffff' } : options.background;
+    const stereoMode: StereoDisplayMode =
+      snapshot.mode === 'tiefling' && !snapshot.exactFront ? (snapshot.parallax.stereoMode ?? 'full') : 'full';
+    const stereoDims = stereoOutputDimensions(stereoMode, width, height);
+    const stereoActive = stereoMode !== 'full';
+    const outWidth = stereoActive ? stereoDims.combinedWidth : width;
+    const outHeight = stereoActive ? stereoDims.combinedHeight : height;
+    if (outWidth > 8192 || outHeight > 8192 || outWidth * outHeight > 32_000_000)
+      throw new Error(
+        `Stereo export ${outWidth}×${outHeight} exceeds limits (max 8192 px / 32 MP). Use a smaller base width or FSBS/HSBS mode.`,
+      );
 
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = outWidth;
+    canvas.height = outHeight;
     let renderer: THREE.WebGLRenderer | null = null;
     let geometry: THREE.BufferGeometry | null = null;
     let material: THREE.Material | null = null;
     let texture: THREE.DataTexture | null = null;
     let flatGeo: THREE.BufferGeometry | null = null;
+    let eyeLeft: THREE.WebGLRenderTarget | null = null;
+    let eyeRight: THREE.WebGLRenderTarget | null = null;
+    let compositeMesh: THREE.Mesh | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
@@ -745,7 +961,7 @@ export class ViewportEngine {
         powerPreference: 'high-performance',
       });
       renderer.setPixelRatio(1);
-      renderer.setSize(width, height, false);
+      renderer.setSize(outWidth, outHeight, false);
       renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
       renderer.toneMapping = THREE.NoToneMapping;
       const gl = renderer.getContext();
@@ -755,15 +971,19 @@ export class ViewportEngine {
       const maxVpW = maxVp ? Number(maxVp[0]) : maxRb;
       const maxVpH = maxVp ? Number(maxVp[1]) : maxRb;
       if (
-        (maxRb && (width > maxRb || height > maxRb)) ||
-        (maxTex && (width > maxTex || height > maxTex)) ||
-        width > maxVpW ||
-        height > maxVpH
+        (maxRb && (outWidth > maxRb || outHeight > maxRb)) ||
+        (maxTex && (outWidth > maxTex || outHeight > maxTex)) ||
+        outWidth > maxVpW ||
+        outHeight > maxVpH
       ) {
         throw new Error(`Export ${width}×${height} exceeds this GPU's render limits (${Math.max(maxVpW, maxRb)} px).`);
       }
-      if (background.type === 'transparent') renderer.setClearColor(0x000000, 0);
-      else renderer.setClearColor(parseHexColor(background.color), 1);
+      if (stereoActive && maxTex && (stereoDims.eyeWidth > maxTex || stereoDims.eyeHeight > maxTex)) {
+        throw new Error(`Stereo eye target ${stereoDims.eyeWidth}×${stereoDims.eyeHeight} exceeds this GPU's texture limit.`);
+      }
+      const clearColor = background.type === 'transparent' ? 0x000000 : parseHexColor(background.color);
+      const clearAlpha = background.type === 'transparent' ? 0 : 1;
+      renderer.setClearColor(clearColor, clearAlpha);
 
       const src = this.lastSource;
       texture = new THREE.DataTexture(
@@ -868,7 +1088,47 @@ export class ViewportEngine {
           scene.add(mesh);
         }
       }
-      renderer.render(scene, camera);
+      if (stereoActive && snapshot.mode === 'tiefling') {
+        // Two separately evaluated eye views from the same immutable source/depth
+        // resources; each eye renders into its own target and shares one scene.
+        eyeLeft = makeEyeTarget(stereoDims.eyeWidth, stereoDims.eyeHeight);
+        eyeRight = makeEyeTarget(stereoDims.eyeWidth, stereoDims.eyeHeight);
+        const p = snapshot.parallax;
+        const eyeDeltas = resolveStereoEyeDeltas(snapshot.mouseDelta, p, snapshot.stereoEyes);
+        const shaderMaterial = material instanceof THREE.ShaderMaterial ? material : null;
+        const renderEye = (target: THREE.WebGLRenderTarget, delta: { x: number; y: number }) => {
+          if (shaderMaterial) {
+            (shaderMaterial.uniforms.uMouseDelta.value as THREE.Vector2).set(delta.x, delta.y);
+          }
+          renderer!.setRenderTarget(target);
+          renderer!.setScissorTest(false);
+          renderer!.setClearColor(clearColor, clearAlpha);
+          renderer!.clear();
+          renderer!.render(scene, camera);
+        };
+        renderEye(eyeLeft, eyeDeltas.left);
+        renderEye(eyeRight, eyeDeltas.right);
+        renderer.setRenderTarget(null);
+        renderer.setScissorTest(false);
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear();
+        compositeMesh = createStereoCompositeMesh();
+        const compositeMaterial = compositeMesh.material as THREE.ShaderMaterial;
+        compositeMaterial.uniforms.tLeft.value = eyeLeft.texture;
+        compositeMaterial.uniforms.tRight.value = eyeRight.texture;
+        compositeMaterial.uniforms.uAnaglyph.value = stereoDims.mode === 'anaglyph' ? 1 : 0;
+        compositeMesh.scale.set(1, 1, 1);
+        const compositeScene = new THREE.Scene();
+        compositeScene.add(compositeMesh);
+        const compositeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        renderer.render(compositeScene, compositeCamera);
+        compositeScene.remove(compositeMesh);
+      } else {
+        renderer.setRenderTarget(null);
+        renderer.setScissorTest(false);
+        renderer.setClearColor(clearColor, clearAlpha);
+        renderer.render(scene, camera);
+      }
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
       if (!blob) throw new Error(`Canvas ${format.toUpperCase()} encoding failed (unsupported encoder?).`);
       return blob;
@@ -877,6 +1137,12 @@ export class ViewportEngine {
       flatGeo?.dispose();
       material?.dispose();
       texture?.dispose();
+      eyeLeft?.dispose();
+      eyeRight?.dispose();
+      if (compositeMesh) {
+        compositeMesh.geometry.dispose();
+        (compositeMesh.material as THREE.Material).dispose();
+      }
       if (renderer) {
         try {
           renderer.dispose();
@@ -936,6 +1202,13 @@ export class ViewportEngine {
     this.ro = null;
     this.disposeGeometry();
     this.disposeTexture();
+    this.disposeLiveStereo();
+    if (this.compositeMesh) {
+      this.compositeMesh.geometry.dispose();
+      (this.compositeMesh.material as THREE.Material).dispose();
+      this.compositeMesh = null;
+    }
+    this.compositeScene.clear();
     if (this.tieflingMesh) {
       this.tieflingMesh.geometry = new THREE.BufferGeometry();
     }

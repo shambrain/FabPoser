@@ -96,6 +96,36 @@ describe('layered 2.5D compositor', () => {
     scene.layers[1].groupId = 'g1';
     const grouped = composeScene({ scene, sourceRgba: src, width: W, height: H, rawDepth: null, workingDepth: depth, revisionKey: 'r7' });
     expect([...grouped.rgba].every((v) => v === 0)).toBe(true);
+    // Nested groups: a visible child group under a hidden parent is still hidden.
+    scene.layers[0].visible = false;
+    scene.layers[1].visible = true;
+    scene.groups = [
+      { id: 'parent', name: 'Parent', visible: false, locked: false },
+      { id: 'child', name: 'Child', visible: true, locked: false, parentId: 'parent' },
+    ];
+    scene.layers[1].groupId = 'child';
+    const nestedHidden = composeScene({
+      scene,
+      sourceRgba: src,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: depth,
+      revisionKey: 'r8',
+    });
+    expect([...nestedHidden.rgba].every((v) => v === 0)).toBe(true);
+    // Making the parent visible restores the visible child group.
+    scene.groups[0].visible = true;
+    const nestedVisible = composeScene({
+      scene,
+      sourceRgba: src,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: depth,
+      revisionKey: 'r9',
+    });
+    expect(nestedVisible.rgba[1 * 4 + 3]).toBeGreaterThan(0);
   });
 
   it('rejects mismatched source buffer length and skips unknown asset refs safely', () => {

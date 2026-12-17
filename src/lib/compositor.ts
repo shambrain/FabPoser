@@ -32,6 +32,22 @@ function clamp255(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
 }
 
+/** A layer is visible only when its group and every ancestor group is visible. */
+function groupChainVisible(scene: LayerScene, groupId: string | null): boolean {
+  if (!groupId) return true;
+  const groups = scene.groups ?? [];
+  const seen = new Set<string>();
+  let cur: string | null | undefined = groupId;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const group = groups.find((g) => g.id === cur);
+    if (!group) break;
+    if (!group.visible) return false;
+    cur = group.parentId ?? null;
+  }
+  return true;
+}
+
 export function composeScene(options: {
   scene: LayerScene;
   sourceRgba: Uint8Array;
@@ -62,10 +78,7 @@ export function composeScene(options: {
 
   for (const layer of scene.layers) {
     if (!layer.visible || layer.opacity <= 0 || layer.inferred) continue;
-    if (layer.groupId) {
-      const group = (scene.groups ?? []).find((g) => g.id === layer.groupId);
-      if (group && !group.visible) continue;
-    }
+    if (!groupChainVisible(scene, layer.groupId)) continue;
     // Validate immutable source reference; unknown assets are skipped (never crash).
     if (layer.sourceAssetId !== 'source') continue;
     const { x: tx, y: ty, rotation, scale, depthOffset } = layer.transform;

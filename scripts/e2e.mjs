@@ -6,6 +6,7 @@
 import { chromium } from 'playwright-core';
 import validator from 'gltf-validator';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -193,6 +194,111 @@ async function runExport(page, formatTestId, opts = {}, count = 1) {
   const files = await download(page, () => page.click('[data-testid="export-confirm-btn"]'), count);
   await page.waitForSelector('[data-testid="export-dialog"]', { state: 'detached' });
   return files;
+}
+async function setInputValue(page, testId, value) {
+  await page.$eval(
+    `[data-testid="${testId}"]`,
+    (el, v) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(el, String(v));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    value,
+  );
+  await page.waitForTimeout(80);
+}
+async function measureFps(page, durationMs, box) {
+  const promise = page.evaluate(
+    (ms) =>
+      new Promise((resolve) => {
+        const deltas = [];
+        const start = performance.now();
+        let last = start;
+        function tick(now) {
+          deltas.push(now - last);
+          last = now;
+          if (now - start < ms) requestAnimationFrame(tick);
+          else resolve({ deltas, durationMs: now - start });
+        }
+        requestAnimationFrame(tick);
+      }),
+    durationMs,
+  );
+  if (box) {
+    const end = Date.now() + durationMs;
+    let i = 0;
+    while (Date.now() < end) {
+      await page.mouse.move(
+        box.x + box.width * (0.2 + 0.6 * (0.5 + 0.5 * Math.sin(i * 0.55))),
+        box.y + box.height * (0.25 + 0.5 * (0.5 + 0.5 * Math.cos(i * 0.41))),
+      );
+      await page.waitForTimeout(80);
+      i++;
+    }
+  }
+  const bench = await promise;
+  const ds = bench.deltas.slice(2).sort((a, b) => a - b);
+  const avg = ds.reduce((a, b) => a + b, 0) / ds.length;
+  return {
+    frames: ds.length,
+    avgFps: Number((1000 / avg).toFixed(1)),
+    avgFrameMs: Number(avg.toFixed(2)),
+    p95FrameMs: Number(ds[Math.floor(ds.length * 0.95)].toFixed(2)),
+    durationMs: Number(bench.durationMs.toFixed(0)),
+  };
+}
+function pngChannelStats(png) {
+  let transparent = 0,
+    opaque = 0,
+    partial = 0;
+  for (let i = 3; i < png.rgba.length; i += 4) {
+    const a = png.rgba[i];
+    if (a === 0) transparent++;
+    else if (a === 255) opaque++;
+    else partial++;
+  }
+  return { transparent, opaque, partial };
+}
+function halfDiffStats(png, halfW) {
+  let sum = 0,
+    max = 0,
+    count = 0;
+  for (let y = 0; y < png.h; y++) {
+    for (let x = 0; x < halfW; x++) {
+      const a = (y * png.w + x) * 4;
+      const b = (y * png.w + x + halfW) * 4;
+      for (let c = 0; c < 4; c++) {
+        const d = Math.abs(png.rgba[a + c] - png.rgba[b + c]);
+        sum += d;
+        if (d > max) max = d;
+        count++;
+      }
+    }
+  }
+  return { meanAbsDiff: Number((sum / count).toFixed(3)), maxAbsDiff: max };
+}
+function halfSwapMismatch(normal, swapped, halfW) {
+  let mismatched = 0;
+  let sum = 0;
+  for (let y = 0; y < normal.h; y++) {
+    for (let x = 0; x < halfW; x++) {
+      const nl = (y * normal.w + x) * 4;
+      const nr = (y * normal.w + x + halfW) * 4;
+      const sl = (y * swapped.w + x) * 4;
+      const sr = (y * swapped.w + x + halfW) * 4;
+      let any = false;
+      for (let c = 0; c < 4; c++) {
+        const d1 = Math.abs(normal.rgba[nl + c] - swapped.rgba[sr + c]);
+        const d2 = Math.abs(normal.rgba[nr + c] - swapped.rgba[sl + c]);
+        sum += d1 + d2;
+        if (d1 || d2) any = true;
+      }
+      if (any) mismatched++;
+    }
+  }
+  const totalPixels = halfW * normal.h;
+  return { mismatchedPixels: mismatched, totalPixels, meanAbsDiff: Number((sum / (totalPixels * 8)).toFixed(3)) };
 }
 
 async function main() {
@@ -801,7 +907,7 @@ async function main() {
       oraEntries[0].data.toString('utf8') === 'image/openraster' &&
       oraNames.includes('Thumbnails/thumbnail.png') &&
       layerPngs.length === 2 &&
-      stackXml.includes('<image version="0.0.3" w="512" h="512"') &&
+      stackXml.includes('<image version="0.0.6" w="512" h="512"') &&
       stackXml.includes('Face cutout') &&
       stackXml.includes('Original composite') &&
       pngInfo(mergedEntry.data).w === 512,
@@ -813,6 +919,22 @@ async function main() {
   let oraMismatch = 0;
   for (let i = 0; i < mergedPng.rgba.length; i++) if (mergedPng.rgba[i] !== frontDecoded.rgba[i]) oraMismatch++;
   check('OpenRaster mergedimage.png RGBA matches FabPoser exact-front composite', oraMismatch === 0, `mismatched bytes ${oraMismatch}`);
+  writeFileSync(join(outDir, 'v05-openraster-export.ora'), oraFiles[0].bytes);
+  const oraValidation = spawnSync(
+    'python',
+    [
+      join(root, 'scripts', 'validate-ora.py'),
+      join(outDir, 'v05-openraster-export.ora'),
+      '--json-out',
+      join(evDir, 'v05-ora-export-validation.json'),
+    ],
+    { encoding: 'utf8', timeout: 60000 },
+  );
+  check(
+    'OpenRaster export is independently parsed and reconstructed by scripts/validate-ora.py (stdlib+Pillow)',
+    oraValidation.status === 0,
+    `${(oraValidation.stdout || oraValidation.stderr || oraValidation.error || '').toString().trim().split('\n').slice(0, 3).join(' | ')}`,
+  );
   evidence.exports.push({ scope: 'openraster', sha256: sha(oraFiles[0].bytes), layers: layerPngs.length, oraMismatch });
 
   const v4files = await download(page, () => page.click('[data-testid=save-btn]'));
@@ -1076,6 +1198,511 @@ async function main() {
   await page.click('[data-testid=mode-camera]');
   await page.waitForTimeout(250);
 
+  console.log('\n[8e] v0.5 Tiefling stereo parity (Full/HSBS/FSBS/Anaglyph), lock, persistence & performance');
+  const stereoCheckStart = checks.length;
+  const stereoExports = [];
+  const stereoPerf = { modes: {}, startedAt: new Date().toISOString(), env: evidence.env };
+  await page.click('[data-testid=mode-tiefling]');
+  await page.waitForTimeout(250);
+  check(
+    'Stereo panel defaults to Full/mono, strength 0.04, no eye swap, mono source dimensions',
+    (await page.locator('[data-testid=stereo-panel]').isVisible()) &&
+      (await page.locator('[data-testid=stereo-mode-full]').getAttribute('aria-checked')) === 'true' &&
+      (await page.inputValue('[data-testid=stereo-strength]')) === '0.04' &&
+      (await page.locator('[data-testid=stereo-swap-eyes]').getAttribute('aria-checked')) === 'false' &&
+      (await lineOf(page, 'stereo-mode-value')) === 'FULL' &&
+      (await lineOf(page, 'stereo-dims-info')).includes('Mono 512 × 512'),
+  );
+  await page.click('[data-testid=mode-orbit]');
+  await page.waitForTimeout(200);
+  const orbitStereoHidden =
+    (await page.locator('[data-testid=stereo-panel]').count()) === 0 && (await page.locator('[data-testid=stereo-mode-bar]').count()) === 0;
+  await page.click('[data-testid=mode-tiefling]');
+  await page.waitForTimeout(250);
+  check(
+    'Stereo presentation is Tiefling Parallax only (Orbit mode has no stereo controls)',
+    orbitStereoHidden && (await page.locator('[data-testid=stereo-mode-bar]').isVisible()),
+  );
+
+  const svp = await page.locator('[data-testid=viewport-host]').boundingBox();
+  // Reset the eased pointer to the exact neutral center (keyboard 'f' in
+  // camera + Tiefling mode). Stereo eye offsets still evaluate two distinct
+  // views from base 0, and UI clicks do not inject pointer motion, making the
+  // Full mono regression comparison byte-deterministic.
+  await page.keyboard.press('f');
+  await page.waitForTimeout(200);
+  const monoFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  const monoPng = decodePngBasic(monoFiles[0].bytes);
+  check(
+    'Full mono export remains the existing 512×512 *_parallax_view.png path',
+    monoFiles[0].name.endsWith('_parallax_view.png') &&
+      monoPng.w === 512 &&
+      monoPng.h === 512 &&
+      pngChannelStats(monoPng).transparent > 1000,
+    `${monoFiles[0].name} ${monoPng.w}x${monoPng.h} alpha0=${pngChannelStats(monoPng).transparent}`,
+  );
+  stereoExports.push({ mode: 'full', name: monoFiles[0].name, sha256: sha(monoFiles[0].bytes), width: monoPng.w, height: monoPng.h });
+
+  await setInputValue(page, 'stereo-strength', '0.25');
+  check('3D strength control accepts 0..0.4 values (set to 0.25)', (await page.inputValue('[data-testid=stereo-strength]')) === '0.25');
+
+  // HSBS: each eye compressed horizontally into half of a single-width output.
+  await page.click('[data-testid=stereo-bar-hsbs]');
+  await page.waitForTimeout(250);
+  check(
+    'Viewport stereo bar + Inspector switch to HSBS and show per-eye dimensions',
+    (await lineOf(page, 'stereo-mode-value')) === 'HSBS' &&
+      (await page.locator('[data-testid=stereo-bar-hsbs]').getAttribute('aria-pressed')) === 'true' &&
+      (await lineOf(page, 'stereo-dims-info')).includes('Combined 512 × 512') &&
+      (await lineOf(page, 'stereo-dims-info')).includes('per eye 256 × 512'),
+  );
+  await page.screenshot({ path: join(evDir, 'v05-stereo-hsbs.png') });
+  await setExportDialog(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' });
+  check(
+    'Export dialog shows HSBS combined/per-eye dimensions, stereo filename and effective output summary',
+    (await lineOf(page, 'export-stereo-dims')).includes('combined 512 × 512') &&
+      (await lineOf(page, 'export-stereo-dims')).includes('per eye 256 × 512') &&
+      (await lineOf(page, 'export-summary')).includes('_parallax_view_hsbs.png') &&
+      (await lineOf(page, 'export-summary')).includes('512 × 512'),
+  );
+  const hsbsFiles = await download(page, () => page.click('[data-testid=export-confirm-btn]'), 1);
+  await page.waitForSelector('[data-testid=export-dialog]', { state: 'detached' });
+  const hsbsPng = decodePngBasic(hsbsFiles[0].bytes);
+  const hsbsStats = pngChannelStats(hsbsPng);
+  const hsbsDiff = halfDiffStats(hsbsPng, 256);
+  check(
+    'HSBS export is 512×512 with two opposing eye halves, suffix _hsbs and transparency preserved',
+    hsbsFiles[0].name.endsWith('_parallax_view_hsbs.png') &&
+      hsbsPng.w === 512 &&
+      hsbsPng.h === 512 &&
+      hsbsStats.transparent > 500 &&
+      hsbsStats.opaque > 50000 &&
+      hsbsPng.rgba[3] === 0 &&
+      hsbsDiff.meanAbsDiff > 0.05,
+    `${hsbsFiles[0].name}; halves mean abs diff ${hsbsDiff.meanAbsDiff}, max ${hsbsDiff.maxAbsDiff}`,
+  );
+  writeFileSync(join(outDir, 'stereo-hsbs.png'), hsbsFiles[0].bytes);
+  stereoExports.push({
+    mode: 'hsbs',
+    name: hsbsFiles[0].name,
+    sha256: sha(hsbsFiles[0].bytes),
+    width: hsbsPng.w,
+    height: hsbsPng.h,
+    perEye: [256, 512],
+    halfDiff: hsbsDiff,
+    alpha: hsbsStats,
+  });
+
+  // Eye swap reverses presented left/right eye views exactly.
+  await page.click('[data-testid=stereo-swap-eyes]');
+  await page.waitForTimeout(250);
+  const hsbsSwappedFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  const hsbsSwappedPng = decodePngBasic(hsbsSwappedFiles[0].bytes);
+  writeFileSync(join(outDir, 'stereo-hsbs-swapped.png'), hsbsSwappedFiles[0].bytes);
+  const hsbsSwapMismatch = halfSwapMismatch(hsbsPng, hsbsSwappedPng, 256);
+  const hsbsSwapState = await page.locator('[data-testid=stereo-swap-eyes]').getAttribute('aria-checked');
+  // Direct same-half comparison detects whether the export changed at all.
+  let hsbsSameHalfDiff = 0;
+  for (let i = 0; i < hsbsPng.rgba.length; i++) if (hsbsPng.rgba[i] !== hsbsSwappedPng.rgba[i]) hsbsSameHalfDiff++;
+  const hsbsCrossMean = hsbsSwapMismatch.meanAbsDiff;
+  let hsbsSameHalfSum = 0;
+  for (let y = 0; y < hsbsPng.h; y++) {
+    for (let x = 0; x < 256; x++) {
+      for (const off of [0, 256]) {
+        const a = (y * hsbsPng.w + x + off) * 4;
+        for (let c = 0; c < 4; c++) hsbsSameHalfSum += Math.abs(hsbsPng.rgba[a + c] - hsbsSwappedPng.rgba[a + c]);
+      }
+    }
+  }
+  const hsbsSameHalfMean = Number((hsbsSameHalfSum / (256 * hsbsPng.h * 8)).toFixed(3));
+  check(
+    'Eye swap exchanges left/right HSBS eye halves (cross-swapped views match; same-half differs)',
+    hsbsSwapState === 'true' &&
+      hsbsSwappedPng.w === 512 &&
+      hsbsSwappedPng.h === 512 &&
+      sha(hsbsSwappedFiles[0].bytes) !== sha(hsbsFiles[0].bytes) &&
+      hsbsCrossMean < hsbsSameHalfMean * 0.25 &&
+      hsbsCrossMean < 1.5,
+    `aria=${hsbsSwapState} crossMean=${hsbsCrossMean} sameHalfMean~=${hsbsSameHalfMean} sameHalfChangedBytes=${hsbsSameHalfDiff}`,
+  );
+  stereoExports.push({
+    mode: 'hsbs-swapped',
+    name: hsbsSwappedFiles[0].name,
+    sha256: sha(hsbsSwappedFiles[0].bytes),
+    swapMismatchPixels: hsbsSwapMismatch.mismatchedPixels,
+  });
+  await page.click('[data-testid=stereo-swap-eyes]');
+  await page.waitForTimeout(200);
+
+  // FSBS: full-resolution eyes adjacent, combined width doubled.
+  await page.click('[data-testid=stereo-bar-fsbs]');
+  await page.waitForTimeout(250);
+  await page.click('[data-testid=export-btn]');
+  await page.waitForSelector('[data-testid=export-dialog]');
+  await page.click('[data-testid=export-format-png]');
+  await page.click('[data-testid=export-scope-current]');
+  await page.click('[data-testid=export-bg-transparent]');
+  await page.click('[data-testid=export-res-100]');
+  check(
+    'Export dialog shows FSBS effective combined 1024×512 and 512×512 per eye',
+    (await lineOf(page, 'export-stereo-dims')).includes('combined 1024 × 512') &&
+      (await lineOf(page, 'export-stereo-dims')).includes('per eye 512 × 512') &&
+      (await lineOf(page, 'export-summary')).includes('_parallax_view_fsbs.png'),
+  );
+  const fsbsFiles = await download(page, () => page.click('[data-testid=export-confirm-btn]'), 1);
+  await page.waitForSelector('[data-testid=export-dialog]', { state: 'detached' });
+  const fsbsPng = decodePngBasic(fsbsFiles[0].bytes);
+  const fsbsStats = pngChannelStats(fsbsPng);
+  const fsbsDiff = halfDiffStats(fsbsPng, 512);
+  check(
+    'FSBS export is 1024×512 (two full-resolution 512×512 eyes) with suffix _fsbs and transparency',
+    fsbsFiles[0].name.endsWith('_parallax_view_fsbs.png') &&
+      fsbsPng.w === 1024 &&
+      fsbsPng.h === 512 &&
+      fsbsStats.transparent > 1000 &&
+      fsbsStats.opaque > 120000 &&
+      fsbsPng.rgba[3] === 0 &&
+      fsbsDiff.meanAbsDiff > 0.05,
+    `${fsbsFiles[0].name}; halves mean abs diff ${fsbsDiff.meanAbsDiff}`,
+  );
+  writeFileSync(join(outDir, 'stereo-fsbs.png'), fsbsFiles[0].bytes);
+  stereoExports.push({
+    mode: 'fsbs',
+    name: fsbsFiles[0].name,
+    sha256: sha(fsbsFiles[0].bytes),
+    width: fsbsPng.w,
+    height: fsbsPng.h,
+    perEye: [512, 512],
+    halfDiff: fsbsDiff,
+    alpha: fsbsStats,
+  });
+
+  // Anaglyph: red from left eye, cyan (green+blue) from right eye.
+  await page.click('[data-testid=stereo-bar-anaglyph]');
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(evDir, 'v05-stereo-anaglyph.png') });
+  const anaglyphFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  const anaglyphPng = decodePngBasic(anaglyphFiles[0].bytes);
+  const anaglyphStats = pngChannelStats(anaglyphPng);
+  let redDominant = 0,
+    cyanDominant = 0;
+  for (let i = 0; i < anaglyphPng.rgba.length; i += 4) {
+    if (anaglyphPng.rgba[i + 3] === 0) continue;
+    const r = anaglyphPng.rgba[i],
+      g = anaglyphPng.rgba[i + 1],
+      b = anaglyphPng.rgba[i + 2];
+    if (r > g + 12 && r > b + 12) redDominant++;
+    if (g + b > r * 2 + 24) cyanDominant++;
+  }
+  check(
+    'Anaglyph export is 512×512 with red/cyan channel separation, suffix _anaglyph and transparency union',
+    anaglyphFiles[0].name.endsWith('_parallax_view_anaglyph.png') &&
+      anaglyphPng.w === 512 &&
+      anaglyphPng.h === 512 &&
+      anaglyphStats.transparent > 500 &&
+      anaglyphPng.rgba[3] === 0 &&
+      redDominant > 50 &&
+      cyanDominant > 50,
+    `red-dominant ${redDominant}, cyan-dominant ${cyanDominant}, transparent ${anaglyphStats.transparent}`,
+  );
+  writeFileSync(join(outDir, 'stereo-anaglyph.png'), anaglyphFiles[0].bytes);
+  stereoExports.push({
+    mode: 'anaglyph',
+    name: anaglyphFiles[0].name,
+    sha256: sha(anaglyphFiles[0].bytes),
+    width: anaglyphPng.w,
+    height: anaglyphPng.h,
+    redDominant,
+    cyanDominant,
+    alpha: anaglyphStats,
+  });
+  await page.click('[data-testid=stereo-swap-eyes]');
+  await page.waitForTimeout(200);
+  const anaglyphSwappedFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  check(
+    'Eye swap in Anaglyph changes the red/cyan composite',
+    sha(anaglyphSwappedFiles[0].bytes) !== sha(anaglyphFiles[0].bytes),
+    sha(anaglyphSwappedFiles[0].bytes).slice(0, 16),
+  );
+  await page.click('[data-testid=stereo-swap-eyes]');
+  await page.waitForTimeout(200);
+
+  // Return to Full: mono output must remain byte-identical to the pre-stereo export.
+  await page.click('[data-testid=stereo-bar-full]');
+  await page.waitForTimeout(250);
+  const monoAgainFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  check(
+    'Returning to Full restores byte-identical mono output (no renderer regression)',
+    sha(monoAgainFiles[0].bytes) === sha(monoFiles[0].bytes),
+    `${sha(monoAgainFiles[0].bytes).slice(0, 16)} vs ${sha(monoFiles[0].bytes).slice(0, 16)}`,
+  );
+
+  // Exact Front must ignore stereo presentation and stay the unmodified exact-front composite.
+  await page.click('[data-testid=exact-front-toggle]');
+  await page.waitForSelector('[data-testid=exact-overlay]');
+  const exactFullFiles = await runExport(page, 'export-format-png', { scope: 'front', bg: 'transparent' }, 1);
+  await page.click('[data-testid=exact-front-toggle]');
+  await page.click('[data-testid=stereo-bar-hsbs]');
+  await page.waitForTimeout(150);
+  await page.click('[data-testid=exact-front-toggle]');
+  await page.waitForSelector('[data-testid=exact-overlay]');
+  const exactStereoFiles = await runExport(page, 'export-format-png', { scope: 'front', bg: 'transparent' }, 1);
+  const exactStereoPng = decodePngBasic(exactStereoFiles[0].bytes);
+  check(
+    'Exact Front stays pixel-identical 512x512 composite even while HSBS is selected',
+    exactStereoFiles[0].name.endsWith('_front_exact.png') &&
+      exactStereoPng.w === 512 &&
+      exactStereoPng.h === 512 &&
+      sha(exactStereoFiles[0].bytes) === sha(exactFullFiles[0].bytes),
+    `${sha(exactStereoFiles[0].bytes).slice(0, 16)} vs ${sha(exactFullFiles[0].bytes).slice(0, 16)}`,
+  );
+  await page.click('[data-testid=exact-front-toggle]');
+  await page.waitForTimeout(150);
+  await page.click('[data-testid=stereo-bar-hsbs]');
+  await page.waitForTimeout(150);
+
+  // Lock View freezes both eye states + stereo mode; exports are repeatable across pointer moves/resize.
+  await page.click('[data-testid=stereo-bar-hsbs]');
+  await page.waitForTimeout(150);
+  await page.mouse.move(svp.x + svp.width * 0.2, svp.y + svp.height * 0.72);
+  await page.waitForTimeout(1800);
+  await page.click('[data-testid=lock-view-btn]');
+  await page.waitForTimeout(200);
+  const lockedStereoGrid = await captureGrid(page);
+  check(
+    'Lock View disables stereo mode/strength/eye-swap/reset controls and captures the stereo snapshot',
+    /VIEW LOCKED/.test(await lineOf(page, 'viewport-mode-chip')) &&
+      (await page.locator('[data-testid=stereo-bar-fsbs]').isDisabled()) &&
+      (await page.locator('[data-testid=stereo-mode-fsbs]').isDisabled()) &&
+      (await page.locator('[data-testid=stereo-strength]').isDisabled()) &&
+      (await page.locator('[data-testid=stereo-swap-eyes]').isDisabled()) &&
+      (await page.locator('[data-testid=stereo-reset-btn]').isDisabled()),
+  );
+  for (const [fx0, fy0] of [
+    [0.02, 0.02],
+    [0.98, 0.02],
+    [0.02, 0.98],
+    [0.98, 0.98],
+  ]) {
+    await page.mouse.move(svp.x + svp.width * fx0, svp.y + svp.height * fy0, { steps: 2 });
+    await page.waitForTimeout(100);
+  }
+  await page.waitForTimeout(300);
+  check('Locked stereo view ignores pointer movement (both eye states frozen)', diffGrid(lockedStereoGrid, await captureGrid(page)) === 0);
+  const lockedStereoA = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  // Open/cancel export and resize viewport, then export again: snapshot must survive.
+  await setExportDialog(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' });
+  check(
+    'Export dialog disables stereo mode switching while locked and shows locked HSBS dimensions',
+    (await page.locator('[data-testid=export-stereo-fsbs]').isDisabled()) &&
+      (await lineOf(page, 'export-stereo-dims')).includes('combined 512 × 512') &&
+      (await page.locator('[data-testid=export-stereo-locked]').isVisible()),
+  );
+  await page.click('[data-testid=export-cancel-btn]');
+  await page.waitForSelector('[data-testid=export-dialog]', { state: 'detached' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(500);
+  const lockedStereoB = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  check(
+    'Locked HSBS export is repeatable byte-identically across pointer/viewport changes',
+    sha(lockedStereoA[0].bytes) === sha(lockedStereoB[0].bytes) &&
+      pngInfo(lockedStereoA[0].bytes).w === 512 &&
+      pngInfo(lockedStereoA[0].bytes).h === 512 &&
+      lockedStereoA[0].name.endsWith('_parallax_view_hsbs.png'),
+    sha(lockedStereoA[0].bytes).slice(0, 16),
+  );
+  writeFileSync(join(outDir, 'stereo-locked-hsbs.png'), lockedStereoA[0].bytes);
+  stereoExports.push({
+    mode: 'hsbs-locked',
+    name: lockedStereoA[0].name,
+    sha256: sha(lockedStereoA[0].bytes),
+    repeatable: sha(lockedStereoA[0].bytes) === sha(lockedStereoB[0].bytes),
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(350);
+  await page.click('[data-testid=lock-view-btn]');
+  await page.waitForTimeout(200);
+  await page.mouse.move(svp.x + svp.width * 0.78, svp.y + svp.height * 0.3);
+  await page.waitForTimeout(1700);
+  const unlockedStereoFile = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  check(
+    'Unlock restores live stereo steering (export differs from the frozen snapshot)',
+    sha(unlockedStereoFile[0].bytes) !== sha(lockedStereoA[0].bytes) && !(await page.locator('[data-testid=stereo-strength]').isDisabled()),
+  );
+  await page.click('[data-testid=stereo-reset-btn]');
+  await page.waitForTimeout(200);
+  check(
+    'Reset stereo restores Full, strength 0.04 and swap off',
+    (await lineOf(page, 'stereo-mode-value')) === 'FULL' &&
+      (await page.inputValue('[data-testid=stereo-strength]')) === '0.04' &&
+      (await page.locator('[data-testid=stereo-swap-eyes]').getAttribute('aria-checked')) === 'false',
+  );
+
+  // Live performance/memory across all four stereo modes (isolated export evidence too).
+  const memNow = () =>
+    page.evaluate(() =>
+      performance.memory
+        ? {
+            usedMB: Number((performance.memory.usedJSHeapSize / 1048576).toFixed(1)),
+            limitMB: Number((performance.memory.jsHeapSizeLimit / 1048576).toFixed(1)),
+          }
+        : null,
+    );
+  stereoPerf.memoryBefore = await memNow();
+  for (const [mode, barId] of [
+    ['full', 'stereo-bar-full'],
+    ['hsbs', 'stereo-bar-hsbs'],
+    ['fsbs', 'stereo-bar-fsbs'],
+    ['anaglyph', 'stereo-bar-anaglyph'],
+  ]) {
+    await page.click(`[data-testid=${barId}]`);
+    await page.waitForTimeout(250);
+    stereoPerf.modes[mode] = await measureFps(page, 1300, svp);
+    stereoPerf.modes[mode].memory = await memNow();
+  }
+  await page.click('[data-testid=stereo-bar-full]');
+  await page.waitForTimeout(200);
+  stereoPerf.memoryAfter = await memNow();
+  stereoPerf.notes = [
+    'Measured in the real Chrome 158 headless app on built dist/ with synthetic 512x512 fixture + DA2 FP16 WebGPU depth mesh.',
+    'Each mode measured while pointer moved across the viewport; software JIT/heap metrics are browser-reported.',
+  ];
+  check(
+    'All four stereo modes maintain interactive frame loop and report measurements',
+    Object.values(stereoPerf.modes).every((m) => m.avgFps > 5 && m.frames > 10),
+    Object.entries(stereoPerf.modes)
+      .map(([k, v]) => `${k} ${v.avgFps} fps p95 ${v.p95FrameMs}ms`)
+      .join(', '),
+  );
+
+  // Project persistence of stereo mode/strength/eye-swap.
+  await setInputValue(page, 'stereo-strength', '0.125');
+  await page.click('[data-testid=stereo-bar-anaglyph]');
+  await page.waitForTimeout(150);
+  await page.click('[data-testid=stereo-swap-eyes]');
+  await page.waitForTimeout(150);
+  const stereoProjectFiles = await download(page, () => page.click('[data-testid=save-btn]'));
+  const stereoProject = JSON.parse(stereoProjectFiles[0].bytes.toString('utf8'));
+  check(
+    'Saved .fposer project persists stereoMode, stereoStrength and stereoSwapEyes',
+    stereoProjectFiles[0].name.endsWith('.fposer') &&
+      stereoProject.parallax.stereoMode === 'anaglyph' &&
+      stereoProject.parallax.stereoStrength === 0.125 &&
+      stereoProject.parallax.stereoSwapEyes === true,
+    `mode ${stereoProject.parallax?.stereoMode} strength ${stereoProject.parallax?.stereoStrength} swap ${stereoProject.parallax?.stereoSwapEyes}`,
+  );
+  writeFileSync(join(outDir, 'v05-stereo-saved.fposer'), stereoProjectFiles[0].bytes);
+  await page.click('[data-testid=new-project-btn]');
+  await page.waitForSelector('[data-testid=empty-dropzone]');
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v05-stereo-saved.fposer'));
+  await page.waitForSelector('[data-testid=source-name]:has-text("synthetic-character.png")');
+  await page.waitForTimeout(1200);
+  check(
+    'Reopened project restores stereo controls and renders stereo output',
+    (await page.locator('[data-testid=stereo-mode-anaglyph]').getAttribute('aria-checked')) === 'true' &&
+      (await page.inputValue('[data-testid=stereo-strength]')) === '0.125' &&
+      (await page.locator('[data-testid=stereo-swap-eyes]').getAttribute('aria-checked')) === 'true' &&
+      (await page.locator('[data-testid=stereo-mode-bar]').isVisible()),
+  );
+  await page.mouse.move(svp.x + svp.width * 0.76, svp.y + svp.height * 0.32);
+  await page.waitForTimeout(1400);
+  const reopenedStereoFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  check(
+    'Reopened stereo project exports correct Anaglyph suffix and dimensions',
+    reopenedStereoFiles[0].name.endsWith('_parallax_view_anaglyph.png') &&
+      pngInfo(reopenedStereoFiles[0].bytes).w === 512 &&
+      pngInfo(reopenedStereoFiles[0].bytes).h === 512,
+  );
+  await page.click('[data-testid=stereo-reset-btn]');
+  await page.waitForTimeout(200);
+
+  // Comparison sheet built from actual exports (never synthetic mock-up).
+  const sheet = await page.evaluate(
+    async (imgs) => {
+      const load = (b64) =>
+        new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('sheet image failed to load'));
+          img.src = 'data:image/png;base64,' + b64;
+        });
+      const loaded = await Promise.all(imgs.map((i) => load(i.b64)));
+      const cellW = 460,
+        cellH = 300,
+        header = 34,
+        pad = 16;
+      const cols = 2,
+        rows = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = pad + cols * (cellW + pad);
+      canvas.height = pad + rows * (header + cellH + pad);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#0e1116';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      loaded.forEach((img, idx) => {
+        const col = idx % cols,
+          row = Math.floor(idx / cols);
+        const x0 = pad + col * (cellW + pad),
+          y0 = pad + row * (header + cellH + pad);
+        ctx.fillStyle = '#171d26';
+        ctx.fillRect(x0, y0, cellW, header + cellH);
+        ctx.strokeStyle = '#2b3542';
+        ctx.strokeRect(x0 + 0.5, y0 + 0.5, cellW - 1, header + cellH - 1);
+        ctx.fillStyle = '#f2f5f9';
+        ctx.font = '600 14px "Segoe UI", sans-serif';
+        ctx.fillText(imgs[idx].label, x0 + 12, y0 + 21);
+        // checkerboard cell background
+        const cs = 14;
+        for (let cy = y0 + header; cy < y0 + header + cellH; cy += cs) {
+          for (let cx = x0; cx < x0 + cellW; cx += cs) {
+            ctx.fillStyle = (Math.floor((cx - x0) / cs) + Math.floor((cy - (y0 + header)) / cs)) % 2 === 0 ? '#0c0f15' : '#141920';
+            ctx.fillRect(cx, cy, Math.min(cs, x0 + cellW - cx), Math.min(cs, y0 + header + cellH - cy));
+          }
+        }
+        const scale = Math.min((cellW - 24) / img.width, (cellH - 24) / img.height, 1.2);
+        const dw = img.width * scale,
+          dh = img.height * scale;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(img, x0 + (cellW - dw) / 2, y0 + header + (cellH - dh) / 2, dw, dh);
+      });
+      return canvas.toDataURL('image/png').split(',')[1];
+    },
+    [
+      { label: 'Full (mono) · 512×512 · output baseline', b64: monoFiles[0].bytes.toString('base64') },
+      { label: 'HSBS · 512×512 · per eye 256×512', b64: hsbsFiles[0].bytes.toString('base64') },
+      { label: 'FSBS · 1024×512 · per eye 512×512', b64: fsbsFiles[0].bytes.toString('base64') },
+      { label: 'Anaglyph · 512×512 · red=left / cyan=right', b64: anaglyphFiles[0].bytes.toString('base64') },
+    ],
+  );
+  writeFileSync(join(evDir, 'v05-stereo-comparison.png'), Buffer.from(sheet, 'base64'));
+  check('Stereo comparison sheet written from actual Full/HSBS/FSBS/Anaglyph exports', Buffer.from(sheet, 'base64').length > 10000);
+
+  const stereoChecks = checks.slice(stereoCheckStart);
+  writeFileSync(
+    join(evDir, 'v05-stereo-e2e.json'),
+    JSON.stringify(
+      {
+        startedAt: new Date().toISOString(),
+        environment: evidence.env,
+        checks: stereoChecks,
+        summary: {
+          total: stereoChecks.length,
+          passed: stereoChecks.filter((c) => c.pass).length,
+          failed: stereoChecks.filter((c) => !c.pass).length,
+        },
+        exports: stereoExports,
+        performance: stereoPerf,
+        comparisonSheet: 'docs/evidence/v05-stereo-comparison.png',
+        notes: [
+          'Stereo is a presentation/output mode of Tiefling Parallax only: two separately evaluated views share immutable source/depth resources.',
+          'HSBS compresses horizontally into the original output width; FSBS doubles combined width with full-resolution adjacent eyes; Anaglyph uses left red + right green/blue; Full is the unchanged mono path.',
+        ],
+      },
+      null,
+      2,
+    ),
+  );
+
   console.log('\n[9] Benchmark & final integrity');
   const vp2 = await page.locator('[data-testid=viewport-host]').boundingBox();
   await page.mouse.move(vp2.x + vp2.width * 0.2, vp2.y + vp2.height * 0.3);
@@ -1112,6 +1739,16 @@ async function main() {
     note: evidence.env.glRenderer,
   };
   check('interactive frame loop', evidence.benchmark.avgFps > 5, `${evidence.benchmark.avgFps} fps avg`);
+  stereoPerf.monoFixtureBenchmark = evidence.benchmark;
+  stereoPerf.finishedAt = new Date().toISOString();
+  stereoPerf.summary = {
+    modes: Object.fromEntries(
+      Object.entries(stereoPerf.modes).map(([k, v]) => [k, { avgFps: v.avgFps, p95FrameMs: v.p95FrameMs, frames: v.frames }]),
+    ),
+    memoryBefore: stereoPerf.memoryBefore,
+    memoryAfter: stereoPerf.memoryAfter,
+  };
+  writeFileSync(join(evDir, 'v05-performance.json'), JSON.stringify(stereoPerf, null, 2));
   check(
     'final source hash unchanged and no uncaught page errors',
     (await lineOf(page, 'statusbar')).includes(srcSha.slice(0, 4)) &&
