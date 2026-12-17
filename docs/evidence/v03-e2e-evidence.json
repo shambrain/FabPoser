@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-16T05:24:25.277Z",
+  "startedAt": "2026-12-17T12:23:20.474Z",
   "checks": [
     {
       "name": "empty dropzone and disabled actions",
@@ -24,7 +24,7 @@
     {
       "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.33 s · WebGPU validated · 3469 ms wall"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.29 s · WebGPU validated · 3415 ms wall"
     },
     {
       "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
@@ -94,7 +94,7 @@
     {
       "name": "unlock resumes steering smoothly (gradual change, no jump)",
       "pass": true,
-      "detail": "80ms diff 5.29 → settled 15.04"
+      "detail": "80ms diff 4.28 → settled 13.50"
     },
     {
       "name": "JPEG export produced valid JPEG at 512×512 with forced background option",
@@ -134,7 +134,7 @@
     {
       "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
       "pass": true,
-      "detail": "Depth cached · da3-small-onnx (fp32) · 3.98 s · WebGPU validated"
+      "detail": "Depth cached · da3-small-onnx (fp32) · 3.95 s · WebGPU validated"
     },
     {
       "name": "DA3 output tensor metadata recorded (1,1,504,504)",
@@ -179,12 +179,12 @@
     {
       "name": "retry after installing model succeeds automatically",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.07 s · WebGPU validated"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.16 s · WebGPU validated"
     },
     {
-      "name": "saved project uses schema v2 with source hash, raw float depth, metadata and remembered export prefs",
+      "name": "saved project uses schema v3 with source hash, raw float depth, metadata, editing defaults and remembered export prefs",
       "pass": true,
-      "detail": "prefs format depth-png"
+      "detail": "schema 3 prefs depth-png"
     },
     {
       "name": "tampered float depth hash is rejected on project open",
@@ -247,6 +247,76 @@
       "detail": "{\"overflowX\":0,\"exportVisible\":true,\"lockVisible\":true,\"inspectorVisible\":true,\"leftVisible\":true,\"viewportVisible\":true}"
     },
     {
+      "name": "Mask mode shows dedicated canvas and tool inspector",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Mask stroke commits as one undoable non-destructive edit",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Soft-alpha mask exports as 512×512 PNG",
+      "pass": true,
+      "detail": "512x512"
+    },
+    {
+      "name": "Escape cancels in-progress mask stroke (transaction discarded)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depth mode exposes near/far/set/sample/filter tools with working map badge",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depth brush edit commits and cursor readout reports source coords + depth",
+      "pass": true,
+      "detail": "x 256 y 256 · depth 210"
+    },
+    {
+      "name": "Edge-aware depth filter runs and reports edited working map",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Cutout layer from mask appears in layer tree referencing immutable source",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Layer ops work: rename, transform, duplicate-by-ref, group/ungroup, delete, hide",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "OpenRaster export contains mimetype first, stack.xml, layer PNGs, mergedimage.png, thumbnail",
+      "pass": true,
+      "detail": "6 entries, 2 layers"
+    },
+    {
+      "name": "OpenRaster mergedimage.png RGBA matches FabPoser exact-front composite",
+      "pass": true,
+      "detail": "mismatched bytes 0"
+    },
+    {
+      "name": "Project schema v3 saves mask/edited-depth hashes, scene graph, transforms, mode and selection",
+      "pass": true,
+      "detail": "layers 2"
+    },
+    {
+      "name": "Tampered edited mask is rejected by v3 integrity hash check",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "v3 project reopens with mask, working depth, layers, transform and selected mode restored",
+      "pass": true,
+      "detail": ""
+    },
+    {
       "name": "interactive frame loop",
       "pass": true,
       "detail": "60 fps avg"
@@ -280,13 +350,13 @@
     },
     {
       "format": "jpeg",
-      "sha256": "a99da1384894c1bb7b6b7ff0ed10f53341a4ac1b414eabec6bbd44662f21a3d9",
-      "bytes": 13539
+      "sha256": "7a4f02a9429d8b240602000aaac648e9ec38af427070deaea44696e24ea6da47",
+      "bytes": 13532
     },
     {
       "format": "webp",
-      "sha256": "065b760f698868d6ebae00499a879fb3142608a2aeb2a81c60e383aa19770621",
-      "bytes": 14678
+      "sha256": "fe0f607d3a183d10b155c2e99b84e0cdcf22f6f2ae4bfb0722bf875ddbd19bba",
+      "bytes": 14712
     },
     {
       "format": "glb",
@@ -299,21 +369,27 @@
       "sha256": "76d8bdefc65b2dd7febc43113c66c3983ae0045670dacdf6247974974f7bd92f",
       "repeatable": true,
       "amber": 0
+    },
+    {
+      "scope": "openraster",
+      "sha256": "792e1dae51d12ab7dce31a3492315669c73143549bbbb3697fbfc174e28684d3",
+      "layers": 2,
+      "oraMismatch": 0
     }
   ],
   "inference": [
     {
       "step": "auto-fast-fp16-webgpu-1024",
-      "wallMs": 3469,
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.33 s · WebGPU validated"
+      "wallMs": 3415,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.29 s · WebGPU validated"
     },
     {
       "step": "balanced-da3-504",
-      "status": "Depth cached · da3-small-onnx (fp32) · 3.98 s · WebGPU validated"
+      "status": "Depth cached · da3-small-onnx (fp32) · 3.95 s · WebGPU validated"
     },
     {
       "step": "after-cancel-restart",
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.10 s · WebGPU validated"
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.16 s · WebGPU validated"
     }
   ],
   "benchmark": {
@@ -324,16 +400,16 @@
     "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
   },
   "env": {
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
     "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
     "webgpuAdapter": true,
     "webgpuVendor": "amd",
     "webgpuArch": "rdna-2"
   },
-  "finishedAt": "2026-12-16T05:25:02.276Z",
+  "finishedAt": "2026-12-17T12:24:02.668Z",
   "summary": {
-    "total": 51,
-    "passed": 51,
+    "total": 65,
+    "passed": 65,
     "failed": 0
   }
 }

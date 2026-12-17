@@ -489,7 +489,8 @@ describe('v0.3 freeze view, model presets and v2 project persistence', () => {
       theme: 'dark',
     });
     const raw = JSON.parse(text);
-    expect(raw.schemaVersion).toBe(2);
+    expect(raw.schemaVersion).toBe(3);
+    expect(raw.editing?.scene?.layers?.[0]?.id).toBe('source');
     expect(raw.depth.rawFloatBase64).toBeTruthy();
     expect(raw.depth.confidenceBase64).toBeTruthy();
     expect(raw.depth.rawFloatSha256).toMatch(/^[0-9a-f]{64}$/);
@@ -525,6 +526,7 @@ describe('v0.3 freeze view, model presets and v2 project persistence', () => {
     delete v1.depth.rawFloatSha256;
     delete v1.depth.confidenceBase64;
     delete v1.exportPrefs;
+    delete v1.editing;
     delete v1.parallax.shaderMode;
     v1.depth.metadata = {
       source: 'model',

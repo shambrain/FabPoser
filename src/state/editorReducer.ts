@@ -15,6 +15,21 @@ import {
 import { DEFAULT_ORBIT, sanitizeOrbit, type OrbitSettings } from '../renderer/orbitCamera';
 import type { ViewSnapshot } from '../renderer/viewSnapshot';
 import { defaultInputSizeFor } from '../models/registry';
+import {
+  createDefaultScene,
+  maskFromSourceAlpha,
+  cloneScene,
+  writeRect,
+  type EditCommand,
+  type EditorMode,
+  type EditorViewPrefs,
+  type DepthToolSettings,
+  type LayerScene,
+  type MaskToolSettings,
+  DEFAULT_MASK_TOOL,
+  DEFAULT_DEPTH_TOOL,
+  DEFAULT_EDIT_VIEW,
+} from './editing';
 
 export type ModelPreset = 'fast' | 'balanced';
 const CAMERA_PARALLAX_KEYS: (keyof ParallaxSettings)[] = [
@@ -49,6 +64,22 @@ export interface HistoryEntry {
   snapshot: EditorSnapshot;
   tag: string;
   time: number;
+  /** Present for mask/depth/scene edit commands (unified edit history). */
+  edit?: EditCommand;
+  /** Approximate retained payload bytes for the history memory budget. */
+  bytes?: number;
+}
+
+export interface EditOverlayPrefs {
+  showMask: boolean;
+  showDepth: boolean;
+  overlayOpacity: number;
+  showEdges: boolean;
+  showSelectedBoundary: boolean;
+  showGapOverlay: boolean;
+  previewBackground: 'checker' | 'dark' | 'light' | 'solid';
+  solidColor: string;
+  depthView: 'depth' | 'nearfar' | 'edges';
 }
 
 export interface ToastMessage {
@@ -73,6 +104,18 @@ export interface EditorState extends EditorSnapshot {
   viewLocked: boolean;
   lockedView: ViewSnapshot | null;
   exportPrefs: ExportPrefs;
+  /** v0.4 non-destructive manual reconstruction state. */
+  editorMode: EditorMode;
+  maskEdited: Uint8Array | null;
+  maskDerivedFromAlpha: boolean;
+  workingDepth: Uint8Array | null;
+  scene: LayerScene;
+  selectedLayerId: string;
+  maskTool: MaskToolSettings;
+  depthTool: DepthToolSettings;
+  editView: EditorViewPrefs;
+  editOverlays: EditOverlayPrefs;
+  editRevision: number;
   dirty: boolean;
   savedAt: string | null;
   history: {
@@ -104,6 +147,13 @@ export type EditorAction =
       parallax: ParallaxSettings;
       orbit: OrbitSettings;
       exportPrefs?: ExportPrefs;
+      editing?: {
+        mask: Uint8Array | null;
+        workingDepth: Uint8Array | null;
+        scene: LayerScene;
+        editorMode?: string;
+        selectedLayerId?: string;
+      };
       theme: ThemeMode;
       name: string;
       savedAt: string;
@@ -136,11 +186,72 @@ export type EditorAction =
   | { type: 'UI_SET_HELP_OPEN'; open: boolean }
   | { type: 'UI_SET_CLEAN_PREVIEW'; value: boolean }
   | { type: 'UI_SET_EXPORT_BUSY'; value: boolean }
+  | { type: 'SET_EDITOR_MODE'; mode: EditorMode }
+  | { type: 'SET_MASK_TOOL'; patch: Partial<MaskToolSettings> }
+  | { type: 'SET_DEPTH_TOOL'; patch: Partial<DepthToolSettings> }
+  | { type: 'SET_EDIT_VIEW'; view: Partial<EditorViewPrefs> }
+  | { type: 'SET_EDIT_OVERLAYS'; patch: Partial<EditOverlayPrefs> }
+  | {
+      type: 'APPLY_EDIT';
+      command: EditCommand;
+      mask?: Uint8Array;
+      workingDepth?: Uint8Array;
+      scene?: LayerScene;
+      selectedLayerId?: string;
+      now?: number;
+      coalesceTag?: string;
+    }
+  | { type: 'SELECT_LAYER'; id: string }
+  | { type: 'SET_MASK_BUFFER'; mask: Uint8Array | null }
+  | { type: 'SET_WORKING_DEPTH'; workingDepth: Uint8Array | null }
+  | { type: 'SET_SCENE'; scene: LayerScene; selectedLayerId?: string; tag?: string; now?: number }
   | { type: 'SET_TOAST'; toast: ToastMessage | null }
   | { type: 'MARK_SAVED'; savedAt: string; name?: string };
 
 const MAX_HISTORY = 60;
 const COALESCE_MS = 700;
+/** Bounded undo payload budget so whole-image 4K edits cannot grow history without limit. */
+export const MAX_HISTORY_BYTES = 192 * 1024 * 1024;
+
+export function editCommandBytes(cmd: EditCommand | undefined): number {
+  if (!cmd) return 0;
+  if (cmd.kind === 'buffer') return cmd.before.length + cmd.after.length;
+  if (cmd.kind === 'patch') {
+    let n = 0;
+    for (const p of cmd.patches) n += p.before.length + p.after.length;
+    return n;
+  }
+  const sceneBytes = (scene: typeof cmd.before): number => {
+    let n = 64;
+    for (const l of scene.layers) if (l.mask) n += l.mask.length;
+    return n;
+  };
+  return sceneBytes(cmd.before) + sceneBytes(cmd.after);
+}
+
+function trimPast(past: HistoryEntry[]): HistoryEntry[] {
+  let out = past.slice(-MAX_HISTORY);
+  let total = out.reduce((sum, e) => sum + (e.bytes ?? 0), 0);
+  while (out.length > 1 && total > MAX_HISTORY_BYTES) {
+    total -= out[0].bytes ?? 0;
+    out = out.slice(1);
+  }
+  return out;
+}
+
+function trimFuture(future: HistoryEntry[]): HistoryEntry[] {
+  let out = future.slice(0, MAX_HISTORY);
+  let total = out.reduce((sum, e) => sum + (e.bytes ?? 0), 0);
+  while (out.length > 1 && total > MAX_HISTORY_BYTES) {
+    total -= out[out.length - 1].bytes ?? 0;
+    out = out.slice(0, -1);
+  }
+  return out;
+}
+
+export function historyByteUsage(history: EditorState['history']): number {
+  return [...history.past, ...history.future].reduce((sum, e) => sum + (e.bytes ?? 0), 0);
+}
 
 export function initialEditorState(theme: ThemeMode = 'dark'): EditorState {
   return {
@@ -159,6 +270,27 @@ export function initialEditorState(theme: ThemeMode = 'dark'): EditorState {
     viewLocked: false,
     lockedView: null,
     exportPrefs: { ...DEFAULT_EXPORT_PREFS },
+    editorMode: 'camera',
+    maskEdited: null,
+    maskDerivedFromAlpha: false,
+    workingDepth: null,
+    scene: createDefaultScene(),
+    selectedLayerId: 'source',
+    maskTool: { ...DEFAULT_MASK_TOOL },
+    depthTool: { ...DEFAULT_DEPTH_TOOL },
+    editView: { ...DEFAULT_EDIT_VIEW },
+    editOverlays: {
+      showMask: true,
+      showDepth: true,
+      overlayOpacity: 0.55,
+      showEdges: false,
+      showSelectedBoundary: true,
+      showGapOverlay: true,
+      previewBackground: 'checker',
+      solidColor: '#ffffff',
+      depthView: 'depth',
+    },
+    editRevision: 0,
     parallax: { ...DEFAULT_PARALLAX },
     orbit: { ...DEFAULT_ORBIT },
     rendererMode: 'tiefling',
@@ -190,14 +322,50 @@ function applySnapshot(state: EditorState, snap: EditorSnapshot): EditorState {
   };
 }
 
+/** Apply one side (before for undo, after for redo) of an edit command. */
+function applyEditCommand(state: EditorState, cmd: EditCommand, side: 'before' | 'after'): EditorState {
+  const width = state.source?.width ?? 0;
+  const height = state.source?.height ?? 0;
+  if (cmd.kind === 'scene') {
+    const scene = cloneScene(side === 'before' ? cmd.before : cmd.after);
+    const wanted = side === 'before' ? cmd.selectedBefore : cmd.selectedAfter;
+    const selectedLayerId = wanted && scene.layers.some((l) => l.id === wanted) ? wanted : 'source';
+    return { ...state, scene, selectedLayerId, dirty: true, editRevision: state.editRevision + 1 };
+  }
+  const target = cmd.target;
+  const current = target === 'mask' ? state.maskEdited : (state.workingDepth ?? state.depthRaw?.data ?? null);
+  if (!current || width <= 0 || height <= 0) return state;
+  const tw = target === 'depth' ? (state.depthRaw?.width ?? width) : width;
+  const th = target === 'depth' ? (state.depthRaw?.height ?? height) : height;
+  if (cmd.kind === 'buffer') {
+    const next = new Uint8Array(side === 'before' ? cmd.before : cmd.after);
+    if (next.length !== tw * th) return state;
+    return target === 'mask'
+      ? { ...state, maskEdited: next, dirty: true, editRevision: state.editRevision + 1 }
+      : { ...state, workingDepth: next, dirty: true, editRevision: state.editRevision + 1 };
+  }
+  const next = new Uint8Array(current);
+  for (const patch of cmd.patches) {
+    if (patch.x < 0 || patch.y < 0 || patch.x + patch.w > tw || patch.y + patch.h > th) continue;
+    writeRect(next, tw, patch.x, patch.y, patch.w, patch.h, side === 'before' ? patch.before : patch.after);
+  }
+  return target === 'mask'
+    ? { ...state, maskEdited: next, dirty: true, editRevision: state.editRevision + 1 }
+    : { ...state, workingDepth: next, dirty: true, editRevision: state.editRevision + 1 };
+}
+
+export function effectiveWorkingDepth(state: EditorState): Uint8Array | null {
+  return state.workingDepth ?? state.depthRaw?.data ?? null;
+}
+
 /** Record history before applying an edit; repeated identical tags coalesce. */
 function withHistory(state: EditorState, tag: string, now: number): EditorState {
   const h = state.history;
   if (h.lastTag === tag && now - h.lastTime < COALESCE_MS && h.past.length > 0) {
     return { ...state, history: { ...h, lastTime: now } };
   }
-  const entry: HistoryEntry = { snapshot: snapshotOf(state), tag, time: now };
-  const past = [...h.past, entry].slice(-MAX_HISTORY);
+  const entry: HistoryEntry = { snapshot: snapshotOf(state), tag, time: now, bytes: 0 };
+  const past = trimPast([...h.past, entry]);
   return { ...state, history: { past, future: [], lastTag: tag, lastTime: now } };
 }
 
@@ -209,10 +377,19 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'SET_NAME':
       return { ...state, name: action.name.slice(0, 120), dirty: true };
 
-    case 'SOURCE_LOADED':
+    case 'SOURCE_LOADED': {
+      const alpha = maskFromSourceAlpha(action.source.rgba, action.source.width, action.source.height);
       return {
         ...state,
         source: action.source,
+        editorMode: 'camera',
+        maskEdited: alpha.mask,
+        maskDerivedFromAlpha: true,
+        workingDepth: null,
+        scene: createDefaultScene(),
+        selectedLayerId: 'source',
+        editView: { ...DEFAULT_EDIT_VIEW },
+        editRevision: state.editRevision + 1,
         depthRaw: null,
         depthStatus: 'idle',
         depthProgress: null,
@@ -230,16 +407,33 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         ui: { ...state.ui, exportOpen: false },
         toast: null,
       };
+    }
 
     case 'NEW_PROJECT': {
       const fresh = initialEditorState(state.theme);
       return { ...fresh, ui: state.ui, exportPrefs: state.exportPrefs, modelPreset: state.modelPreset };
     }
 
-    case 'PROJECT_LOADED':
+    case 'PROJECT_LOADED': {
+      const alpha = maskFromSourceAlpha(action.source.rgba, action.source.width, action.source.height);
+      const scene = action.editing ? cloneScene(action.editing.scene) : createDefaultScene();
+      const editSelected = action.editing?.selectedLayerId;
+      const selected = editSelected && scene.layers.some((l) => l.id === editSelected) ? editSelected : 'source';
+      const mode: EditorMode =
+        action.editing?.editorMode === 'mask' || action.editing?.editorMode === 'depth' || action.editing?.editorMode === 'layers'
+          ? action.editing.editorMode
+          : 'camera';
       return {
         ...state,
         source: action.source,
+        editorMode: mode,
+        maskEdited: action.editing?.mask ?? alpha.mask,
+        maskDerivedFromAlpha: !action.editing?.mask,
+        workingDepth: action.editing?.workingDepth ?? null,
+        scene,
+        selectedLayerId: selected,
+        editView: { ...DEFAULT_EDIT_VIEW },
+        editRevision: state.editRevision + 1,
         depthRaw: action.depthRaw,
         depthStatus: action.depthRaw ? 'ready' : 'idle',
         depthProgress: null,
@@ -261,13 +455,15 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         dirty: false,
         savedAt: action.savedAt,
         history: { past: [], future: [], lastTag: null, lastTime: 0 },
-        toast: { tone: 'success', message: 'Project reopened. Source hash and depth hash verified.' },
+        toast: { tone: 'success', message: 'Project reopened. Source, mask, scene and depth hashes verified.' },
       };
+    }
 
     case 'DEPTH_IMPORTED':
       return {
         ...state,
         depthRaw: action.depth,
+        workingDepth: null,
         depthStatus: 'ready',
         depthProgress: null,
         depthError: null,
@@ -283,6 +479,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return {
         ...state,
         depthRaw: null,
+        workingDepth: null,
         depthStatus: 'idle',
         depthProgress: null,
         depthError: null,
@@ -353,6 +550,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return {
         ...state,
         depthRaw: action.depth,
+        workingDepth: null,
         depthStatus: 'ready',
         depthProgress: null,
         depthError: null,
@@ -436,18 +634,19 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'UNDO': {
-      if (state.viewLocked) return state;
       const h = state.history;
       if (h.past.length === 0) return state;
       const entry = h.past[h.past.length - 1];
-      const current: HistoryEntry = { snapshot: snapshotOf(state), tag: entry.tag, time: Date.now() };
-      const restored = applySnapshot(state, entry.snapshot);
+      if (state.viewLocked && !entry.edit) return state;
+      const current: HistoryEntry = { snapshot: snapshotOf(state), tag: entry.tag, time: Date.now(), edit: entry.edit };
+      let restored = entry.edit ? applyEditCommand(state, entry.edit, 'before') : applySnapshot(state, entry.snapshot);
+      restored = applySnapshot(restored, entry.snapshot);
       return {
         ...restored,
         dirty: true,
         history: {
           past: h.past.slice(0, -1),
-          future: [current, ...h.future].slice(0, MAX_HISTORY),
+          future: trimFuture([current, ...h.future]),
           lastTag: null,
           lastTime: 0,
         },
@@ -455,21 +654,156 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'REDO': {
-      if (state.viewLocked) return state;
       const h = state.history;
       if (h.future.length === 0) return state;
       const entry = h.future[0];
-      const current: HistoryEntry = { snapshot: snapshotOf(state), tag: entry.tag, time: Date.now() };
-      const restored = applySnapshot(state, entry.snapshot);
+      if (state.viewLocked && !entry.edit) return state;
+      const current: HistoryEntry = { snapshot: snapshotOf(state), tag: entry.tag, time: Date.now(), edit: entry.edit };
+      let restored = entry.edit ? applyEditCommand(state, entry.edit, 'after') : applySnapshot(state, entry.snapshot);
+      restored = applySnapshot(restored, entry.snapshot);
       return {
         ...restored,
         dirty: true,
         history: {
-          past: [...h.past, current].slice(-MAX_HISTORY),
+          past: trimPast([...h.past, current]),
           future: h.future.slice(1),
           lastTag: null,
           lastTime: 0,
         },
+      };
+    }
+
+    case 'SET_EDITOR_MODE':
+      return { ...state, editorMode: action.mode, editView: action.mode === state.editorMode ? state.editView : { ...state.editView } };
+
+    case 'SET_MASK_TOOL':
+      return { ...state, maskTool: { ...state.maskTool, ...action.patch } };
+
+    case 'SET_DEPTH_TOOL':
+      return { ...state, depthTool: { ...state.depthTool, ...action.patch } };
+
+    case 'SET_EDIT_VIEW':
+      return {
+        ...state,
+        editView: {
+          zoom: Math.max(0.25, Math.min(32, action.view.zoom ?? state.editView.zoom)),
+          panX: action.view.panX ?? state.editView.panX,
+          panY: action.view.panY ?? state.editView.panY,
+        },
+      };
+
+    case 'SET_EDIT_OVERLAYS':
+      return { ...state, editOverlays: { ...state.editOverlays, ...action.patch } };
+
+    case 'SELECT_LAYER': {
+      if (!state.scene.layers.some((l) => l.id === action.id)) return state;
+      return { ...state, selectedLayerId: action.id };
+    }
+
+    case 'SET_MASK_BUFFER':
+      if ((action.mask?.length ?? 0) !== (state.source ? state.source.width * state.source.height : -1)) return state;
+      return {
+        ...state,
+        maskEdited: action.mask ? new Uint8Array(action.mask) : null,
+        maskDerivedFromAlpha: false,
+        dirty: true,
+        editRevision: state.editRevision + 1,
+      };
+
+    case 'SET_WORKING_DEPTH':
+      if ((action.workingDepth?.length ?? 0) !== (state.source ? state.source.width * state.source.height : -1)) return state;
+      return {
+        ...state,
+        workingDepth: action.workingDepth ? new Uint8Array(action.workingDepth) : null,
+        dirty: true,
+        editRevision: state.editRevision + 1,
+      };
+
+    case 'APPLY_EDIT': {
+      if (!state.source) return state;
+      const now = action.now ?? Date.now();
+      const { width, height } = state.source;
+      const cmd = action.command;
+      let maskEdited = state.maskEdited;
+      let workingDepth = state.workingDepth;
+      let scene = state.scene;
+      let selectedLayerId = state.selectedLayerId;
+      if (cmd.kind === 'scene') {
+        scene = cloneScene(cmd.after);
+        selectedLayerId = cmd.selectedAfter ?? state.selectedLayerId;
+        if (!scene.layers.some((l) => l.id === selectedLayerId)) selectedLayerId = scene.layers[0]?.id ?? 'source';
+      } else if (cmd.target === 'mask' && cmd.kind === 'patch') {
+        if (!maskEdited) return state;
+        maskEdited = new Uint8Array(maskEdited);
+        for (const p of cmd.patches) {
+          if (p.x < 0 || p.y < 0 || p.x + p.w > width || p.y + p.h > height) continue;
+          writeRect(maskEdited, width, p.x, p.y, p.w, p.h, p.after);
+        }
+      } else if (cmd.target === 'mask' && cmd.kind === 'buffer') {
+        if (cmd.after.length !== width * height) return state;
+        maskEdited = new Uint8Array(cmd.after);
+      } else if (cmd.target === 'depth' && cmd.kind === 'patch') {
+        const dw = state.depthRaw?.width ?? width;
+        const dh = state.depthRaw?.height ?? height;
+        const baseDepth = workingDepth ?? state.depthRaw?.data ?? null;
+        if (!baseDepth || baseDepth.length !== dw * dh) return state;
+        workingDepth = new Uint8Array(baseDepth);
+        for (const p of cmd.patches) {
+          if (p.x < 0 || p.y < 0 || p.x + p.w > dw || p.y + p.h > dh) continue;
+          writeRect(workingDepth, dw, p.x, p.y, p.w, p.h, p.after);
+        }
+      } else if (cmd.target === 'depth' && cmd.kind === 'buffer') {
+        const dw = state.depthRaw?.width ?? width;
+        const dh = state.depthRaw?.height ?? height;
+        if (cmd.after.length !== dw * dh) return state;
+        workingDepth = new Uint8Array(cmd.after);
+      }
+      const tag = cmd.label;
+      const h = state.history;
+      const entry: HistoryEntry = { snapshot: snapshotOf(state), tag, time: now, edit: cmd, bytes: editCommandBytes(cmd) };
+      return {
+        ...state,
+        maskEdited,
+        workingDepth,
+        scene,
+        selectedLayerId,
+        maskDerivedFromAlpha: cmd.kind !== 'scene' && cmd.target === 'mask' ? false : state.maskDerivedFromAlpha,
+        dirty: true,
+        editRevision: state.editRevision + 1,
+        history: { past: trimPast([...h.past, entry]), future: [], lastTag: tag, lastTime: now },
+      };
+    }
+
+    case 'SET_SCENE': {
+      if (!state.source) return state;
+      const now = action.now ?? Date.now();
+      const before = cloneScene(state.scene);
+      const after = cloneScene(action.scene);
+      if (after.layers.length === 0) return state;
+      const selectedAfter = action.selectedLayerId ?? state.selectedLayerId;
+      const command: EditCommand = {
+        kind: 'scene',
+        label: action.tag ?? 'scene',
+        before,
+        after,
+        selectedBefore: state.selectedLayerId,
+        selectedAfter: after.layers.some((l) => l.id === selectedAfter) ? selectedAfter : after.layers[0].id,
+      };
+      const h = state.history;
+      const entry: HistoryEntry = {
+        snapshot: snapshotOf(state),
+        tag: command.label,
+        time: now,
+        edit: command,
+        bytes: editCommandBytes(command),
+      };
+      return {
+        ...state,
+        scene: cloneScene(after),
+        selectedLayerId: command.selectedAfter ?? state.selectedLayerId,
+        dirty: true,
+        editRevision: state.editRevision + 1,
+        history: { past: trimPast([...h.past, entry]), future: [], lastTag: command.label, lastTime: now },
       };
     }
 

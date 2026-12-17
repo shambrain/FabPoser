@@ -1,6 +1,6 @@
-// UI-thread manager for the depth inference worker (protocol v2).
-// Resolves registry artifacts to local URLs, tracks job IDs, cancels by worker
-// termination, restarts after failures and drops stale worker events.
+// UI-thread manager for the depth inference worker (protocol v3).
+// Provides generation-tagged init handshake, job IDs, timeout, cancellation by
+// worker termination, proactive restart after fatal errors and stale filtering.
 import { findFile, getModel, type DepthModelDescriptor } from '../models/registry';
 import {
   DEPTH_PROTOCOL_VERSION,
@@ -9,6 +9,7 @@ import {
   type ModelFileArtifact,
   type WorkerModelInfo,
   type WorkerRequest,
+  type WorkerResponse,
 } from './depthProtocol';
 
 export interface DepthClientProgress {
@@ -29,10 +30,12 @@ export interface DepthRunResult {
 
 export class DepthJobError extends Error {
   code: DepthErrorCode;
-  constructor(code: DepthErrorCode, message: string) {
+  fatal: boolean;
+  constructor(code: DepthErrorCode, message: string, fatal = false) {
     super(message);
     this.name = code === 'cancelled' ? 'DepthJobCancelledError' : 'DepthJobError';
     this.code = code;
+    this.fatal = fatal;
   }
 }
 
@@ -44,17 +47,21 @@ export class DepthJobCancelledError extends DepthJobError {
 }
 
 export interface DepthClientOptions {
-  /** Test seam. */
   workerFactory?: () => Worker;
-  /** Base URL for local model files (defaults to the app's ./models/ directory). */
   modelBaseUrl?: string;
+  /** Per-job inference timeout in ms (default 180s). */
+  timeoutMs?: number;
+  /** Worker init handshake timeout in ms (default 5s). */
+  initTimeoutMs?: number;
 }
 
 interface ActiveJob {
   jobId: string;
+  generation: number;
   resolve: (r: DepthRunResult) => void;
   reject: (e: Error) => void;
   onProgress: (p: DepthClientProgress) => void;
+  timeoutId: ReturnType<typeof setTimeout> | null;
 }
 
 function absoluteModelUrl(file: string, base?: string): string {
@@ -83,12 +90,19 @@ export function artifactsForModel(model: DepthModelDescriptor, baseUrl?: string)
 export class DepthClient {
   private readonly workerFactory: () => Worker;
   private readonly baseUrl?: string;
+  private readonly timeoutMs: number;
+  private readonly initTimeoutMs: number;
   private worker: Worker | null = null;
   private active: ActiveJob | null = null;
   private seq = 0;
+  private generation = 0;
+  private ready = false;
+  private readyWaiters: { resolve: () => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> } | null = null;
 
   constructor(options: DepthClientOptions = {}) {
     this.baseUrl = options.modelBaseUrl;
+    this.timeoutMs = options.timeoutMs ?? 180000;
+    this.initTimeoutMs = options.initTimeoutMs ?? 5000;
     this.workerFactory =
       options.workerFactory ?? (() => new Worker(new URL('./depthWorker.ts', import.meta.url), { type: 'module', name: 'fabposer-depth' }));
   }
@@ -97,29 +111,77 @@ export class DepthClient {
     return this.active !== null;
   }
 
+  get workerGeneration(): number {
+    return this.generation;
+  }
+
   private ensureWorker(): Worker {
     if (this.worker) return this.worker;
     const worker = this.workerFactory();
+    const generation = ++this.generation;
+    this.ready = false;
+    const settleReady = (ok: boolean, error?: Error) => {
+      const waiter = this.readyWaiters;
+      if (!waiter) return;
+      clearTimeout(waiter.timer);
+      this.readyWaiters = null;
+      if (ok) waiter.resolve();
+      else waiter.reject(error ?? new Error('Worker failed to initialize'));
+    };
     worker.onmessage = (event: MessageEvent) => {
-      if (this.worker !== worker) return; // ignore events from a terminated/stale worker
-      this.handleMessage(event.data);
+      if (this.worker !== worker) return; // stale/terminated worker
+      const raw = event.data;
+      if (!isWorkerResponse(raw) || raw.generation !== generation) return;
+      if (raw.type === 'ready') {
+        if (!this.ready) {
+          this.ready = true;
+          settleReady(true);
+        }
+        return;
+      }
+      this.handleMessage(raw);
     };
     worker.onerror = (event: ErrorEvent) => {
       if (this.worker !== worker) return;
       const message = event.message || 'Depth worker crashed';
-      this.failActive(new DepthJobError('inference-failed', `Depth worker failed: ${message}`));
+      this.ready = false;
+      settleReady(false, new DepthJobError('inference-failed', `Depth worker failed: ${message}`, true));
+      this.failActive(new DepthJobError('inference-failed', `Depth worker failed: ${message}`, true));
       this.restartWorker();
     };
     worker.onmessageerror = () => {
       if (this.worker !== worker) return;
+      this.ready = false;
+      settleReady(false, new DepthJobError('invalid-output', 'Depth worker returned an unreadable message.'));
       this.failActive(new DepthJobError('invalid-output', 'Depth worker returned an unreadable message.'));
       this.restartWorker();
     };
     this.worker = worker;
+    // Init handshake; the worker replies ready with the generation id.
+    worker.postMessage({ protocol: DEPTH_PROTOCOL_VERSION, type: 'init', generation } satisfies WorkerRequest);
     return worker;
   }
 
+  private waitForReady(): Promise<void> {
+    if (this.ready) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (!this.readyWaiters) return;
+        this.readyWaiters = null;
+        this.restartWorker();
+        reject(new DepthJobError('inference-failed', 'Depth worker initialization timed out.', true));
+      }, this.initTimeoutMs);
+      this.readyWaiters = { resolve, reject, timer };
+    });
+  }
+
   private restartWorker(): void {
+    const waiter = this.readyWaiters;
+    if (waiter) {
+      clearTimeout(waiter.timer);
+      this.readyWaiters = null;
+    }
+    this.ready = false;
     if (this.worker) {
       try {
         this.worker.terminate();
@@ -130,23 +192,34 @@ export class DepthClient {
     }
   }
 
+  private clearJobTimer(job: ActiveJob): void {
+    if (job.timeoutId !== null) {
+      clearTimeout(job.timeoutId);
+      job.timeoutId = null;
+    }
+  }
+
   private failActive(error: Error): void {
     const job = this.active;
     this.active = null;
-    if (job) job.reject(error);
+    if (job) {
+      this.clearJobTimer(job);
+      job.reject(error);
+    }
   }
 
-  private handleMessage(raw: unknown): void {
-    if (!isWorkerResponse(raw)) return;
+  private handleMessage(raw: WorkerResponse): void {
     const job = this.active;
-    if (!job || raw.jobId !== job.jobId) return;
+    if (!job || raw.type === 'ready' || raw.jobId !== job.jobId || raw.generation !== job.generation) return;
     if (raw.type === 'progress') {
       job.onProgress({ stage: raw.stage, fraction: raw.fraction, message: raw.message });
       return;
     }
     if (raw.type === 'error') {
       this.active = null;
-      job.reject(new DepthJobError(raw.code, raw.message));
+      this.clearJobTimer(job);
+      if (raw.fatal) this.restartWorker();
+      job.reject(new DepthJobError(raw.code, raw.message, raw.fatal));
       return;
     }
     const depth = new Uint8Array(raw.depth);
@@ -158,22 +231,15 @@ export class DepthClient {
       (confidence && confidence.length !== raw.width * raw.height)
     ) {
       this.active = null;
+      this.clearJobTimer(job);
       job.reject(new DepthJobError('invalid-output', 'Depth worker returned buffers with wrong dimensions.'));
       return;
     }
     this.active = null;
-    job.resolve({
-      jobId: raw.jobId,
-      width: raw.width,
-      height: raw.height,
-      data: depth,
-      rawFloat,
-      confidence,
-      info: raw.info,
-    });
+    this.clearJobTimer(job);
+    job.resolve({ jobId: raw.jobId, width: raw.width, height: raw.height, data: depth, rawFloat, confidence, info: raw.info });
   }
 
-  /** Start a depth job for a registry model id. Cancels any active job first. */
   start(
     input: {
       rgba: Uint8Array;
@@ -189,47 +255,57 @@ export class DepthClient {
     if (this.active) this.cancelActive();
     const jobId = `depth-${++this.seq}-${Date.now()}`;
     const model = getModel(input.modelId);
-    if (!model) {
-      return {
-        jobId,
-        promise: Promise.reject(new DepthJobError('model-invalid', `Unknown depth model "${input.modelId}".`)),
-      };
-    }
+    if (!model) return { jobId, promise: Promise.reject(new DepthJobError('model-invalid', `Unknown depth model "${input.modelId}".`)) };
     if (!findFile(model, 'model')) {
-      return {
-        jobId,
-        promise: Promise.reject(new DepthJobError('model-missing', `${model.name} is not downloadable in this build.`)),
-      };
+      return { jobId, promise: Promise.reject(new DepthJobError('model-missing', `${model.name} is not downloadable in this build.`)) };
     }
     const fallbackModel = input.fallbackModelId ? getModel(input.fallbackModelId) : undefined;
     const promise = new Promise<DepthRunResult>((resolve, reject) => {
-      const job: ActiveJob = { jobId, resolve, reject, onProgress };
+      const job: ActiveJob = { jobId, generation: 0, resolve, reject, onProgress, timeoutId: null };
       this.active = job;
-      try {
-        const worker = this.ensureWorker();
-        const copy = new Uint8Array(input.rgba.length);
-        copy.set(input.rgba);
-        const request: WorkerRequest = {
-          protocol: DEPTH_PROTOCOL_VERSION,
-          type: 'run',
-          jobId,
-          family: model.family,
-          inputSize: input.inputSize,
-          precision: model.precision,
-          primary: artifactsForModel(model, this.baseUrl),
-          fallback: fallbackModel && findFile(fallbackModel, 'model') ? artifactsForModel(fallbackModel, this.baseUrl) : undefined,
-          preferWebgpu: input.preferWebgpu !== false && model.providers.includes('webgpu'),
-          rgba: copy.buffer,
-          width: input.width,
-          height: input.height,
-        };
-        worker.postMessage(request, [copy.buffer]);
-      } catch (err) {
-        this.active = null;
-        reject(
-          err instanceof DepthJobError ? err : new DepthJobError('inference-failed', err instanceof Error ? err.message : String(err)),
-        );
-      }
+      void (async () => {
+        try {
+          const worker = this.ensureWorker();
+          job.generation = this.generation;
+          await this.waitForReady();
+          if (this.active !== job) return; // cancelled/replaced during handshake
+          const copy = new Uint8Array(input.rgba.length);
+          copy.set(input.rgba);
+          const request: WorkerRequest = {
+            protocol: DEPTH_PROTOCOL_VERSION,
+            type: 'run',
+            generation: job.generation,
+            jobId,
+            family: model.family,
+            inputSize: input.inputSize,
+            precision: model.precision,
+            primary: artifactsForModel(model, this.baseUrl),
+            fallback: fallbackModel && findFile(fallbackModel, 'model') ? artifactsForModel(fallbackModel, this.baseUrl) : undefined,
+            preferWebgpu: input.preferWebgpu !== false && model.providers.includes('webgpu'),
+            rgba: copy.buffer,
+            width: input.width,
+            height: input.height,
+          };
+          job.timeoutId = setTimeout(() => {
+            if (this.active !== job) return;
+            this.active = null;
+            this.restartWorker();
+            job.reject(
+              new DepthJobError('timeout', `Depth inference timed out after ${Math.round(this.timeoutMs / 1000)} s; worker restarted.`),
+            );
+          }, this.timeoutMs);
+          worker.postMessage(request, [copy.buffer]);
+        } catch (err) {
+          if (this.active === job) {
+            this.active = null;
+            this.clearJobTimer(job);
+            if (err instanceof DepthJobError && err.fatal) this.restartWorker();
+            reject(
+              err instanceof DepthJobError ? err : new DepthJobError('inference-failed', err instanceof Error ? err.message : String(err)),
+            );
+          }
+        }
+      })();
     });
     return { jobId, promise };
   }
@@ -238,6 +314,7 @@ export class DepthClient {
     const job = this.active;
     if (!job) return;
     this.active = null;
+    this.clearJobTimer(job);
     this.restartWorker();
     job.reject(new DepthJobCancelledError());
   }
@@ -245,7 +322,10 @@ export class DepthClient {
   dispose(): void {
     const job = this.active;
     this.active = null;
-    if (job) job.reject(new DepthJobCancelledError());
+    if (job) {
+      this.clearJobTimer(job);
+      job.reject(new DepthJobCancelledError());
+    }
     this.restartWorker();
   }
 }

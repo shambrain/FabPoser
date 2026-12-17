@@ -48,6 +48,12 @@ const FORMATS: { value: ExportFormat; label: string; title: string; testId: stri
     title: 'glTF 2.0 binary of the depth surface with embedded source texture',
     testId: 'export-format-glb',
   },
+  {
+    value: 'ora',
+    label: 'OpenRaster',
+    title: 'Layered OpenRaster (.ora) with mimetype, stack.xml, per-layer PNGs, mergedimage.png and thumbnail',
+    testId: 'export-format-ora',
+  },
 ];
 
 function validateDims(w: number, h: number): string | null {
@@ -83,6 +89,7 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
   const isRaster = format === 'png' || format === 'jpeg' || format === 'webp';
   const isDepth = format === 'depth-png';
   const isGlb = format === 'glb';
+  const isOra = format === 'ora';
   const scope = isRaster ? prefs.scope : 'current';
   const frontLocked = isRaster && scope === 'front';
   const aspect = source.width / source.height;
@@ -104,7 +111,9 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
       ? depthRaw
         ? `${depthRaw.width} × ${depthRaw.height}`
         : 'No depth'
-      : '2.5D mesh + texture';
+      : isOra
+        ? `${state.scene.layers.length} layers · ${source.width} × ${source.height}`
+        : '2.5D mesh + texture';
 
   const summary = useMemo(() => {
     if (isDepth) {
@@ -126,6 +135,16 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
         lines: [
           'glTF 2.0 binary · depth surface mesh (~192 grid) · embedded source PNG texture',
           'Alpha blend material; opens in Blender / glTF viewers.',
+        ],
+      };
+    }
+    if (isOra) {
+      return {
+        filename: `${outBase}_layers.ora`,
+        lines: [
+          `OpenRaster 0.0.3 ZIP · mimetype first · stack.xml · ${state.scene.layers.length} layer PNG(s) · mergedimage.png · thumbnail`,
+          'Merged composite is computed deterministically from the same layer scene as FabPoser (exact at front view).',
+          'Hidden pixels revealed by layer manipulation stay transparent; nothing is fabricated.',
         ],
       };
     }
@@ -160,6 +179,8 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
   }, [
     isDepth,
     isGlb,
+    isOra,
+    state.scene.layers.length,
     format,
     depthBitDepth,
     prefs.depthSource,
@@ -187,8 +208,8 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
       format,
       scope,
       background: { type: backgroundType, color: prefs.color } as ExportRequest['background'],
-      width: format === 'depth-png' && depthRaw ? depthRaw.width : width,
-      height: format === 'depth-png' && depthRaw ? depthRaw.height : height,
+      width: format === 'depth-png' && depthRaw ? depthRaw.width : isOra ? source.width : width,
+      height: format === 'depth-png' && depthRaw ? depthRaw.height : isOra ? source.height : height,
       quality: prefs.quality,
       depthSource: prefs.depthSource,
       color: prefs.color,
@@ -464,6 +485,17 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport }: Props)
                 <span className="muted-small">
                   Self-contained glTF 2.0 binary: dense depth mesh (POSITION/NORMAL/TEXCOORD_0), embedded PNG texture, alpha-blend
                   double-sided material. Intended for inspection in Blender or glTF viewers.
+                </span>
+              </div>
+            )}
+
+            {isOra && (
+              <div className="summary-box">
+                <span className="overline">OPENRASTER LAYERED EXPORT</span>
+                <span className="muted-small">
+                  Editable layered file for Krita, GIMP and MyPaint: stored ZIP with mimetype, stack.xml, per-layer RGBA PNGs,
+                  mergedimage.png and thumbnail. Layer order, names, opacity, visibility, masks, transforms and provenance labels are
+                  preserved. PSD/EXR are not claimed: no round-trip writer is bundled in v0.4.
                 </span>
               </div>
             )}

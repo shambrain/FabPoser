@@ -52,7 +52,7 @@ URL and verifies SHA-256 `df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcd
 
 ```powershell
 npm run typecheck           # strict TypeScript, no emit
-npm run test                # Vitest unit suite (53 tests)
+npm run test                # Vitest unit suite (111 tests)
 npm run build               # tsc + Vite production build (dist/)
 npm run fixtures            # regenerate synthetic test images (git-ignored)
 npm run preview             # serve dist/ at http://localhost:4173 (needed for e2e)
@@ -93,7 +93,11 @@ to enable WebView2 DevTools.
 | Dense depth mesh builder (typed arrays) | `src/renderer/depthMesh.ts` |
 | Three.js viewport (Tiefling, Orbit, flat, export, disposal) | `src/renderer/ViewportEngine.ts` |
 | Orbit camera math (pure, tested) | `src/renderer/orbitCamera.ts` |
-| ONNX Runtime Web worker + job client | `src/worker/depthWorker.ts`, `src/worker/depthClient.ts` |
+| ONNX Runtime Web worker + job client (protocol v3 lifecycle) | `src/worker/depthWorker.ts`, `src/worker/depthClient.ts` |
+| Mask/depth editors, tiled history, unified reducer history | `src/lib/maskEditor.ts`, `src/lib/depthEditor.ts`, `src/state/editing.ts`, `src/state/editorReducer.ts` |
+| Layered scene compositor + OpenRaster export | `src/lib/compositor.ts`, `src/lib/openRaster.ts` |
+| See-through integration boundary/preflight | `src/models/seeThrough.ts` |
+| Mask/Depth/Layers panels + 2D editor canvas | `src/components/{MaskPanel,DepthPanel,LayersPanel,EditorCanvas}.tsx` |
 | Pinned model registry + fetch script | `src/models/depthAnything.ts`, `scripts/fetch-model.mjs` |
 | Desktop host | `desktop/FabPoser.Desktop/` |
 | FigCraft design source + handoff | `design/FabPoser.figcraft`, `docs/design/` |
@@ -103,8 +107,13 @@ to enable WebView2 DevTools.
 
 - A single image + depth map is a 2.5D surface. Orbit mode cannot reveal hidden sides or the back;
   movement is bounded with warnings and amber gap diagnostics. It is not a 3D model.
-- Stereo display modes, manual mask/depth painting, See-through anime layer decomposition,
-  PSD import, occluded-region inpainting and installer/signing are not implemented yet.
+- Stereo display modes, See-through anime layer decomposition (v0.4 ships only an explicit
+  descriptor/preflight integration boundary; the current Windows 10 + RX 6700 XT environment fails
+  preflight), PSD import/export and EXR are not implemented. OpenRaster (.ora) is the layered
+  export format; PSD round-trip was not validated so it is not claimed.
+- Manual mask/depth edits, layer transforms and cutouts operate on the source-size 2D canvas and
+  the deterministic 2.5D compositor; moving a cutout reveals transparency and an amber gap
+  diagnostic instead of inventing hidden pixels.
 - Native DirectML/CUDA inference is not implemented; the only automatic depth path is ONNX
   Runtime Web (WebGPU validated, WASM fallback).
 - The desktop host capture in `docs/evidence/desktop-app.png` shows DPI-scaled cropping in the
@@ -113,3 +122,40 @@ to enable WebView2 DevTools.
   JPEG and WebP are supported with pixel limits (8192 px side, 32 MP).
 
 See [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md) for observed commands, results and hashes.
+
+
+## v0.4.0 update (2026-12-17)
+
+### Implemented
+- Worker lifecycle hardening (protocol v3): init handshake, generation-tagged requests/responses, job IDs, stale generation/job rejection, recoverable vs fatal error classification, timeout/cancel by worker termination, init-timeout restart, busy-job guard in the worker, fresh generation after restart. Unit tests cover handshake, fatal restart, recoverable reuse, timeout restart, init timeout, stale events and model switching.
+- Manual mask editor: immutable source pixels/alpha, separate mask buffer initialized from source alpha (or opaque fallback), soft 0-255 alpha, brush/eraser with size/hardness/opacity/flow and interpolated strokes, invert/threshold/feather/grow/shrink/edge-refine/background-key, import/export mask PNG, overlay previews, canonical pointer<->source transform independent of viewport/zoom/pan, 64 px tile before/after patches (single undoable op per stroke, bounded history), Escape cancels an in-progress stroke.
+- Manual depth editor: raw/imported/user-edited/filtered/expanded/confidence assets kept separate; working depth map seeded from immutable raw; near/far/set/sample/smooth/sharpen/blur/flatten/erase brushes; source + depth-discontinuity + mask-guided edge-aware filters that do not leak across boundaries; region fill, remap/invert, cursor depth readout, near/far/edges overlays; 2K filter and 4K remap signature tests.
+- Unified edit history: camera snapshots and mask/depth/scene commands share one deterministic undo/redo stack; scene commands store before/after clones; tiled patch commands restore only touched tiles; lock/freeze view still blocks camera undo while allowing edit undo.
+- Layered 2.5D scene graph: versioned validated LayerScene with stable IDs, node types, provenance labels, per-layer visibility/lock/opacity/mask ref/source asset ref/transform/depth offset/revision/group, locked immutable original composite layer, cutout layer from mask using original pixels only, duplicate-by-reference, reorder/group/ungroup/delete, deterministic compositor, exact-front default-scene pass-through by reference, transparent disocclusion + amber gap diagnostic. Hidden pixels are never invented.
+- Project schema v3: stores edited mask/working depth with SHA-256 hashes, scene graph, mode and selection alongside v2 fields; v1 and v2 fixtures migrate safely; future versions rejected; tampered/missing hashes and wrong buffer lengths rejected; source asset hash remains unchanged across edit/save/reopen/export.
+- OpenRaster layered export (.ora): stored ZIP with mimetype first, stack.xml 0.0.3, per-layer RGBA PNGs (top-to-bottom order, names, opacity, visibility, lock), mergedimage.png and thumbnail. E2E verifies mergedimage.png RGBA equals FabPoser exact-front composite (0 mismatched bytes). PSD was not validated for real round-trip and EXR has no writer, so neither is claimed.
+- See-through integration boundary: descriptor with pinned repo/component revisions, per-component licenses and inherited use restrictions, local preflight; current environment (Win10 19045, RX 6700 XT, no CUDA, ROCm not validated, Python 3.15 not 3.12 isolated) fails preflight honestly. No weights bundled/downloaded, no cloud fallback.
+- UI: dedicated Camera/Viewport, Mask, Depth, Layers modes with mode bar, asset/layer tree on the left, 2D editor canvas in the center (zoom/pan/fit/100%/coordinate readout/overlay controls), tool/layer inspector on the right, undo/redo/Export, status bar with mode/tool/zoom/coordinates/unsaved; shortcuts 1-4, [ ], B, Esc, Ctrl+Z/Y. Existing v0.3 camera, freeze view, export dialog and exact-front behavior preserved.
+- FigCraft page 04 added: v04-mask-editor, v04-depth-editor, v04-layers-ora frames; exports under docs/design/v04-*.png; editable file design/FabPoser.figcraft saved.
+
+### Verification (observed)
+- `npm run typecheck`: pass, 0 errors.
+- `npm run test`: 16 files, 111/111 tests passed (new suites: canvasTransform, maskEditor, depthEditor, compositor, openRaster, seeThrough, editing/project v3; expanded worker lifecycle).
+- `npm run build`: pass (tsc + Vite 8.4.3; app JS ~969 kB, worker ~426 kB, CSS ~38 kB).
+- `npm run e2e` against preview build: **65/65 checks passed** (v0.3 regressions + v0.4 mask/depth/layers/ORA/schema v3 checks).
+- `npm run desktop:build`: pass, 0 warnings, 0 errors; desktop host launch/smoke evidence in docs/evidence/v04-desktop-log.txt.
+- Headless Chrome benchmark: 60 fps average on AMD RX 6700 XT (ANGLE D3D11), DA2 FP16 WebGPU 1024 depth, 1024 mesh, Tiefling-compat.
+- Unit signature tests ran edge-aware 2048x2048 filter and 4096x4096 remap in the Vitest Node process; canvas interaction stays responsive via dirty-rect overlay uploads and tiled history patches (full-image copy only at stroke commit boundaries, not per pointer event).
+
+### Evidence
+- docs/evidence/v04-e2e-evidence.json (65/65 checks, exports, benchmark, env)
+- docs/evidence/v04-01-depth-editor.png, v04-02-layers.png
+- docs/evidence/v04-verification.md, docs/evidence/v04-review.md
+- docs/design/v04-mask-editor.png, v04-depth-editor.png, v04-layers-ora.png
+- tests/e2e-output/v04-saved.fabposer, v04-tampered-mask.fabposer
+
+### Known limitations
+- Manual 2D editing and layer transforms are deterministic 2D/2.5D operations on a single source image; they do not recover hidden geometry. Disocclusion is shown honestly as transparency/gap diagnostics.
+- See-through real inference is not available/validated on this machine; only the adapter boundary, preflight, license metadata and tests are shipped. No Torch/CUDA/ROCm stack was installed.
+- PSD/EXR export not claimed; no Blender/Krita round-trip was performed for ORA beyond archive/XML/PNG/composite validation inside this environment.
+- Desktop host native Save dialog interaction still remains a manual QA step; atomically written smoke save and WebView2 launch are verified.

@@ -22,8 +22,10 @@ import {
   type DepthErrorCode,
   type ModelFileArtifact,
   type WorkerModelInfo,
+  type WorkerInitRequest,
   type WorkerRequest,
   type WorkerResponse,
+  type WorkerRunRequest,
 } from './depthProtocol';
 
 class WorkerFailure extends Error {
@@ -53,9 +55,13 @@ ortEnv.wasm.wasmPaths = `${self.location.origin}/ort/`;
 ortEnv.wasm.numThreads = 1;
 ortEnv.wasm.proxy = false;
 
-function post(msg: WorkerResponse, transfer?: Transferable[]): void {
-  if (transfer && transfer.length > 0) self.postMessage(msg, transfer);
-  else self.postMessage(msg);
+let workerGeneration = -1;
+let initialized = false;
+
+function post(msg: Record<string, unknown>, transfer?: Transferable[]): void {
+  const full = { ...msg, generation: workerGeneration } as WorkerResponse;
+  if (transfer && transfer.length > 0) self.postMessage(full, transfer);
+  else self.postMessage(full);
 }
 
 function progress(jobId: string, stage: string, fraction: number, message: string): void {
@@ -228,7 +234,7 @@ interface RunOutputs {
   modelOutputDims: number[];
 }
 
-async function runInferenceSuccess(session: CachedSession, req: WorkerRequest, rgba: Uint8Array, jobId: string): Promise<RunOutputs> {
+async function runInferenceSuccess(session: CachedSession, req: WorkerRunRequest, rgba: Uint8Array, jobId: string): Promise<RunOutputs> {
   let outputs: RunOutputs;
   if (req.family === 'da2') {
     progress(jobId, 'preprocess', 0.36, `Preparing DA2 model input (${req.inputSize}×${req.inputSize}, letterbox)…`);
@@ -316,7 +322,7 @@ function postprocessDa3(
   };
 }
 
-async function handleRun(req: WorkerRequest): Promise<void> {
+async function handleRun(req: WorkerRunRequest): Promise<void> {
   const started = performance.now();
   const jobId = req.jobId;
   const rgba = new Uint8Array(req.rgba);
@@ -532,18 +538,63 @@ async function handleRun(req: WorkerRequest): Promise<void> {
     );
   } catch (err) {
     const code = err instanceof WorkerFailure ? err.code : err instanceof ModelOutputError ? 'invalid-output' : 'inference-failed';
+    // Recoverable input/validation failures leave a healthy session cached.
+    // Anything else (session/provider/inference crash) invalidates the cached session.
+    const recoverable =
+      err instanceof ModelOutputError ||
+      (err instanceof WorkerFailure && (err.code === 'invalid-output' || err.code === 'model-missing' || err.code === 'model-invalid'));
+    const fatal = !recoverable;
+    if (fatal) await closeCached();
     post({
       protocol: DEPTH_PROTOCOL_VERSION,
       type: 'error',
       jobId,
       code,
       message: err instanceof Error ? err.message : String(err),
+      fatal,
     });
   }
 }
 
+let jobInFlight = false;
+
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const req = event.data;
-  if (!req || req.type !== 'run') return;
-  void handleRun(req);
+  if (!req || req.protocol !== DEPTH_PROTOCOL_VERSION) return;
+  if (req.type === 'init') {
+    workerGeneration = (req as WorkerInitRequest).generation;
+    initialized = true;
+    post({ protocol: DEPTH_PROTOCOL_VERSION, type: 'ready' });
+    return;
+  }
+  if (req.type === 'run') {
+    if (!initialized || req.generation !== workerGeneration) {
+      post({
+        protocol: DEPTH_PROTOCOL_VERSION,
+        type: 'error',
+        jobId: req.jobId,
+        code: 'inference-failed',
+        message: 'Worker generation mismatch (stale request rejected).',
+        fatal: false,
+      });
+      return;
+    }
+    if (jobInFlight) {
+      // Never share a session between concurrent runs; the client cancels and
+      // terminates the worker before starting another job.
+      post({
+        protocol: DEPTH_PROTOCOL_VERSION,
+        type: 'error',
+        jobId: req.jobId,
+        code: 'inference-failed',
+        message: 'Depth worker is busy with another job.',
+        fatal: false,
+      });
+      return;
+    }
+    jobInFlight = true;
+    void handleRun(req).finally(() => {
+      jobInFlight = false;
+    });
+  }
 };

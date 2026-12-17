@@ -1,0 +1,404 @@
+// v0.4 manual reconstruction data model: editable mask/depth state, unified
+// non-destructive edit commands and a real layered scene graph.
+export type EditorMode = 'camera' | 'mask' | 'depth' | 'layers';
+
+export type Provenance = 'source-faithful' | 'masked-keyed' | 'depth-warped' | 'manually-repaired' | 'ai-inferred';
+
+export interface LayerTransform {
+  /** Translation in source pixels. */
+  x: number;
+  y: number;
+  rotation: number;
+  scale: number;
+  /** Depth offset in normalized depth units (-1..1 => -255..+255 on 8-bit depth). */
+  depthOffset: number;
+}
+
+export type SceneNodeType = 'source' | 'image-layer' | 'mask' | 'depth' | 'group' | 'manual-repair' | 'generated' | 'semantic-part';
+
+export interface SceneGroup {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+}
+
+export interface SceneLayer {
+  id: string;
+  name: string;
+  kind: 'source' | 'cutout';
+  /** Explicit node type for forward-compatible semantic/scene models. */
+  nodeType?: SceneNodeType;
+  /** Monotonic per-layer edit revision (incremented on edits). */
+  editRevision?: number;
+  /** Reference to an immutable source asset id (currently always 'source'). */
+  sourceAssetId: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
+  /** Optional per-layer mask at source dimensions (0 transparent .. 255 opaque); null = full source. */
+  mask: Uint8Array | null;
+  transform: LayerTransform;
+  provenance: Provenance;
+  groupId: string | null;
+  /** Paint/repair layers carry no source pixels yet; honesty marker for future use. */
+  inferred: boolean;
+}
+
+export interface LayerScene {
+  version: 1;
+  layers: SceneLayer[];
+  groups?: SceneGroup[];
+}
+
+export const IDENTITY_TRANSFORM: LayerTransform = { x: 0, y: 0, rotation: 0, scale: 1, depthOffset: 0 };
+
+export function createDefaultScene(): LayerScene {
+  return {
+    version: 1,
+    groups: [],
+    layers: [
+      {
+        id: 'source',
+        name: 'Original composite',
+        kind: 'source',
+        nodeType: 'source',
+        editRevision: 0,
+        sourceAssetId: 'source',
+        visible: true,
+        locked: true,
+        opacity: 1,
+        mask: null,
+        transform: { ...IDENTITY_TRANSFORM },
+        provenance: 'source-faithful',
+        groupId: null,
+        inferred: false,
+      },
+    ],
+  };
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min;
+}
+
+export function sanitizeTransform(t: Partial<LayerTransform> | undefined): LayerTransform {
+  return {
+    x: clamp(Number(t?.x ?? 0), -8192, 8192),
+    y: clamp(Number(t?.y ?? 0), -8192, 8192),
+    rotation: clamp(Number(t?.rotation ?? 0), -360, 360),
+    scale: clamp(Number(t?.scale ?? 1), 0.05, 16),
+    depthOffset: clamp(Number(t?.depthOffset ?? 0), -1, 1),
+  };
+}
+
+const PROVENANCE: Provenance[] = ['source-faithful', 'masked-keyed', 'depth-warped', 'manually-repaired', 'ai-inferred'];
+const NODE_TYPES: SceneNodeType[] = ['source', 'image-layer', 'mask', 'depth', 'group', 'manual-repair', 'generated', 'semantic-part'];
+
+export function cloneScene(scene: LayerScene): LayerScene {
+  return {
+    version: 1,
+    groups: (scene.groups ?? []).map((g) => ({ ...g })),
+    layers: scene.layers.map((l) => ({
+      ...l,
+      mask: l.mask ? new Uint8Array(l.mask) : null,
+      transform: { ...l.transform },
+    })),
+  };
+}
+
+export const MAX_SCENE_LAYERS = 256;
+export const MAX_SCENE_GROUPS = 128;
+
+export function sanitizeScene(input: unknown, width: number, height: number, options: { strict?: boolean } = {}): LayerScene {
+  const strict = options.strict === true;
+  if (typeof input !== 'object' || input === null) {
+    if (strict) throw new Error('Scene graph must be an object.');
+    return createDefaultScene();
+  }
+  const raw = input as { version?: unknown; layers?: unknown; groups?: unknown };
+  if (raw.version !== undefined && raw.version !== 1) throw new Error('Unsupported scene graph version.');
+  const arr = Array.isArray(raw.layers) ? raw.layers : [];
+  if (strict && arr.length > MAX_SCENE_LAYERS) throw new Error(`Scene graph exceeds the ${MAX_SCENE_LAYERS}-layer limit.`);
+  const seen = new Set<string>();
+  const layers: SceneLayer[] = [];
+  for (const item of arr) {
+    if (layers.length >= MAX_SCENE_LAYERS) break;
+    if (typeof item !== 'object' || item === null) continue;
+    const o = item as Record<string, unknown>;
+    const id = typeof o.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(o.id) ? o.id : `layer-${layers.length + 1}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (o.sourceAssetId !== 'source') continue; // unknown asset references are rejected safely
+    const kind = o.kind === 'source' ? 'source' : 'cutout';
+    if (kind === 'source' && id !== 'source') continue;
+    let mask: Uint8Array | null = null;
+    if (o.maskBase64 !== null && o.maskBase64 !== undefined && o.maskBase64 !== '') {
+      if (typeof o.maskBase64 !== 'string') {
+        if (strict) throw new Error('Scene layer mask is not a string.');
+      } else {
+        try {
+          const bin = atob(o.maskBase64);
+          if (bin.length === width * height) {
+            mask = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) mask[i] = bin.charCodeAt(i);
+          } else if (strict) {
+            throw new Error('Scene layer mask dimensions do not match the source.');
+          }
+        } catch (err) {
+          if (strict) throw err instanceof Error ? err : new Error('Scene layer mask is invalid base64.');
+          mask = null;
+        }
+      }
+    }
+    layers.push({
+      id,
+      name: typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 80) : id === 'source' ? 'Original composite' : 'Layer',
+      kind,
+      sourceAssetId: 'source',
+      visible: o.visible !== false,
+      locked: kind === 'source' ? true : o.locked === true,
+      opacity: clamp(Number(o.opacity ?? 1), 0, 1),
+      mask,
+      transform: sanitizeTransform(o.transform as Partial<LayerTransform>),
+      provenance: PROVENANCE.includes(o.provenance as Provenance) ? (o.provenance as Provenance) : 'source-faithful',
+      groupId: typeof o.groupId === 'string' && o.groupId.trim() ? o.groupId.trim().slice(0, 64) : null,
+      inferred: o.inferred === true,
+      nodeType: NODE_TYPES.includes(o.nodeType as SceneNodeType)
+        ? (o.nodeType as SceneNodeType)
+        : kind === 'source'
+          ? 'source'
+          : 'image-layer',
+      editRevision: typeof o.editRevision === 'number' && Number.isFinite(o.editRevision) ? Math.max(0, Math.floor(o.editRevision)) : 0,
+    });
+  }
+  if (!layers.some((l) => l.id === 'source')) layers.unshift(createDefaultScene().layers[0]);
+  const groups: SceneGroup[] = [];
+  const rawGroups = Array.isArray(raw.groups) ? raw.groups : [];
+  if (strict && rawGroups.length > MAX_SCENE_GROUPS) throw new Error(`Scene graph exceeds the ${MAX_SCENE_GROUPS}-group limit.`);
+  for (let i = 0; i < rawGroups.length; i++) {
+    if (groups.length >= MAX_SCENE_GROUPS) break;
+    const g = rawGroups[i];
+    if (typeof g !== 'object' || g === null) continue;
+    const o = g as Record<string, unknown>;
+    const id = typeof o.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(o.id) ? o.id : `group-${i + 1}`;
+    if (groups.some((x) => x.id === id)) continue;
+    groups.push({
+      id,
+      name: typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 80) : 'Group',
+      visible: o.visible !== false,
+      locked: o.locked === true,
+    });
+  }
+  // Drop dangling group references safely.
+  for (const l of layers) if (l.groupId && !groups.some((g) => g.id === l.groupId)) l.groupId = null;
+  return { version: 1, layers, groups };
+}
+
+export function serializeScene(scene: LayerScene): unknown {
+  return {
+    version: 1,
+    groups: scene.groups ?? [],
+    layers: scene.layers.map((l) => ({
+      id: l.id,
+      name: l.name,
+      kind: l.kind,
+      nodeType: l.nodeType ?? (l.kind === 'source' ? 'source' : 'image-layer'),
+      editRevision: l.editRevision ?? 0,
+      sourceAssetId: l.sourceAssetId,
+      visible: l.visible,
+      locked: l.locked,
+      opacity: l.opacity,
+      maskBase64: l.mask ? uint8ToBase64(l.mask) : null,
+      transform: l.transform,
+      provenance: l.provenance,
+      groupId: l.groupId,
+      inferred: l.inferred,
+    })),
+  };
+}
+
+export function uint8ToBase64(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(out);
+}
+
+export function base64ToUint8(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export interface MaskToolSettings {
+  mode: 'paint' | 'erase';
+  size: number;
+  hardness: number;
+  opacity: number;
+  flow: number;
+  featherRadius: number;
+  growRadius: number;
+  keyColor: string;
+  keyTolerance: number;
+  overlayColor: string;
+  overlayOpacity: number;
+}
+
+export const DEFAULT_MASK_TOOL: MaskToolSettings = {
+  mode: 'paint',
+  size: 24,
+  hardness: 0.6,
+  opacity: 1,
+  flow: 1,
+  featherRadius: 2,
+  growRadius: 2,
+  keyColor: '#ffffff',
+  keyTolerance: 24,
+  overlayColor: '#ff2d9a',
+  overlayOpacity: 0.55,
+};
+
+export interface DepthToolSettings {
+  mode: 'near' | 'far' | 'set' | 'erase' | 'smooth' | 'sharpen' | 'blur' | 'flatten' | 'sample';
+  size: number;
+  hardness: number;
+  opacity: number;
+  strength: number;
+  value: number;
+  maskProtect: boolean;
+  remapMin: number;
+  remapMax: number;
+  invert: boolean;
+}
+
+export const DEFAULT_DEPTH_TOOL: DepthToolSettings = {
+  mode: 'near',
+  size: 28,
+  hardness: 0.5,
+  opacity: 1,
+  strength: 0.35,
+  value: 200,
+  maskProtect: true,
+  remapMin: 0,
+  remapMax: 255,
+  invert: false,
+};
+
+export interface EditorViewPrefs {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+export const DEFAULT_EDIT_VIEW: EditorViewPrefs = { zoom: 1, panX: 0, panY: 0 };
+
+/** Tiled before/after patch for one editing stroke or operation. */
+export interface EditPatch {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  before: Uint8Array;
+  after: Uint8Array;
+}
+
+export type EditCommand =
+  | { kind: 'patch'; target: 'mask' | 'depth'; label: string; patches: EditPatch[] }
+  | { kind: 'buffer'; target: 'mask' | 'depth'; label: string; before: Uint8Array; after: Uint8Array }
+  | { kind: 'scene'; label: string; before: LayerScene; after: LayerScene; selectedBefore?: string; selectedAfter?: string };
+
+export function maskFromSourceAlpha(sourceRgba: Uint8Array, width: number, height: number): { mask: Uint8Array; hasAlpha: boolean } {
+  const mask = new Uint8Array(width * height);
+  let hasAlpha = false;
+  for (let i = 0; i < width * height; i++) {
+    const a = sourceRgba[i * 4 + 3];
+    mask[i] = a;
+    if (a < 250) hasAlpha = true;
+  }
+  if (!hasAlpha) mask.fill(255);
+  return { mask, hasAlpha };
+}
+
+export function extractRect(data: Uint8Array, width: number, x: number, y: number, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(w * h);
+  for (let row = 0; row < h; row++) {
+    const srcStart = (y + row) * width + x;
+    out.set(data.subarray(srcStart, srcStart + w), row * w);
+  }
+  return out;
+}
+
+export function writeRect(data: Uint8Array, width: number, x: number, y: number, w: number, h: number, patch: Uint8Array): void {
+  for (let row = 0; row < h; row++) {
+    const dstStart = (y + row) * width + x;
+    data.set(patch.subarray(row * w, (row + 1) * w), dstStart);
+  }
+}
+
+export function clampRect(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  width: number,
+  height: number,
+): { x: number; y: number; w: number; h: number } {
+  const x0 = Math.max(0, Math.min(width, Math.floor(x)));
+  const y0 = Math.max(0, Math.min(height, Math.floor(y)));
+  const x1 = Math.max(0, Math.min(width, Math.ceil(x + w)));
+  const y1 = Math.max(0, Math.min(height, Math.ceil(y + h)));
+  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+}
+
+export function sceneFromMask(options: {
+  scene: LayerScene;
+  mask: Uint8Array;
+  width: number;
+  height: number;
+  name?: string;
+  selectedId?: string;
+  depthOffset?: number;
+}): { scene: LayerScene; selectedId: string } {
+  const { scene, mask, width, height } = options;
+  if (mask.length !== width * height) throw new RangeError('Mask dimensions do not match source');
+  const next = cloneScene(scene);
+  let n = 1;
+  while (next.layers.some((l) => l.id === `layer-${n}`)) n++;
+  const id = `layer-${n}`;
+  const idx = Math.max(
+    0,
+    next.layers.findIndex((l) => l.id === (options.selectedId ?? 'source')),
+  );
+  const layer: SceneLayer = {
+    id,
+    name: options.name?.trim() || `Cutout ${n}`,
+    kind: 'cutout',
+    nodeType: 'image-layer',
+    editRevision: 0,
+    sourceAssetId: 'source',
+    visible: true,
+    locked: false,
+    opacity: 1,
+    mask: new Uint8Array(mask),
+    transform: { ...IDENTITY_TRANSFORM, depthOffset: options.depthOffset ?? 0 },
+    provenance: 'masked-keyed',
+    groupId: null,
+    inferred: false,
+  };
+  next.layers.splice(idx + 1, 0, layer);
+  return { scene: next, selectedId: id };
+}
+
+export function reorderLayer(scene: LayerScene, id: string, direction: -1 | 1): LayerScene {
+  const next = cloneScene(scene);
+  const i = next.layers.findIndex((l) => l.id === id);
+  const j = i + direction;
+  if (i < 0 || j < 0 || j >= next.layers.length) return scene;
+  [next.layers[i], next.layers[j]] = [next.layers[j], next.layers[i]];
+  return next;
+}
+
+export function canDeleteLayer(layer: SceneLayer | undefined): boolean {
+  return Boolean(layer && layer.kind !== 'source');
+}

@@ -1,0 +1,415 @@
+{
+  "startedAt": "2026-12-17T12:23:20.474Z",
+  "checks": [
+    {
+      "name": "empty dropzone and disabled actions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "model manager lists integrated and excluded candidates with licenses & reasons",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "defaults reproduce Tiefling compatibility",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "import immediately shows source in viewport while inference runs",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
+      "pass": true,
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.29 s · WebGPU validated · 3415 ms wall"
+    },
+    {
+      "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Tiefling-compat defaults match live Tiefling (depth 1024, sensitivity 0.5, expansion 7)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "source hash recorded & unchanged after auto inference",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "front / zero-angle PNG is named *_front_exact.png",
+      "pass": true,
+      "detail": "synthetic-character_front_exact.png"
+    },
+    {
+      "name": "exact front export is pixel-identical to imported RGBA including partial alpha",
+      "pass": true,
+      "detail": "mismatches 0"
+    },
+    {
+      "name": "raw depth export is true 16-bit grayscale PNG from retained float output + JSON sidecar",
+      "pass": true,
+      "detail": "synthetic-character_depth_raw_16bit.png 512x512 bit=16"
+    },
+    {
+      "name": "lock indicator + camera controls disabled",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "locked pose ignores cursor movement to all four corners",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "mode switch disabled while locked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "export dialog interaction + cursor movement keeps locked pose (grid identical)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "cancelled export did not unlock or mutate pose",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "repeat export of locked snapshot is byte-identical",
+      "pass": true,
+      "detail": "de16cea9eea3a480"
+    },
+    {
+      "name": "locked export keeps transparency/alpha (no checkerboard/UI)",
+      "pass": true,
+      "detail": "alpha0 168361 opaque 81315 partial 12468"
+    },
+    {
+      "name": "unlock resumes steering smoothly (gradual change, no jump)",
+      "pass": true,
+      "detail": "80ms diff 4.28 → settled 13.50"
+    },
+    {
+      "name": "JPEG export produced valid JPEG at 512×512 with forced background option",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "browser decoder confirms JPEG dimensions 512×512",
+      "pass": true,
+      "detail": "{\"w\":512,\"h\":512}"
+    },
+    {
+      "name": "WebP export has RIFF/WEBP signature and alpha-capable decode at 512×512",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "browser decoder confirms WebP dimensions 512×512",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "50% resolution preset exports 256×256 PNG",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "GLB export starts with glTF magic and passes Khronos glTF Validator with 0 errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Khronos glTF Validator: 0 errors",
+      "pass": true,
+      "detail": "warnings 0 infos 0"
+    },
+    {
+      "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
+      "pass": true,
+      "detail": "Depth cached · da3-small-onnx (fp32) · 3.95 s · WebGPU validated"
+    },
+    {
+      "name": "DA3 output tensor metadata recorded (1,1,504,504)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "DA3 depth export is 16-bit with confidence available + family metadata",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "DA3 raw depth differs materially from DA2 output",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "custom depth import is preserved (no automatic overwrite)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel keeps previous depth and shows cancelled state",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "worker restarts after cancellation and completes a new job",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "missing model during auto-depth shows actionable install state without blocking custom depth",
+      "pass": true,
+      "detail": "Model not installedDepth model files are not installed. Run \"npm run fetch:model\" (Fast) or \"npm run fetch:model -- all\""
+    },
+    {
+      "name": "flat source preview remains usable when model is missing",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "retry after installing model succeeds automatically",
+      "pass": true,
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.16 s · WebGPU validated"
+    },
+    {
+      "name": "saved project uses schema v3 with source hash, raw float depth, metadata, editing defaults and remembered export prefs",
+      "pass": true,
+      "detail": "schema 3 prefs depth-png"
+    },
+    {
+      "name": "tampered float depth hash is rejected on project open",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "newer schema fails safely with explanation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "reopen restores source, depth metadata and v2 float depth (16-bit export still available)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "reopened project still exports true 16-bit raw depth",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "locked orbit ignores drag, wheel and presets + mode lock",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "orbit snapshot survives viewport resize; repeat export byte-identical",
+      "pass": true,
+      "detail": "76d8bdefc65b2dd7"
+    },
+    {
+      "name": "locked orbit export is transparent with zero diagnostic overlay pixels",
+      "pass": true,
+      "detail": "transparent 46373 amber 0"
+    },
+    {
+      "name": "unlock restores orbit controls",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "layout 1440x900 (100% of 1440p window): no horizontal overflow, primary controls in bounds",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"exportVisible\":true,\"lockVisible\":true,\"inspectorVisible\":true,\"leftVisible\":true,\"viewportVisible\":true}"
+    },
+    {
+      "name": "layout 1536x864 (1920x1080 @125%): no horizontal overflow, primary controls in bounds",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"exportVisible\":true,\"lockVisible\":true,\"inspectorVisible\":true,\"leftVisible\":true,\"viewportVisible\":true}"
+    },
+    {
+      "name": "layout 1280x720 (1920x1080 @150%, min window): no horizontal overflow, primary controls in bounds",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"exportVisible\":true,\"lockVisible\":true,\"inspectorVisible\":true,\"leftVisible\":true,\"viewportVisible\":true}"
+    },
+    {
+      "name": "layout 1152x720 (narrow 125%): no horizontal overflow, primary controls in bounds",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"exportVisible\":true,\"lockVisible\":true,\"inspectorVisible\":true,\"leftVisible\":true,\"viewportVisible\":true}"
+    },
+    {
+      "name": "Mask mode shows dedicated canvas and tool inspector",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Mask stroke commits as one undoable non-destructive edit",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Soft-alpha mask exports as 512×512 PNG",
+      "pass": true,
+      "detail": "512x512"
+    },
+    {
+      "name": "Escape cancels in-progress mask stroke (transaction discarded)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depth mode exposes near/far/set/sample/filter tools with working map badge",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depth brush edit commits and cursor readout reports source coords + depth",
+      "pass": true,
+      "detail": "x 256 y 256 · depth 210"
+    },
+    {
+      "name": "Edge-aware depth filter runs and reports edited working map",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Cutout layer from mask appears in layer tree referencing immutable source",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Layer ops work: rename, transform, duplicate-by-ref, group/ungroup, delete, hide",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "OpenRaster export contains mimetype first, stack.xml, layer PNGs, mergedimage.png, thumbnail",
+      "pass": true,
+      "detail": "6 entries, 2 layers"
+    },
+    {
+      "name": "OpenRaster mergedimage.png RGBA matches FabPoser exact-front composite",
+      "pass": true,
+      "detail": "mismatched bytes 0"
+    },
+    {
+      "name": "Project schema v3 saves mask/edited-depth hashes, scene graph, transforms, mode and selection",
+      "pass": true,
+      "detail": "layers 2"
+    },
+    {
+      "name": "Tampered edited mask is rejected by v3 integrity hash check",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "v3 project reopens with mask, working depth, layers, transform and selected mode restored",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "interactive frame loop",
+      "pass": true,
+      "detail": "60 fps avg"
+    },
+    {
+      "name": "final source hash unchanged and no uncaught page errors",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "exports": [
+    {
+      "scope": "front-exact",
+      "name": "synthetic-character_front_exact.png",
+      "sha256": "9a351f1a5824e047f77af7c1e27d91483d26e4bac69268c5990b8ad26ec0d37c",
+      "bytes": 1049236,
+      "pixelIdentical": true
+    },
+    {
+      "scope": "depth-raw-16bit",
+      "name": "synthetic-character_depth_raw_16bit.png",
+      "sidecar": "synthetic-character_depth_raw_16bit.json",
+      "sha256": "1d2b0cb06d26766305f066cdf0ae42df67b2409986f60e9830a3988492f307a7",
+      "bitDepth": 16
+    },
+    {
+      "scope": "locked-tiefling-transparent",
+      "sha256": "de16cea9eea3a480f61ef4ee1ffccc5272190624da6813e9979c5decf00b2443",
+      "bytes": 93341,
+      "repeatable": true
+    },
+    {
+      "format": "jpeg",
+      "sha256": "7a4f02a9429d8b240602000aaac648e9ec38af427070deaea44696e24ea6da47",
+      "bytes": 13532
+    },
+    {
+      "format": "webp",
+      "sha256": "fe0f607d3a183d10b155c2e99b84e0cdcf22f6f2ae4bfb0722bf875ddbd19bba",
+      "bytes": 14712
+    },
+    {
+      "format": "glb",
+      "sha256": "f73b8ec8a20f6f76131cef506e3ec63c103c59e10aa7521d786c6de86e123393",
+      "bytes": 3105960,
+      "validatorErrors": 0
+    },
+    {
+      "scope": "locked-orbit-transparent",
+      "sha256": "76d8bdefc65b2dd7febc43113c66c3983ae0045670dacdf6247974974f7bd92f",
+      "repeatable": true,
+      "amber": 0
+    },
+    {
+      "scope": "openraster",
+      "sha256": "792e1dae51d12ab7dce31a3492315669c73143549bbbb3697fbfc174e28684d3",
+      "layers": 2,
+      "oraMismatch": 0
+    }
+  ],
+  "inference": [
+    {
+      "step": "auto-fast-fp16-webgpu-1024",
+      "wallMs": 3415,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.29 s · WebGPU validated"
+    },
+    {
+      "step": "balanced-da3-504",
+      "status": "Depth cached · da3-small-onnx (fp32) · 3.95 s · WebGPU validated"
+    },
+    {
+      "step": "after-cancel-restart",
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.16 s · WebGPU validated"
+    }
+  ],
+  "benchmark": {
+    "frames": 149,
+    "avgFps": 60,
+    "p95FrameMs": 17.1,
+    "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
+    "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpuAdapter": true,
+    "webgpuVendor": "amd",
+    "webgpuArch": "rdna-2"
+  },
+  "finishedAt": "2026-12-17T12:24:02.668Z",
+  "summary": {
+    "total": 65,
+    "passed": 65,
+    "failed": 0
+  }
+}

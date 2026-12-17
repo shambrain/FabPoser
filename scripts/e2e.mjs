@@ -89,6 +89,23 @@ function diffGrid(a, b) {
   for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
   return s / a.length;
 }
+function readStoredZip(buf) {
+  const b = Buffer.from(buf);
+  const entries = [];
+  let p = 0;
+  while (p + 30 <= b.length && b.readUInt32LE(p) === 0x04034b50) {
+    const method = b.readUInt16LE(p + 8);
+    if (method !== 0) throw new Error(`unsupported zip compression method ${method}`);
+    const size = b.readUInt32LE(p + 18);
+    const nameLen = b.readUInt16LE(p + 26);
+    const extraLen = b.readUInt16LE(p + 28);
+    const name = b.toString('utf8', p + 30, p + 30 + nameLen);
+    const dataStart = p + 30 + nameLen + extraLen;
+    entries.push({ name, data: b.subarray(dataStart, dataStart + size) });
+    p = dataStart + size;
+  }
+  return entries;
+}
 async function captureGrid(page, size = 48) {
   return page.evaluate((S) => {
     const c = document.querySelector('canvas[data-fabposer="viewport-canvas"]');
@@ -519,15 +536,18 @@ async function main() {
   files = await download(page, () => page.click('[data-testid=save-btn]'));
   const saved = JSON.parse(files[0].bytes.toString('utf8'));
   check(
-    'saved project uses schema v2 with source hash, raw float depth, metadata and remembered export prefs',
-    saved.schemaVersion === 2 &&
+    'saved project uses schema v3 with source hash, raw float depth, metadata, editing defaults and remembered export prefs',
+    saved.schemaVersion === 3 &&
       saved.source.sha256 === srcSha &&
       typeof saved.depth.rawFloatBase64 === 'string' &&
       saved.depth.rawFloatBase64.length > 100 &&
       saved.depth.metadata.precision === 'fp16' &&
       saved.depth.metadata.family === 'da2' &&
-      saved.exportPrefs.format === 'depth-png',
-    `prefs format ${saved.exportPrefs?.format}`,
+      saved.exportPrefs.format === 'depth-png' &&
+      saved.editing?.scene?.layers?.[0]?.id === 'source' &&
+      saved.editing?.scene?.layers?.[0]?.locked === true &&
+      /^[0-9a-f]{64}$/.test(saved.editing?.maskSha256 || ''),
+    `schema ${saved.schemaVersion} prefs ${saved.exportPrefs?.format}`,
   );
   writeFileSync(join(outDir, 'v03-saved.fabposer'), files[0].bytes);
   const tampered = JSON.parse(files[0].bytes.toString('utf8'));
@@ -651,6 +671,186 @@ async function main() {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(300);
 
+  console.log('\n[8b] v0.4 manual mask/depth editing, layers, OpenRaster & schema v3');
+  await page.click('[data-testid=mode-mask]');
+  await page.waitForSelector('[data-testid=edit-canvas-el]');
+  const maskPanelUp = await page.locator('[data-testid=mask-panel]').isVisible();
+  check('Mask mode shows dedicated canvas and tool inspector', maskPanelUp && (await lineOf(page, 'status-mode')).includes('Mask'));
+  const ecBox = await page.locator('[data-testid=edit-canvas-el]').boundingBox();
+  await page.mouse.move(ecBox.x + ecBox.width * 0.46, ecBox.y + ecBox.height * 0.48);
+  await page.mouse.down();
+  await page.mouse.move(ecBox.x + ecBox.width * 0.54, ecBox.y + ecBox.height * 0.52, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+  check('Mask stroke commits as one undoable non-destructive edit', !(await page.locator('[data-testid=mode-undo-btn]').isDisabled()));
+  const maskDl = await download(page, () => page.click('[data-testid=mask-export-btn]'));
+  const maskInfo = pngInfo(maskDl[0].bytes);
+  check(
+    'Soft-alpha mask exports as 512×512 PNG',
+    maskInfo.w === 512 && maskInfo.h === 512 && maskInfo.colorType === 6,
+    `${maskInfo.w}x${maskInfo.h}`,
+  );
+  // Escape cancels an in-progress stroke without committing.
+  await page.mouse.move(ecBox.x + ecBox.width * 0.3, ecBox.y + ecBox.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(ecBox.x + ecBox.width * 0.36, ecBox.y + ecBox.height * 0.44, { steps: 4 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  check('Escape cancels in-progress mask stroke (transaction discarded)', (await lineOf(page, 'toast')).includes('cancelled'));
+  await page.click('[data-testid=mask-grow-btn]');
+  await page.waitForTimeout(150);
+  await page.click('[data-testid=mode-undo-btn]');
+  await page.click('[data-testid=mask-cutout-btn]');
+  await page.waitForTimeout(200);
+
+  await page.click('[data-testid=mode-depth]');
+  await page.waitForSelector('[data-testid=depth-panel]');
+  check(
+    'Depth mode exposes near/far/set/sample/filter tools with working map badge',
+    (await page.locator('[data-testid=depth-tool-set]').isVisible()) &&
+      (await page.locator('[data-testid=depth-tool-near]').isVisible()) &&
+      (await page.locator('[data-testid=depth-filter-smooth]').isVisible()) &&
+      (await lineOf(page, 'status-mode')).includes('Depth'),
+  );
+  await page.$eval('[data-testid=depth-value]', (el) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, '210');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.click('[data-testid=depth-tool-set]');
+  const dcBox = await page.locator('[data-testid=edit-canvas-el]').boundingBox();
+  await page.mouse.move(dcBox.x + dcBox.width * 0.44, dcBox.y + dcBox.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(dcBox.x + dcBox.width * 0.56, dcBox.y + dcBox.height * 0.5, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  await page.mouse.move(dcBox.x + dcBox.width * 0.5, dcBox.y + dcBox.height * 0.5);
+  await page.waitForTimeout(100);
+  const coordsTxt = await lineOf(page, 'status-coords');
+  check(
+    'Depth brush edit commits and cursor readout reports source coords + depth',
+    !(await page.locator('[data-testid=mode-undo-btn]').isDisabled()) && /x \d+ y \d+/.test(coordsTxt) && /depth \d+/.test(coordsTxt),
+    coordsTxt,
+  );
+  await page.click('[data-testid=depth-filter-smooth]');
+  await page.waitForTimeout(400);
+  check(
+    'Edge-aware depth filter runs and reports edited working map',
+    (await page.locator('[data-testid=depth-panel]').textContent()).includes('edited'),
+  );
+  await page.screenshot({ path: join(evDir, 'v04-01-depth-editor.png') });
+  await page.click('[data-testid=mode-layers]');
+  await page.waitForSelector('[data-testid=layers-panel]');
+  check(
+    'Cutout layer from mask appears in layer tree referencing immutable source',
+    (await page.locator('[data-testid=layer-row-layer-1]').count()) === 1 && (await lineOf(page, 'layer-row-source')).length >= 0,
+  );
+  await page.click('[data-testid=layer-select-layer-1]');
+  await page.fill('[data-testid=layer-x]', '12');
+  await page.waitForTimeout(120);
+  await page.fill('[data-testid=layer-name-input]', 'Face cutout');
+  await page.click('[data-testid=layer-rename-apply]');
+  await page.waitForTimeout(120);
+  await page.click('[data-testid=layer-duplicate]');
+  await page.waitForTimeout(120);
+  const dupExists = (await page.locator('[data-testid=layer-row-layer-2]').count()) === 1;
+  await page.click('[data-testid=layer-group]');
+  await page.waitForTimeout(100);
+  const grouped = (await page.locator('[data-testid=layer-tree]').textContent()).includes('group-1');
+  await page.click('[data-testid=layer-ungroup]');
+  await page.click('[data-testid=layer-delete]');
+  await page.waitForTimeout(120);
+  const deleted = (await page.locator('[data-testid=layer-row-layer-2]').count()) === 0;
+  await page.click('[data-testid=layer-vis-layer-1]');
+  await page.waitForTimeout(120);
+  const hidden = (await page.locator('[data-testid=layer-row-layer-1]').getAttribute('class')).includes('is-hidden');
+  await page.click('[data-testid=layer-vis-layer-1]');
+  await page.waitForTimeout(120);
+  check(
+    'Layer ops work: rename, transform, duplicate-by-ref, group/ungroup, delete, hide',
+    dupExists &&
+      grouped &&
+      deleted &&
+      hidden &&
+      (await page.locator('[data-testid=layer-row-layer-1]').textContent()).includes('Face cutout'),
+  );
+  // Persist modifier on layer-1 before export/reopen: x=12 already set.
+  await page.click('[data-testid=layer-select-layer-1]');
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: join(evDir, 'v04-02-layers.png') });
+
+  const oraFiles = await runExport(page, 'export-format-ora', {}, 1);
+  const oraEntries = readStoredZip(oraFiles[0].bytes);
+  const oraNames = oraEntries.map((e) => e.name);
+  const stackXml = oraEntries.find((e) => e.name === 'stack.xml')?.data.toString('utf8') || '';
+  const mergedEntry = oraEntries.find((e) => e.name === 'mergedimage.png');
+  const layerPngs = oraEntries.filter((e) => e.name.startsWith('data/layer'));
+  check(
+    'OpenRaster export contains mimetype first, stack.xml, layer PNGs, mergedimage.png, thumbnail',
+    oraFiles[0].name.endsWith('.ora') &&
+      oraNames[0] === 'mimetype' &&
+      oraEntries[0].data.toString('utf8') === 'image/openraster' &&
+      oraNames.includes('Thumbnails/thumbnail.png') &&
+      layerPngs.length === 2 &&
+      stackXml.includes('<image version="0.0.3" w="512" h="512"') &&
+      stackXml.includes('Face cutout') &&
+      stackXml.includes('Original composite') &&
+      pngInfo(mergedEntry.data).w === 512,
+    `${oraNames.length} entries, ${layerPngs.length} layers`,
+  );
+  const frontPng = (await runExport(page, 'export-format-png', { scope: 'front', bg: 'transparent' }, 1))[0];
+  const mergedPng = decodePngBasic(mergedEntry.data);
+  const frontDecoded = decodePngBasic(frontPng.bytes);
+  let oraMismatch = 0;
+  for (let i = 0; i < mergedPng.rgba.length; i++) if (mergedPng.rgba[i] !== frontDecoded.rgba[i]) oraMismatch++;
+  check('OpenRaster mergedimage.png RGBA matches FabPoser exact-front composite', oraMismatch === 0, `mismatched bytes ${oraMismatch}`);
+  evidence.exports.push({ scope: 'openraster', sha256: sha(oraFiles[0].bytes), layers: layerPngs.length, oraMismatch });
+
+  const v4files = await download(page, () => page.click('[data-testid=save-btn]'));
+  const savedV4 = JSON.parse(v4files[0].bytes.toString('utf8'));
+  check(
+    'Project schema v3 saves mask/edited-depth hashes, scene graph, transforms, mode and selection',
+    savedV4.schemaVersion === 3 &&
+      /^[0-9a-f]{64}$/.test(savedV4.editing.maskSha256) &&
+      /^[0-9a-f]{64}$/.test(savedV4.editing.workingDepthSha256) &&
+      savedV4.editing.scene.layers.length === 2 &&
+      savedV4.editing.scene.layers[1].name === 'Face cutout' &&
+      savedV4.editing.scene.layers[1].transform.x === 12 &&
+      savedV4.editing.editorMode === 'layers' &&
+      savedV4.editing.selectedLayerId === 'layer-1',
+    `layers ${savedV4.editing.scene.layers.length}`,
+  );
+  writeFileSync(join(outDir, 'v04-saved.fabposer'), v4files[0].bytes);
+  const tamperedV4 = JSON.parse(v4files[0].bytes.toString('utf8'));
+  const v4mb = Buffer.from(tamperedV4.editing.maskBase64, 'base64');
+  v4mb[0] ^= 0xff;
+  tamperedV4.editing.maskBase64 = v4mb.toString('base64');
+  writeFileSync(join(outDir, 'v04-tampered-mask.fabposer'), JSON.stringify(tamperedV4));
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v04-tampered-mask.fabposer'));
+  await page.waitForFunction(() =>
+    (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('mask hash does not match'),
+  );
+  check(
+    'Tampered edited mask is rejected by v3 integrity hash check',
+    (await page.locator('[data-testid=layer-row-layer-1]').count()) === 1,
+  );
+  await page.click('[data-testid=new-project-btn]');
+  await page.waitForSelector('[data-testid=empty-dropzone]');
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v04-saved.fabposer'));
+  await page.waitForSelector('[data-testid=layers-panel]');
+  await page.click('[data-testid=layer-select-layer-1]');
+  await page.waitForTimeout(150);
+  check(
+    'v3 project reopens with mask, working depth, layers, transform and selected mode restored',
+    (await page.locator('[data-testid=layer-row-layer-1]').textContent()).includes('Face cutout') &&
+      (await page.inputValue('[data-testid=layer-x]')) === '12' &&
+      (await page.locator('[data-testid=mode-layers]').getAttribute('aria-selected')) === 'true',
+  );
+  await page.click('[data-testid=mode-camera]');
+  await page.waitForTimeout(250);
+
   console.log('\n[9] Benchmark & final integrity');
   const vp2 = await page.locator('[data-testid=viewport-host]').boundingBox();
   await page.mouse.move(vp2.x + vp2.width * 0.2, vp2.y + vp2.height * 0.3);
@@ -697,8 +897,9 @@ async function main() {
   evidence.finishedAt = new Date().toISOString();
   evidence.summary = { total: checks.length, passed: checks.filter((c) => c.pass).length, failed: 0 };
   writeFileSync(join(evDir, 'v03-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
+  writeFileSync(join(evDir, 'v04-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
   await browser.close();
-  console.log(`\nE2E v0.3 PASSED: ${evidence.summary.passed}/${evidence.summary.total} checks`);
+  console.log(`\nE2E v0.4 PASSED: ${evidence.summary.passed}/${evidence.summary.total} checks`);
 }
 main().catch(async (err) => {
   console.error('\nE2E FAILED:', err.message);

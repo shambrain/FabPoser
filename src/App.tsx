@@ -6,6 +6,10 @@ import { Inspector } from './components/Inspector';
 import { StatusBar } from './components/StatusBar';
 import { ExportDialog, type ExportRequest } from './components/ExportDialog';
 import { HelpDialog } from './components/HelpDialog';
+import { EditorCanvas, type CursorInfo } from './components/EditorCanvas';
+import { MaskPanel } from './components/MaskPanel';
+import { DepthPanel } from './components/DepthPanel';
+import { LayersPanel } from './components/LayersPanel';
 import { editorReducer, initialEditorState, type EditorState } from './state/editorReducer';
 import {
   DEFAULT_PARALLAX,
@@ -25,6 +29,8 @@ import { getModel } from './models/registry';
 import { ViewportEngine } from './renderer/ViewportEngine';
 import { DEFAULT_ORBIT, applyOrbitPreset, type OrbitPreset } from './renderer/orbitCamera';
 import { isNativeHost, saveLocalFile } from './nativeHost';
+import { composeScene } from './lib/compositor';
+import { buildOpenRaster } from './lib/openRaster';
 
 function errorMessage(err: unknown): string {
   if (err instanceof ImageImportError || err instanceof ProjectFormatError || err instanceof DepthJobError) return err.message;
@@ -85,6 +91,7 @@ export default function App() {
   const forceWasmRef = useRef(typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('forceWasm'));
   const [fps, setFps] = useState(60);
   const [contextLost, setContextLost] = useState(false);
+  const [cursorInfo, setCursorInfo] = useState<CursorInfo | null>(null);
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [installedModels, setInstalledModels] = useState<Record<string, boolean>>({});
@@ -170,7 +177,7 @@ export default function App() {
   const expandedDepth: RawDepth | null = useMemo(() => {
     const raw = state.depthRaw;
     if (!raw) return null;
-    const base: RawDepth = { width: raw.width, height: raw.height, data: raw.data };
+    const base: RawDepth = { width: raw.width, height: raw.height, data: state.workingDepth ?? raw.data };
     let data = expandDepth(base, state.parallax.expansionRadius, {
       sourceRgba: state.source?.rgba ?? null,
       maskAware: state.parallax.maskAwareExpansion,
@@ -179,7 +186,41 @@ export default function App() {
       data = smoothDepthEdgeAware({ width: raw.width, height: raw.height, data }, 12);
     }
     return { width: raw.width, height: raw.height, data };
-  }, [state.depthRaw, state.source, state.parallax.expansionRadius, state.parallax.maskAwareExpansion, state.parallax.edgeAwareSmoothing]);
+  }, [
+    state.depthRaw,
+    state.workingDepth,
+    state.source,
+    state.parallax.expansionRadius,
+    state.parallax.maskAwareExpansion,
+    state.parallax.edgeAwareSmoothing,
+  ]);
+
+  // Layered scene composite. For the untouched single original layer the
+  // original RGBA buffer is returned by reference (pixel-identical guarantee).
+  const sceneComposite = useMemo(() => {
+    if (!state.source) return null;
+    return composeScene({
+      scene: state.scene,
+      sourceRgba: state.source.rgba,
+      width: state.source.width,
+      height: state.source.height,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: `rev${state.editRevision}`,
+    });
+  }, [state.source, state.scene, state.editRevision]);
+
+  const sceneCompositeRef = useRef(sceneComposite);
+  sceneCompositeRef.current = sceneComposite;
+
+  const renderState = useMemo<EditorState>(() => {
+    if (!state.source || !sceneComposite || sceneComposite.isDefault) return state;
+    return {
+      ...state,
+      source: { ...state.source, rgba: sceneComposite.rgba },
+      editRevision: state.editRevision,
+    };
+  }, [state, sceneComposite]);
 
   const previews = useMemo(() => {
     const raw = state.depthRaw;
@@ -295,6 +336,7 @@ export default function App() {
           parallax: m.parallax,
           orbit: m.orbit,
           exportPrefs: m.exportPrefs,
+          editing: m.editing,
           theme: m.theme,
           name: m.name,
           savedAt: m.savedAt,
@@ -456,6 +498,11 @@ export default function App() {
         parallax: s.parallax,
         orbit: s.orbit,
         exportPrefs: s.exportPrefs,
+        maskEdited: s.maskEdited,
+        workingDepth: s.workingDepth,
+        scene: s.scene,
+        editorMode: s.editorMode,
+        selectedLayerId: s.selectedLayerId,
         theme: s.theme,
       });
       const bytes = new TextEncoder().encode(text);
@@ -491,6 +538,26 @@ export default function App() {
         let mime: string;
         let label: string;
 
+        if (options.format === 'ora') {
+          const result = buildOpenRaster({
+            scene: s.scene,
+            sourceRgba: s.source.rgba,
+            width: s.source.width,
+            height: s.source.height,
+            rawDepth: s.depthRaw?.data ?? null,
+            workingDepth: s.workingDepth,
+            revisionKey: `ora${s.editRevision}`,
+            documentName: s.name === 'Untitled project' ? s.source.name : s.name,
+          });
+          const savedOra = await saveLocalFile(`${base}_layers.ora`, result.bytes, 'image/openraster');
+          if (!savedOra) return;
+          dispatch({ type: 'UI_SET_EXPORT_OPEN', open: false });
+          toast(
+            'success',
+            `Exported OpenRaster · ${result.layerNamesTopToBottom.length} layer${result.layerNamesTopToBottom.length === 1 ? '' : 's'} (top→bottom: ${result.layerNamesTopToBottom.join(', ')}) · merged composite exact`,
+          );
+          return;
+        }
         if (options.format === 'depth-png') {
           if (!s.depthRaw) throw new Error('No depth map is loaded.');
           const payload = buildDepthExport({
@@ -532,10 +599,9 @@ export default function App() {
         if (options.scope === 'front') {
           const nativeDims = options.width === s.source.width && options.height === s.source.height;
           if (format === 'png' && nativeDims) {
+            const baseRgba = sceneCompositeRef.current?.rgba ?? s.source.rgba;
             const rgba =
-              background.type === 'solid'
-                ? compositeSolid(s.source.rgba, s.source.width, s.source.height, background.color)
-                : s.source.rgba;
+              background.type === 'solid' ? compositeSolid(baseRgba, s.source.width, s.source.height, background.color) : baseRgba;
             bytes = encodePng(rgba, s.source.width, s.source.height);
             label = background.type === 'solid' ? 'front / zero angle (flattened over solid)' : 'front / zero angle (pixel-exact RGBA)';
           } else {
@@ -712,6 +778,23 @@ export default function App() {
         return;
       }
       if (!s.source) return;
+      if (!ctrl && e.key >= '1' && e.key <= '4') {
+        const modes = ['camera', 'mask', 'depth', 'layers'] as const;
+        dispatch({ type: 'SET_EDITOR_MODE', mode: modes[Number(e.key) - 1] });
+        return;
+      }
+      if (!ctrl && (e.key === '[' || e.key === ']')) {
+        const delta = e.key === ']' ? 4 : -4;
+        if (s.editorMode === 'mask')
+          dispatch({ type: 'SET_MASK_TOOL', patch: { size: Math.max(1, Math.min(160, s.maskTool.size + delta)) } });
+        if (s.editorMode === 'depth')
+          dispatch({ type: 'SET_DEPTH_TOOL', patch: { size: Math.max(1, Math.min(160, s.depthTool.size + delta)) } });
+        return;
+      }
+      if (!ctrl && e.key.toLowerCase() === 'b' && s.editorMode === 'mask') {
+        dispatch({ type: 'SET_MASK_TOOL', patch: { mode: s.maskTool.mode === 'paint' ? 'erase' : 'paint' } });
+        return;
+      }
       if (e.key.toLowerCase() === 'l' && !ctrl) {
         e.preventDefault();
         handleToggleLock();
@@ -792,38 +875,113 @@ export default function App() {
           />
         )}
 
-        <Viewport
-          state={state}
-          dispatch={dispatch}
-          expandedDepth={expandedDepth}
-          sourceUrl={sourceUrl}
-          fps={fps}
-          contextLost={contextLost}
-          onContextLostChange={setContextLost}
-          onFps={setFps}
-          onOpenImage={openImagePicker}
-          onImportDepth={openDepthPicker}
-          onToggleLock={handleToggleLock}
-          setEngine={(engine) => {
-            engineRef.current = engine;
-          }}
-        />
+        <div className="editor-stage" data-mode={state.editorMode}>
+          {!state.ui.cleanPreview && (
+            <div className="mode-bar" data-testid="mode-bar">
+              <div className="mode-tabs" role="tablist" aria-label="Editor mode">
+                {(
+                  [
+                    { mode: 'camera', label: 'Camera / Viewport', testId: 'mode-camera', key: '1' },
+                    { mode: 'mask', label: 'Mask', testId: 'mode-mask', key: '2' },
+                    { mode: 'depth', label: 'Depth', testId: 'mode-depth', key: '3' },
+                    { mode: 'layers', label: 'Layers', testId: 'mode-layers', key: '4' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.mode}
+                    type="button"
+                    role="tab"
+                    aria-selected={state.editorMode === m.mode}
+                    className={`mode-tab${state.editorMode === m.mode ? ' is-active' : ''}`}
+                    data-testid={m.testId}
+                    disabled={!hasSource && m.mode !== 'camera'}
+                    title={`${m.label} (key ${m.key})`}
+                    onClick={() => dispatch({ type: 'SET_EDITOR_MODE', mode: m.mode })}
+                  >
+                    <span className="mode-key">{m.key}</span>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mode-bar-right">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  data-testid="mode-undo-btn"
+                  disabled={state.history.past.length === 0}
+                  onClick={() => dispatch({ type: 'UNDO' })}
+                  title="Undo (Ctrl+Z)"
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  data-testid="mode-redo-btn"
+                  disabled={state.history.future.length === 0}
+                  onClick={() => dispatch({ type: 'REDO' })}
+                  title="Redo (Ctrl+Shift+Z / Ctrl+Y)"
+                >
+                  Redo
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  data-testid="mode-export-btn"
+                  onClick={openExport}
+                  disabled={!hasSource}
+                >
+                  Export…
+                </button>
+              </div>
+            </div>
+          )}
 
-        {!state.ui.cleanPreview && (
-          <Inspector
-            state={state}
-            dispatch={dispatch}
-            onReset={handleResetSettings}
-            onPreset={handlePreset}
-            onGenerateDepth={handleGenerateDepth}
-            onImportDepth={openDepthPicker}
-            onOpenExport={openExport}
-            onToggleLock={handleToggleLock}
-          />
-        )}
+          <div className={`stage-pane${state.editorMode === 'camera' ? '' : ' is-hidden'}`}>
+            <Viewport
+              state={renderState}
+              dispatch={dispatch}
+              expandedDepth={expandedDepth}
+              sourceUrl={sourceUrl}
+              fps={fps}
+              contextLost={contextLost}
+              onContextLostChange={setContextLost}
+              onFps={setFps}
+              onOpenImage={openImagePicker}
+              onImportDepth={openDepthPicker}
+              onToggleLock={handleToggleLock}
+              setEngine={(engine) => {
+                engineRef.current = engine;
+              }}
+            />
+          </div>
+          {state.editorMode !== 'camera' && hasSource && (
+            <EditorCanvas state={state} dispatch={dispatch} onCursor={setCursorInfo} onToast={toast} />
+          )}
+        </div>
+
+        {!state.ui.cleanPreview &&
+          (state.editorMode === 'mask' ? (
+            <MaskPanel state={state} dispatch={dispatch} onToast={toast} />
+          ) : state.editorMode === 'depth' ? (
+            <DepthPanel state={state} dispatch={dispatch} onToast={toast} />
+          ) : state.editorMode === 'layers' ? (
+            <LayersPanel state={state} dispatch={dispatch} onToast={toast} />
+          ) : (
+            <Inspector
+              state={state}
+              dispatch={dispatch}
+              onReset={handleResetSettings}
+              onPreset={handlePreset}
+              onGenerateDepth={handleGenerateDepth}
+              onImportDepth={openDepthPicker}
+              onOpenExport={openExport}
+              onToggleLock={handleToggleLock}
+            />
+          ))}
       </div>
 
-      {!state.ui.cleanPreview && <StatusBar state={state} fps={fps} />}
+      {!state.ui.cleanPreview && <StatusBar state={state} fps={fps} cursor={cursorInfo} />}
 
       <input
         ref={imageInputRef}

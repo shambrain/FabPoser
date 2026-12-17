@@ -1,14 +1,12 @@
-// Typed messages between the UI thread and the depth inference worker (protocol v2).
-export const DEPTH_PROTOCOL_VERSION = 2;
+// Typed messages between the UI thread and the depth inference worker (protocol v3).
+export const DEPTH_PROTOCOL_VERSION = 3;
 
-export type DepthErrorCode = 'model-missing' | 'model-invalid' | 'inference-failed' | 'invalid-output' | 'cancelled';
+export type DepthErrorCode = 'model-missing' | 'model-invalid' | 'inference-failed' | 'invalid-output' | 'cancelled' | 'timeout';
 
 export interface ModelFileArtifact {
-  /** Stable registry file id (model id + file name). */
   artifactId: string;
   modelId: string;
   file: string;
-  /** Absolute URL the worker fetches (local app origin). */
   url: string;
   bytes: number;
   sha256: string;
@@ -16,29 +14,40 @@ export interface ModelFileArtifact {
   externalPath?: string;
 }
 
+export interface WorkerInitRequest {
+  protocol: typeof DEPTH_PROTOCOL_VERSION;
+  type: 'init';
+  generation: number;
+}
+
+export interface WorkerReady {
+  protocol: typeof DEPTH_PROTOCOL_VERSION;
+  type: 'ready';
+  generation: number;
+}
+
 export interface WorkerRunRequest {
   protocol: typeof DEPTH_PROTOCOL_VERSION;
   type: 'run';
+  generation: number;
   jobId: string;
   family: 'da2' | 'da3';
   inputSize: number;
   precision: string;
-  /** Artifacts for the primary (preferred) execution path. */
   primary: ModelFileArtifact[];
-  /** Optional fallback artifacts (e.g. quantized WASM model when WebGPU fails). */
   fallback?: ModelFileArtifact[];
   preferWebgpu: boolean;
-  /** Source RGBA pixels (transferred). */
   rgba: ArrayBuffer;
   width: number;
   height: number;
 }
 
-export type WorkerRequest = WorkerRunRequest;
+export type WorkerRequest = WorkerInitRequest | WorkerRunRequest;
 
 export interface WorkerProgress {
   protocol: typeof DEPTH_PROTOCOL_VERSION;
   type: 'progress';
+  generation: number;
   jobId: string;
   stage: string;
   fraction: number;
@@ -78,14 +87,12 @@ export interface WorkerModelInfo {
 export interface WorkerResult {
   protocol: typeof DEPTH_PROTOCOL_VERSION;
   type: 'result';
+  generation: number;
   jobId: string;
   width: number;
   height: number;
-  /** Final source-sized 8-bit display depth (transferred). Normalized bright = near. */
   depth: ArrayBuffer;
-  /** Source-sized float32 depth normalized to 0..1 from the raw model output (transferred). */
   rawFloat: ArrayBuffer;
-  /** Optional 8-bit confidence map at source dims (transferred). */
   confidence: ArrayBuffer | null;
   info: WorkerModelInfo;
 }
@@ -93,17 +100,22 @@ export interface WorkerResult {
 export interface WorkerError {
   protocol: typeof DEPTH_PROTOCOL_VERSION;
   type: 'error';
+  generation: number;
   jobId: string;
   code: DepthErrorCode;
   message: string;
+  /** True when the worker/session should be discarded (client restarts the worker). */
+  fatal: boolean;
 }
 
-export type WorkerResponse = WorkerProgress | WorkerResult | WorkerError;
+export type WorkerResponse = WorkerReady | WorkerProgress | WorkerResult | WorkerError;
 
 export function isWorkerResponse(value: unknown): value is WorkerResponse {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
   if (v.protocol !== DEPTH_PROTOCOL_VERSION) return false;
+  if (typeof v.generation !== 'number') return false;
+  if (v.type === 'ready') return true;
   if (typeof v.jobId !== 'string') return false;
   return v.type === 'progress' || v.type === 'result' || v.type === 'error';
 }

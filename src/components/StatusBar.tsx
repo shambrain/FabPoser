@@ -1,7 +1,8 @@
 import type { EditorState } from '../state/editorReducer';
+import type { CursorInfo } from './EditorCanvas';
 
-export function StatusBar({ state, fps }: { state: EditorState; fps: number }) {
-  const { source, depthRaw, depthStatus, rendererMode, parallax, theme } = state;
+export function StatusBar({ state, fps, cursor }: { state: EditorState; fps: number; cursor?: CursorInfo | null }) {
+  const { source, depthRaw, depthStatus, rendererMode, parallax, theme, editorMode, maskTool, depthTool, editView } = state;
   const ready = source !== null;
   const loading = depthStatus === 'loading';
   const leftLabel = !ready
@@ -17,11 +18,26 @@ export function StatusBar({ state, fps }: { state: EditorState; fps: number }) {
             : 'Empty';
   const backendLabel = depthRaw
     ? depthRaw.metadata.source === 'model'
-      ? `Depth Anything V2 Small · ${depthRaw.metadata.provider === 'webgpu' ? 'WebGPU' : 'WASM'}${depthRaw.metadata.durationMs ? ` · ${(depthRaw.metadata.durationMs / 1000).toFixed(2)} s` : ''}`
+      ? `${depthRaw.metadata.family === 'da3' ? 'Depth Anything 3 Small' : 'Depth Anything V2 Small'} · ${depthRaw.metadata.provider === 'webgpu' ? 'WebGPU' : 'WASM'}${depthRaw.metadata.durationMs ? ` · ${(depthRaw.metadata.durationMs / 1000).toFixed(2)} s` : ''}`
       : `Custom depth · ${depthRaw.width}×${depthRaw.height} · ${depthRaw.metadata.colorMapConverted ? 'Turbo converted' : 'grayscale'}`
     : loading
       ? 'Depth Anything V2 Small · worker running'
       : 'No depth map yet';
+  const toolLabel =
+    editorMode === 'mask'
+      ? `Mask · ${maskTool.mode} · ${maskTool.size}px`
+      : editorMode === 'depth'
+        ? `Depth · ${depthTool.mode} · ${depthTool.size}px`
+        : editorMode === 'layers'
+          ? `Layers · ${state.scene.layers.length} · selected ${state.selectedLayerId}`
+          : rendererMode === 'tiefling'
+            ? `Tiefling · focus ${parallax.cameraMovement.toFixed(2)} · ${parallax.renderQuality}`
+            : `Orbit · yaw ${state.orbit.yawDeg.toFixed(1)}° · ${theme}`;
+  const coordLabel = cursor
+    ? cursor.inside
+      ? `x ${Math.floor(cursor.x)} y ${Math.floor(cursor.y)}${cursor.depth !== null ? ` · depth ${cursor.depth}` : ''}`
+      : 'outside image'
+    : `zoom ${Math.round(editView.zoom * 100)}%`;
   return (
     <footer className="statusbar" data-testid="statusbar">
       <span className={`status-dot ${ready ? (loading ? 'blue' : 'green') : 'muted'}`} aria-hidden="true" />
@@ -46,9 +62,13 @@ export function StatusBar({ state, fps }: { state: EditorState; fps: number }) {
         {backendLabel}
       </span>
       <span className="status-item" data-testid="status-mode">
-        {rendererMode === 'tiefling'
-          ? `Tiefling · focus ${parallax.cameraMovement.toFixed(2)} · ${parallax.renderQuality}`
-          : `Orbit · yaw ${state.orbit.yawDeg.toFixed(1)}° · ${theme}`}
+        {toolLabel}
+      </span>
+      <span className="status-item mono" data-testid="status-coords">
+        {coordLabel}
+      </span>
+      <span className="status-item mono" data-testid="status-zoom">
+        {Math.round(editView.zoom * 100)}%
       </span>
       <span className="status-item mono" data-testid="status-fps">
         {fps} fps

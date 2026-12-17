@@ -99,3 +99,10 @@ Ctrl+O open image, Ctrl+S save project, Ctrl+Shift+E export dialog, Ctrl+Z / Ctr
 
 ## v0.3 additions (2026-12-16)
 Frames on page 03: v03-freeze-and-model-manager (locked view, model manager, candidate statuses) and v03-export-workflow (format/resolution/depth-channel export). Exports: docs/design/v03-*.png. App implements all of these; installs are explicit via npm run fetch:model.
+
+## v0.4 additions (2026-12-17)
+Page 04 "v0.4 Mask, Depth, Layers & OpenRaster" added in FabPoser.figcraft with three frames:
+- v04-mask-editor: mode bar (Camera / Viewport, Mask, Depth, Layers, Export), left immutable assets + separate mask assets + tiled history, center 2D canvas with source silhouette + soft magenta mask overlay + brush ring + zoom controls, right brush/refine/background key/overlay/import-export/cutout inspector, status bar (unsaved, source hash, tool/zoom/coords, model, fps).
+- v04-depth-editor: depth assets (raw/imported/user-edited/derived/expanded/confidence), center depth overlay with brush ring, right near/far/set/sample/smooth/sharpen/blur/flatten/erase tools, boundary-aware filters, mask protect, remap, visualization, status bar depth readout.
+- v04-layers-ora: left scene graph summary + OpenRaster export contents, center composite with selected boundary + gap/disocclusion legend, right layer tree (source locked, cutout selected, group), ops, provenance/meta, name + transform controls, status bar selection.
+Exported review PNGs: docs/design/v04-mask-editor.png, v04-depth-editor.png, v04-layers-ora.png. App implements these modes with real canvas editing, layer scene graph and OpenRaster export.

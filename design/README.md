@@ -62,3 +62,5 @@ Save exported review images and the human-readable handoff under `docs/design/`.
 - Do not treat mockup-generated code as production code; implement and test the actual application.
 - Keep the design aligned with `docs/PRODUCT-SPEC.md`, `docs/TIEFLING-ADAPTATION.md` and `docs/IMPLEMENTATION-ROADMAP.md`.
 - Update this file when the accepted interaction or design system changes.
+
+Page 04 (v0.4) adds Mask editor, Depth editor and Layers + OpenRaster frames; review exports are under docs/design/v04-*.png.

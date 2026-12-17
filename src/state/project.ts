@@ -8,12 +8,13 @@ import { MAX_EXPANSION_RADIUS } from '../lib/depth';
 import { sanitizeParallaxSettings, type ParallaxMathSettings, CAMERA_MOVEMENT_DEFAULT } from '../renderer/tiefling-compat/parallaxMath';
 import { DEFAULT_ORBIT, sanitizeOrbit, type OrbitSettings } from '../renderer/orbitCamera';
 import { RENDER_QUALITY_RESOLUTION, type RenderQuality } from '../renderer/depthMesh';
+import { createDefaultScene, sanitizeScene, serializeScene, type LayerScene } from './editing';
 
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';
 export const PROJECT_FORMAT = 'fabposer-project';
-export const PROJECT_SCHEMA_VERSION = 2;
+export const PROJECT_SCHEMA_VERSION = 3;
 export type ShaderMode = 'tiefling-compat' | 'enhanced';
-export type ExportFormat = 'png' | 'jpeg' | 'webp' | 'depth-png' | 'glb';
+export type ExportFormat = 'png' | 'jpeg' | 'webp' | 'depth-png' | 'glb' | 'ora';
 export type ExportResolutionPreset = '50' | '100' | '150' | '200' | 'custom';
 
 export type RendererMode = 'tiefling' | 'orbit';
@@ -151,6 +152,16 @@ export interface ProjectManifest {
   parallax: ParallaxSettings;
   orbit: OrbitSettings;
   exportPrefs?: ExportPrefs;
+  editing?: {
+    maskBase64: string | null;
+    maskSha256: string | null;
+    workingDepthBase64: string | null;
+    workingDepthSha256: string | null;
+    sceneSha256?: string | null;
+    scene: unknown;
+    editorMode?: string;
+    selectedLayerId?: string;
+  };
   theme: ThemeMode;
 }
 
@@ -248,7 +259,12 @@ export function sanitizeParallax(input: unknown): ParallaxSettings {
 export function sanitizeExportPrefs(input: unknown): ExportPrefs {
   const src = isRecord(input) ? input : {};
   const format: ExportFormat =
-    src.format === 'jpeg' || src.format === 'webp' || src.format === 'depth-png' || src.format === 'glb' || src.format === 'png'
+    src.format === 'jpeg' ||
+    src.format === 'webp' ||
+    src.format === 'depth-png' ||
+    src.format === 'glb' ||
+    src.format === 'ora' ||
+    src.format === 'png'
       ? src.format
       : 'png';
   const preset: ExportResolutionPreset =
@@ -287,6 +303,11 @@ export function buildManifest(state: {
   parallax: ParallaxSettings;
   orbit: OrbitSettings;
   exportPrefs?: ExportPrefs;
+  maskEdited?: Uint8Array | null;
+  workingDepth?: Uint8Array | null;
+  scene?: LayerScene;
+  editorMode?: string;
+  selectedLayerId?: string;
   theme: ThemeMode;
 }): ProjectManifest {
   const { source, depthRaw } = state;
@@ -324,6 +345,16 @@ export function buildManifest(state: {
     parallax: state.parallax,
     orbit: state.orbit,
     exportPrefs: state.exportPrefs,
+    editing: {
+      maskBase64: state.maskEdited ? uint8ToBase64(state.maskEdited) : null,
+      maskSha256: null,
+      workingDepthBase64: state.workingDepth ? uint8ToBase64(state.workingDepth) : null,
+      workingDepthSha256: null,
+      sceneSha256: null,
+      scene: serializeScene(state.scene ?? createDefaultScene()),
+      editorMode: state.editorMode,
+      selectedLayerId: state.selectedLayerId,
+    },
     theme: state.theme,
   };
 }
@@ -340,11 +371,17 @@ export async function serializeProject(state: Parameters<typeof buildManifest>[0
       manifest.depth.confidenceSha256 = await sha256Hex(base64ToBytes(manifest.depth.confidenceBase64));
     }
   }
+  if (manifest.editing) {
+    if (manifest.editing.maskBase64) manifest.editing.maskSha256 = await sha256Hex(base64ToBytes(manifest.editing.maskBase64));
+    if (manifest.editing.workingDepthBase64)
+      manifest.editing.workingDepthSha256 = await sha256Hex(base64ToBytes(manifest.editing.workingDepthBase64));
+    manifest.editing.sceneSha256 = await sha256Hex(new TextEncoder().encode(JSON.stringify(manifest.editing.scene)));
+  }
   return JSON.stringify(manifest);
 }
 
 export interface ParsedProject {
-  manifest: Omit<ProjectManifest, 'source' | 'depth'> & {
+  manifest: Omit<ProjectManifest, 'source' | 'depth' | 'editing'> & {
     source: Omit<ProjectManifest['source'], 'bytesBase64'> & { bytes: Uint8Array };
     depth: {
       width: number;
@@ -356,8 +393,22 @@ export interface ParsedProject {
       metadata: DepthMetadata;
     } | null;
     exportPrefs: ExportPrefs;
+    editing: {
+      mask: Uint8Array | null;
+      workingDepth: Uint8Array | null;
+      scene: LayerScene;
+      editorMode?: string;
+      selectedLayerId?: string;
+    };
     schemaMigratedFrom?: number;
   };
+}
+
+// helper for uint8->base64 without pulling editing-specific wrappers into callers
+function uint8ToBase64(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(out);
 }
 
 /**
@@ -531,6 +582,67 @@ export async function parseProject(text: string): Promise<ParsedProject> {
     };
   }
 
+  let editing: ParsedProject['manifest']['editing'] = {
+    mask: null,
+    workingDepth: null,
+    scene: createDefaultScene(),
+    editorMode: undefined,
+    selectedLayerId: 'source',
+  };
+  if (isRecord(raw.editing)) {
+    const e = raw.editing;
+    const parsePlane = async (b64Key: string, hashKey: string, label: string): Promise<Uint8Array | null> => {
+      const b64 = e[b64Key];
+      if (b64 === null || b64 === undefined || b64 === '') return null;
+      if (typeof b64 !== 'string') throw new ProjectFormatError('INVALID_ASSET', `Project ${label} is not a string.`);
+      let plane: Uint8Array;
+      try {
+        plane = base64ToBytes(b64);
+      } catch {
+        throw new ProjectFormatError('INVALID_ASSET', `Project ${label} is not valid base64.`);
+      }
+      if (plane.length !== width * height)
+        throw new ProjectFormatError('INVALID_ASSET', `Project ${label} length does not match the source dimensions.`);
+      const hash = e[hashKey];
+      const hashValid = typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash);
+      if (projectVersion >= 3 && !hashValid)
+        throw new ProjectFormatError('INVALID_MANIFEST', `Project ${label} is missing its integrity hash.`);
+      if (hashValid) {
+        const actual = await sha256Hex(plane);
+        if (actual !== hash) throw new ProjectFormatError('HASH_MISMATCH', `Project ${label} hash does not match the manifest.`);
+      }
+      return plane;
+    };
+    let scene;
+    try {
+      scene = sanitizeScene(e.scene, width, height, { strict: true });
+    } catch (err) {
+      throw new ProjectFormatError('INVALID_ASSET', `Project scene graph is invalid: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    const sceneHash = e.sceneSha256;
+    const sceneHashValid = typeof sceneHash === 'string' && /^[0-9a-f]{64}$/.test(sceneHash);
+    if (projectVersion >= 3 && !sceneHashValid) {
+      throw new ProjectFormatError('INVALID_MANIFEST', 'Project scene graph is missing its integrity hash.');
+    }
+    if (sceneHashValid) {
+      const actualSceneHash = await sha256Hex(new TextEncoder().encode(JSON.stringify(serializeScene(scene))));
+      if (actualSceneHash !== sceneHash) {
+        throw new ProjectFormatError('HASH_MISMATCH', 'Project scene graph hash does not match the manifest.');
+      }
+    }
+    editing = {
+      mask: await parsePlane('maskBase64', 'maskSha256', 'mask'),
+      workingDepth: await parsePlane('workingDepthBase64', 'workingDepthSha256', 'working depth'),
+      scene,
+      editorMode:
+        e.editorMode === 'camera' || e.editorMode === 'mask' || e.editorMode === 'depth' || e.editorMode === 'layers'
+          ? e.editorMode
+          : undefined,
+      selectedLayerId: typeof e.selectedLayerId === 'string' ? e.selectedLayerId : undefined,
+    };
+    if (editing.selectedLayerId && !editing.scene.layers.some((l) => l.id === editing.selectedLayerId)) editing.selectedLayerId = 'source';
+  }
+
   const rendererMode: RendererMode = raw.rendererMode === 'orbit' ? 'orbit' : 'tiefling';
   const theme: ThemeMode = raw.theme === 'light' ? 'light' : 'dark';
   const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 120) : 'Untitled project';
@@ -550,6 +662,7 @@ export async function parseProject(text: string): Promise<ParsedProject> {
       parallax: sanitizeParallax(raw.parallax),
       orbit: sanitizeOrbitSettings(raw.orbit),
       exportPrefs: sanitizeExportPrefs(raw.exportPrefs),
+      editing,
       theme,
       schemaMigratedFrom: projectVersion < 2 ? projectVersion : undefined,
     },
