@@ -263,8 +263,8 @@ export function Viewport({
       {!hasSource && !webglError && (
         <div className="empty-dropzone" data-testid="empty-dropzone">
           <div className="dropzone-card">
-            <div className="dropzone-icon" aria-hidden="true">
-              ＋
+            <div className="dropzone-icon dropzone-icon-brand" aria-hidden="true">
+              <img src="/branding/fposer-icon.png" alt="" draggable={false} />
             </div>
             <h1>Drop a character illustration</h1>
             <p>
@@ -279,7 +279,10 @@ export function Viewport({
                 Import depth map
               </button>
             </div>
-            <span className="dropzone-hint">Ctrl+O to open · or drag a .fabposer project anywhere</span>
+            <span className="dropzone-hint">
+              <img src="/branding/project-file.png" alt="" className="project-file-icon" draggable={false} />
+              Ctrl+O to open · or drag a .fabposer project anywhere
+            </span>
           </div>
         </div>
       )}

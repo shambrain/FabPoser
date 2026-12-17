@@ -6,6 +6,8 @@ import { Inspector } from './components/Inspector';
 import { StatusBar } from './components/StatusBar';
 import { ExportDialog, type ExportRequest } from './components/ExportDialog';
 import { HelpDialog } from './components/HelpDialog';
+import { SettingsDialog, type SettingsTab } from './components/SettingsDialog';
+import { DEFAULT_BACKDROP_PREFS, sanitizeBackdropPrefs, sanitizeTheme, themeDefinition, type BackdropPrefs } from './theme/themes';
 import { EditorCanvas, type CursorInfo } from './components/EditorCanvas';
 import { MaskPanel } from './components/MaskPanel';
 import { DepthPanel } from './components/DepthPanel';
@@ -66,12 +68,21 @@ function compositeSolid(rgba: Uint8Array, width: number, height: number, colorHe
 }
 
 function initialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'ember';
   try {
-    const saved = window.localStorage.getItem('fabposer-theme');
-    return saved === 'light' || saved === 'dark' ? saved : 'dark';
+    return sanitizeTheme(window.localStorage.getItem('fabposer-theme-v2'));
   } catch {
-    return 'dark';
+    return 'ember';
+  }
+}
+
+function initialBackdrop(): BackdropPrefs {
+  if (typeof window === 'undefined') return { ...DEFAULT_BACKDROP_PREFS };
+  try {
+    const raw = window.localStorage.getItem('fabposer-backdrop');
+    return raw ? sanitizeBackdropPrefs(JSON.parse(raw) as Partial<BackdropPrefs>) : { ...DEFAULT_BACKDROP_PREFS };
+  } catch {
+    return { ...DEFAULT_BACKDROP_PREFS };
   }
 }
 
@@ -92,6 +103,8 @@ export default function App() {
   const [fps, setFps] = useState(60);
   const [contextLost, setContextLost] = useState(false);
   const [cursorInfo, setCursorInfo] = useState<CursorInfo | null>(null);
+  const [backdrop, setBackdrop] = useState<BackdropPrefs>(initialBackdrop);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('themes');
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [installedModels, setInstalledModels] = useState<Record<string, boolean>>({});
@@ -137,12 +150,29 @@ export default function App() {
   // Theme persistence + document attribute.
   useEffect(() => {
     document.documentElement.dataset.theme = state.theme;
+    document.documentElement.dataset.themeMode = themeDefinition(state.theme).mode;
     try {
-      window.localStorage.setItem('fabposer-theme', state.theme);
+      window.localStorage.setItem('fabposer-theme-v2', state.theme);
     } catch {
       // ignore storage failures
     }
   }, [state.theme]);
+
+  // Brand backdrop preferences (motion / blur / visibility) persist locally.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--backdrop-blur', `${backdrop.blur}px`);
+    root.style.setProperty('--backdrop-visibility', String(backdrop.visibility));
+    try {
+      window.localStorage.setItem('fabposer-backdrop', JSON.stringify(backdrop));
+    } catch {
+      // ignore storage failures
+    }
+  }, [backdrop]);
+
+  const updateBackdrop = useCallback((patch: Partial<BackdropPrefs>) => {
+    setBackdrop((prev) => sanitizeBackdropPrefs({ ...prev, ...patch }));
+  }, []);
 
   // Object URL for the exact front overlay (revoked on replacement/close).
   useEffect(() => {
@@ -772,6 +802,7 @@ export default function App() {
       }
       if (e.key === 'Escape') {
         if (s.ui.helpOpen) dispatch({ type: 'UI_SET_HELP_OPEN', open: false });
+        else if (s.ui.settingsOpen) dispatch({ type: 'UI_SET_SETTINGS_OPEN', open: false });
         else if (s.ui.exportOpen) dispatch({ type: 'UI_SET_EXPORT_OPEN', open: false });
         else if (s.ui.cleanPreview) dispatch({ type: 'UI_SET_CLEAN_PREVIEW', value: false });
         else if (s.exactFront) dispatch({ type: 'SET_EXACT_FRONT', value: false });
@@ -828,8 +859,9 @@ export default function App() {
 
   return (
     <div
-      className={`app${state.ui.cleanPreview ? ' clean-preview' : ''}`}
+      className={`app${state.ui.cleanPreview ? ' clean-preview' : ''} backdrop-motion-${backdrop.motion ? 'on' : 'off'}`}
       data-testid="app"
+      data-theme={state.theme}
       onDragOver={(e) => {
         e.preventDefault();
         if (!dragOver) setDragOver(true);
@@ -839,6 +871,10 @@ export default function App() {
       }}
       onDrop={onDrop}
     >
+      <div className="app-backdrop" aria-hidden="true" data-testid="app-backdrop">
+        <div className="app-backdrop-image" />
+        <div className="app-backdrop-veil" />
+      </div>
       {!state.ui.cleanPreview && (
         <TitleBar
           state={state}
@@ -848,7 +884,11 @@ export default function App() {
           onSaveProject={() => void handleSaveProject()}
           onOpenExport={openExport}
           onNewProject={handleNewProject}
-          onToggleTheme={() => dispatch({ type: 'SET_THEME', theme: state.theme === 'dark' ? 'light' : 'dark' })}
+          onToggleTheme={() => dispatch({ type: 'SET_THEME', theme: state.theme === 'light' ? 'dark' : 'light' })}
+          onOpenSettings={() => {
+            setSettingsTab('themes');
+            dispatch({ type: 'UI_SET_SETTINGS_OPEN', open: true });
+          }}
         />
       )}
 
@@ -1037,7 +1077,26 @@ export default function App() {
           onExport={(opts) => void handleExport(opts)}
         />
       )}
-      {state.ui.helpOpen && <HelpDialog onClose={() => dispatch({ type: 'UI_SET_HELP_OPEN', open: false })} />}
+      {state.ui.helpOpen && (
+        <HelpDialog
+          onClose={() => dispatch({ type: 'UI_SET_HELP_OPEN', open: false })}
+          onOpenAbout={() => {
+            setSettingsTab('about');
+            dispatch({ type: 'UI_SET_HELP_OPEN', open: false });
+            dispatch({ type: 'UI_SET_SETTINGS_OPEN', open: true });
+          }}
+        />
+      )}
+      {state.ui.settingsOpen && (
+        <SettingsDialog
+          state={state}
+          dispatch={dispatch}
+          backdrop={backdrop}
+          onBackdropChange={updateBackdrop}
+          onClose={() => dispatch({ type: 'UI_SET_SETTINGS_OPEN', open: false })}
+          initialTab={settingsTab}
+        />
+      )}
 
       {state.toast && (
         <div className={`toast toast-${state.toast.tone}`} role="status" data-testid="toast">

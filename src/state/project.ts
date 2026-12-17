@@ -9,8 +9,9 @@ import { sanitizeParallaxSettings, type ParallaxMathSettings, CAMERA_MOVEMENT_DE
 import { DEFAULT_ORBIT, sanitizeOrbit, type OrbitSettings } from '../renderer/orbitCamera';
 import { RENDER_QUALITY_RESOLUTION, type RenderQuality } from '../renderer/depthMesh';
 import { createDefaultScene, sanitizeScene, serializeScene, type LayerScene } from './editing';
+import { sanitizeTheme, type ThemeId } from '../theme/themes';
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 export const PROJECT_FORMAT = 'fabposer-project';
 export const PROJECT_SCHEMA_VERSION = 3;
 export type ShaderMode = 'tiefling-compat' | 'enhanced';
@@ -19,7 +20,7 @@ export type ExportResolutionPreset = '50' | '100' | '150' | '200' | 'custom';
 
 export type RendererMode = 'tiefling' | 'orbit';
 export type DepthPreviewMode = 'raw' | 'expanded' | 'diff';
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = ThemeId;
 
 export interface ParallaxSettings extends ParallaxMathSettings {
   renderQuality: RenderQuality;
@@ -644,7 +645,7 @@ export async function parseProject(text: string): Promise<ParsedProject> {
   }
 
   const rendererMode: RendererMode = raw.rendererMode === 'orbit' ? 'orbit' : 'tiefling';
-  const theme: ThemeMode = raw.theme === 'light' ? 'light' : 'dark';
+  const theme: ThemeMode = sanitizeTheme(raw.theme);
   const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 120) : 'Untitled project';
   const srcName = typeof src.name === 'string' && src.name.trim() ? src.name.trim().slice(0, 200) : 'source.png';
   const srcMime = typeof src.mime === 'string' ? src.mime.slice(0, 80) : 'image/png';

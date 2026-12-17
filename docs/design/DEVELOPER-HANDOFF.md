@@ -106,3 +106,10 @@ Page 04 "v0.4 Mask, Depth, Layers & OpenRaster" added in FabPoser.figcraft with 
 - v04-depth-editor: depth assets (raw/imported/user-edited/derived/expanded/confidence), center depth overlay with brush ring, right near/far/set/sample/smooth/sharpen/blur/flatten/erase tools, boundary-aware filters, mask protect, remap, visualization, status bar depth readout.
 - v04-layers-ora: left scene graph summary + OpenRaster export contents, center composite with selected boundary + gap/disocclusion legend, right layer tree (source locked, cutout selected, group), ops, provenance/meta, name + transform controls, status bar selection.
 Exported review PNGs: docs/design/v04-mask-editor.png, v04-depth-editor.png, v04-layers-ora.png. App implements these modes with real canvas editing, layer scene graph and OpenRaster export.
+
+## v0.5 branding, Settings & themes (2026-12-17)
+Page 05 "v0.5 Branding, Settings & Themes" added to `design/FabPoser.figcraft`:
+- `v05-settings-themes`: Ember workspace shell behind the Settings modal (Themes tab) showing all six theme cards with previews, swatches and research notes.
+- `v05-about-credits`: Settings → About panel with Fposer icon, local-first copy, "FabPoser created by" above the DEVEG wordmark plate, and Local first / Open formats / Branding notes.
+Exports: `docs/design/v05-settings-themes.png`, `docs/design/v05-about-credits.png`.
+App alignment: default Ember theme sampled from the Fposer icon palette; classic Dark and Light preserved; Midnight Aurora, Ledger Warmth and Obsidian & Gilt added; Settings tabs Themes / Background / About; backdrop blur/motion controls; Fposer app icon, project file icon and DEVEG logo wired as described in `docs/design/BRANDING-AND-THEMES.md`. App verification screenshots: `docs/evidence/v05-app-ember.png`, `v05-settings-themes.png`, `v05-settings-about.png`.

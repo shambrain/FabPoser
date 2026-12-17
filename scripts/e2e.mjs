@@ -851,6 +851,98 @@ async function main() {
   await page.click('[data-testid=mode-camera]');
   await page.waitForTimeout(250);
 
+  console.log('\n[8c] v0.5 branding, backdrop, settings themes & about');
+  const branding = await page.evaluate(async () => {
+    const load = (src) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve({ src, ok: true, w: img.naturalWidth, h: img.naturalHeight });
+        img.onerror = () => resolve({ src, ok: false, w: 0, h: 0 });
+        img.src = src;
+      });
+    const icon = await load('/branding/fposer-icon.png');
+    const proj = await load('/branding/project-file.png');
+    const bg = await load('/branding/app-background.jpg');
+    const brandImg = document.querySelector('[data-testid=brand-app-icon]');
+    const projImg = document.querySelector('[data-testid=project-file-icon]');
+    const backdropImg = document.querySelector('.app-backdrop-image');
+    return {
+      theme: document.documentElement.dataset.theme,
+      iconOk: icon.ok && icon.w >= 512,
+      projOk: proj.ok && proj.w >= 512,
+      bgOk: bg.ok && bg.w >= 1920,
+      brandVisible: brandImg ? brandImg.getBoundingClientRect().width > 0 && brandImg.naturalWidth > 0 : false,
+      projectIconVisible: projImg ? projImg.getBoundingClientRect().width > 0 && projImg.naturalWidth > 0 : false,
+      backdropLayer: Boolean(document.querySelector('[data-testid=app-backdrop]')),
+      backdropBg: backdropImg ? getComputedStyle(backdropImg).backgroundImage : '',
+      backdropBlur: backdropImg ? getComputedStyle(backdropImg).filter : '',
+      favicon: document.querySelector('link[rel="icon"]')?.getAttribute('href') || '',
+    };
+  });
+  check(
+    'default Ember theme, Fposer app icon, project icon and 3dman backdrop are wired into the shell',
+    branding.theme === 'ember' &&
+      branding.iconOk &&
+      branding.projOk &&
+      branding.bgOk &&
+      branding.brandVisible &&
+      branding.projectIconVisible &&
+      branding.backdropLayer &&
+      branding.backdropBg.includes('app-background.jpg') &&
+      branding.backdropBlur.includes('blur') &&
+      branding.favicon.includes('/branding/favicon.png'),
+    JSON.stringify({ theme: branding.theme, bgOk: branding.bgOk, projOk: branding.projOk, blur: branding.backdropBlur }),
+  );
+  await page.screenshot({ path: join(evDir, 'v05-app-ember.png') });
+  await page.click('[data-testid=settings-btn]');
+  await page.waitForSelector('[data-testid=settings-dialog]');
+  const themeCards = await page.locator('[data-testid^="theme-card-"]').count();
+  check(
+    'Settings dialog opens with 6 themes including Fposer Ember default and classic Dark/Light',
+    themeCards === 6 && (await page.locator('[data-testid=theme-card-ember]').getAttribute('aria-checked')) === 'true',
+  );
+  for (const id of ['midnight', 'ledger', 'dark', 'light', 'ember']) {
+    await page.click(`[data-testid=theme-card-${id}]`);
+    await page.waitForTimeout(80);
+    const applied = await page.evaluate(() => document.documentElement.dataset.theme);
+    if (applied !== id) throw new Error(`Theme ${id} did not apply (got ${applied})`);
+  }
+  check(
+    'All themes apply to the workspace and return to default Ember',
+    (await page.evaluate(() => document.documentElement.dataset.theme)) === 'ember',
+  );
+  await page.click('[data-testid=settings-tab-background]');
+  await page.waitForSelector('[data-testid=bg-motion-toggle]');
+  await page.click('[data-testid=bg-motion-toggle]');
+  const motionOff = await page.locator('[data-testid=app]').getAttribute('class');
+  await page.click('[data-testid=bg-reset-btn]');
+  const motionOn = await page.locator('[data-testid=app]').getAttribute('class');
+  check(
+    'Background motion toggle and reset work and persist preferences locally',
+    motionOff.includes('backdrop-motion-off') && motionOn.includes('backdrop-motion-on'),
+  );
+  await page.click('[data-testid=settings-tab-about]');
+  await page.waitForSelector('[data-testid=about-credit]');
+  await page.waitForFunction(() => {
+    const logo = document.querySelector('[data-testid=deveg-logo]');
+    return Boolean(logo && logo.complete && logo.naturalWidth > 0 && logo.getBoundingClientRect().width > 0);
+  });
+  const about = await page.evaluate(() => {
+    const logo = document.querySelector('[data-testid=deveg-logo]');
+    const credit = document.querySelector('[data-testid=about-credit]')?.textContent || '';
+    return { text: credit, logoOk: logo ? logo.naturalWidth > 0 && logo.getBoundingClientRect().width > 0 : false };
+  });
+  check(
+    'About panel shows "FabPoser created by" above the DEVEG logo',
+    about.text.includes('FabPoser created by') && about.logoOk,
+    JSON.stringify(about),
+  );
+  await page.screenshot({ path: join(evDir, 'v05-settings-about.png') });
+  await page.click('[data-testid=settings-tab-themes]');
+  await page.screenshot({ path: join(evDir, 'v05-settings-themes.png') });
+  await page.click('[data-testid=settings-close-btn]');
+  await page.waitForSelector('[data-testid=settings-dialog]', { state: 'detached' });
+
   console.log('\n[9] Benchmark & final integrity');
   const vp2 = await page.locator('[data-testid=viewport-host]').boundingBox();
   await page.mouse.move(vp2.x + vp2.width * 0.2, vp2.y + vp2.height * 0.3);
@@ -898,8 +990,9 @@ async function main() {
   evidence.summary = { total: checks.length, passed: checks.filter((c) => c.pass).length, failed: 0 };
   writeFileSync(join(evDir, 'v03-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
   writeFileSync(join(evDir, 'v04-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
+  writeFileSync(join(evDir, 'v05-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
   await browser.close();
-  console.log(`\nE2E v0.4 PASSED: ${evidence.summary.passed}/${evidence.summary.total} checks`);
+  console.log(`\nE2E v0.5 PASSED: ${evidence.summary.passed}/${evidence.summary.total} checks`);
 }
 main().catch(async (err) => {
   console.error('\nE2E FAILED:', err.message);

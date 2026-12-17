@@ -9,9 +9,20 @@ interface Props {
   onOpenExport: () => void;
   onNewProject: () => void;
   onToggleTheme: () => void;
+  onOpenSettings: () => void;
 }
 
-export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSaveProject, onOpenExport, onNewProject, onToggleTheme }: Props) {
+export function TitleBar({
+  state,
+  dispatch,
+  onOpenImage,
+  onOpenProject,
+  onSaveProject,
+  onOpenExport,
+  onNewProject,
+  onToggleTheme,
+  onOpenSettings,
+}: Props) {
   const hasSource = state.source !== null;
   const canUndo = state.history.past.length > 0;
   const canRedo = state.history.future.length > 0;
@@ -21,8 +32,8 @@ export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSavePr
   return (
     <header className="titlebar" data-testid="titlebar">
       <div className="brand">
-        <div className="logo-mark" aria-hidden="true">
-          FP
+        <div className="logo-mark logo-mark-img">
+          <img src="/branding/fposer-icon.png" alt="FabPoser app icon" data-testid="brand-app-icon" draggable={false} />
         </div>
         <div className="brand-text">
           <div className="brand-title">
@@ -30,7 +41,16 @@ export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSavePr
             <span className="brand-tag">Move the camera. Keep the artwork.</span>
           </div>
           <div className="brand-sub" data-testid="project-subtitle">
-            {subtitle}
+            {hasSource && (
+              <img
+                src="/branding/project-file.png"
+                alt=""
+                className="project-file-icon"
+                data-testid="project-file-icon"
+                draggable={false}
+              />
+            )}
+            <span className="brand-sub-text">{subtitle}</span>
           </div>
         </div>
       </div>
@@ -87,10 +107,19 @@ export function TitleBar({ state, dispatch, onOpenImage, onOpenProject, onSavePr
           className="icon-text-btn"
           data-testid="theme-toggle"
           onClick={onToggleTheme}
-          title="Switch dark / light appearance"
-          aria-label="Switch appearance"
+          title="Quick switch Dark / Light — open Settings for all themes"
+          aria-label="Quick switch Dark / Light"
         >
-          {state.theme === 'dark' ? 'Light' : 'Dark'}
+          {state.theme === 'light' ? 'Dark' : 'Light'}
+        </button>
+        <button
+          type="button"
+          className="icon-text-btn"
+          data-testid="settings-btn"
+          onClick={onOpenSettings}
+          title="Settings: themes, background and about"
+        >
+          Settings
         </button>
         <button
           type="button"

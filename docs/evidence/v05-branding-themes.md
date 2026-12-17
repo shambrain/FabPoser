@@ -1,0 +1,49 @@
+# FabPoser v0.5 branding, settings & themes evidence (2026-12-17)
+
+## Implemented
+- **App icon:** Fposer Icon.jpeg derived into `public/branding/fposer-icon.png` (512),
+  `favicon.png` (64), `fposer-icon-192.png`, and desktop `Assets/fposer-icon.ico` (16–256
+  multi-size) used as WPF `ApplicationIcon` and window `Icon`. Used in titlebar logo, empty
+  dropzone mark, Settings/About hero and favicon link.
+- **Project icon:** projectfile.png derived into `public/branding/project-file.png` (512),
+  `project-file-256.png`, used in titlebar project subtitle, empty document card, project drop hint,
+  and packaged as `desktop/FabPoser.Desktop/Assets/project-file.ico` + `.png` for project files.
+- **Background:** 3dman_upscaled_4x.png optimized to `public/branding/app-background.jpg`
+  (1920×1920, 166 KB) and rendered as a full-window blurred backdrop (default 3 px blur, 80%
+  visibility) with slow 46 s drift motion and theme-aware veil behind glass shell panels. Settings
+  → Background exposes motion toggle, blur 0–16 px, visibility 20–100% and reset; preferences
+  persist locally; `prefers-reduced-motion` disables drift.
+- **Themes (6):** default **Fposer Ember** sampled from Fposer icon (`#1D1E22`, `#FD8F04`,
+  `#FFB214`, `#FDC319`, `#FADD5B`, `#F2EBD8` → charcoal/orange/yellow/cream tokens), classic
+  **Dark** and **Light** unchanged, plus research-inspired **Midnight Aurora** (violet/cyan),
+  **Ledger Warmth** (cream/sage/terracotta) and **Obsidian & Gilt** (black lacquer/gold/jade).
+- **Settings dialog:** new Settings titlebar button; tabs Themes / Background / About; Help dialog
+  links to About. Full theme grid with previews/swatches/research notes; About shows Fposer icon,
+  version 0.5.0, local-first notes, **"FabPoser created by"** above the supplied DEVEG logo
+  (`public/branding/deveg-logo.png`, trimmed to content on a light plate for dark-theme legibility).
+- **Desktop host:** updated to Ember `#101114` startup surface with Fposer icon, app/window icons,
+  and project-file icon assets included in output.
+- **Research:** `docs/design/BRANDING-AND-THEMES.md` documents Dribbble references (fintech dark +
+  orange accents, Movie App green/violet, Envelope warm ledger palette, Dark Mode design-system
+  palette, healthcare light subtle gold, logistics status accents) and original token derivation.
+
+## Verification
+- `npm run format:check`: pass.
+- `npm run typecheck`: pass, 0 errors.
+- `npm run test`: 17 files, **115/115 tests passed** (`src/theme/themes.test.ts` adds 4 tests;
+  existing suites retain v0.3/v0.4 coverage).
+- `npm run build`: pass (Vite 8.4.3, app JS ~985 kB, CSS ~52 kB, worker ~426 kB).
+- `npm run e2e`: **70/70 checks passed** (v0.3/v0.4 regressions + v0.5 branding/backdrop/themes/
+  about checks; 59.9 fps benchmark on RX 6700 XT, ANGLE D3D11).
+- `npm run desktop:build`: pass, 0 warnings, 0 errors (icon resources included; version 0.5.0).
+- Desktop host launch with `--log/--screenshot/--smoke-save-path/--exit-after-screenshot`:
+  WebView2 loads local `dist/`, screenshot saved, atomic smoke save `save-ok`.
+
+## Evidence files
+- `docs/evidence/v05-app-ember.png` — default Ember workspace with Fposer icon, project icons and
+  3dman backdrop.
+- `docs/evidence/v05-settings-themes.png` — Settings Themes tab with 6 theme cards.
+- `docs/evidence/v05-settings-about.png` — Settings About tab with "FabPoser created by" + DEVEG logo.
+- `docs/evidence/v05-desktop-log.txt`, `v05-desktop-app.png` — desktop host launch/smoke.
+- `docs/design/BRANDING-AND-THEMES.md`, `docs/design/v05-settings-themes.png`,
+  `docs/design/v05-about-credits.png` — research, FigCraft page 05 exports.

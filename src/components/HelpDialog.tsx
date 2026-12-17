@@ -10,7 +10,7 @@ const SHORTCUTS: [string, string][] = [
   ['Esc', 'Close dialog / exit clean preview'],
 ];
 
-export function HelpDialog({ onClose }: { onClose: () => void }) {
+export function HelpDialog({ onClose, onOpenAbout }: { onClose: () => void; onOpenAbout?: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -62,6 +62,14 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
             </p>
             <p>Camera changes never call image generation and never modify the source file. Everything is local.</p>
           </section>
+        </div>
+        <div className="help-footer">
+          <span>Shortcuts: 1 Camera · 2 Mask · 3 Depth · 4 Layers · [ / ] brush size · B paint/erase · Ctrl+Z/Y undo/redo</span>
+          {onOpenAbout && (
+            <button type="button" className="btn btn-secondary btn-sm" data-testid="help-about-btn" onClick={onOpenAbout}>
+              About FabPoser
+            </button>
+          )}
         </div>
       </div>
     </div>

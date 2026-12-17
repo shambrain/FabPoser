@@ -52,7 +52,7 @@ URL and verifies SHA-256 `df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcd
 
 ```powershell
 npm run typecheck           # strict TypeScript, no emit
-npm run test                # Vitest unit suite (111 tests)
+npm run test                # Vitest unit suite (115 tests)
 npm run build               # tsc + Vite production build (dist/)
 npm run fixtures            # regenerate synthetic test images (git-ignored)
 npm run preview             # serve dist/ at http://localhost:4173 (needed for e2e)
@@ -140,9 +140,9 @@ See [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md) for observed commands, re
 
 ### Verification (observed)
 - `npm run typecheck`: pass, 0 errors.
-- `npm run test`: 16 files, 111/111 tests passed (new suites: canvasTransform, maskEditor, depthEditor, compositor, openRaster, seeThrough, editing/project v3; expanded worker lifecycle).
+- `npm run test`: 17 files, 115/115 tests passed (new suites: canvasTransform, maskEditor, depthEditor, compositor, openRaster, seeThrough, editing/project v3; expanded worker lifecycle).
 - `npm run build`: pass (tsc + Vite 8.4.3; app JS ~969 kB, worker ~426 kB, CSS ~38 kB).
-- `npm run e2e` against preview build: **65/65 checks passed** (v0.3 regressions + v0.4 mask/depth/layers/ORA/schema v3 checks).
+- `npm run e2e` against preview build: **70/70 checks passed** (v0.3 + v0.4 regressions, v0.5 branding/themes/about checks).
 - `npm run desktop:build`: pass, 0 warnings, 0 errors; desktop host launch/smoke evidence in docs/evidence/v04-desktop-log.txt.
 - Headless Chrome benchmark: 60 fps average on AMD RX 6700 XT (ANGLE D3D11), DA2 FP16 WebGPU 1024 depth, 1024 mesh, Tiefling-compat.
 - Unit signature tests ran edge-aware 2048x2048 filter and 4096x4096 remap in the Vitest Node process; canvas interaction stays responsive via dirty-rect overlay uploads and tiled history patches (full-image copy only at stroke commit boundaries, not per pointer event).
@@ -159,3 +159,22 @@ See [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md) for observed commands, re
 - See-through real inference is not available/validated on this machine; only the adapter boundary, preflight, license metadata and tests are shipped. No Torch/CUDA/ROCm stack was installed.
 - PSD/EXR export not claimed; no Blender/Krita round-trip was performed for ORA beyond archive/XML/PNG/composite validation inside this environment.
 - Desktop host native Save dialog interaction still remains a manual QA step; atomically written smoke save and WebView2 launch are verified.
+
+## v0.5 branding, themes & settings update (2026-12-17)
+
+### Added
+- **Branding assets:** Fposer icon now drives the browser favicon, titlebar mark, empty dropzone, Settings/About hero and Windows `.exe`/window icon (`public/branding/fposer-icon.png`, `favicon.png`, desktop `.ico`). The supplied `projectfile.png` is the project icon in the titlebar/empty document card/drop hint and is packaged as `desktop/FabPoser.Desktop/Assets/project-file.ico` + `.png`. The supplied `3dman_upscaled_4x.png` is optimized to `public/branding/app-background.jpg` and rendered as a blurred, slowly drifting backdrop behind glass panels with a theme-aware veil. The supplied `DEVEG LOGO.png` is trimmed to `public/branding/deveg-logo.png` and shown on a light plate under **"FabPoser created by"** in Settings → About.
+- **Settings dialog:** new `Settings` titlebar action with Themes / Background / About tabs (Esc closes; Help also links to About). Background tab controls motion toggle, blur 0–16 px and visibility 20–100%, persisted in `localStorage["fabposer-backdrop"]`; `prefers-reduced-motion` disables drift automatically.
+- **Themes (6):** new default **Fposer Ember** sampled from the Fposer icon (charcoal `#101114`/`#1d1e22`, orange `#ff9f1c`/`#fd8f04`, yellow `#f5c542`/`#fdc319`, warm cream `#f2ebd8`), classic **Dark** and **Light** kept as-is, plus Dribbble-research-inspired **Midnight Aurora** (violet dusk + cyan), **Ledger Warmth** (paper cream + sage + terracotta) and **Obsidian & Gilt** (black lacquer + editorial gold + muted jade). Themes stored per project and locally; unknown/missing values migrate to Ember; old projects keep Dark/Light. Research sources and palette rationale are documented in `docs/design/BRANDING-AND-THEMES.md`.
+- **Tests/E2E:** new theme/backdrop/theme-persistence unit tests and E2E checks for default Ember theme, branding assets, 6 themes switching, background motion/reset and About credit/DEVEG logo. Unit tests 17 files / 115/115 pass; E2E 70/70 checks pass (60 fps benchmark); typecheck/build/format pass; desktop build + launch verified.
+- **Evidence:** `docs/evidence/v05-settings-themes.png`, `v05-settings-about.png`, `v05-app-ember.png`, `docs/design/BRANDING-AND-THEMES.md`, and updated `design/FabPoser.figcraft` page 05.
+### Branding, Settings & themes (v0.5 update)
+- Default **Fposer Ember** theme sampled from the supplied icon palette; classic **Dark** and **Light** retained; research-inspired **Midnight Aurora**, **Ledger Warmth** and **Obsidian & Gilt** added.
+- **Settings** titlebar dialog with Themes / Background / About; About shows "FabPoser created by" above the supplied DEVEG logo.
+- Branded app icon, project icon, favicon and blurred/moving 3dman backdrop (`public/branding/`); desktop host icon updated. Research notes: `docs/design/BRANDING-AND-THEMES.md`.
+### Recent verification (v0.5 branding & themes)
+- `npm run format:check`, `npm run typecheck`, `npm run build`: pass.
+- `npm run test`: 17 files, 115/115 tests passed (new theme/backdrop/theme-persistence tests).
+- `npm run e2e`: 70/70 checks passed; benchmark 59.9–60 fps on RX 6700 XT; v0.5 evidence screenshots `docs/evidence/v05-app-ember.png`, `docs/evidence/v05-settings-themes.png`, `docs/evidence/v05-settings-about.png`.
+- `npm run desktop:build`: pass, 0 warnings/errors; desktop host icon/launch verified.
+- Research and palette documentation: `docs/design/BRANDING-AND-THEMES.md`. FigCraft page 05 frames exported to `docs/design/v05-settings-themes.png` and `docs/design/v05-about-credits.png`.

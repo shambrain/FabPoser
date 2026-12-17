@@ -88,7 +88,8 @@ export function LeftPanel({
             />
           ) : (
             <div className="empty-thumb">
-              <span>No source image</span>
+              <img src="/branding/project-file.png" alt="" className="empty-project-icon" draggable={false} />
+              <span>No project yet</span>
               <small>Open a PNG, JPG or WebP</small>
             </div>
           )}

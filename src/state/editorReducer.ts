@@ -15,6 +15,7 @@ import {
 import { DEFAULT_ORBIT, sanitizeOrbit, type OrbitSettings } from '../renderer/orbitCamera';
 import type { ViewSnapshot } from '../renderer/viewSnapshot';
 import { defaultInputSizeFor } from '../models/registry';
+import { DEFAULT_THEME } from '../theme/themes';
 import {
   createDefaultScene,
   maskFromSourceAlpha,
@@ -127,6 +128,7 @@ export interface EditorState extends EditorSnapshot {
   ui: {
     exportOpen: boolean;
     helpOpen: boolean;
+    settingsOpen: boolean;
     cleanPreview: boolean;
     exportBusy: boolean;
   };
@@ -184,6 +186,7 @@ export type EditorAction =
   | { type: 'REDO' }
   | { type: 'UI_SET_EXPORT_OPEN'; open: boolean }
   | { type: 'UI_SET_HELP_OPEN'; open: boolean }
+  | { type: 'UI_SET_SETTINGS_OPEN'; open: boolean }
   | { type: 'UI_SET_CLEAN_PREVIEW'; value: boolean }
   | { type: 'UI_SET_EXPORT_BUSY'; value: boolean }
   | { type: 'SET_EDITOR_MODE'; mode: EditorMode }
@@ -253,7 +256,7 @@ export function historyByteUsage(history: EditorState['history']): number {
   return [...history.past, ...history.future].reduce((sum, e) => sum + (e.bytes ?? 0), 0);
 }
 
-export function initialEditorState(theme: ThemeMode = 'dark'): EditorState {
+export function initialEditorState(theme: ThemeMode = DEFAULT_THEME): EditorState {
   return {
     theme,
     name: 'Untitled project',
@@ -298,7 +301,7 @@ export function initialEditorState(theme: ThemeMode = 'dark'): EditorState {
     dirty: false,
     savedAt: null,
     history: { past: [], future: [], lastTag: null, lastTime: 0 },
-    ui: { exportOpen: false, helpOpen: false, cleanPreview: false, exportBusy: false },
+    ui: { exportOpen: false, helpOpen: false, settingsOpen: false, cleanPreview: false, exportBusy: false },
     toast: null,
   };
 }
@@ -812,6 +815,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'UI_SET_HELP_OPEN':
       return { ...state, ui: { ...state.ui, helpOpen: action.open } };
+
+    case 'UI_SET_SETTINGS_OPEN':
+      return { ...state, ui: { ...state.ui, settingsOpen: action.open } };
 
     case 'UI_SET_CLEAN_PREVIEW':
       return { ...state, ui: { ...state.ui, cleanPreview: action.value } };
