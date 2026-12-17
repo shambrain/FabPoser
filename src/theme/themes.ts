@@ -46,10 +46,11 @@ export const THEMES: ThemeDefinition[] = [
     id: 'light',
     name: 'Light',
     mode: 'light',
-    tagline: 'Classic porcelain · cobalt accent',
-    description: 'The original light workspace with cool porcelain surfaces and a clear cobalt action colour.',
-    swatches: ['#f4f6f9', '#ffffff', '#1f6feb', '#12a66b', '#18212d'],
-    preview: { bg: '#f4f6f9', panel: '#ffffff', card: '#f7f9fc', accent: '#1f6feb', secondary: '#12a66b', text: '#18212d' },
+    tagline: 'Soft blue-grey neutrals · cobalt accent',
+    description:
+      'Classic light workspace refined from light-mode research: soft blue-grey neutrals (never pure white), crisp ink text, cobalt actions and green/blue status accents.',
+    swatches: ['#f1f4f8', '#fbfcfe', '#1f6feb', '#0f9d63', '#17212c'],
+    preview: { bg: '#f1f4f8', panel: '#fbfcfe', card: '#ffffff', accent: '#1f6feb', secondary: '#0f9d63', text: '#17212c' },
     badge: 'Classic',
   },
   {

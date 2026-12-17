@@ -33,7 +33,7 @@
 - `npm run test`: 17 files, **115/115 tests passed** (`src/theme/themes.test.ts` adds 4 tests;
   existing suites retain v0.3/v0.4 coverage).
 - `npm run build`: pass (Vite 8.4.3, app JS ~985 kB, CSS ~52 kB, worker ~426 kB).
-- `npm run e2e`: **70/70 checks passed** (v0.3/v0.4 regressions + v0.5 branding/backdrop/themes/
+- `npm run e2e`: **71/71 checks passed** (v0.3/v0.4 regressions + v0.5 branding/backdrop/themes/
   about checks; 59.9 fps benchmark on RX 6700 XT, ANGLE D3D11).
 - `npm run desktop:build`: pass, 0 warnings, 0 errors (icon resources included; version 0.5.0).
 - Desktop host launch with `--log/--screenshot/--smoke-save-path/--exit-after-screenshot`:
@@ -47,3 +47,8 @@
 - `docs/evidence/v05-desktop-log.txt`, `v05-desktop-app.png` — desktop host launch/smoke.
 - `docs/design/BRANDING-AND-THEMES.md`, `docs/design/v05-settings-themes.png`,
   `docs/design/v05-about-credits.png` — research, FigCraft page 05 exports.
+
+## v0.5.1 fix: Light theme dark-surface regression
+- Root cause: new dark glass tokens (`--bg-panel-glass`, `--bg-titlebar-glass`, `--bg-status-glass`, backdrop veil) were defined only at `:root`; Light inherited the dark values over light text tokens.
+- Fix: explicit light glass/backdrop tokens in `:root[data-theme='light']` consistent with light-mode research (soft blue-grey neutrals, ink text, cobalt accent; avoids pure white large areas). Ledger Warmth already had warm glass tokens.
+- Regression check added to E2E: switches to Light and asserts computed panel/title luminance > 0.85 and text luminance < 0.35; screenshot `docs/evidence/v05-light-theme.png`; E2E now 71/71 checks.

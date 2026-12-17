@@ -901,12 +901,41 @@ async function main() {
     'Settings dialog opens with 6 themes including Fposer Ember default and classic Dark/Light',
     themeCards === 6 && (await page.locator('[data-testid=theme-card-ember]').getAttribute('aria-checked')) === 'true',
   );
-  for (const id of ['midnight', 'ledger', 'dark', 'light', 'ember']) {
+  for (const id of ['midnight', 'ledger', 'dark']) {
     await page.click(`[data-testid=theme-card-${id}]`);
     await page.waitForTimeout(80);
     const applied = await page.evaluate(() => document.documentElement.dataset.theme);
     if (applied !== id) throw new Error(`Theme ${id} did not apply (got ${applied})`);
   }
+  await page.click('[data-testid=theme-card-light]');
+  await page.waitForTimeout(150);
+  const lightCheck = await page.evaluate(() => {
+    const parse = (v) => (v.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    const panel = getComputedStyle(document.querySelector('.left-panel'));
+    const title = getComputedStyle(document.querySelector('.titlebar'));
+    const pr = parse(panel.backgroundColor);
+    const tr = parse(title.backgroundColor);
+    const paper = parse(getComputedStyle(document.documentElement).getPropertyValue('--bg-app') || '#fff');
+    // Convert hex fallback if computed background returned rgb.
+    const lum = (c) => (c.length === 3 ? (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114) / 255 : 0.95);
+    return {
+      theme: document.documentElement.dataset.theme,
+      panelBg: panel.backgroundColor,
+      titleBg: title.backgroundColor,
+      panelLum: lum(pr),
+      titleLum: lum(tr),
+      textLum: lum(parse(panel.color)),
+      paper,
+    };
+  });
+  check(
+    'Light theme uses light glass surfaces and dark ink text (no leaked dark glass tokens)',
+    lightCheck.theme === 'light' && lightCheck.panelLum > 0.85 && lightCheck.titleLum > 0.85 && lightCheck.textLum < 0.35,
+    JSON.stringify(lightCheck),
+  );
+  await page.screenshot({ path: join(evDir, 'v05-light-theme.png') });
+  await page.click('[data-testid=theme-card-ember]');
+  await page.waitForTimeout(120);
   check(
     'All themes apply to the workspace and return to default Ember',
     (await page.evaluate(() => document.documentElement.dataset.theme)) === 'ember',

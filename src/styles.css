@@ -3543,3 +3543,75 @@ kbd {
   font-size: 10.5px;
   color: var(--text-muted);
 }
+
+/* Light theme repair (v0.5.1): the glass tokens were inheriting the dark root
+   values, which made every panel render as dark glass over light text.
+   Surfaces follow light-mode research: soft blue-grey neutrals instead of pure
+   white, crisp ink text, cobalt action and green/blue status accents. */
+:root[data-theme='light'] {
+  --bg-app: #f1f4f8;
+  --bg-titlebar: #f7f9fc;
+  --bg-panel: #fbfcfe;
+  --bg-card: #ffffff;
+  --bg-raised: #eef2f7;
+  --bg-inset: #e9eef5;
+  --bg-status: #f7f9fc;
+  --border: #dfe6ef;
+  --border-strong: #c8d3e0;
+  --text: #17212c;
+  --text-strong: #0e1722;
+  --text-soft: #344256;
+  --text-muted: #647185;
+  --text-faint: #8d9aac;
+  --accent: #1f6feb;
+  --accent-hover: #155fd6;
+  --accent-soft: rgba(31, 111, 235, 0.1);
+  --accent-border: rgba(31, 111, 235, 0.32);
+  --on-accent: #ffffff;
+  --orbit: #1f6feb;
+  --orbit-soft: rgba(31, 111, 235, 0.1);
+  --orbit-border: rgba(31, 111, 235, 0.32);
+  --orbit-text: #1756b8;
+  --on-orbit: #ffffff;
+  --success: #0f9d63;
+  --warning: #b86a00;
+  --danger: #d93b3b;
+  --warning-bg: #fff7e8;
+  --warning-border: #f2d09a;
+  --warning-text: #8a5300;
+  --danger-bg: #fdeeee;
+  --danger-border: #f2b8b8;
+  --danger-text: #a52828;
+  --info-bg: #f7f9fc;
+  --shadow: 0 22px 60px rgba(24, 39, 60, 0.16);
+  --checker-a: #e9eef5;
+  --checker-b: #f7f9fc;
+  --track: #d6dee9;
+  --bg-titlebar-glass: rgba(248, 250, 253, 0.88);
+  --bg-panel-glass: rgba(251, 252, 254, 0.86);
+  --bg-status-glass: rgba(247, 249, 252, 0.92);
+  --backdrop-base: #e9eef5;
+  --backdrop-copy-shadow: 0 1px 10px rgba(255, 255, 255, 0.85);
+  --backdrop-veil:
+    radial-gradient(circle at 76% 14%, rgba(31, 111, 235, 0.07), transparent 42%),
+    radial-gradient(circle at 20% 86%, rgba(18, 166, 107, 0.06), transparent 38%),
+    linear-gradient(180deg, rgba(243, 246, 250, 0.8), rgba(243, 246, 250, 0.9));
+  color-scheme: light;
+}
+:root[data-theme='ledger'] {
+  --backdrop-base: #f2ece0;
+  --backdrop-copy-shadow: 0 1px 10px rgba(255, 255, 255, 0.85);
+}
+:root[data-theme='ember'],
+:root[data-theme='dark'],
+:root[data-theme='midnight'],
+:root[data-theme='gilded'] {
+  --backdrop-base: #0a0b0d;
+  --backdrop-copy-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+.app-backdrop {
+  background: var(--backdrop-base, #0a0b0d);
+}
+.backdrop-preview-copy {
+  text-shadow: var(--backdrop-copy-shadow, 0 1px 8px rgba(0, 0, 0, 0.55));
+}

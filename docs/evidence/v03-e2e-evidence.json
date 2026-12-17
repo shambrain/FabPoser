@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-17T15:18:11.107Z",
+  "startedAt": "2026-12-17T15:43:13.578Z",
   "checks": [
     {
       "name": "empty dropzone and disabled actions",
@@ -24,7 +24,7 @@
     {
       "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.25 s · WebGPU validated · 3372 ms wall"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 4.44 s · WebGPU validated · 4566 ms wall"
     },
     {
       "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
@@ -134,7 +134,7 @@
     {
       "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
       "pass": true,
-      "detail": "Depth cached · da3-small-onnx (fp32) · 4.15 s · WebGPU validated"
+      "detail": "Depth cached · da3-small-onnx (fp32) · 4.93 s · WebGPU validated"
     },
     {
       "name": "DA3 output tensor metadata recorded (1,1,504,504)",
@@ -179,7 +179,7 @@
     {
       "name": "retry after installing model succeeds automatically",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.18 s · WebGPU validated"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.17 s · WebGPU validated"
     },
     {
       "name": "saved project uses schema v3 with source hash, raw float depth, metadata, editing defaults and remembered export prefs",
@@ -327,6 +327,11 @@
       "detail": ""
     },
     {
+      "name": "Light theme uses light glass surfaces and dark ink text (no leaked dark glass tokens)",
+      "pass": true,
+      "detail": "{\"theme\":\"light\",\"panelBg\":\"rgba(251, 252, 254, 0.86)\",\"titleBg\":\"rgba(248, 250, 253, 0.88)\",\"panelLum\":0.9879568627450979,\"titleLum\":0.9793882352941177,\"textLum\":0.12260392156862744,\"paper\":[1,4,8]}"
+    },
+    {
       "name": "All themes apply to the workspace and return to default Ember",
       "pass": true,
       "detail": ""
@@ -380,8 +385,8 @@
     },
     {
       "format": "webp",
-      "sha256": "065b760f698868d6ebae00499a879fb3142608a2aeb2a81c60e383aa19770621",
-      "bytes": 14678
+      "sha256": "61ae45c3e4bf792c765999f031581e542371660fc4a326f85caa48706d44e976",
+      "bytes": 14664
     },
     {
       "format": "glb",
@@ -405,16 +410,16 @@
   "inference": [
     {
       "step": "auto-fast-fp16-webgpu-1024",
-      "wallMs": 3372,
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.25 s · WebGPU validated"
+      "wallMs": 4566,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 4.44 s · WebGPU validated"
     },
     {
       "step": "balanced-da3-504",
-      "status": "Depth cached · da3-small-onnx (fp32) · 4.15 s · WebGPU validated"
+      "status": "Depth cached · da3-small-onnx (fp32) · 4.93 s · WebGPU validated"
     },
     {
       "step": "after-cancel-restart",
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.31 s · WebGPU validated"
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.20 s · WebGPU validated"
     }
   ],
   "benchmark": {
@@ -431,10 +436,10 @@
     "webgpuVendor": "amd",
     "webgpuArch": "rdna-2"
   },
-  "finishedAt": "2026-12-17T15:18:55.591Z",
+  "finishedAt": "2026-12-17T15:44:00.268Z",
   "summary": {
-    "total": 70,
-    "passed": 70,
+    "total": 71,
+    "passed": 71,
     "failed": 0
   }
 }

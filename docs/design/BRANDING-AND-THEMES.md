@@ -73,3 +73,23 @@ Settings → About shows the Fposer icon, version, local-first description, the 
 ## Desktop host branding
 
 `desktop/FabPoser.Desktop` now uses `Assets/fposer-icon.ico` as `ApplicationIcon` and window `Icon`; the startup overlay displays the Fposer icon on the `#101114` Ember background. `Assets/project-file.ico` and `project-file.png` are included in the desktop output for `.fabposer` project-file association when packaged by an installer.
+
+## Light theme repair & light-mode research (2026-12-17)
+
+**Bug found:** the v0.5 glass-shell tokens (`--bg-titlebar-glass`, `--bg-panel-glass`, `--bg-status-glass` and the default backdrop veil) were defined only on `:root` with dark values. The classic Light theme did not override them, so panels, titlebar and statusbar rendered as dark translucent glass over dark-on-light text — effectively dark colors inside the Light theme.
+**Fix:** `:root[data-theme='light']` now defines its own light glass tokens, light backdrop base and light veil. The dark root tokens remain for the dark themes; Ledger Warmth has its own warm cream glass tokens.
+
+**Light-mode research applied:**
+- *How I Design Light Theme UI* (Focotik, Medium) — avoid pure white `#FFFFFF`; use soft neutral surfaces such as `#F4F6F8` / `#F9FAFB` for depth and reduced glare.
+  <https://medium.com/@focotik.agency/how-i-design-light-theme-ui-dafd4d467b48>
+- Dribbble **Light Mode** tag — 6,000+ light interface references; confirms minimal soft neutral layouts with one clear action colour.
+  <https://dribbble.com/tags/light-mode>
+- **Fintech Web App Design** — neutral light backgrounds with green, blue and purple used for status/visualization accents.
+  <https://dribbble.com/shots/25742426-Fintech-Web-App-Design>
+- **FinGuard Dashboard** & **Credly Watchlist** — light-mode fintech dashboards emphasizing clarity, low-strain surfaces and carefully limited pop colours.
+  <https://dribbble.com/shots/25466323-FinGuard-Dashboard-for-Smarter-Financial-Management>
+  <https://dribbble.com/shots/25581025--Credly-Watchlist-Fintech-Dashboard>
+- **Task Management Dashboard UI Design** — minimal light SaaS layout with structured panels and soft borders.
+  <https://dribbble.com/shots/27610524-Task-Management-Dashboard-Ui-Design>
+
+**Refined Light palette:** app `#F1F4F8`, titlebar glass `rgba(248,250,253,0.88)`, panel glass `rgba(251,252,254,0.86)`, cards `#FFFFFF` (at 91% in cards), ink text `#17212C` / strong `#0E1722`, cobalt action `#1F6FEB`, success green `#0F9D63`, warning `#B86A00`, danger `#D93B3B`, checkers `#E9EEF5`/`#F7F9FC`. Light veil uses subtle cobalt/green glows over the 3dman artwork.
