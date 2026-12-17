@@ -59,7 +59,7 @@ export function TitleBar({
         <button type="button" className="ghost-btn" data-testid="open-image-btn" onClick={onOpenImage} title="Open a local image (Ctrl+O)">
           Open image
         </button>
-        <button type="button" className="ghost-btn" data-testid="open-project-btn" onClick={onOpenProject} title="Open a .fabposer project">
+        <button type="button" className="ghost-btn" data-testid="open-project-btn" onClick={onOpenProject} title="Open a .fposer project">
           Open project
         </button>
         <button

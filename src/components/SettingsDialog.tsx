@@ -246,7 +246,10 @@ export function SettingsDialog({ state, dispatch, backdrop, onBackdropChange, on
               </div>
               <div>
                 <strong>Open formats</strong>
-                <span>Versioned .fabposer projects, 16-bit depth PNG + sidecar, GLB 2.5D and layered OpenRaster (.ora).</span>
+                <span>
+                  Versioned .fposer projects (legacy .fabposer files still open), 16-bit depth PNG + sidecar, GLB 2.5D and layered
+                  OpenRaster (.ora).
+                </span>
               </div>
               <div>
                 <strong>Branding</strong>

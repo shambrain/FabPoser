@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 const SHORTCUTS: [string, string][] = [
   ['Ctrl+O', 'Open a local image'],
-  ['Ctrl+S', 'Save the current project (.fabposer)'],
+  ['Ctrl+S', 'Save the current project (.fposer)'],
   ['Ctrl+Shift+E', 'Open the Export PNG dialog'],
   ['Ctrl+Z / Ctrl+Y', 'Undo / redo settings, camera and mode edits'],
   ['Ctrl+wheel', 'Zoom the picture at the cursor (never the app interface)'],

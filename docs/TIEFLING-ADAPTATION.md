@@ -315,7 +315,7 @@ pm run fetch:model CLI (hash-verified); no automatic downloads. GLB validated wi
 - docs/evidence/v04-01-depth-editor.png, v04-02-layers.png
 - docs/evidence/v04-verification.md, docs/evidence/v04-review.md
 - docs/design/v04-mask-editor.png, v04-depth-editor.png, v04-layers-ora.png
-- tests/e2e-output/v04-saved.fabposer, v04-tampered-mask.fabposer
+- tests/e2e-output/v04-saved.fposer, v04-tampered-mask.fposer
 
 ### Known limitations
 - Manual 2D editing and layer transforms are deterministic 2D/2.5D operations on a single source image; they do not recover hidden geometry. Disocclusion is shown honestly as transparency/gap diagnostics.

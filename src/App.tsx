@@ -43,7 +43,7 @@ function errorMessage(err: unknown): string {
 
 function basenameNoExt(name: string): string {
   const base = name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]+/g, '_');
-  return base || 'fabposer';
+  return base || 'fposer';
 }
 
 function parseHex(hex: string): [number, number, number] {
@@ -604,11 +604,11 @@ export default function App() {
         theme: s.theme,
       });
       const bytes = new TextEncoder().encode(text);
-      const suggested = `${basenameNoExt(s.name === 'Untitled project' ? s.source.name : s.name)}.fabposer`;
+      const suggested = `${basenameNoExt(s.name === 'Untitled project' ? s.source.name : s.name)}.fposer`;
       const saved = await saveLocalFile(suggested, bytes, 'application/json');
       if (!saved) return;
       const savedAt = new Date().toISOString();
-      const name = saved.replace(/^.*[\\/]/, '').replace(/\.fabposer$/i, '') || s.name;
+      const name = saved.replace(/^.*[\\/]/, '').replace(/\.(fabposer|fposer)$/i, '') || s.name;
       dispatch({ type: 'MARK_SAVED', savedAt, name: s.name === 'Untitled project' ? name : s.name });
       toast(
         'success',
@@ -756,14 +756,14 @@ export default function App() {
       setDragOver(false);
       const files = Array.from(e.dataTransfer?.files ?? []);
       if (files.length === 0) return;
-      const project = files.find((f) => /\.(fabposer|json)$/i.test(f.name) || f.type === 'application/json');
+      const project = files.find((f) => /\.(fposer|fabposer|json)$/i.test(f.name) || f.type === 'application/json');
       if (project) {
         void loadProjectFile(project);
         return;
       }
       const images = files.filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
       if (images.length === 0) {
-        toast('warning', 'Unsupported drop. Drop a PNG, JPG, WebP, or a .fabposer project.');
+        toast('warning', 'Unsupported drop. Drop a PNG, JPG, WebP, or a .fposer project (legacy .fabposer still opens).');
         return;
       }
       void (async () => {
@@ -1122,7 +1122,7 @@ export default function App() {
       <input
         ref={projectInputRef}
         type="file"
-        accept=".fabposer,.json,application/json"
+        accept=".fposer,.fabposer,.json,application/json"
         className="hidden-input"
         data-testid="project-file-input"
         onChange={(e) => {
@@ -1136,7 +1136,7 @@ export default function App() {
         <div className="drop-overlay" data-testid="drop-overlay">
           <div className="drop-overlay-card">
             <strong>Drop to import</strong>
-            <span>PNG / JPG / WebP as source · a second image becomes the depth map · .fabposer project reopens</span>
+            <span>PNG / JPG / WebP as source · a second image becomes the depth map · .fposer project reopens</span>
           </div>
         </div>
       )}

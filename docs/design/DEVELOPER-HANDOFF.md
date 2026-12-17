@@ -77,7 +77,7 @@ Spacing scale 4, 8, 12, 16, 20, 24, 32. Corner radii: chips 5–6, buttons/input
 4. Tiefling Parallax: Camera Movement slider 0–0.5 default 0.25, sensitivity, focus depth, X/Y offset, edge preservation; pointer drives eased shader displacement.
 5. Depth inspection: raw vs expanded (derived), expansion radius stepper, mask-aware toggle, edge-aware smoothing toggle, preview mode segmented (Raw / Expanded / Diff).
 6. Orbitable 2.5D: separate blue camera mode; yaw/pitch/roll, FOV, target pivot, presets (Front, Three-quarter, Left, Right, Back unavailable), orbit limits warning, gap overlay toggle.
-7. Save project (versioned `.fabposer` JSON) and Export PNG dialog with scope (current view / front exact), background (transparent / solid / original), dimensions, alpha summary.
+7. Save project (versioned `.fposer` JSON) and Export PNG dialog with scope (current view / front exact), background (transparent / solid / original), dimensions, alpha summary.
 8. Failure recovery: loading, worker failure with Retry / Use custom depth, model missing with explicit install, cancelled with Generate again.
 
 ## Keyboard and focus

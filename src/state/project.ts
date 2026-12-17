@@ -11,7 +11,7 @@ import { RENDER_QUALITY_RESOLUTION, type RenderQuality } from '../renderer/depth
 import { createDefaultScene, sanitizeScene, serializeScene, type LayerScene } from './editing';
 import { sanitizeTheme, type ThemeId } from '../theme/themes';
 
-export const APP_VERSION = '0.5.2';
+export const APP_VERSION = '0.5.3';
 export const PROJECT_FORMAT = 'fabposer-project';
 export const PROJECT_SCHEMA_VERSION = 3;
 export type ShaderMode = 'tiefling-compat' | 'enhanced';

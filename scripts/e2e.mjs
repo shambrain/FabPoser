@@ -536,8 +536,9 @@ async function main() {
   files = await download(page, () => page.click('[data-testid=save-btn]'));
   const saved = JSON.parse(files[0].bytes.toString('utf8'));
   check(
-    'saved project uses schema v3 with source hash, raw float depth, metadata, editing defaults and remembered export prefs',
-    saved.schemaVersion === 3 &&
+    'saved project downloads as .fposer with schema v3, source hash, raw float depth, metadata and prefs',
+    files[0].name.endsWith('.fposer') &&
+      saved.schemaVersion === 3 &&
       saved.source.sha256 === srcSha &&
       typeof saved.depth.rawFloatBase64 === 'string' &&
       saved.depth.rawFloatBase64.length > 100 &&
@@ -549,23 +550,24 @@ async function main() {
       /^[0-9a-f]{64}$/.test(saved.editing?.maskSha256 || ''),
     `schema ${saved.schemaVersion} prefs ${saved.exportPrefs?.format}`,
   );
-  writeFileSync(join(outDir, 'v03-saved.fabposer'), files[0].bytes);
+  writeFileSync(join(outDir, 'v03-saved.fposer'), files[0].bytes);
+  writeFileSync(join(outDir, 'v03-legacy-saved.fabposer'), files[0].bytes);
   const tampered = JSON.parse(files[0].bytes.toString('utf8'));
   const fb = Buffer.from(tampered.depth.rawFloatBase64, 'base64');
   fb[0] ^= 0xff;
   tampered.depth.rawFloatBase64 = fb.toString('base64');
-  writeFileSync(join(outDir, 'v03-tampered-float.fabposer'), JSON.stringify(tampered));
+  writeFileSync(join(outDir, 'v03-tampered-float.fposer'), JSON.stringify(tampered));
   await page.click('[data-testid=new-project-btn]');
-  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-tampered-float.fabposer'));
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-tampered-float.fposer'));
   await page.waitForFunction(() => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('hash does not match'));
   check('tampered float depth hash is rejected on project open', await page.locator('[data-testid=empty-dropzone]').isVisible());
   const future = JSON.parse(files[0].bytes.toString('utf8'));
   future.schemaVersion = 99;
-  writeFileSync(join(outDir, 'v03-future.fabposer'), JSON.stringify(future));
-  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-future.fabposer'));
+  writeFileSync(join(outDir, 'v03-future.fposer'), JSON.stringify(future));
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-future.fposer'));
   await page.waitForFunction(() => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('newer'));
   check('newer schema fails safely with explanation', await page.locator('[data-testid=empty-dropzone]').isVisible());
-  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-saved.fabposer'));
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-saved.fposer'));
   await page.waitForSelector('[data-testid=source-name]:has-text("synthetic-character.png")');
   await page.waitForSelector('[data-testid=depth-card]:has-text("Raw depth")');
   check(
@@ -575,6 +577,11 @@ async function main() {
   files = await runExport(page, 'export-format-depth', { depthChannel: 'raw' }, 2);
   check('reopened project still exports true 16-bit raw depth', pngInfo(files.find((f) => f.name.endsWith('.png')).bytes).bit === 16);
 
+  await page.click('[data-testid=new-project-btn]');
+  await page.waitForSelector('[data-testid=empty-dropzone]');
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-legacy-saved.fabposer'));
+  await page.waitForSelector('[data-testid=source-name]:has-text("synthetic-character.png")');
+  check('legacy .fabposer project files still open for backward compatibility', await page.locator('[data-testid=depth-card]').isVisible());
   console.log('\n[7] Orbitable 2.5D lock snapshot, isolated export & viewport resize');
   await page.click('[data-testid=mode-orbit]');
   await page.click('[data-testid=preset-three-quarter]');
@@ -822,13 +829,13 @@ async function main() {
       savedV4.editing.selectedLayerId === 'layer-1',
     `layers ${savedV4.editing.scene.layers.length}`,
   );
-  writeFileSync(join(outDir, 'v04-saved.fabposer'), v4files[0].bytes);
+  writeFileSync(join(outDir, 'v04-saved.fposer'), v4files[0].bytes);
   const tamperedV4 = JSON.parse(v4files[0].bytes.toString('utf8'));
   const v4mb = Buffer.from(tamperedV4.editing.maskBase64, 'base64');
   v4mb[0] ^= 0xff;
   tamperedV4.editing.maskBase64 = v4mb.toString('base64');
-  writeFileSync(join(outDir, 'v04-tampered-mask.fabposer'), JSON.stringify(tamperedV4));
-  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v04-tampered-mask.fabposer'));
+  writeFileSync(join(outDir, 'v04-tampered-mask.fposer'), JSON.stringify(tamperedV4));
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v04-tampered-mask.fposer'));
   await page.waitForFunction(() =>
     (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('mask hash does not match'),
   );
@@ -838,7 +845,7 @@ async function main() {
   );
   await page.click('[data-testid=new-project-btn]');
   await page.waitForSelector('[data-testid=empty-dropzone]');
-  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v04-saved.fabposer'));
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v04-saved.fposer'));
   await page.waitForSelector('[data-testid=layers-panel]');
   await page.click('[data-testid=layer-select-layer-1]');
   await page.waitForTimeout(150);

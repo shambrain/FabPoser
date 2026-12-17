@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-17T16:02:23.903Z",
+  "startedAt": "2026-12-17T18:56:26.426Z",
   "checks": [
     {
       "name": "empty dropzone and disabled actions",
@@ -24,7 +24,7 @@
     {
       "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.21 s · WebGPU validated · 3373 ms wall"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.61 s · WebGPU validated · 3750 ms wall"
     },
     {
       "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
@@ -134,7 +134,7 @@
     {
       "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
       "pass": true,
-      "detail": "Depth cached · da3-small-onnx (fp32) · 4.03 s · WebGPU validated"
+      "detail": "Depth cached · da3-small-onnx (fp32) · 4.34 s · WebGPU validated"
     },
     {
       "name": "DA3 output tensor metadata recorded (1,1,504,504)",
@@ -179,10 +179,10 @@
     {
       "name": "retry after installing model succeeds automatically",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.16 s · WebGPU validated"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.25 s · WebGPU validated"
     },
     {
-      "name": "saved project uses schema v3 with source hash, raw float depth, metadata, editing defaults and remembered export prefs",
+      "name": "saved project downloads as .fposer with schema v3, source hash, raw float depth, metadata and prefs",
       "pass": true,
       "detail": "schema 3 prefs depth-png"
     },
@@ -203,6 +203,11 @@
     },
     {
       "name": "reopened project still exports true 16-bit raw depth",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "legacy .fabposer project files still open for backward compatibility",
       "pass": true,
       "detail": ""
     },
@@ -389,7 +394,7 @@
     {
       "name": "interactive frame loop",
       "pass": true,
-      "detail": "59.9 fps avg"
+      "detail": "60 fps avg"
     },
     {
       "name": "final source hash unchanged and no uncaught page errors",
@@ -450,22 +455,22 @@
   "inference": [
     {
       "step": "auto-fast-fp16-webgpu-1024",
-      "wallMs": 3373,
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.21 s · WebGPU validated"
+      "wallMs": 3750,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.61 s · WebGPU validated"
     },
     {
       "step": "balanced-da3-504",
-      "status": "Depth cached · da3-small-onnx (fp32) · 4.03 s · WebGPU validated"
+      "status": "Depth cached · da3-small-onnx (fp32) · 4.34 s · WebGPU validated"
     },
     {
       "step": "after-cancel-restart",
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.21 s · WebGPU validated"
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.25 s · WebGPU validated"
     }
   ],
   "benchmark": {
-    "frames": 148,
-    "avgFps": 59.9,
-    "p95FrameMs": 17,
+    "frames": 149,
+    "avgFps": 60,
+    "p95FrameMs": 16.9,
     "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
     "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
   },
@@ -476,10 +481,10 @@
     "webgpuVendor": "amd",
     "webgpuArch": "rdna-2"
   },
-  "finishedAt": "2026-12-17T16:03:10.661Z",
+  "finishedAt": "2026-12-17T18:57:14.464Z",
   "summary": {
-    "total": 79,
-    "passed": 79,
+    "total": 80,
+    "passed": 80,
     "failed": 0
   }
 }

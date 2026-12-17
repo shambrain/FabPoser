@@ -9,7 +9,7 @@ These files were supplied locally by the project author and are used with that a
 | Source file | Use in FabPoser | Optimized app asset(s) |
 |---|---|---|
 | `Fposer Icon.jpeg` (1024×1024) | App icon: browser favicon, titlebar mark, dropzone mark, Settings/About hero, Windows desktop `.exe`/window icon | `public/branding/fposer-icon.png` (512), `favicon.png` (64), `fposer-icon-192.png`, `desktop/FabPoser.Desktop/Assets/fposer-icon.ico` (16–256 multi-size) |
-| `projectfile.png` (1024×1024 RGBA) | Project icon: titlebar project subtitle, empty document card, project drop hint, desktop `.fabposer` project icon assets | `public/branding/project-file.png` (512), `project-file-256.png`, `desktop/FabPoser.Desktop/Assets/project-file.ico` + `project-file.png` |
+| `projectfile.png` (1024×1024 RGBA) | Project icon: titlebar project subtitle, empty document card, project drop hint, desktop `.fposer` project icon assets | `public/branding/project-file.png` (512), `project-file-256.png`, `desktop/FabPoser.Desktop/Assets/project-file.ico` + `project-file.png` |
 | `3dman_upscaled_4x.png` (4096×4096) | App shell background artwork, blurred and slowly drifting behind glass panels | `public/branding/app-background.jpg` (1920×1920, quality 84, 166 KB) |
 | `DEVEG LOGO.png` (2048×2048 RGBA) | "FabPoser created by" credit in the About panel of Settings | `public/branding/deveg-logo.png` (trimmed transparent wordmark, 720 px wide max, shown on a light plate so the dark wordmark stays legible in every theme) |
 
@@ -57,7 +57,7 @@ Additional search context: Dribbble tags/pages `dark-dashboard`, `color-scheme`,
 | `ledger` | Ledger Warmth | light | Dribbble-inspired paper-cream, sage and terracotta (research 3). |
 | `gilded` | Obsidian & Gilt | dark | Black lacquer, editorial gold and muted jade (research 5). |
 
-Themes are stored in each `.fabposer` project (`theme` field) and remembered locally for new projects under `localStorage["fabposer-theme-v2"]`. Older projects with `dark`/`light` reopen unchanged; missing/unknown values fall back to `ember`. The header keeps a quick Dark/Light toggle; the Settings dialog has the full theme picker.
+Themes are stored in each `.fposer` project (`theme` field) and remembered locally for new projects under `localStorage["fabposer-theme-v2"]`. Older projects with `dark`/`light` reopen unchanged; missing/unknown values fall back to `ember`. The header keeps a quick Dark/Light toggle; the Settings dialog has the full theme picker.
 
 ## Background treatment
 
@@ -72,7 +72,7 @@ Settings → About shows the Fposer icon, version, local-first description, the 
 
 ## Desktop host branding
 
-`desktop/FabPoser.Desktop` now uses `Assets/fposer-icon.ico` as `ApplicationIcon` and window `Icon`; the startup overlay displays the Fposer icon on the `#101114` Ember background. `Assets/project-file.ico` and `project-file.png` are included in the desktop output for `.fabposer` project-file association when packaged by an installer.
+`desktop/FabPoser.Desktop` now uses `Assets/fposer-icon.ico` as `ApplicationIcon` and window `Icon`; the startup overlay displays the Fposer icon on the `#101114` Ember background. `Assets/project-file.ico` and `project-file.png` are included in the desktop output for `.fposer` project-file association when packaged by an installer.
 
 ## Light theme repair & light-mode research (2026-12-17)
 
@@ -93,3 +93,7 @@ Settings → About shows the Fposer icon, version, local-first description, the 
   <https://dribbble.com/shots/27610524-Task-Management-Dashboard-Ui-Design>
 
 **Refined Light palette:** app `#F1F4F8`, titlebar glass `rgba(248,250,253,0.88)`, panel glass `rgba(251,252,254,0.86)`, cards `#FFFFFF` (at 91% in cards), ink text `#17212C` / strong `#0E1722`, cobalt action `#1F6FEB`, success green `#0F9D63`, warning `#B86A00`, danger `#D93B3B`, checkers `#E9EEF5`/`#F7F9FC`. Light veil uses subtle cobalt/green glows over the 3dman artwork.
+### Project extension renamed to `.fposer` (v0.5.3)
+- New project files are saved as `*.fposer` (Save dialog default extension/filter and project file icon assets updated).
+- Legacy `*.fabposer` project files remain supported for opening, drag-and-drop and the native Open dialog; JSON schema/format identifiers are unchanged so existing projects keep working.
+- Tests cover `.fposer` save filename/round-trip and legacy `.fabposer` reopen.

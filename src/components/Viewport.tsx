@@ -348,7 +348,7 @@ export function Viewport({
             </div>
             <span className="dropzone-hint">
               <img src="/branding/project-file.png" alt="" className="project-file-icon" draggable={false} />
-              Ctrl+O to open · or drag a .fabposer project anywhere
+              Ctrl+O to open · or drag a .fposer project anywhere
             </span>
           </div>
         </div>

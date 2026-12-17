@@ -281,10 +281,12 @@ public partial class MainWindow : Window
             }
             else
             {
+                var isProjectSave = (request.Mime ?? string.Empty).Contains("json", StringComparison.OrdinalIgnoreCase) || suggested.EndsWith(".fposer", StringComparison.OrdinalIgnoreCase) || suggested.EndsWith(".fabposer", StringComparison.OrdinalIgnoreCase);
                 var dialog = new Microsoft.Win32.SaveFileDialog
                 {
                     Title = "Save from FabPoser",
                     FileName = suggested,
+                    DefaultExt = isProjectSave ? ".fposer" : string.Empty,
                     AddExtension = true,
                     OverwritePrompt = true,
                     Filter = BuildFilter(request.Mime, suggested),
@@ -342,8 +344,8 @@ public partial class MainWindow : Window
 
     private static string BuildFilter(string? mime, string suggested)
     {
-        if ((mime ?? string.Empty).Contains("json", StringComparison.OrdinalIgnoreCase) || suggested.EndsWith(".fabposer", StringComparison.OrdinalIgnoreCase))
-            return "FabPoser project (*.fabposer)|*.fabposer|JSON file (*.json)|*.json|All files (*.*)|*.*";
+        if ((mime ?? string.Empty).Contains("json", StringComparison.OrdinalIgnoreCase) || suggested.EndsWith(".fposer", StringComparison.OrdinalIgnoreCase) || suggested.EndsWith(".fabposer", StringComparison.OrdinalIgnoreCase))
+            return "Fposer project (*.fposer)|*.fposer|Legacy FabPoser project (*.fabposer)|*.fabposer|JSON file (*.json)|*.json|All files (*.*)|*.*";
         return "PNG image (*.png)|*.png|All files (*.*)|*.*";
     }
 }
