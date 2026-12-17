@@ -17,7 +17,7 @@ const ORBIT_GAP_COLOR = 0xf5a524;
 export interface ViewportFrameState {
   mode: 'tiefling' | 'orbit';
   exactFront: boolean;
-  parallax: ParallaxMathSettings & { shaderMode?: ShaderMode };
+  parallax: ParallaxMathSettings & { shaderMode?: ShaderMode; viewZoom?: number };
   orbit: OrbitSettings;
   idleMotion: boolean;
   renderQuality: RenderQuality;
@@ -38,6 +38,8 @@ export interface ViewportCallbacks {
   onContextLostChange?: (lost: boolean) => void;
   onOrbitDrag?: (dx: number, dy: number, button: number, modifiers: { shift: boolean; alt: boolean }) => void;
   onOrbitWheel?: (deltaY: number) => void;
+  /** Tiefling / flat view wheel zoom (normalized deltaY, negative = zoom in). */
+  onTieflingWheel?: (deltaY: number) => void;
   onDoubleClick?: () => void;
 }
 
@@ -338,9 +340,14 @@ export class ViewportEngine {
 
   private onWheel = (e: WheelEvent): void => {
     const state = this.lastFrameState;
-    if (!state || this.lockedSnapshot || state.mode !== 'orbit' || state.exactFront) return;
+    if (!state || this.lockedSnapshot || state.exactFront) return;
+    // Normalize line/page deltas so wheel zoom feels identical across mice and trackpads.
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? Math.max(1, this.height) : 1;
+    const deltaY = Math.max(-720, Math.min(720, (Number.isFinite(e.deltaY) ? e.deltaY : 0) * unit));
+    if (deltaY === 0) return;
     e.preventDefault();
-    this.callbacks.onOrbitWheel?.(e.deltaY);
+    if (state.mode === 'orbit') this.callbacks.onOrbitWheel?.(deltaY);
+    else if (state.mode === 'tiefling') this.callbacks.onTieflingWheel?.(deltaY);
   };
 
   private onDoubleClick = (): void => {
@@ -478,7 +485,7 @@ export class ViewportEngine {
     this.frameDirty = true;
   }
 
-  private applyFitForTiefling(aspect: number): void {
+  private applyFitForTiefling(aspect: number, viewZoom = 1): void {
     const camera = this.camera;
     camera.fov = TIEFLING_FOV;
     camera.position.set(0, 0, 4);
@@ -490,7 +497,8 @@ export class ViewportEngine {
     const visibleWidth = visibleHeight * aspect;
     const geometryAspect = this.geometry ? this.meshAspect : this.lastSource ? this.lastSource.width / this.lastSource.height : 1;
     const geometryHeight = 1;
-    const scale = Math.min(visibleHeight / geometryHeight, visibleWidth / geometryAspect);
+    const zoom = Number.isFinite(viewZoom) ? Math.max(0.25, Math.min(8, viewZoom)) : 1;
+    const scale = Math.min(visibleHeight / geometryHeight, visibleWidth / geometryAspect) * zoom;
     if (this.tieflingMesh) this.tieflingMesh.scale.set(scale, scale, 1);
     if (this.flatMesh) {
       this.flatMesh.position.set(0, 0, 0);
@@ -615,7 +623,8 @@ export class ViewportEngine {
 
     if (renderable && !exact) {
       if (effectiveMode === 'tiefling') {
-        this.applyFitForTiefling(this.width / this.height);
+        const tieflingZoom = lock && lock.mode === 'tiefling' ? (lock.parallax.viewZoom ?? 1) : (state.parallax.viewZoom ?? 1);
+        this.applyFitForTiefling(this.width / this.height, tieflingZoom);
       } else {
         if (lock && lock.mode === 'orbit') {
           const aspect = this.width / this.height;
@@ -667,6 +676,7 @@ export class ViewportEngine {
           offsetY: p.offsetY,
           edgePreservation: p.edgePreservation,
           meshDepth: p.meshDepth,
+          viewZoom: Math.max(0.25, Math.min(8, Number.isFinite(p.viewZoom) ? (p.viewZoom as number) : 1)),
           shaderMode: p.shaderMode ?? 'tiefling-compat',
         },
         exactFront: state.exactFront,
@@ -798,7 +808,8 @@ export class ViewportEngine {
         camera.updateProjectionMatrix();
         const visH = 2 * Math.tan(THREE.MathUtils.degToRad(TIEFLING_FOV / 2)) * 4;
         const visW = visH * aspect;
-        const s = Math.min(visH, visW / srcAspect);
+        const zoom = snapshot.mode === 'tiefling' && !snapshot.exactFront ? (snapshot.parallax.viewZoom ?? 1) : 1;
+        const s = Math.min(visH, visW / srcAspect) * zoom;
         mesh.scale.set(srcAspect * s, s, 1);
         mesh.frustumCulled = false;
         scene.add(mesh);
@@ -839,7 +850,7 @@ export class ViewportEngine {
           camera.updateProjectionMatrix();
           const visH = 2 * Math.tan(THREE.MathUtils.degToRad(TIEFLING_FOV / 2)) * 4;
           const visW = visH * aspect;
-          const s = Math.min(visH, visW / depthData.aspect);
+          const s = Math.min(visH, visW / depthData.aspect) * (p.viewZoom ?? 1);
           mesh.scale.set(s, s, 1);
           scene.add(mesh);
         } else {

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorAction, EditorState } from '../state/editorReducer';
 import type { RawDepth } from '../lib/depth';
 import { ViewportEngine, meshResolutionForQuality } from '../renderer/ViewportEngine';
-import { fitDistance, orbitByDrag, panByDrag, zoomByWheel, applyOrbitPreset, isFrontView } from '../renderer/orbitCamera';
+import { fitDistance, orbitByDrag, panByDrag, zoomByWheel, applyOrbitPreset, isFrontView, ORBIT_LIMITS } from '../renderer/orbitCamera';
+import { VIEW_ZOOM_LIMITS } from '../state/project';
+import { clampZoom, wheelZoomFactor } from '../lib/zoom';
 
 interface Props {
   state: EditorState;
@@ -79,13 +81,25 @@ export function Viewport({
         },
         onOrbitWheel: (deltaY) => {
           const s = stateRef.current;
-          if (s.rendererMode !== 'orbit' || s.exactFront) return;
+          if (s.rendererMode !== 'orbit' || s.exactFront || s.viewLocked) return;
           callbacksRef.current.dispatch({ type: 'SET_ORBIT', orbit: zoomByWheel(s.orbit, deltaY), tag: 'orbit-zoom' });
+        },
+        onTieflingWheel: (deltaY) => {
+          const s = stateRef.current;
+          if (s.rendererMode !== 'tiefling' || s.exactFront || s.viewLocked) return;
+          const current = s.parallax.viewZoom ?? 1;
+          const next = clampZoom(current * wheelZoomFactor(deltaY), VIEW_ZOOM_LIMITS.min, VIEW_ZOOM_LIMITS.max, current);
+          if (next === current) return;
+          callbacksRef.current.dispatch({ type: 'UPDATE_PARALLAX', patch: { viewZoom: next }, tag: 'view-zoom' });
         },
         onDoubleClick: () => {
           const s = stateRef.current;
-          if (s.rendererMode !== 'orbit') return;
-          callbacksRef.current.dispatch({ type: 'SET_ORBIT', orbit: applyOrbitPreset(s.orbit, 'front'), tag: 'orbit-preset' });
+          if (s.viewLocked) return;
+          if (s.rendererMode === 'orbit') {
+            callbacksRef.current.dispatch({ type: 'SET_ORBIT', orbit: applyOrbitPreset(s.orbit, 'front'), tag: 'orbit-preset' });
+          } else if (s.rendererMode === 'tiefling') {
+            callbacksRef.current.dispatch({ type: 'UPDATE_PARALLAX', patch: { viewZoom: 1 }, tag: 'view-zoom' });
+          }
         },
       });
     } catch (err) {
@@ -145,6 +159,25 @@ export function Viewport({
   const exactMode = state.viewLocked && state.lockedView ? state.lockedView.exactFront : state.exactFront;
   const viewOrbit = state.viewLocked && state.lockedView?.mode === 'orbit' ? state.lockedView.orbit : state.orbit;
   const showOrbitWarning = viewMode === 'orbit' && !exactMode && !isFrontView(viewOrbit);
+  const currentZoom =
+    state.viewLocked && state.lockedView
+      ? state.lockedView.mode === 'orbit'
+        ? state.lockedView.orbit.zoom
+        : (state.lockedView.parallax.viewZoom ?? 1)
+      : state.rendererMode === 'orbit'
+        ? state.orbit.zoom
+        : (state.parallax.viewZoom ?? 1);
+  const zoomLimits = state.rendererMode === 'orbit' ? { min: ORBIT_LIMITS.minZoom, max: ORBIT_LIMITS.maxZoom } : VIEW_ZOOM_LIMITS;
+  const applyViewZoom = (next: number, reset = false) => {
+    if (!state.source || state.viewLocked) return;
+    if (state.rendererMode === 'orbit') {
+      const zoom = reset ? 1 : clampZoom(next, zoomLimits.min, zoomLimits.max, state.orbit.zoom);
+      dispatch({ type: 'UPDATE_ORBIT', patch: { zoom }, tag: 'orbit-zoom' });
+    } else {
+      const zoom = reset ? 1 : clampZoom(next, zoomLimits.min, zoomLimits.max, state.parallax.viewZoom ?? 1);
+      dispatch({ type: 'UPDATE_PARALLAX', patch: { viewZoom: zoom }, tag: 'view-zoom' });
+    }
+  };
 
   return (
     <main className={`viewport${state.ui.cleanPreview ? ' is-clean' : ''}`} data-testid="viewport" data-mode={state.rendererMode}>
@@ -237,9 +270,9 @@ export function Viewport({
                   ? 'Exact front: unmodified source pixels. Toggle off to resume the depth renderer.'
                   : state.rendererMode === 'tiefling'
                     ? hasDepth
-                      ? 'Move the pointer to steer depth parallax — cursor only, not a camera orbit'
-                      : 'Import or generate a depth map to light up the parallax shader'
-                    : 'Left-drag orbit · Right-drag pan · Wheel zoom · Double-click reset'}
+                      ? 'Move pointer to steer parallax · Ctrl+wheel zooms picture · double-click reset zoom'
+                      : 'Import depth to light the parallax shader · Ctrl+wheel zooms picture'
+                    : 'Left-drag orbit · Right-drag pan · Wheel / Ctrl+wheel zoom · Double-click reset'}
             </span>
           </div>
           <div className="viewport-bottom-right">
@@ -253,6 +286,40 @@ export function Viewport({
                 Exit clean preview (Esc)
               </button>
             )}
+            <div className="viewport-zoom-bar" data-testid="viewport-zoom-bar" role="group" aria-label="Picture zoom">
+              <button
+                type="button"
+                className="zoom-btn"
+                data-testid="viewport-zoom-out"
+                onClick={() => applyViewZoom(currentZoom / 1.2)}
+                disabled={state.viewLocked || currentZoom <= zoomLimits.min + 1e-6}
+                title="Zoom out (Ctrl+- or Ctrl+wheel down)"
+                aria-label="Zoom out"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                className="zoom-btn zoom-value"
+                data-testid="viewport-zoom-reset"
+                onClick={() => applyViewZoom(1, true)}
+                disabled={state.viewLocked}
+                title="Reset zoom to 100% (Ctrl+0)"
+              >
+                {Math.round(currentZoom * 100)}%
+              </button>
+              <button
+                type="button"
+                className="zoom-btn"
+                data-testid="viewport-zoom-in"
+                onClick={() => applyViewZoom(currentZoom * 1.2)}
+                disabled={state.viewLocked || currentZoom >= zoomLimits.max - 1e-6}
+                title="Zoom in (Ctrl++ or Ctrl+wheel up)"
+                aria-label="Zoom in"
+              >
+                +
+              </button>
+            </div>
             <span className="chip-meta" data-testid="fps-chip">
               <i className="dot green" aria-hidden="true" /> {fps} fps preview
             </span>

@@ -22,6 +22,8 @@ export interface TieflingViewSnapshot {
     offsetY: number;
     edgePreservation: number;
     meshDepth: number;
+    /** Picture zoom captured at lock time; absent in older snapshots = 1. */
+    viewZoom?: number;
     shaderMode: ShaderMode;
   };
   exactFront: boolean;

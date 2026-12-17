@@ -33,11 +33,13 @@ export function StatusBar({ state, fps, cursor }: { state: EditorState; fps: num
           : rendererMode === 'tiefling'
             ? `Tiefling · focus ${parallax.cameraMovement.toFixed(2)} · ${parallax.renderQuality}`
             : `Orbit · yaw ${state.orbit.yawDeg.toFixed(1)}° · ${theme}`;
+  const activeZoom =
+    editorMode === 'camera' ? (rendererMode === 'orbit' ? state.orbit.zoom : (state.parallax.viewZoom ?? 1)) : editView.zoom;
   const coordLabel = cursor
     ? cursor.inside
       ? `x ${Math.floor(cursor.x)} y ${Math.floor(cursor.y)}${cursor.depth !== null ? ` · depth ${cursor.depth}` : ''}`
       : 'outside image'
-    : `zoom ${Math.round(editView.zoom * 100)}%`;
+    : `zoom ${Math.round(activeZoom * 100)}%`;
   return (
     <footer className="statusbar" data-testid="statusbar">
       <span className={`status-dot ${ready ? (loading ? 'blue' : 'green') : 'muted'}`} aria-hidden="true" />
@@ -68,7 +70,7 @@ export function StatusBar({ state, fps, cursor }: { state: EditorState; fps: num
         {coordLabel}
       </span>
       <span className="status-item mono" data-testid="status-zoom">
-        {Math.round(editView.zoom * 100)}%
+        {Math.round(activeZoom * 100)}%
       </span>
       <span className="status-item mono" data-testid="status-fps">
         {fps} fps

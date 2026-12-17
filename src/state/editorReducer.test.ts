@@ -379,7 +379,7 @@ describe('v0.3 freeze view, model presets and v2 project persistence', () => {
     const before = s.parallax;
     s = reduce(s, {
       type: 'UPDATE_PARALLAX',
-      patch: { cameraMovement: 0.5, sensitivity: 2, focusDepth: 0.9, edgePreservation: 0.1, shaderMode: 'enhanced' },
+      patch: { cameraMovement: 0.5, sensitivity: 2, focusDepth: 0.9, edgePreservation: 0.1, shaderMode: 'enhanced', viewZoom: 2.5 },
     });
     expect(s.parallax).toEqual(before);
     // Non-camera depth display settings still work while locked.

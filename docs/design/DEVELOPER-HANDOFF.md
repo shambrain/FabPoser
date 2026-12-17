@@ -113,3 +113,5 @@ Page 05 "v0.5 Branding, Settings & Themes" added to `design/FabPoser.figcraft`:
 - `v05-about-credits`: Settings → About panel with Fposer icon, local-first copy, "FabPoser created by" above the DEVEG wordmark plate, and Local first / Open formats / Branding notes.
 Exports: `docs/design/v05-settings-themes.png`, `docs/design/v05-about-credits.png`.
 App alignment: default Ember theme sampled from the Fposer icon palette; classic Dark and Light preserved; Midnight Aurora, Ledger Warmth and Obsidian & Gilt added; Settings tabs Themes / Background / About; backdrop blur/motion controls; Fposer app icon, project file icon and DEVEG logo wired as described in `docs/design/BRANDING-AND-THEMES.md`. App verification screenshots: `docs/evidence/v05-app-ember.png`, `v05-settings-themes.png`, `v05-settings-about.png`.
+## v0.5.2 zoom interaction update
+- Added viewport zoom HUD, Inspector View zoom slider and status-bar zoom; Ctrl+wheel / Ctrl+/- now zoom the active picture (Tiefling, Orbit, 2D canvas) and never the interface; WebView2 page zoom disabled. Research and implementation details: `docs/design/INTERACTION-AND-ZOOM.md`.

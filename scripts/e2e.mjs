@@ -972,6 +972,103 @@ async function main() {
   await page.click('[data-testid=settings-close-btn]');
   await page.waitForSelector('[data-testid=settings-dialog]', { state: 'detached' });
 
+  console.log('\n[8d] Ctrl+wheel picture zoom (never interface zoom)');
+  const vpBox = await page.locator('[data-testid=viewport-host]').boundingBox();
+  const ctrlWheel = async (x, y, deltaY) => {
+    await page.mouse.move(x, y);
+    await page.evaluate(() => {
+      window.__wheelProbe = null;
+      window.addEventListener('wheel', (ev) => (window.__wheelProbe = { ctrl: ev.ctrlKey, prevented: ev.defaultPrevented }), {
+        once: true,
+      });
+    });
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, deltaY);
+    await page.keyboard.up('Control');
+    await page.waitForTimeout(200);
+    return page.evaluate(() => window.__wheelProbe);
+  };
+  const pageScale = () =>
+    page.evaluate(() => ({
+      dpr: window.devicePixelRatio,
+      scale: window.visualViewport?.scale ?? 1,
+      width: window.innerWidth,
+    }));
+  const scale0 = await pageScale();
+  const zoom0 = Number(await page.inputValue('[data-testid=parallax-zoom]'));
+  const probe = await ctrlWheel(vpBox.x + vpBox.width * 0.5, vpBox.y + vpBox.height * 0.5, -240);
+  const zoom1 = Number(await page.inputValue('[data-testid=parallax-zoom]'));
+  const scale1 = await pageScale();
+  const zoomBar1 = await lineOf(page, 'viewport-zoom-reset');
+  check(
+    'Ctrl+wheel over Tiefling picture zooms picture, prevents browser zoom and keeps interface scale',
+    zoom1 > zoom0 &&
+      zoomBar1 !== '100%' &&
+      probe?.ctrl === true &&
+      probe?.prevented === true &&
+      scale1.dpr === scale0.dpr &&
+      scale1.scale === scale0.scale &&
+      scale1.width === scale0.width,
+    `zoom ${zoom0}->${zoom1}, bar ${zoomBar1}, probe ${JSON.stringify(probe)}`,
+  );
+  const probePanel = await ctrlWheel(100, 300, -240);
+  const zoomPanel = Number(await page.inputValue('[data-testid=parallax-zoom]'));
+  const scalePanel = await pageScale();
+  check(
+    'Ctrl+wheel over UI chrome never zooms interface or picture',
+    zoomPanel === zoom1 && probePanel?.prevented === true && scalePanel.dpr === scale0.dpr && scalePanel.width === scale0.width,
+    `zoom ${zoomPanel}, probe ${JSON.stringify(probePanel)}`,
+  );
+  await page.keyboard.down('Control');
+  await page.keyboard.press('0');
+  await page.keyboard.up('Control');
+  await page.waitForTimeout(150);
+  check(
+    'Ctrl+0 resets picture zoom to 100%',
+    Number(await page.inputValue('[data-testid=parallax-zoom]')) === 1 && (await lineOf(page, 'viewport-zoom-reset')) === '100%',
+  );
+  await page.click('[data-testid=viewport-zoom-in]');
+  await page.waitForTimeout(120);
+  const zoomBtnIn = Number(await page.inputValue('[data-testid=parallax-zoom]'));
+  await page.click('[data-testid=viewport-zoom-reset]');
+  await page.waitForTimeout(120);
+  const zoomBtnReset = Number(await page.inputValue('[data-testid=parallax-zoom]'));
+  check('Viewport zoom HUD buttons zoom in and reset to 100%', zoomBtnIn > 1 && zoomBtnReset === 1, `${zoomBtnIn} -> ${zoomBtnReset}`);
+  await page.click('[data-testid=mode-orbit]');
+  await page.waitForTimeout(200);
+  const probeOrbit = await ctrlWheel(vpBox.x + vpBox.width * 0.5, vpBox.y + vpBox.height * 0.5, -240);
+  const orbitZoomAfter = Number(await page.inputValue('[data-testid=orbit-zoom]'));
+  const scaleOrbit = await pageScale();
+  check(
+    'Ctrl+wheel over Orbitable 2.5D zooms camera into picture, interface unchanged',
+    orbitZoomAfter > 1 && probeOrbit?.prevented === true && scaleOrbit.dpr === scale0.dpr && scaleOrbit.width === scale0.width,
+    `orbit zoom ${orbitZoomAfter}`,
+  );
+  await page.keyboard.down('Control');
+  await page.keyboard.press('0');
+  await page.keyboard.up('Control');
+  await page.waitForTimeout(150);
+  check('Ctrl+0 resets Orbitable 2.5D camera zoom to 100%', Number(await page.inputValue('[data-testid=orbit-zoom]')) === 1);
+  await page.click('[data-testid=mode-tiefling]');
+  await page.click('[data-testid=mode-mask]');
+  await page.waitForSelector('[data-testid=edit-canvas-el]');
+  const zoomCanvas = await page.locator('[data-testid=edit-canvas-el]').boundingBox();
+  const probeCanvas = await ctrlWheel(zoomCanvas.x + zoomCanvas.width * 0.5, zoomCanvas.y + zoomCanvas.height * 0.5, -240);
+  const canvasZoom = parseInt((await lineOf(page, 'status-zoom')).replace('%', ''), 10);
+  const scaleCanvas = await pageScale();
+  check(
+    'Ctrl+wheel over Mask canvas zooms picture around cursor, interface unchanged',
+    canvasZoom > 100 && probeCanvas?.prevented === true && scaleCanvas.dpr === scale0.dpr && scaleCanvas.width === scale0.width,
+    `canvas zoom ${canvasZoom}%`,
+  );
+  await page.keyboard.down('Control');
+  await page.keyboard.press('0');
+  await page.keyboard.up('Control');
+  await page.waitForTimeout(150);
+  check('Ctrl+0 resets 2D canvas zoom to 100%', (await lineOf(page, 'status-zoom')) === '100%');
+  await page.click('[data-testid=mode-camera]');
+  await page.waitForTimeout(250);
+
   console.log('\n[9] Benchmark & final integrity');
   const vp2 = await page.locator('[data-testid=viewport-host]').boundingBox();
   await page.mouse.move(vp2.x + vp2.width * 0.2, vp2.y + vp2.height * 0.3);

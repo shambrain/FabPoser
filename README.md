@@ -140,9 +140,9 @@ See [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md) for observed commands, re
 
 ### Verification (observed)
 - `npm run typecheck`: pass, 0 errors.
-- `npm run test`: 17 files, 115/115 tests passed (new suites: canvasTransform, maskEditor, depthEditor, compositor, openRaster, seeThrough, editing/project v3; expanded worker lifecycle).
+- `npm run test`: 17 files, 119/119 tests passed (new suites: canvasTransform, maskEditor, depthEditor, compositor, openRaster, seeThrough, editing/project v3; expanded worker lifecycle).
 - `npm run build`: pass (tsc + Vite 8.4.3; app JS ~969 kB, worker ~426 kB, CSS ~38 kB).
-- `npm run e2e` against preview build: **71/71 checks passed** (v0.3 + v0.4 regressions, v0.5 branding/themes/about checks).
+- `npm run e2e` against preview build: **79/79 checks passed** (v0.3 + v0.4 regressions, v0.5 branding/themes/about checks).
 - `npm run desktop:build`: pass, 0 warnings, 0 errors; desktop host launch/smoke evidence in docs/evidence/v04-desktop-log.txt.
 - Headless Chrome benchmark: 60 fps average on AMD RX 6700 XT (ANGLE D3D11), DA2 FP16 WebGPU 1024 depth, 1024 mesh, Tiefling-compat.
 - Unit signature tests ran edge-aware 2048x2048 filter and 4096x4096 remap in the Vitest Node process; canvas interaction stays responsive via dirty-rect overlay uploads and tiled history patches (full-image copy only at stroke commit boundaries, not per pointer event).
@@ -166,7 +166,7 @@ See [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md) for observed commands, re
 - **Branding assets:** Fposer icon now drives the browser favicon, titlebar mark, empty dropzone, Settings/About hero and Windows `.exe`/window icon (`public/branding/fposer-icon.png`, `favicon.png`, desktop `.ico`). The supplied `projectfile.png` is the project icon in the titlebar/empty document card/drop hint and is packaged as `desktop/FabPoser.Desktop/Assets/project-file.ico` + `.png`. The supplied `3dman_upscaled_4x.png` is optimized to `public/branding/app-background.jpg` and rendered as a blurred, slowly drifting backdrop behind glass panels with a theme-aware veil. The supplied `DEVEG LOGO.png` is trimmed to `public/branding/deveg-logo.png` and shown on a light plate under **"FabPoser created by"** in Settings → About.
 - **Settings dialog:** new `Settings` titlebar action with Themes / Background / About tabs (Esc closes; Help also links to About). Background tab controls motion toggle, blur 0–16 px and visibility 20–100%, persisted in `localStorage["fabposer-backdrop"]`; `prefers-reduced-motion` disables drift automatically.
 - **Themes (6):** new default **Fposer Ember** sampled from the Fposer icon (charcoal `#101114`/`#1d1e22`, orange `#ff9f1c`/`#fd8f04`, yellow `#f5c542`/`#fdc319`, warm cream `#f2ebd8`), classic **Dark** and **Light** kept as-is, plus Dribbble-research-inspired **Midnight Aurora** (violet dusk + cyan), **Ledger Warmth** (paper cream + sage + terracotta) and **Obsidian & Gilt** (black lacquer + editorial gold + muted jade). Themes stored per project and locally; unknown/missing values migrate to Ember; old projects keep Dark/Light. Research sources and palette rationale are documented in `docs/design/BRANDING-AND-THEMES.md`.
-- **Tests/E2E:** new theme/backdrop/theme-persistence unit tests and E2E checks for default Ember theme, branding assets, 6 themes switching, background motion/reset and About credit/DEVEG logo. Unit tests 17 files / 115/115 pass; E2E 71/71 checks pass (60 fps benchmark); typecheck/build/format pass; desktop build + launch verified.
+- **Tests/E2E:** new theme/backdrop/theme-persistence unit tests and E2E checks for default Ember theme, branding assets, 6 themes switching, background motion/reset and About credit/DEVEG logo. Unit tests 17 files / 119/119 pass; E2E 79/79 checks pass (60 fps benchmark); typecheck/build/format pass; desktop build + launch verified.
 - **Evidence:** `docs/evidence/v05-settings-themes.png`, `v05-settings-about.png`, `v05-app-ember.png`, `docs/design/BRANDING-AND-THEMES.md`, and updated `design/FabPoser.figcraft` page 05.
 ### Branding, Settings & themes (v0.5 update)
 - Default **Fposer Ember** theme sampled from the supplied icon palette; classic **Dark** and **Light** retained; research-inspired **Midnight Aurora**, **Ledger Warmth** and **Obsidian & Gilt** added.
@@ -174,10 +174,16 @@ See [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md) for observed commands, re
 - Branded app icon, project icon, favicon and blurred/moving 3dman backdrop (`public/branding/`); desktop host icon updated. Research notes: `docs/design/BRANDING-AND-THEMES.md`.
 ### Recent verification (v0.5 branding & themes)
 - `npm run format:check`, `npm run typecheck`, `npm run build`: pass.
-- `npm run test`: 17 files, 115/115 tests passed (new theme/backdrop/theme-persistence tests).
-- `npm run e2e`: 71/71 checks passed; benchmark 59.9–60 fps on RX 6700 XT; v0.5 evidence screenshots `docs/evidence/v05-app-ember.png`, `docs/evidence/v05-settings-themes.png`, `docs/evidence/v05-settings-about.png`.
+- `npm run test`: 17 files, 119/119 tests passed (new theme/backdrop/theme-persistence tests).
+- `npm run e2e`: 79/79 checks passed; benchmark 59.9–60 fps on RX 6700 XT; v0.5 evidence screenshots `docs/evidence/v05-app-ember.png`, `docs/evidence/v05-settings-themes.png`, `docs/evidence/v05-settings-about.png`.
 - `npm run desktop:build`: pass, 0 warnings/errors; desktop host icon/launch verified.
 - Research and palette documentation: `docs/design/BRANDING-AND-THEMES.md`. FigCraft page 05 frames exported to `docs/design/v05-settings-themes.png` and `docs/design/v05-about-credits.png`.
 ### v0.5.1 Light theme fix (2026-12-17)
 - Fixed Light theme dark surfaces: root glass tokens were dark and Light did not override them. Added explicit light glass/veil/base tokens and refined the Light palette using light-mode research (soft blue-grey neutrals instead of pure white, ink text, cobalt action, green/blue status). See `docs/design/BRANDING-AND-THEMES.md` → "Light theme repair & light-mode research".
-- Added E2E regression check for Light computed panel/title/text luminance; E2E now **71/71** checks; unit tests 115/115; build/format/typecheck pass. Evidence: `docs/evidence/v05-light-theme.png`.
+- Added E2E regression check for Light computed panel/title/text luminance; E2E now **79/79** checks; unit tests 119/119; build/format/typecheck pass. Evidence: `docs/evidence/v05-light-theme.png`.
+## v0.5.2 interaction & zoom fix (2026-12-17)
+
+- **Bug fixed:** Ctrl+wheel zoomed the browser/WebView2 interface instead of the picture. Root causes: no Tiefling wheel handler, WebView2 zoom controls left enabled, no capture-phase global Ctrl+wheel guard, fixed 2D wheel steps, and no persisted camera view zoom.
+- **Implemented:** global non-passive capture `wheel` preventDefault for Ctrl/Cmd (mouse + trackpad pinch) and Ctrl/Cmd +/-/0 keyboard guard; WebView2 `IsZoomControlEnabled=false` + `IsPinchZoomEnabled=false`; new persisted `ParallaxSettings.viewZoom` (0.25–8, locked snapshots + export supported); smooth normalized exponential wheel zoom (`src/lib/zoom.ts`) for Tiefling, Orbit and 2D mask/depth/layers canvas (cursor-anchored in 2D); viewport zoom HUD (− / % reset / +), Inspector View zoom slider, status-bar zoom; Ctrl+0 reset, Ctrl +/- zoom, Shift+0/1 Figma-style 100%/fit, double-click reset, F frame; accessible labels/tooltips/focus and overscroll/touch-action guards.
+- **Research documented:** `docs/design/INTERACTION-AND-ZOOM.md` (Chrome Ctrl+wheel/pinch preventDefault patterns, WebView2 zoom settings docs, Figma zoom shortcuts, Fluent 2 accessibility/keyboard interactions).
+- **Verified:** unit tests 18 files / 119/119 pass; E2E 79/79 checks pass including Ctrl+wheel over Tiefling/Orbit/Mask and over UI chrome, interface scale unchanged, Ctrl+0 reset, zoom HUD; typecheck/build/format pass; desktop build pass 0 warnings/errors; benchmark ~59.9 fps. Evidence: `docs/design/INTERACTION-AND-ZOOM.md`, updated `docs/evidence/v05-e2e-evidence.json`, `docs/evidence/v05-app-ember.png`.

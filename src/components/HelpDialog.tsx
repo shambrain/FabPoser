@@ -5,8 +5,11 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl+S', 'Save the current project (.fabposer)'],
   ['Ctrl+Shift+E', 'Open the Export PNG dialog'],
   ['Ctrl+Z / Ctrl+Y', 'Undo / redo settings, camera and mode edits'],
+  ['Ctrl+wheel', 'Zoom the picture at the cursor (never the app interface)'],
+  ['Ctrl+ + / - / 0', 'Zoom in / out / reset to 100%'],
+  ['Shift+0 / Shift+1', 'Zoom to 100% / fit view'],
   ['0', 'Toggle Exact Front (untouched source pixels)'],
-  ['F', 'Frame / reset camera zoom & pan'],
+  ['F', 'Frame / reset camera zoom & pan (or canvas fit)'],
   ['Esc', 'Close dialog / exit clean preview'],
 ];
 

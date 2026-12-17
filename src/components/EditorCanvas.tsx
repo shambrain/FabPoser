@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorAction, EditorState } from '../state/editorReducer';
 import { computeImageView, pointerToImage, zoomAtPoint } from '../lib/canvasTransform';
+import { clampZoom, wheelZoomFactor } from '../lib/zoom';
 import { stampMask, strokeMask, tilesForRect, tileBounds, parseHexColor } from '../lib/maskEditor';
 import { sampleDepth, stampDepth, strokeDepth } from '../lib/depthEditor';
 import { composeScene } from '../lib/compositor';
@@ -766,8 +767,7 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
       const rect = host.getBoundingClientRect();
       const lx = e.clientX - rect.left,
         ly = e.clientY - rect.top;
-      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-      const nextZoom = Math.max(0.25, Math.min(32, s.editView.zoom * factor));
+      const nextZoom = clampZoom(s.editView.zoom * wheelZoomFactor(e.deltaY, e.deltaMode, sizeRef.current.h), 0.25, 32, s.editView.zoom);
       const next = zoomAtPoint(lx, ly, sizeRef.current.w, sizeRef.current.h, s.source.width, s.source.height, s.editView, nextZoom);
       dispatch({ type: 'SET_EDIT_VIEW', view: next });
     };
@@ -793,6 +793,7 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
           onPointerUp={onPointerUp}
           onPointerCancel={() => finishStroke(true)}
           onPointerLeave={onPointerLeave}
+          onDoubleClick={() => dispatch({ type: 'SET_EDIT_VIEW', view: { zoom: 1, panX: 0, panY: 0 } })}
           onContextMenu={(e) => e.preventDefault()}
           data-testid="edit-canvas-el"
         />

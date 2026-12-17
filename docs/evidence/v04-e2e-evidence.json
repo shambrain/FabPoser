@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-17T15:43:13.578Z",
+  "startedAt": "2026-12-17T16:02:23.903Z",
   "checks": [
     {
       "name": "empty dropzone and disabled actions",
@@ -24,7 +24,7 @@
     {
       "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 4.44 s · WebGPU validated · 4566 ms wall"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.21 s · WebGPU validated · 3373 ms wall"
     },
     {
       "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
@@ -134,7 +134,7 @@
     {
       "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
       "pass": true,
-      "detail": "Depth cached · da3-small-onnx (fp32) · 4.93 s · WebGPU validated"
+      "detail": "Depth cached · da3-small-onnx (fp32) · 4.03 s · WebGPU validated"
     },
     {
       "name": "DA3 output tensor metadata recorded (1,1,504,504)",
@@ -179,7 +179,7 @@
     {
       "name": "retry after installing model succeeds automatically",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.17 s · WebGPU validated"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.16 s · WebGPU validated"
     },
     {
       "name": "saved project uses schema v3 with source hash, raw float depth, metadata, editing defaults and remembered export prefs",
@@ -347,6 +347,46 @@
       "detail": "{\"text\":\"CREDITSFabPoser created by\",\"logoOk\":true}"
     },
     {
+      "name": "Ctrl+wheel over Tiefling picture zooms picture, prevents browser zoom and keeps interface scale",
+      "pass": true,
+      "detail": "zoom 1->1.43, bar 143%, probe {\"ctrl\":true,\"prevented\":true}"
+    },
+    {
+      "name": "Ctrl+wheel over UI chrome never zooms interface or picture",
+      "pass": true,
+      "detail": "zoom 1.43, probe {\"ctrl\":true,\"prevented\":true}"
+    },
+    {
+      "name": "Ctrl+0 resets picture zoom to 100%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Viewport zoom HUD buttons zoom in and reset to 100%",
+      "pass": true,
+      "detail": "1.2 -> 1"
+    },
+    {
+      "name": "Ctrl+wheel over Orbitable 2.5D zooms camera into picture, interface unchanged",
+      "pass": true,
+      "detail": "orbit zoom 1.43"
+    },
+    {
+      "name": "Ctrl+0 resets Orbitable 2.5D camera zoom to 100%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Ctrl+wheel over Mask canvas zooms picture around cursor, interface unchanged",
+      "pass": true,
+      "detail": "canvas zoom 143%"
+    },
+    {
+      "name": "Ctrl+0 resets 2D canvas zoom to 100%",
+      "pass": true,
+      "detail": ""
+    },
+    {
       "name": "interactive frame loop",
       "pass": true,
       "detail": "59.9 fps avg"
@@ -410,22 +450,22 @@
   "inference": [
     {
       "step": "auto-fast-fp16-webgpu-1024",
-      "wallMs": 4566,
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 4.44 s · WebGPU validated"
+      "wallMs": 3373,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.21 s · WebGPU validated"
     },
     {
       "step": "balanced-da3-504",
-      "status": "Depth cached · da3-small-onnx (fp32) · 4.93 s · WebGPU validated"
+      "status": "Depth cached · da3-small-onnx (fp32) · 4.03 s · WebGPU validated"
     },
     {
       "step": "after-cancel-restart",
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.20 s · WebGPU validated"
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.21 s · WebGPU validated"
     }
   ],
   "benchmark": {
     "frames": 148,
     "avgFps": 59.9,
-    "p95FrameMs": 16.8,
+    "p95FrameMs": 17,
     "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
     "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
   },
@@ -436,10 +476,10 @@
     "webgpuVendor": "amd",
     "webgpuArch": "rdna-2"
   },
-  "finishedAt": "2026-12-17T15:44:00.268Z",
+  "finishedAt": "2026-12-17T16:03:10.661Z",
   "summary": {
-    "total": 71,
-    "passed": 71,
+    "total": 79,
+    "passed": 79,
     "failed": 0
   }
 }

@@ -3,6 +3,7 @@ import { ORBIT_LIMITS, orbitWarnings, isFrontView, type OrbitPreset } from '../r
 import { RENDER_QUALITY_RESOLUTION } from '../renderer/depthMesh';
 import { getModel } from '../models/registry';
 import { PanelHeader, Segmented, SliderRow, Stepper, Toggle } from './ui';
+import { VIEW_ZOOM_LIMITS } from '../state/project';
 
 interface Props {
   state: EditorState;
@@ -142,6 +143,18 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               onChange={(v) => updateP({ sensitivity: v })}
               testId="sensitivity"
               disabled={camDisabled}
+            />
+            <SliderRow
+              label="View zoom"
+              value={parallax.viewZoom ?? 1}
+              min={VIEW_ZOOM_LIMITS.min}
+              max={VIEW_ZOOM_LIMITS.max}
+              step={VIEW_ZOOM_LIMITS.step}
+              onChange={(v) => updateP({ viewZoom: v })}
+              format={(v) => `${Math.round(v * 100)}%`}
+              testId="parallax-zoom"
+              disabled={camDisabled}
+              hint="Picture zoom for the Tiefling view. Ctrl+wheel or Ctrl +/- zooms the artwork, never the app interface; double-click resets to 100%."
             />
             <SliderRow
               label="Focus depth"

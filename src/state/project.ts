@@ -11,7 +11,7 @@ import { RENDER_QUALITY_RESOLUTION, type RenderQuality } from '../renderer/depth
 import { createDefaultScene, sanitizeScene, serializeScene, type LayerScene } from './editing';
 import { sanitizeTheme, type ThemeId } from '../theme/themes';
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.5.2';
 export const PROJECT_FORMAT = 'fabposer-project';
 export const PROJECT_SCHEMA_VERSION = 3;
 export type ShaderMode = 'tiefling-compat' | 'enhanced';
@@ -30,6 +30,8 @@ export interface ParallaxSettings extends ParallaxMathSettings {
   edgeAwareSmoothing: boolean;
   idleMotion: boolean;
   depthPreview: DepthPreviewMode;
+  /** Picture zoom for the Tiefling / flat viewport (1 = fit, Ctrl+wheel zooms the artwork, never the UI). */
+  viewZoom: number;
   /** Tiefling-compat reproduces upstream shader math; enhanced adds Strafe blend & wider edge damping. */
   shaderMode: ShaderMode;
 }
@@ -198,8 +200,11 @@ export const DEFAULT_PARALLAX: ParallaxSettings = {
   edgeAwareSmoothing: false,
   idleMotion: false,
   depthPreview: 'raw',
+  viewZoom: 1,
   shaderMode: 'tiefling-compat',
 };
+
+export const VIEW_ZOOM_LIMITS = { min: 0.25, max: 8, step: 0.01 } as const;
 
 export const PARALLAX_LIMITS = {
   cameraMovement: [0, 0.5] as const,
@@ -209,6 +214,7 @@ export const PARALLAX_LIMITS = {
   offset: [-1, 1] as const,
   edgePreservation: [0, 1] as const,
   meshDepth: [0.05, 4] as const,
+  viewZoom: [VIEW_ZOOM_LIMITS.min, VIEW_ZOOM_LIMITS.max] as const,
   expansionRadius: [0, MAX_EXPANSION_RADIUS] as const,
   depthMapSizes: [504, 512, 768, 1024],
   qualities: Object.keys(RENDER_QUALITY_RESOLUTION) as RenderQuality[],
@@ -253,6 +259,7 @@ export function sanitizeParallax(input: unknown): ParallaxSettings {
     edgeAwareSmoothing: boolOr(src.edgeAwareSmoothing, false),
     idleMotion: boolOr(src.idleMotion, false),
     depthPreview: preview,
+    viewZoom: numberIn(src.viewZoom, VIEW_ZOOM_LIMITS.min, VIEW_ZOOM_LIMITS.max, DEFAULT_PARALLAX.viewZoom),
     shaderMode: src.shaderMode === 'enhanced' ? 'enhanced' : 'tiefling-compat',
   };
 }

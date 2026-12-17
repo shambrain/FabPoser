@@ -43,6 +43,7 @@ const CAMERA_PARALLAX_KEYS: (keyof ParallaxSettings)[] = [
   'offsetY',
   'edgePreservation',
   'meshDepth',
+  'viewZoom',
   'shaderMode',
 ];
 

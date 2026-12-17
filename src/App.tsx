@@ -16,12 +16,14 @@ import { editorReducer, initialEditorState, type EditorState } from './state/edi
 import {
   DEFAULT_PARALLAX,
   ProjectFormatError,
+  VIEW_ZOOM_LIMITS,
   parseProject,
   serializeProject,
   type DepthAsset,
   type SourceAsset,
   type ThemeMode,
 } from './state/project';
+import { clampZoom } from './lib/zoom';
 import { decodeDepthImage, decodeSourceImage, ImageImportError } from './lib/image';
 import { depthDiffRGBA, depthFromRGBA, depthToGrayscaleRGBA, expandDepth, smoothDepthEdgeAware, type RawDepth } from './lib/depth';
 import { encodePng } from './lib/png';
@@ -29,7 +31,7 @@ import { buildDepthExport, buildGlb2_5D } from './lib/exportFormats';
 import { DepthClient, DepthJobCancelledError, DepthJobError } from './worker/depthClient';
 import { getModel } from './models/registry';
 import { ViewportEngine } from './renderer/ViewportEngine';
-import { DEFAULT_ORBIT, applyOrbitPreset, type OrbitPreset } from './renderer/orbitCamera';
+import { DEFAULT_ORBIT, ORBIT_LIMITS, applyOrbitPreset, type OrbitPreset } from './renderer/orbitCamera';
 import { isNativeHost, saveLocalFile } from './nativeHost';
 import { composeScene } from './lib/compositor';
 import { buildOpenRaster } from './lib/openRaster';
@@ -173,6 +175,72 @@ export default function App() {
   const updateBackdrop = useCallback((patch: Partial<BackdropPrefs>) => {
     setBackdrop((prev) => sanitizeBackdropPrefs({ ...prev, ...patch }));
   }, []);
+
+  /** Zoom the active picture (camera view or 2D canvas), never the app interface. */
+  const zoomActiveView = useCallback((factor: number, reset = false) => {
+    const s = stateRef.current;
+    if (!s.source) return;
+    if (s.editorMode !== 'camera') {
+      const zoom = reset ? 1 : clampZoom(s.editView.zoom * factor, 0.25, 32, s.editView.zoom);
+      dispatch({
+        type: 'SET_EDIT_VIEW',
+        view: reset ? { zoom: 1, panX: 0, panY: 0 } : { zoom, panX: s.editView.panX, panY: s.editView.panY },
+      });
+      return;
+    }
+    if (s.viewLocked) return;
+    if (s.rendererMode === 'orbit') {
+      const zoom = reset ? 1 : clampZoom(s.orbit.zoom * factor, ORBIT_LIMITS.minZoom, ORBIT_LIMITS.maxZoom, s.orbit.zoom);
+      dispatch({ type: 'UPDATE_ORBIT', patch: { zoom }, tag: 'orbit-zoom' });
+    } else {
+      const current = s.parallax.viewZoom ?? 1;
+      const zoom = reset ? 1 : clampZoom(current * factor, VIEW_ZOOM_LIMITS.min, VIEW_ZOOM_LIMITS.max, current);
+      dispatch({ type: 'UPDATE_PARALLAX', patch: { viewZoom: zoom }, tag: 'view-zoom' });
+    }
+  }, []);
+
+  // Browser / WebView2 guard: Ctrl+wheel (and trackpad pinch, which arrives as
+  // Ctrl+wheel) must zoom the artwork in the active view, never the app chrome.
+  useEffect(() => {
+    const onWheelCapture = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
+    };
+    const onZoomKeyCapture = (e: KeyboardEvent) => {
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl) {
+        const zoomIn = e.key === '+' || e.key === '=' || e.code === 'NumpadAdd';
+        const zoomOut = e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract';
+        const reset = e.key === '0' || e.code === 'Numpad0';
+        if (zoomIn || zoomOut || reset) {
+          e.preventDefault();
+          e.stopPropagation();
+          const s = stateRef.current;
+          if (s.ui.exportOpen || s.ui.settingsOpen || s.ui.helpOpen) return;
+          zoomActiveView(reset ? 1 : zoomIn ? 1.25 : 1 / 1.25, reset);
+        }
+        return;
+      }
+      if (e.shiftKey && (e.code === 'Digit0' || e.code === 'Digit1')) {
+        const target = e.target as HTMLElement | null;
+        const typing = Boolean(
+          target &&
+          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable),
+        );
+        if (typing) return;
+        const s = stateRef.current;
+        if (s.ui.exportOpen || s.ui.settingsOpen || s.ui.helpOpen) return;
+        e.preventDefault();
+        e.stopPropagation();
+        zoomActiveView(1, true);
+      }
+    };
+    window.addEventListener('wheel', onWheelCapture, { passive: false, capture: true });
+    window.addEventListener('keydown', onZoomKeyCapture, { capture: true });
+    return () => {
+      window.removeEventListener('wheel', onWheelCapture, { capture: true } as EventListenerOptions);
+      window.removeEventListener('keydown', onZoomKeyCapture, { capture: true } as EventListenerOptions);
+    };
+  }, [zoomActiveView]);
 
   // Object URL for the exact front overlay (revoked on replacement/close).
   useEffect(() => {
@@ -838,12 +906,16 @@ export default function App() {
         return;
       }
       if (e.key.toLowerCase() === 'f') {
-        if (s.rendererMode === 'orbit') {
+        if (s.editorMode !== 'camera') {
+          dispatch({ type: 'SET_EDIT_VIEW', view: { zoom: 1, panX: 0, panY: 0 } });
+          toast('info', 'Canvas framed at 100%.');
+        } else if (s.rendererMode === 'orbit') {
           updateOrbit({ zoom: 1, panX: 0, panY: 0, targetX: 0, targetY: 0, targetZ: 0 }, 'orbit-frame');
           toast('info', 'Camera framed on the subject.');
         } else {
           engineRef.current?.resetPointer();
-          toast('info', 'Parallax pointer centered.');
+          dispatch({ type: 'UPDATE_PARALLAX', patch: { viewZoom: 1 }, tag: 'parallax-frame' });
+          toast('info', 'Parallax centered and zoom reset to 100%.');
         }
         return;
       }

@@ -114,6 +114,11 @@ public partial class MainWindow : Window
             core.Settings.IsWebMessageEnabled = true;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
+            // The picture zooms, never the application interface: disable WebView2
+            // Ctrl+wheel / Ctrl++/- page zoom and pinch page scaling. The web app
+            // handles Ctrl+wheel / Ctrl+0 +/- itself inside the active viewport.
+            core.Settings.IsZoomControlEnabled = false;
+            core.Settings.IsPinchZoomEnabled = false;
             core.Settings.AreDevToolsEnabled = string.Equals(Environment.GetEnvironmentVariable("FABPOSER_DEVTOOLS"), "1", StringComparison.Ordinal);
             core.WebMessageReceived += OnWebMessageReceived;
             core.NavigationStarting += OnNavigationStarting;
