@@ -64,3 +64,5 @@ Save exported review images and the human-readable handoff under `docs/design/`.
 - Update this file when the accepted interaction or design system changes.
 
 Page 04 (v0.4) adds Mask editor, Depth editor and Layers + OpenRaster frames; review exports are under docs/design/v04-*.png.
+
+Page 06 (v0.5) adds Tiefling Stereo display (Full / HSBS / FSBS / Anaglyph) and OpenRaster 0.0.6 nested-group validation frames; review exports are `docs/design/v05-stereo-parallax.png` and `docs/design/v05-ora-nested-groups.png`.

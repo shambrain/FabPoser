@@ -96,6 +96,44 @@
       ],
       "maxChannelDiff": 0,
       "pixelsOverTolerance2": 0
+    },
+    {
+      "name": "control-characters",
+      "oraBytes": 1378,
+      "oraSha256": "035a6d41c11ccc414a9a71fe6fe9ba1df1f88d39211eb63ddbbf14549dc742da",
+      "sceneSha256": "75e145d520de48e89ccbb2caa95ed78221268d697098471d67c7748695bf197c",
+      "kritaExportPngSha256": "a1bd03d6adf55b6c0bc6a60196033571766b2e5f410cee2a338e2d29863b37b0",
+      "width": 4,
+      "height": 4,
+      "kritaAlphaExtrema": [
+        128,
+        255
+      ],
+      "mergedAlphaExtrema": [
+        128,
+        255
+      ],
+      "maxChannelDiff": 0,
+      "pixelsOverTolerance2": 0
+    },
+    {
+      "name": "non-contiguous-groups",
+      "oraBytes": 2397,
+      "oraSha256": "a2590c8c3ff4d548220048276bd0dd9e033792254db6ec489b64080c0a26197d",
+      "sceneSha256": "1fdefd09f01be71b15dab0a021d7be9d1d68a189084de4d6596bd9b027f140e2",
+      "kritaExportPngSha256": "c78f5b2ae74027dff4760f6959be6aeda9d73d147a7cc5f9210305542fcf56ca",
+      "width": 4,
+      "height": 4,
+      "kritaAlphaExtrema": [
+        240,
+        255
+      ],
+      "mergedAlphaExtrema": [
+        240,
+        255
+      ],
+      "maxChannelDiff": 0,
+      "pixelsOverTolerance2": 0
     }
   ],
   "roundtrip": {

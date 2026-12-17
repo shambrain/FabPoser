@@ -409,6 +409,187 @@
         "comparedPixels": 524288,
         "rebuiltLayerImages": 1
       }
+    },
+    {
+      "file": "tests\\e2e-output\\ora-conformance\\control-characters.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 5,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 4,
+      "height": 4,
+      "imageName": "Fixture control-characters",
+      "layerCount": 1,
+      "groupCount": 1,
+      "maxGroupDepth": 1,
+      "groups": [
+        "root/stack0/stack[GroupX]"
+      ],
+      "layers": [
+        {
+          "name": "BadName's & <Layer>",
+          "src": "data/layer0.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 0,
+        "meanMaxChannelDiff": 0.0,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 16,
+        "rebuiltLayerImages": 1
+      }
+    },
+    {
+      "file": "tests\\e2e-output\\ora-conformance\\non-contiguous-groups.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 8,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 4,
+      "height": 4,
+      "imageName": "Fixture non-contiguous-groups",
+      "layerCount": 4,
+      "groupCount": 0,
+      "maxGroupDepth": 0,
+      "groups": [],
+      "layers": [
+        {
+          "name": "C grouped",
+          "src": "data/layer0.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "B root",
+          "src": "data/layer1.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "A grouped",
+          "src": "data/layer2.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Original composite",
+          "src": "data/layer3.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png",
+        "data/layer1.png",
+        "data/layer2.png",
+        "data/layer3.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer1.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer2.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer3.png": {
+          "w": 4,
+          "h": 4,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 4,
+        "h": 4,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 0,
+        "meanMaxChannelDiff": 0.0,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 16,
+        "rebuiltLayerImages": 4
+      }
     }
   ]
 }

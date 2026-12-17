@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-17T20:46:27.711Z",
+  "startedAt": "2026-12-17T21:14:41.849Z",
   "environment": {
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
     "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
@@ -47,6 +47,11 @@
       "name": "Eye swap exchanges left/right HSBS eye halves (cross-swapped views match; same-half differs)",
       "pass": true,
       "detail": "aria=true crossMean=0 sameHalfMean~=6.878 sameHalfChangedBytes=189562"
+    },
+    {
+      "name": "FSBS live preview shows the complete character uniformly at half scale (no top/bottom crop)",
+      "pass": true,
+      "detail": "alpha bounds x 114-880, y 304-750 (full=1024), pixels 171163"
     },
     {
       "name": "Export dialog shows FSBS effective combined 1024×512 and 512×512 per eye",
@@ -111,7 +116,7 @@
     {
       "name": "All four stereo modes maintain interactive frame loop and report measurements",
       "pass": true,
-      "detail": "full 59.9 fps p95 16.9ms, hsbs 59.9 fps p95 16.8ms, fsbs 59.9 fps p95 16.9ms, anaglyph 59.9 fps p95 16.8ms"
+      "detail": "full 59.9 fps p95 16.8ms, hsbs 59.9 fps p95 16.8ms, fsbs 59.9 fps p95 16.9ms, anaglyph 59.9 fps p95 16.8ms"
     },
     {
       "name": "Saved .fposer project persists stereoMode, stereoStrength and stereoSwapEyes",
@@ -129,14 +134,29 @@
       "detail": ""
     },
     {
+      "name": "Removing depth resets stereo to Full, disables controls/bar and shows the depth-required note",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog hides stereo without depth and keeps the mono filename/summary",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depthless export stays 512x512 mono Full (no duplicated half/combined layout)",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view.png"
+    },
+    {
       "name": "Stereo comparison sheet written from actual Full/HSBS/FSBS/Anaglyph exports",
       "pass": true,
       "detail": ""
     }
   ],
   "summary": {
-    "total": 25,
-    "passed": 25,
+    "total": 29,
+    "passed": 29,
     "failed": 0
   },
   "exports": [
@@ -220,10 +240,10 @@
         "frames": 77,
         "avgFps": 59.9,
         "avgFrameMs": 16.68,
-        "p95FrameMs": 16.9,
-        "durationMs": 1314,
+        "p95FrameMs": 16.8,
+        "durationMs": 1303,
         "memory": {
-          "usedMB": 40.9,
+          "usedMB": 35.1,
           "limitMB": 4192
         }
       },
@@ -232,9 +252,9 @@
         "avgFps": 59.9,
         "avgFrameMs": 16.68,
         "p95FrameMs": 16.8,
-        "durationMs": 1311,
+        "durationMs": 1305,
         "memory": {
-          "usedMB": 41.3,
+          "usedMB": 35.6,
           "limitMB": 4192
         }
       },
@@ -243,9 +263,9 @@
         "avgFps": 59.9,
         "avgFrameMs": 16.68,
         "p95FrameMs": 16.9,
-        "durationMs": 1303,
+        "durationMs": 1305,
         "memory": {
-          "usedMB": 32.5,
+          "usedMB": 35.9,
           "limitMB": 4192
         }
       },
@@ -254,14 +274,14 @@
         "avgFps": 59.9,
         "avgFrameMs": 16.68,
         "p95FrameMs": 16.8,
-        "durationMs": 1312,
+        "durationMs": 1302,
         "memory": {
-          "usedMB": 33,
+          "usedMB": 35,
           "limitMB": 4192
         }
       }
     },
-    "startedAt": "2026-12-17T20:46:02.447Z",
+    "startedAt": "2026-12-17T21:14:15.835Z",
     "env": {
       "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
       "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
@@ -270,15 +290,15 @@
       "webgpuArch": "rdna-2"
     },
     "memoryBefore": {
-      "usedMB": 40.6,
+      "usedMB": 34.9,
       "limitMB": 4192
     },
     "memoryAfter": {
-      "usedMB": 33.1,
+      "usedMB": 35.1,
       "limitMB": 4192
     },
     "notes": [
-      "Measured in the real Chrome 158 headless app on built dist/ with synthetic 512x512 fixture + DA2 FP16 WebGPU depth mesh.",
+      "Measured in the real Chrome 159 headless app on built dist/ with synthetic 512x512 fixture + DA2 FP16 WebGPU depth mesh.",
       "Each mode measured while pointer moved across the viewport; software JIT/heap metrics are browser-reported."
     ]
   },

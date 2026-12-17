@@ -100,7 +100,13 @@ export function buildZip(entries: ZipEntry[]): Uint8Array {
 }
 
 function xmlEscape(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return s
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }
 
 function renderLayerRgba(layer: SceneLayer, sourceRgba: Uint8Array, width: number, height: number): Uint8Array {
@@ -242,6 +248,32 @@ export function buildOpenRaster(options: {
     parentOf.set(g.id, parent);
   }
 
+  // A group can only be emitted as one contiguous <stack> without changing the
+  // flat top-to-bottom layer order when every descendant layer occupies a
+  // contiguous range of topDown indices. For non-contiguous hand-built scenes,
+  // fall back to a flat stack (propagating ancestor visibility) so XML order
+  // always matches the compositor instead of silently reordering layers.
+  const memberIndexCache = new Map<string, number[]>();
+  const collectMemberIndices = (groupId: string, visiting = new Set<string>()): number[] => {
+    if (memberIndexCache.has(groupId)) return memberIndexCache.get(groupId)!;
+    if (visiting.has(groupId)) return [];
+    visiting.add(groupId);
+    const indices: number[] = [];
+    for (const item of layerItems) if (item.layer.groupId === groupId) indices.push(item.topIndex);
+    for (const [childId, parent] of parentOf) if (parent === groupId) indices.push(...collectMemberIndices(childId, visiting));
+    visiting.delete(groupId);
+    memberIndexCache.set(groupId, indices);
+    return indices;
+  };
+  let flattenGroups = false;
+  for (const id of groupById.keys()) {
+    const indices = collectMemberIndices(id).sort((a, b) => a - b);
+    if (indices.length > 0 && indices[indices.length - 1] - indices[0] + 1 !== indices.length) {
+      flattenGroups = true;
+      break;
+    }
+  }
+
   const layersByParent = new Map<string | null, LayerItem[]>();
   for (const item of layerItems) {
     const gid = item.layer.groupId && groupById.has(item.layer.groupId) ? item.layer.groupId : null;
@@ -273,8 +305,21 @@ export function buildOpenRaster(options: {
   };
   for (const id of groupById.keys()) groupItems.get(id)!.minIndex = computeMinIndex(id);
 
-  const layerLine = (item: LayerItem, indent: string): string =>
-    `${indent}<layer name="${xmlEscape(item.layer.name)}" src="${item.path}" x="0" y="0" opacity="${item.layer.opacity.toFixed(3)}" visibility="${item.layer.visible ? 'visible' : 'hidden'}" composite-op="svg:src-over"${item.layer.locked ? ' edit-locked="true"' : ''}/>`;
+  const groupChainHidden = (groupId: string | null | undefined): boolean => {
+    if (!groupId) return false;
+    const seen = new Set<string>();
+    let cur: string | null | undefined = groupId;
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const group = groupById.get(cur);
+      if (!group) break;
+      if (!group.visible) return true;
+      cur = parentOf.get(cur) ?? null;
+    }
+    return false;
+  };
+  const layerLine = (item: LayerItem, indent: string, forceHidden = false): string =>
+    `${indent}<layer name="${xmlEscape(item.layer.name)}" src="${item.path}" x="0" y="0" opacity="${item.layer.opacity.toFixed(3)}" visibility="${item.layer.visible && !forceHidden ? 'visible' : 'hidden'}" composite-op="svg:src-over"${item.layer.locked ? ' edit-locked="true"' : ''}/>`;
   const stackLine = (item: GroupItem): string =>
     `<stack name="${xmlEscape(item.group.name)}" visibility="${item.group.visible ? 'visible' : 'hidden'}" isolation="isolate">`;
 
@@ -299,7 +344,12 @@ export function buildOpenRaster(options: {
     }
   };
   const rootLines: string[] = [];
-  emitStack(null, 0, rootLines);
+  if (flattenGroups) {
+    const sorted = [...layerItems].sort((a, b) => a.topIndex - b.topIndex);
+    for (const item of sorted) rootLines.push(layerLine(item, '    ', groupChainHidden(item.layer.groupId)));
+  } else {
+    emitStack(null, 0, rootLines);
+  }
   if (rootLines.length === 0) {
     // Baseline OpenRaster stacks are non-empty; represent an empty scene as a
     // single transparent layer so archive/stack validation stays valid.

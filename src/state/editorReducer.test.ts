@@ -707,4 +707,41 @@ describe('v0.5 Tiefling stereo persistence and lock behavior', () => {
     expect(s.parallax.stereoStrength).toBe(0.04);
     expect(s.parallax.stereoSwapEyes).toBe(false);
   });
+
+  it('requires depth for stereo: source replacement, depth removal and depthless project loads reset mode to Full', async () => {
+    const source = await makeSource();
+    let s = reduce(initialEditorState(), { type: 'SOURCE_LOADED', source });
+    s = reduce(s, { type: 'DEPTH_IMPORTED', depth: makeDepth() });
+    s = reduce(s, { type: 'UPDATE_PARALLAX', patch: { stereoMode: 'hsbs', stereoStrength: 0.2, stereoSwapEyes: true } });
+    expect(s.parallax.stereoMode).toBe('hsbs');
+    s = reduce(s, { type: 'DEPTH_REMOVED' });
+    expect(s.parallax.stereoMode).toBe('full');
+    expect(s.parallax.stereoStrength).toBe(0.2);
+    expect(s.parallax.stereoSwapEyes).toBe(true);
+    s = reduce(s, { type: 'DEPTH_IMPORTED', depth: makeDepth() });
+    s = reduce(s, { type: 'UPDATE_PARALLAX', patch: { stereoMode: 'fsbs' } });
+    expect(s.parallax.stereoMode).toBe('fsbs');
+    const source2 = await makeSource();
+    s = reduce(s, { type: 'SOURCE_LOADED', source: source2 });
+    expect(s.parallax.stereoMode).toBe('full');
+
+    const projectBase = {
+      type: 'PROJECT_LOADED' as const,
+      source,
+      rendererMode: 'tiefling' as const,
+      exactFront: false,
+      parallax: { ...DEFAULT_PARALLAX, stereoMode: 'anaglyph' as const, stereoStrength: 0.25, stereoSwapEyes: true },
+      orbit,
+      theme: 'dark' as const,
+      name: 'Stereo load',
+      savedAt: '',
+    };
+    const noDepth = editorReducer(initialEditorState(), { ...projectBase, depthRaw: null });
+    expect(noDepth.parallax.stereoMode).toBe('full');
+    expect(noDepth.parallax.stereoStrength).toBe(0.25);
+    const withDepth = editorReducer(initialEditorState(), { ...projectBase, depthRaw: makeDepth() });
+    expect(withDepth.parallax.stereoMode).toBe('anaglyph');
+    expect(withDepth.parallax.stereoStrength).toBe(0.25);
+    expect(withDepth.parallax.stereoSwapEyes).toBe(true);
+  });
 });

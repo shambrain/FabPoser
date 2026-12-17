@@ -4,10 +4,10 @@
       "frames": 77,
       "avgFps": 59.9,
       "avgFrameMs": 16.68,
-      "p95FrameMs": 16.9,
-      "durationMs": 1314,
+      "p95FrameMs": 16.8,
+      "durationMs": 1303,
       "memory": {
-        "usedMB": 40.9,
+        "usedMB": 35.1,
         "limitMB": 4192
       }
     },
@@ -16,9 +16,9 @@
       "avgFps": 59.9,
       "avgFrameMs": 16.68,
       "p95FrameMs": 16.8,
-      "durationMs": 1311,
+      "durationMs": 1305,
       "memory": {
-        "usedMB": 41.3,
+        "usedMB": 35.6,
         "limitMB": 4192
       }
     },
@@ -27,9 +27,9 @@
       "avgFps": 59.9,
       "avgFrameMs": 16.68,
       "p95FrameMs": 16.9,
-      "durationMs": 1303,
+      "durationMs": 1305,
       "memory": {
-        "usedMB": 32.5,
+        "usedMB": 35.9,
         "limitMB": 4192
       }
     },
@@ -38,14 +38,14 @@
       "avgFps": 59.9,
       "avgFrameMs": 16.68,
       "p95FrameMs": 16.8,
-      "durationMs": 1312,
+      "durationMs": 1302,
       "memory": {
-        "usedMB": 33,
+        "usedMB": 35,
         "limitMB": 4192
       }
     }
   },
-  "startedAt": "2026-12-17T20:46:02.447Z",
+  "startedAt": "2026-12-17T21:14:15.835Z",
   "env": {
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
     "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
@@ -54,15 +54,15 @@
     "webgpuArch": "rdna-2"
   },
   "memoryBefore": {
-    "usedMB": 40.6,
+    "usedMB": 34.9,
     "limitMB": 4192
   },
   "memoryAfter": {
-    "usedMB": 33.1,
+    "usedMB": 35.1,
     "limitMB": 4192
   },
   "notes": [
-    "Measured in the real Chrome 158 headless app on built dist/ with synthetic 512x512 fixture + DA2 FP16 WebGPU depth mesh.",
+    "Measured in the real Chrome 159 headless app on built dist/ with synthetic 512x512 fixture + DA2 FP16 WebGPU depth mesh.",
     "Each mode measured while pointer moved across the viewport; software JIT/heap metrics are browser-reported."
   ],
   "monoFixtureBenchmark": {
@@ -72,12 +72,12 @@
     "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
     "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
   },
-  "finishedAt": "2026-12-17T20:46:30.407Z",
+  "finishedAt": "2026-12-17T21:14:44.579Z",
   "summary": {
     "modes": {
       "full": {
         "avgFps": 59.9,
-        "p95FrameMs": 16.9,
+        "p95FrameMs": 16.8,
         "frames": 77
       },
       "hsbs": {
@@ -97,11 +97,11 @@
       }
     },
     "memoryBefore": {
-      "usedMB": 40.6,
+      "usedMB": 34.9,
       "limitMB": 4192
     },
     "memoryAfter": {
-      "usedMB": 33.1,
+      "usedMB": 35.1,
       "limitMB": 4192
     }
   }

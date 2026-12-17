@@ -115,3 +115,10 @@ Exports: `docs/design/v05-settings-themes.png`, `docs/design/v05-about-credits.p
 App alignment: default Ember theme sampled from the Fposer icon palette; classic Dark and Light preserved; Midnight Aurora, Ledger Warmth and Obsidian & Gilt added; Settings tabs Themes / Background / About; backdrop blur/motion controls; Fposer app icon, project file icon and DEVEG logo wired as described in `docs/design/BRANDING-AND-THEMES.md`. App verification screenshots: `docs/evidence/v05-app-ember.png`, `v05-settings-themes.png`, `v05-settings-about.png`.
 ## v0.5.2 zoom interaction update
 - Added viewport zoom HUD, Inspector View zoom slider and status-bar zoom; Ctrl+wheel / Ctrl+/- now zoom the active picture (Tiefling, Orbit, 2D canvas) and never the interface; WebView2 page zoom disabled. Research and implementation details: `docs/design/INTERACTION-AND-ZOOM.md`.
+
+## v0.5 stereo & OpenRaster 0.0.6 page
+Page 06 "v0.5 Stereo, ORA & Evaluation" added to `design/FabPoser.figcraft`:
+- `v05-stereo-parallax` (1280×760): stereo Inspector with mode segmented control, 3D strength slider, eye-swap toggle, reset, combined/per-eye dimensions and honest presentation note; four comparison cards (Full, HSBS, FSBS, Anaglyph) and an Export/Lock row. Matches implemented controls and effective dimensions; Full/Orbit remain unaffected and stereo is Tiefling Parallax only.
+- `v05-ora-nested-groups` (1280×760): 0.0.6 nested `stack.xml` tree, nested-group/hidden/mask-transform/empty-placeholder notes, independent Python/Pillow parser summary, Krita 5.3.2.1 CLI interoperability summary and manual-GUI/GIMP/MyPaint caveats.
+- Exports: `docs/design/v05-stereo-parallax.png`, `docs/design/v05-ora-nested-groups.png`. App screenshots for stereo modes: `docs/evidence/v05-stereo-hsbs.png`, `docs/evidence/v05-stereo-anaglyph.png`, `v05-stereo-fsbs.png`; comparison sheet: `docs/evidence/v05-stereo-comparison.png`.
+- Editable source saved as `design/FabPoser.figcraft` (6 pages).

@@ -222,13 +222,15 @@ export function Viewport({
                     className={`stereo-bar-btn${active ? ' is-active' : ''}`}
                     data-testid={m.testId}
                     aria-pressed={active}
-                    disabled={state.viewLocked || exactActive}
+                    disabled={state.viewLocked || exactActive || !hasDepth}
                     title={
                       state.viewLocked
                         ? 'Unlock view to change stereo mode'
                         : exactActive
                           ? 'Exit Exact Front to preview stereo'
-                          : `Stereo display: ${m.label}`
+                          : !hasDepth
+                            ? 'Import or generate a depth map to enable stereo'
+                            : `Stereo display: ${m.label}`
                     }
                     onClick={() => dispatch({ type: 'UPDATE_PARALLAX', patch: { stereoMode: m.mode }, tag: 'stereo-mode' })}
                   >

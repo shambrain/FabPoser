@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-17T20:45:17.941Z",
+  "startedAt": "2026-12-17T21:13:31.260Z",
   "checks": [
     {
       "name": "empty dropzone and disabled actions",
@@ -24,7 +24,7 @@
     {
       "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.33 s · WebGPU validated · 3455 ms wall"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.30 s · WebGPU validated · 3431 ms wall"
     },
     {
       "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
@@ -134,7 +134,7 @@
     {
       "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
       "pass": true,
-      "detail": "Depth cached · da3-small-onnx (fp32) · 3.96 s · WebGPU validated"
+      "detail": "Depth cached · da3-small-onnx (fp32) · 3.99 s · WebGPU validated"
     },
     {
       "name": "DA3 output tensor metadata recorded (1,1,504,504)",
@@ -179,7 +179,7 @@
     {
       "name": "retry after installing model succeeds automatically",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.11 s · WebGPU validated"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.17 s · WebGPU validated"
     },
     {
       "name": "saved project downloads as .fposer with schema v3, source hash, raw float depth, metadata and prefs",
@@ -437,6 +437,11 @@
       "detail": "aria=true crossMean=0 sameHalfMean~=6.878 sameHalfChangedBytes=189562"
     },
     {
+      "name": "FSBS live preview shows the complete character uniformly at half scale (no top/bottom crop)",
+      "pass": true,
+      "detail": "alpha bounds x 114-880, y 304-750 (full=1024), pixels 171163"
+    },
+    {
       "name": "Export dialog shows FSBS effective combined 1024×512 and 512×512 per eye",
       "pass": true,
       "detail": ""
@@ -499,7 +504,7 @@
     {
       "name": "All four stereo modes maintain interactive frame loop and report measurements",
       "pass": true,
-      "detail": "full 59.9 fps p95 16.9ms, hsbs 59.9 fps p95 16.8ms, fsbs 59.9 fps p95 16.9ms, anaglyph 59.9 fps p95 16.8ms"
+      "detail": "full 59.9 fps p95 16.8ms, hsbs 59.9 fps p95 16.8ms, fsbs 59.9 fps p95 16.9ms, anaglyph 59.9 fps p95 16.8ms"
     },
     {
       "name": "Saved .fposer project persists stereoMode, stereoStrength and stereoSwapEyes",
@@ -515,6 +520,21 @@
       "name": "Reopened stereo project exports correct Anaglyph suffix and dimensions",
       "pass": true,
       "detail": ""
+    },
+    {
+      "name": "Removing depth resets stereo to Full, disables controls/bar and shows the depth-required note",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog hides stereo without depth and keeps the mono filename/summary",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depthless export stays 512x512 mono Full (no duplicated half/combined layout)",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view.png"
     },
     {
       "name": "Stereo comparison sheet written from actual Full/HSBS/FSBS/Anaglyph exports",
@@ -560,8 +580,8 @@
     },
     {
       "format": "webp",
-      "sha256": "b7c5a6e30837ffc3f6eae8d5fb7ee090bcab156b20a8fdf14be4f31f12a6f0d0",
-      "bytes": 14688
+      "sha256": "61ae45c3e4bf792c765999f031581e542371660fc4a326f85caa48706d44e976",
+      "bytes": 14664
     },
     {
       "format": "glb",
@@ -585,16 +605,16 @@
   "inference": [
     {
       "step": "auto-fast-fp16-webgpu-1024",
-      "wallMs": 3455,
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.33 s · WebGPU validated"
+      "wallMs": 3431,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.30 s · WebGPU validated"
     },
     {
       "step": "balanced-da3-504",
-      "status": "Depth cached · da3-small-onnx (fp32) · 3.96 s · WebGPU validated"
+      "status": "Depth cached · da3-small-onnx (fp32) · 3.99 s · WebGPU validated"
     },
     {
       "step": "after-cancel-restart",
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.14 s · WebGPU validated"
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.17 s · WebGPU validated"
     }
   ],
   "benchmark": {
@@ -611,10 +631,10 @@
     "webgpuVendor": "amd",
     "webgpuArch": "rdna-2"
   },
-  "finishedAt": "2026-12-17T20:46:30.409Z",
+  "finishedAt": "2026-12-17T21:14:44.581Z",
   "summary": {
-    "total": 106,
-    "passed": 106,
+    "total": 110,
+    "passed": 110,
     "failed": 0
   }
 }

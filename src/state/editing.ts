@@ -84,6 +84,15 @@ function clamp(v: number, min: number, max: number): number {
   return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min;
 }
 
+const XML_ILLEGAL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
+/** Remove XML 1.0 illegal control characters and normalize a scene layer/group name. */
+export function sanitizeSceneText(value: unknown, fallback: string, maxLength = 80): string {
+  if (typeof value !== 'string') return fallback;
+  const cleaned = value.replace(XML_ILLEGAL_CHARS, '').trim().slice(0, maxLength);
+  return cleaned || fallback;
+}
+
 export function sanitizeTransform(t: Partial<LayerTransform> | undefined): LayerTransform {
   return {
     x: clamp(Number(t?.x ?? 0), -8192, 8192),
@@ -155,7 +164,7 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
     }
     layers.push({
       id,
-      name: typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 80) : id === 'source' ? 'Original composite' : 'Layer',
+      name: sanitizeSceneText(o.name, id === 'source' ? 'Original composite' : 'Layer'),
       kind,
       sourceAssetId: 'source',
       visible: o.visible !== false,
@@ -187,7 +196,7 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
     if (groups.some((x) => x.id === id)) continue;
     const group: SceneGroup = {
       id,
-      name: typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 80) : 'Group',
+      name: sanitizeSceneText(o.name, 'Group'),
       visible: o.visible !== false,
       locked: o.locked === true,
     };
@@ -403,7 +412,7 @@ export function sceneFromMask(options: {
   );
   const layer: SceneLayer = {
     id,
-    name: options.name?.trim() || `Cutout ${n}`,
+    name: sanitizeSceneText(options.name, `Cutout ${n}`),
     kind: 'cutout',
     nodeType: 'image-layer',
     editRevision: 0,

@@ -1337,6 +1337,45 @@ async function main() {
   // FSBS: full-resolution eyes adjacent, combined width doubled.
   await page.click('[data-testid=stereo-bar-fsbs]');
   await page.waitForTimeout(250);
+  await page.screenshot({ path: join(evDir, 'v05-stereo-fsbs.png') });
+  const fsbsLive = await page.evaluate(() => {
+    const c = document.querySelector('canvas[data-fabposer="viewport-canvas"]');
+    const S = 1024;
+    const t = document.createElement('canvas');
+    t.width = S;
+    t.height = S;
+    const x = t.getContext('2d');
+    x.drawImage(c, 0, 0, S, S);
+    const d = x.getImageData(0, 0, S, S).data;
+    let minY = S,
+      maxY = -1,
+      minX = S,
+      maxX = -1,
+      count = 0;
+    for (let yy = 0; yy < S; yy++) {
+      for (let xx = 0; xx < S; xx++) {
+        if (d[(yy * S + xx) * 4 + 3] > 24) {
+          count++;
+          if (yy < minY) minY = yy;
+          if (yy > maxY) maxY = yy;
+          if (xx < minX) minX = xx;
+          if (xx > maxX) maxX = xx;
+        }
+      }
+    }
+    return { minX, maxX, minY, maxY, count, size: S };
+  });
+  // Live FSBS fits the 2x-wide combined image into the viewport by scaling both eyes to half height.
+  // Full source content must be present (not the middle 50% crop): bounds sit inside the central band
+  // with the documented 10% top / 4% bottom source margins, not touching the quad's 25%/75% edges.
+  check(
+    'FSBS live preview shows the complete character uniformly at half scale (no top/bottom crop)',
+    fsbsLive.count > 10000 &&
+      fsbsLive.minY > fsbsLive.size * 0.28 &&
+      fsbsLive.maxY < fsbsLive.size * 0.74 &&
+      fsbsLive.maxX - fsbsLive.minX > fsbsLive.size * 0.3,
+    `alpha bounds x ${fsbsLive.minX}-${fsbsLive.maxX}, y ${fsbsLive.minY}-${fsbsLive.maxY} (full=${fsbsLive.size}), pixels ${fsbsLive.count}`,
+  );
   await page.click('[data-testid=export-btn]');
   await page.waitForSelector('[data-testid=export-dialog]');
   await page.click('[data-testid=export-format-png]');
@@ -1564,7 +1603,7 @@ async function main() {
   await page.waitForTimeout(200);
   stereoPerf.memoryAfter = await memNow();
   stereoPerf.notes = [
-    'Measured in the real Chrome 158 headless app on built dist/ with synthetic 512x512 fixture + DA2 FP16 WebGPU depth mesh.',
+    'Measured in the real Chrome 159 headless app on built dist/ with synthetic 512x512 fixture + DA2 FP16 WebGPU depth mesh.',
     'Each mode measured while pointer moved across the viewport; software JIT/heap metrics are browser-reported.',
   ];
   check(
@@ -1613,8 +1652,36 @@ async function main() {
       pngInfo(reopenedStereoFiles[0].bytes).w === 512 &&
       pngInfo(reopenedStereoFiles[0].bytes).h === 512,
   );
-  await page.click('[data-testid=stereo-reset-btn]');
-  await page.waitForTimeout(200);
+  // Without a depth map stereo is disabled and falls back to mono Full (no duplicated flat eyes).
+  await page.click('[data-testid=remove-depth-btn]');
+  await page.waitForTimeout(350);
+  check(
+    'Removing depth resets stereo to Full, disables controls/bar and shows the depth-required note',
+    (await lineOf(page, 'stereo-mode-value')) === 'FULL' &&
+      (await page.locator('[data-testid=stereo-strength]').isDisabled()) &&
+      (await page.locator('[data-testid=stereo-swap-eyes]').isDisabled()) &&
+      (await page.locator('[data-testid=stereo-bar-hsbs]').isDisabled()) &&
+      (await page.locator('[data-testid=stereo-mode-hsbs]').isDisabled()) &&
+      (await page.locator('[data-testid=stereo-reset-btn]').isDisabled()) &&
+      (await page.locator('[data-testid=stereo-no-depth]').isVisible()),
+  );
+  await setExportDialog(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' });
+  const noDepthDialogText = await lineOf(page, 'export-summary');
+  const noDepthDialogOk =
+    (await page.locator('[data-testid=export-stereo-no-depth]').isVisible()) &&
+    (await page.locator('[data-testid=export-stereo-hsbs]').count()) === 0 &&
+    noDepthDialogText.includes('_parallax_view.png') &&
+    !noDepthDialogText.includes('_hsbs');
+  await page.click('[data-testid=export-cancel-btn]');
+  await page.waitForSelector('[data-testid=export-dialog]', { state: 'detached' });
+  check('Export dialog hides stereo without depth and keeps the mono filename/summary', noDepthDialogOk);
+  const noDepthFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
+  const noDepthPng = decodePngBasic(noDepthFiles[0].bytes);
+  check(
+    'Depthless export stays 512x512 mono Full (no duplicated half/combined layout)',
+    noDepthFiles[0].name.endsWith('_parallax_view.png') && noDepthPng.w === 512 && noDepthPng.h === 512,
+    noDepthFiles[0].name,
+  );
 
   // Comparison sheet built from actual exports (never synthetic mock-up).
   const sheet = await page.evaluate(

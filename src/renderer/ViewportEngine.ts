@@ -755,7 +755,9 @@ export class ViewportEngine {
     const stereo: StereoSettings =
       lock && lock.mode === 'tiefling' ? stereoSettingsFromParallax(lock.parallax) : stereoSettingsFromParallax(state.parallax);
     const baseAspect = this.width / this.height;
-    const stereoActive = effectiveMode === 'tiefling' && !exact && renderable && stereo.displayMode !== 'full';
+    // Stereo is a presentation of the Tiefling depth-surface renderer: without
+    // a depth mesh there is no parallax to separate, so stay on the mono flat path.
+    const stereoActive = effectiveMode === 'tiefling' && !exact && depthRenderable && stereo.displayMode !== 'full';
     let eyeDeltas: StereoEyeDeltas | null = null;
     if (stereoActive) {
       if (lock && lock.mode === 'tiefling') {
@@ -929,8 +931,10 @@ export class ViewportEngine {
     const quality = Math.max(0.05, Math.min(1, options.quality ?? 1));
     const background =
       format === 'jpeg' && options.background.type === 'transparent' ? { type: 'solid' as const, color: '#ffffff' } : options.background;
+    // Never emit two identical flat eyes if no depth mesh is available; stereo
+    // requires the Tiefling depth surface, otherwise export stays mono Full.
     const stereoMode: StereoDisplayMode =
-      snapshot.mode === 'tiefling' && !snapshot.exactFront ? (snapshot.parallax.stereoMode ?? 'full') : 'full';
+      snapshot.mode === 'tiefling' && !snapshot.exactFront && this.meshData ? (snapshot.parallax.stereoMode ?? 'full') : 'full';
     const stereoDims = stereoOutputDimensions(stereoMode, width, height);
     const stereoActive = stereoMode !== 'full';
     const outWidth = stereoActive ? stereoDims.combinedWidth : width;

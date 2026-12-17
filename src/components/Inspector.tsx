@@ -20,7 +20,9 @@ interface Props {
 export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth, onImportDepth, onOpenExport, onToggleLock }: Props) {
   const { parallax, orbit, rendererMode, exactFront, source, depthRaw, depthStatus, viewLocked } = state;
   const hasSource = source !== null;
+  const hasDepth = depthRaw !== null;
   const camDisabled = !hasSource || viewLocked;
+  const stereoDisabled = camDisabled || !hasDepth;
   const loading = depthStatus === 'loading';
   const warnings = orbitWarnings(orbit);
   const activeModelId = state.modelPreset === 'balanced' ? 'da3-small-onnx' : 'da2-vits-fp16';
@@ -137,7 +139,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               onChange={(v) => updateP({ stereoMode: v as StereoDisplayMode })}
               ariaLabel="Stereo display mode"
               size="sm"
-              disabled={camDisabled}
+              disabled={stereoDisabled}
             />
             <SliderRow
               label="3D strength (IPD)"
@@ -148,7 +150,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
               onChange={(v) => updateP({ stereoStrength: v })}
               format={(v) => v.toFixed(3)}
               testId="stereo-strength"
-              disabled={camDisabled}
+              disabled={stereoDisabled}
               hint="Tiefling-style horizontal eye-offset strength (0–0.4, default 0.04). Not physical binocular reconstruction."
             />
             <div className="toggle-row">
@@ -158,7 +160,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
                 checked={parallax.stereoSwapEyes}
                 onChange={(v) => updateP({ stereoSwapEyes: v })}
                 testId="stereo-swap-eyes"
-                disabled={camDisabled}
+                disabled={stereoDisabled}
               />
             </div>
             <div className="field-row stereo-actions">
@@ -166,7 +168,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
                 type="button"
                 className="btn btn-secondary btn-sm"
                 data-testid="stereo-reset-btn"
-                disabled={camDisabled}
+                disabled={stereoDisabled}
                 onClick={() =>
                   updateP({
                     stereoMode: DEFAULT_STEREO.displayMode,
@@ -186,6 +188,14 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
                 })()}
               </span>
             </div>
+            {!hasDepth && (
+              <div className="inline-alert alert-info" data-testid="stereo-no-depth" role="note">
+                <strong>Depth map required</strong>
+                <span>
+                  Import or generate a depth map to enable HSBS, FSBS or Anaglyph. Until then the viewport and exports stay Full mono.
+                </span>
+              </div>
+            )}
             <div className="note-box" data-testid="stereo-note">
               Tiefling-compatible stereo is a presentation of Tiefling Parallax: two eye views evaluate opposing horizontal offsets from the
               same source and depth. It is not a reconstructed binocular 3D camera. HSBS compresses horizontally, FSBS doubles output width,

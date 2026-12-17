@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { EditorAction, EditorState } from '../state/editorReducer';
 import { Badge, PanelHeader, SectionTitle, SliderRow } from './ui';
-import { cloneScene, IDENTITY_TRANSFORM, type LayerScene, type SceneLayer } from '../state/editing';
+import { cloneScene, IDENTITY_TRANSFORM, sanitizeSceneText, type LayerScene, type SceneLayer } from '../state/editing';
 
 interface Props {
   state: EditorState;
@@ -292,7 +292,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     update((_n, l) => {
-                      l.name = draftName.trim().slice(0, 80) || l.name;
+                      l.name = sanitizeSceneText(draftName, l.name);
                       touch(l);
                     }, 'Rename layer');
                   }
@@ -306,7 +306,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
               disabled={selected.kind === 'source'}
               onClick={() =>
                 update((_n, l) => {
-                  l.name = draftName.trim().slice(0, 80) || l.name;
+                  l.name = sanitizeSceneText(draftName, l.name);
                   touch(l);
                 }, 'Rename layer')
               }

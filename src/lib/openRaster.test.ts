@@ -3,7 +3,15 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildOpenRaster, buildZip, readZipStored } from './openRaster';
 import { composeScene } from './compositor';
-import { cloneScene, createDefaultScene, IDENTITY_TRANSFORM, sanitizeScene, sceneFromMask, type LayerScene } from '../state/editing';
+import {
+  cloneScene,
+  createDefaultScene,
+  IDENTITY_TRANSFORM,
+  sanitizeScene,
+  sceneFromMask,
+  type LayerScene,
+  type SceneLayer,
+} from '../state/editing';
 
 const W = 4;
 const H = 4;
@@ -279,6 +287,119 @@ describe('OpenRaster layered export', () => {
     expect(parentById.get('d') ?? null).toBeNull();
   });
 
+  it('strips XML-illegal control characters and escapes apostrophes in names/document title', () => {
+    const source = src();
+    const scene = cloneScene(createDefaultScene());
+    scene.layers[0].name = "Bad\u0007Name's & <Layer>";
+    scene.groups = [{ id: 'g1', name: 'Group\u0001X\u000B', visible: true, locked: false }];
+    scene.layers[0].groupId = 'g1';
+    const built = buildOpenRaster({
+      scene,
+      sourceRgba: source,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'control-chars',
+      documentName: 'Doc\u0003 <&"\'',
+    });
+    const entries = readZipStored(built.bytes);
+    const xml = new TextDecoder().decode(entries.get('stack.xml'));
+    // XML 1.0 illegal C0 controls must never reach stack.xml (would make ORA unopenable).
+    expect(xml).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/);
+    expect(xml).toContain('name="BadName&apos;s &amp; &lt;Layer&gt;"');
+    expect(xml).toContain('name="GroupX"');
+    expect(xml).toContain('name="Doc &lt;&amp;&quot;&apos;"');
+    // sanitizeScene strips the same controls so project scene hashes round-trip identically.
+    const sanitized = sanitizeScene(
+      {
+        version: 1,
+        groups: [{ id: 'g1', name: 'Group\u0001X', visible: true }],
+        layers: [
+          { id: 'source', kind: 'source', sourceAssetId: 'source', name: 'Bad\u0007Name' },
+          { id: 'layer-1', kind: 'cutout', sourceAssetId: 'source', name: 'Cut\u0000out' },
+        ],
+      },
+      W,
+      H,
+    );
+    expect(sanitized.layers[0].name).toBe('BadName');
+    expect(sanitized.layers[1].name).toBe('Cutout');
+    expect(sanitized.groups![0].name).toBe('GroupX');
+  });
+
+  it('falls back to a flat stack when a group is non-contiguous, preserving exact top-down order and hidden visibility', () => {
+    const source = src();
+    const base = createDefaultScene();
+    const scene: LayerScene = cloneScene(base);
+    const layer = (id: string, name: string, groupId: string | null, visible = true): SceneLayer => ({
+      ...base.layers[0],
+      id,
+      name,
+      kind: 'cutout',
+      nodeType: 'image-layer',
+      locked: false,
+      visible,
+      mask: null,
+      transform: { ...IDENTITY_TRANSFORM },
+      groupId,
+    });
+    // Bottom -> top: source, A(g-split), Hidden(root hidden member?), B(root), C(g-split)
+    // g-split members are topDown indices [0, 3] and non-contiguous (B lies between) -> flatten fallback.
+    scene.layers = [
+      { ...base.layers[0] },
+      layer('a', 'A grouped', 'g-split'),
+      layer('b', 'B root', null),
+      layer('c', 'C grouped', 'g-split'),
+    ];
+    scene.groups = [{ id: 'g-split', name: 'Split Group', visible: true, locked: false }];
+    const built = buildOpenRaster({
+      scene,
+      sourceRgba: source,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'noncontiguous',
+      documentName: 'Non-contiguous',
+    });
+    const entries = readZipStored(built.bytes);
+    const xml = new TextDecoder().decode(entries.get('stack.xml'));
+    // No single group stack may reorder C, B, A; fallback emits exact top-down layer order.
+    expect(xml).not.toContain('name="Split Group"');
+    const iC = xml.indexOf('name="C grouped"');
+    const iB = xml.indexOf('name="B root"');
+    const iA = xml.indexOf('name="A grouped"');
+    const iSource = xml.indexOf('name="Original composite"');
+    expect(iC).toBeGreaterThan(-1);
+    expect(iC).toBeLessThan(iB);
+    expect(iB).toBeLessThan(iA);
+    expect(iA).toBeLessThan(iSource);
+    const comp = composeScene({ scene, sourceRgba: source, width: W, height: H, rawDepth: null, workingDepth: null, revisionKey: 'ora' });
+    expect(built.mergedRgba).toEqual(comp.rgba);
+    // In flatten fallback, a layer inside a hidden ancestor group is emitted hidden too.
+    const hiddenScene = cloneScene(scene);
+    hiddenScene.groups = [
+      { id: 'g-outer', name: 'Hidden outer', visible: false, locked: false },
+      { id: 'g-split', name: 'Split Group', visible: true, locked: false, parentId: 'g-outer' },
+    ];
+    const hiddenBuilt = buildOpenRaster({
+      scene: hiddenScene,
+      sourceRgba: source,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'noncontiguous-hidden',
+      documentName: 'Non-contiguous hidden',
+    });
+    const hiddenXml = new TextDecoder().decode(readZipStored(hiddenBuilt.bytes).get('stack.xml'));
+    const cLine = hiddenXml.split('\n').find((l) => l.includes('name="C grouped"')) || '';
+    const bLine = hiddenXml.split('\n').find((l) => l.includes('name="B root"')) || '';
+    expect(cLine).toContain('visibility="hidden"');
+    expect(bLine).toContain('visibility="visible"');
+  });
+
   it('exports a large 2048x1024 image with transparency and bounded thumbnail', () => {
     const Wl = 2048;
     const Hl = 1024;
@@ -404,5 +525,35 @@ describe('OpenRaster layered export', () => {
       large[i * 4 + 3] = x < 48 || y < 24 ? 0 : i % 37 === 0 ? 128 : 255;
     }
     write('large-transparent-1024x512', createDefaultScene(), large, wl, hl);
+    // Control characters and apostrophes in ORA names must still yield well-formed XML.
+    const ctrl: LayerScene = cloneScene(createDefaultScene());
+    ctrl.layers[0].name = "Bad\u0007Name's & <Layer>";
+    ctrl.groups = [{ id: 'g-ctrl', name: 'Group\u0001X', visible: true, locked: false }];
+    ctrl.layers[0].groupId = 'g-ctrl';
+    write('control-characters', ctrl, src(), W, H);
+    // Non-contiguous grouped layers: writer falls back to flat order rather than reordering.
+    const flatBase = createDefaultScene();
+    const flatLayer = (id: string, name: string, groupId: string | null): SceneLayer => ({
+      ...flatBase.layers[0],
+      id,
+      name,
+      kind: 'cutout',
+      nodeType: 'image-layer',
+      locked: false,
+      mask: null,
+      transform: { ...IDENTITY_TRANSFORM },
+      groupId,
+    });
+    const noncontig: LayerScene = {
+      version: 1,
+      groups: [{ id: 'g-split', name: 'Split Group', visible: true, locked: false }],
+      layers: [
+        { ...flatBase.layers[0] },
+        flatLayer('a', 'A grouped', 'g-split'),
+        flatLayer('b', 'B root', null),
+        flatLayer('c', 'C grouped', 'g-split'),
+      ],
+    };
+    write('non-contiguous-groups', noncontig, src(), W, H);
   });
 });

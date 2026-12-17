@@ -190,3 +190,113 @@ Independent oracle review returned 4 high / 2 medium findings; all addressed: (1
 - **Themes (6):** new default **Fposer Ember** sampled from the Fposer icon (charcoal `#101114`/`#1d1e22`, orange `#ff9f1c`/`#fd8f04`, yellow `#f5c542`/`#fdc319`, warm cream `#f2ebd8`), classic **Dark** and **Light** kept as-is, plus Dribbble-research-inspired **Midnight Aurora** (violet dusk + cyan), **Ledger Warmth** (paper cream + sage + terracotta) and **Obsidian & Gilt** (black lacquer + editorial gold + muted jade). Themes stored per project and locally; unknown/missing values migrate to Ember; old projects keep Dark/Light. Research sources and palette rationale are documented in `docs/design/BRANDING-AND-THEMES.md`.
 - **Tests/E2E:** new theme/backdrop/theme-persistence unit tests and E2E checks for default Ember theme, branding assets, 6 themes switching, background motion/reset and About credit/DEVEG logo. Unit tests 17 files / 115/115 pass; E2E 70/70 checks pass (60 fps benchmark); typecheck/build/format pass; desktop build + launch verified.
 - **Evidence:** `docs/evidence/v05-settings-themes.png`, `v05-settings-about.png`, `v05-app-ember.png`, `docs/design/BRANDING-AND-THEMES.md`, and updated `design/FabPoser.figcraft` page 05.
+
+## v0.5 quality gate: stereo parity, OpenRaster 0.0.6 & real-art evaluation (2026-12-17; fixes 2026-12-18)
+
+**Baseline note:** work was done on branch `feat/v0.5-stereo-parity` from local `5b270ad` (v0.5.3),
+preserving the earlier branding/themes, Light-theme, Ctrl+wheel picture zoom and `.fposer`
+extension commits. The gate was originally described against an older `bd9713c` baseline;
+history was not rewritten and all prior user-requested features remain intact.
+
+### Tiefling stereo presentation (Tiefling Parallax only)
+
+- Added `src/renderer/stereo.ts` with pure, tested stereo math: Full (mono unchanged), HSBS
+  (horizontally compressed half side-by-side), FSBS (full-resolution eyes adjacent at 2× combined
+  width) and Anaglyph (red/cyan); strength default 0.04, range 0–0.4, eye swap, reset. Upstream
+  Tiefling stereo display modes and opposing horizontal eye offsets are adapted under MIT
+  attribution (see `THIRD-PARTY-NOTICES.md`).
+- Live renderer renders two eye passes from the shared immutable source/depth geometry and texture
+  into separate eye render targets, compositing in one shader. Anaglyph takes red from the left eye
+  and green/blue from the right eye in straight colour space with union alpha, then re-premultiplies
+  for the drawing buffer. Target textures/geometry are disposed on resize/replacement/close.
+- Inspector gains a Stereo Display panel (mode, 3D strength, swap eyes, reset, effective
+  combined/per-eye dimensions, honest "presentation not reconstructed binocular 3D" note); viewport
+  gains a compact stereo mode bar. Controls are Tiefling-only, disabled while locked, and disabled
+  with a "Depth map required" note when no depth map is loaded (state resets to Full mono).
+- Export dialog shows the stereo selector (current view), effective combined/per-eye dimensions,
+  combined-size limit validation, `_hsbs`/`_fsbs`/`_anaglyph` filename suffix and summary lines;
+  without a depth map it hides stereo and stays Full mono.
+- Lock View captures both eased eye states + stereo settings in `TieflingViewSnapshot`; locked export
+  renders the exact frozen stereo state, survives viewport resize and is repeat-byte-identical.
+  Exact Front ignores stereo and stays pixel-identical at source dimensions. Full returns to the
+  byte-identical mono output path. Stereo mode/strength/swap persist in projects (old projects
+  default to Full/0.04/false; invalid values sanitized) and are frozen while locked.
+- `docs/evidence/v05-performance.json`: Chrome 159 headless, RX 6700 XT ANGLE D3D11, built app,
+  512² synthetic fixture + DA2 FP16 WebGPU depth; all four modes measured 59.9 fps average,
+  p95 16.8–16.9 ms, browser JS heap ~32.5–41.3 MB during the run (heap, not GPU VRAM).
+- `docs/evidence/v05-stereo-e2e.json` + `docs/evidence/v05-stereo-comparison.png`: 29 stereo E2E
+  checks passed (Full/HSBS/FSBS/Anaglyph, exact swap of HSBS halves with neutral pointer, FSBS live
+  preview complete-character alpha bounds, effective dims/filenames, transparency, swap, lock
+  freeze/repeatability, Exact Front invariance, reset, `.fposer` persistence/reopen, depthless
+  fallback, comparison sheet built from actual exports).
+
+**Stereo parity notes:** (1) FabPoser's default strength 0.04 (range 0–0.4) is intentionally
+subtler than upstream Tiefling's dual-view raw pointer offset (`mouseXOffset` 0.2 on view 2 becomes
+`2 * mouseXOffset` = 0.4 raw separation before focus/sensitivity scaling). At 0.04 the default
+separation is roughly 10× subtler than upstream's default; 0.4 is the top of FabPoser's range and
+approaches upstream's default. (2) HSBS and Anaglyph geometry match upstream; FSBS export keeps two
+unsqueezed full-resolution eyes adjacent at 2× combined width (rather than upstream's CSS
+`scale(0.5)` squeeze), and the live FSBS preview fits that 2×-wide combined image into the viewport
+at half height. These presentation choices are documented under "Tiefling parity" rather than
+claimed as pixel-identical CSS layout.
+
+### OpenRaster 0.0.6 conformance & nested groups
+
+- Writer now emits OpenRaster `version="0.0.6"` with root stack attributes omitted and nested
+  `<stack name visibility isolation="isolate">` groups via optional `SceneGroup.parentId` (validated;
+  cycles/dangling parents dropped). Hidden ancestor groups hide descendants in both XML and
+  compositor; empty scenes emit a single transparent placeholder layer so the baseline stack is
+  non-empty. Non-contiguous hand-built group members fall back to a flat stack (propagating hidden
+  ancestor visibility) rather than silently reordering layers. XML 1.0 illegal control characters
+  are stripped and apostrophes escaped in XML names/document title and scene sanitization/rename,
+  so names round-trip through the scene hash and cannot produce malformed `stack.xml`.
+- `scripts/validate-ora.py` independently parses archives with Python stdlib + Pillow (no FabPoser
+  code): checks layout/XML/PNG/thumbnail/baseline attributes and rebuilds the isolated layer stack
+  to compare `mergedimage.png`. Seven conformance fixtures (single, empty placeholder, multi
+  opacity/mask/transform/hidden, nested groups hidden/visible at depth 2, large 1024×512 transparent,
+  control-character names, non-contiguous groups) all pass with composite maxΔ 0; app E2E export
+  passes with maxΔ 1 and 0 pixels over tolerance 2 (`docs/evidence/v05-ora-export-validation.json`,
+  `v05-ora-independent-validation.json`).
+- Krita 5.3.2.1 CLI opened and exported all seven fixtures pixel-identically (`maxΔ 0` vs merged),
+  and nested-group ORA round-trip preserved group names, hidden visibility, opacity, x/y offsets
+  and `edit-locked`. Krita's own output uses legacy draft 0.0.1 stack fields and an upscaled
+  thumbnail (documented as a Krita caveat). Manual GUI click-through and GIMP/MyPaint/Scribus were
+  not tested. Full details: `docs/evidence/v05-ora-interoperability.md`.
+
+### Real-illustration evaluation
+
+- Seven user-authorized local illustrations from untracked `FposerLabs/` (opaque square, large
+  2164×2159, wide 2063×1286, transparent cutouts, 768² NPOT, soft partial-alpha) were imported into
+  the built app with auto DA2 FP16 WebGPU depth. All 7 Exact Front exports were pixel-identical to
+  source RGBA at native dimensions (0 mismatched bytes), source SHA-256/size/mtime stayed unchanged,
+  `0` page errors, 59.9 fps live, bounded Orbit warning shown with `0` amber overlay pixels exported.
+- Local visual review sheets and raw exports live only under ignored
+  `tests/e2e-output/artwork-eval/` (private art is not committed); metrics/hashes/scenarios/license
+  status are recorded in `docs/evidence/v05-artwork-evaluation.md` and
+  `docs/evidence/v05-artwork-eval-results.json`. Reusable harnesses:
+  `scripts/evaluate-artwork.mjs`, `scripts/build-artwork-sheets.py`. `.gitignore` now also blocks
+  `FposerLabs/` and the loose local artwork originals from accidental staging.
+
+### Independent review & fixes (2026-12-18)
+
+- An independent ownWork reviewer session (separate context, configured model/agent; reviewed commit
+  `8f5b512` vs `5b270ad`) returned "Approve with fixes": no Critical findings, 1 High (ORA
+  malformed XML on control-character names), 1 Medium-High (FSBS live preview crop hypothesis),
+  3 Medium, 3 Low. Findings and resolutions are recorded in `docs/evidence/v05-review.md`.
+- Fixed: ORA XML control-character stripping/apostrophe escaping + scene name sanitization; stereo
+  disabled/reset to Full without depth (reducer/UI/export/engine) and tested; non-contiguous ORA
+  group flat fallback; `.gitignore` hardening for local artwork. The FSBS live crop hypothesis was
+  independently re-measured (live canvas alpha bounds y 304–750 of 1024, uniform 0.5× height of the
+  Full-mode character with source margins intact) and **not reproduced**; no crop fix was applied,
+  and a live FSBS bounds regression check + screenshot `docs/evidence/v05-stereo-fsbs.png` were
+  added. Low parity notes (upstream default strength scale, FSBS CSS-layout difference) are recorded
+  above; apostrophe escaping was added.
+
+### Design & FigCraft
+
+- Page 06 "v0.5 Stereo, ORA & Evaluation" added to `design/FabPoser.figcraft` with frames
+  `v05-stereo-parallax` and `v05-ora-nested-groups`; exported to
+  `docs/design/v05-stereo-parallax.png` and `docs/design/v05-ora-nested-groups.png`.
+- Final verification: `npm test` 19 files / 138 tests passed; `npm run format:check`, `typecheck`,
+  `build`, `e2e` 110/110 (v0.3/v0.4/v0.5 regressions + stereo + ORA independent validation),
+  `desktop:build` and desktop host launch/smoke save passed after the review fixes.

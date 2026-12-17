@@ -101,7 +101,7 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport, onStereo
   const baseH = prefs.resolutionPreset === 'custom' ? prefs.customHeight : Math.round(source.height * presetFactor[prefs.resolutionPreset]);
   const width = frontLocked ? source.width : baseW;
   const height = frontLocked ? source.height : baseH;
-  const stereoApplicable = isRaster && rendererMode === 'tiefling' && scope === 'current';
+  const stereoApplicable = isRaster && rendererMode === 'tiefling' && scope === 'current' && depthRaw !== null;
   const lockedStereoMode = viewLocked && state.lockedView?.mode === 'tiefling' ? (state.lockedView.parallax.stereoMode ?? 'full') : null;
   const stereoMode: StereoDisplayMode = stereoApplicable ? (lockedStereoMode ?? parallax.stereoMode ?? 'full') : 'full';
   const stereoDims = stereoOutputDimensions(stereoMode, width, height);
@@ -348,6 +348,11 @@ export function ExportDialog({ state, onClose, onPrefsChange, onExport, onStereo
                   </button>
                 </div>
 
+                {isRaster && rendererMode === 'tiefling' && scope === 'current' && !depthRaw && (
+                  <span className="muted-small" data-testid="export-stereo-no-depth">
+                    Stereo requires a depth map; export stays Full mono until depth is loaded.
+                  </span>
+                )}
                 {stereoApplicable && (
                   <>
                     <span className="overline">STEREO DISPLAY · TIEFLING COMPAT</span>

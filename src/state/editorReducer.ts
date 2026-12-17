@@ -397,6 +397,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         selectedLayerId: 'source',
         editView: { ...DEFAULT_EDIT_VIEW },
         editRevision: state.editRevision + 1,
+        parallax: sanitizeParallax({ ...state.parallax, stereoMode: 'full' }),
         depthRaw: null,
         depthStatus: 'idle',
         depthProgress: null,
@@ -430,6 +431,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         action.editing?.editorMode === 'mask' || action.editing?.editorMode === 'depth' || action.editing?.editorMode === 'layers'
           ? action.editing.editorMode
           : 'camera';
+      const loadedParallax = sanitizeParallax(action.depthRaw ? action.parallax : { ...action.parallax, stereoMode: 'full' });
       return {
         ...state,
         source: action.source,
@@ -450,7 +452,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         lastDepthBackend: action.depthRaw?.metadata.provider ? `Reopened project · ${action.depthRaw.metadata.provider}` : null,
         rendererMode: action.rendererMode,
         exactFront: action.exactFront,
-        parallax: sanitizeParallax(action.parallax),
+        parallax: loadedParallax,
         orbit: sanitizeOrbit(action.orbit),
         exportPrefs: action.exportPrefs ? sanitizeExportPrefs(action.exportPrefs) : state.exportPrefs,
         modelPreset: action.modelPreset ?? (action.depthRaw?.metadata.family === 'da3' ? 'balanced' : 'fast'),
@@ -487,6 +489,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         ...state,
         depthRaw: null,
         workingDepth: null,
+        parallax: sanitizeParallax({ ...state.parallax, stereoMode: 'full' }),
         depthStatus: 'idle',
         depthProgress: null,
         depthError: null,

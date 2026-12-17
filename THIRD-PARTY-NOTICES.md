@@ -177,3 +177,21 @@ No See-through weights are bundled, downloaded automatically, or uploaded; integ
 ## Branding assets (v0.5, user-supplied)
 
 The app icon (`Fposer Icon.jpeg`), project icon (`projectfile.png`), background artwork (`3dman_upscaled_4x.png`) and credit wordmark (`DEVEG LOGO.png`) were supplied locally by the project author for use in FabPoser. Optimized derivatives live under `public/branding/` and `desktop/FabPoser.Desktop/Assets/`. Dribbble pages listed in `docs/design/BRANDING-AND-THEMES.md` were used only as design research references; no third-party imagery or theme files are bundled.
+
+## v0.5 stereo & OpenRaster validation update (2026-12-17)
+
+- **Tiefling stereo adaptation:** `src/renderer/stereo.ts` and the stereo compositor/live eye-target
+  paths in `src/renderer/ViewportEngine.ts` adapt the dual-view stereo display concept from
+  https://github.com/combatwombat/tiefling at the pinned revision noted above (MIT, Copyright (c)
+  2024 Robert Gerlach): display modes Full/HSBS/FSBS/Anaglyph, two views with opposing horizontal
+  pointer offsets, and 3D strength/eye-offset behavior. FabPoser uses separate eye render targets
+  and its own shader for HSBS/FSBS/anaglyph composition, union-alpha red/cyan composition, lock
+  snapshots, export and persistence; no upstream node_modules, build output, artwork or backend
+  code is copied. The MIT notice earlier in this file remains applicable.
+- **OpenRaster conformance tooling (not runtime dependencies):** OpenRaster 0.0.6 layout/layer-stack
+  specifications and the official layer edit-locking extension were used to check the ZIP/XML/PNG
+  output. `scripts/validate-ora.py` is an evaluation-only independent parser using Python stdlib
+  and Pillow (Pillow is not bundled in the desktop app). Krita 5.3.2.1 was used locally through
+  its non-interactive CLI to open/export and round-trip ORA fixtures; Krita is not bundled or
+  redistributed. `scripts/evaluate-artwork.mjs` uses the already-installed Playwright/Chrome
+  environment for local evaluation; no user artwork or review sheets are committed.

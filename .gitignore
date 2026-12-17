@@ -20,3 +20,12 @@ tests/parity-output/
 __pycache__/
 *.pyc
 
+# User-supplied local artwork/originals: never commit or redistribute
+FposerLabs/
+3dman.jpeg
+3dman_upscaled_4x.png
+DEVEG LOGO.png
+Fposer Icon.jpeg
+Gemini_Generated_Image_7b56f9026f9ba4ed.jpeg
+projectfile.png
+

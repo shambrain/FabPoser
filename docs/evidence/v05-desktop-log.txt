@@ -12,3 +12,10 @@
 2026-12-17T15:18:59.1373516Z navigation-completed-success
 2026-12-17T15:19:02.0270731Z screenshot-saved path=C:\Users\Administrator\Documents\GitHub\FabPoser-main\docs\evidence\v05-desktop-app.png dom="{\"title\":\"FabPoser — Move the camera. Keep the artwork.\",\"ready\":true,\"hostBridge\":true,\"dropzone\":true}"
 2026-12-17T15:19:02.3645335Z save-ok bytes=70 path=C:\Users\Administrator\Documents\GitHub\FabPoser-main\tests\e2e-output\v05-host-smoke.png
+2026-12-17T21:11:29.9582683Z window-created baseDir=C:\Users\Administrator\Documents\GitHub\FabPoser-main\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-17T21:11:30.0785836Z window=$1440x$900 workarea=1920x1046
+2026-12-17T21:11:30.0921671Z webview2-runtime=159.0.4402.55
+2026-12-17T21:11:30.4196098Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
+2026-12-17T21:11:32.4539354Z navigation-completed-success
+2026-12-17T21:11:35.3163908Z screenshot-saved path=C:\Users\Administrator\Documents\GitHub\FabPoser-main\docs\evidence\v05-desktop-app.png dom="{\"title\":\"FabPoser — Move the camera. Keep the artwork.\",\"ready\":true,\"hostBridge\":true,\"dropzone\":true}"
+2026-12-17T21:11:35.6512571Z save-ok bytes=70 path=C:\Users\Administrator\Documents\GitHub\FabPoser-main\tests\e2e-output\v05-host-smoke.png

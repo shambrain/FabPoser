@@ -25,3 +25,9 @@ Page 05 "v0.5 Branding, Settings & Themes" added to `design/FabPoser.figcraft`:
 - `v05-about-credits`: Settings → About panel with Fposer icon, local-first copy, "FabPoser created by" above the DEVEG wordmark plate, and Local first / Open formats / Branding notes.
 Exports: `docs/design/v05-settings-themes.png`, `docs/design/v05-about-credits.png`.
 App alignment: default Ember theme sampled from the Fposer icon palette; classic Dark and Light preserved; Midnight Aurora, Ledger Warmth and Obsidian & Gilt added; Settings tabs Themes / Background / About; backdrop blur/motion controls; Fposer app icon, project file icon and DEVEG logo wired as described in `docs/design/BRANDING-AND-THEMES.md`. App verification screenshots: `docs/evidence/v05-app-ember.png`, `v05-settings-themes.png`, `v05-settings-about.png`.
+
+## v0.5 stereo, OpenRaster 0.0.6 & evaluation (2026-12-17)
+Page 06 "v0.5 Stereo, ORA & Evaluation" added to `design/FabPoser.figcraft`:
+- `v05-stereo-parallax`: Tiefling-only Stereo Display inspector (Full / Half SBS / Full SBS / Anaglyph, 3D strength 0–0.4 default 0.04, swap eyes, reset, combined/per-eye dimensions, "presentation not reconstruction" note) plus four comparison cards and the Export/Lock row. Exported to `docs/design/v05-stereo-parallax.png`.
+- `v05-ora-nested-groups`: OpenRaster 0.0.6 `stack.xml` nested/hidden group example, mask/transform/empty-scene honesty notes, independent parser results, Krita 5.3.2.1 CLI interoperability summary and boundary caveats. Exported to `docs/design/v05-ora-nested-groups.png`.
+App verification: stereo E2E + comparison sheet, independent ORA validation and local artwork review sheets are recorded in `docs/evidence/v05-*.md/json/png` (artwork originals and review sheets remain local-only).

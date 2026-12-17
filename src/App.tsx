@@ -726,7 +726,10 @@ export default function App() {
             !lockedSnap && snapshot.mode === 'tiefling' && options.stereoMode
               ? { ...snapshot, parallax: { ...snapshot.parallax, stereoMode: options.stereoMode } }
               : snapshot;
-          exportStereoMode = exportSnap.mode === 'tiefling' && !exportSnap.exactFront ? (exportSnap.parallax.stereoMode ?? 'full') : 'full';
+          exportStereoMode =
+            exportSnap.mode === 'tiefling' && !exportSnap.exactFront && s.depthRaw !== null
+              ? (exportSnap.parallax.stereoMode ?? 'full')
+              : 'full';
           const effective = stereoOutputDimensions(exportStereoMode, options.width, options.height);
           const blob = await engine.exportSnapshot(exportSnap, {
             width: options.width,
