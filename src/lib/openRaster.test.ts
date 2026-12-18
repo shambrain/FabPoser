@@ -211,9 +211,9 @@ describe('OpenRaster layered export', () => {
     });
     const entries = readZipStored(built.bytes);
     const xml = new TextDecoder().decode(entries.get('stack.xml'));
-    expect(xml).toContain('<stack name="Outer &lt;Group&gt;" visibility="visible" isolation="isolate">');
-    expect(xml).toContain('<stack name="Hidden Group" visibility="hidden" isolation="isolate">');
-    expect(xml).toContain('<stack name="Inner Group" visibility="visible" isolation="isolate">');
+    expect(xml).toContain('<stack name="Outer &lt;Group&gt;" opacity="1.000" visibility="visible" isolation="isolate">');
+    expect(xml).toContain('<stack name="Hidden Group" opacity="1.000" visibility="hidden" isolation="isolate">');
+    expect(xml).toContain('<stack name="Inner Group" opacity="1.000" visibility="visible" isolation="isolate">');
     // Root order top->bottom and nested structure: hidden nested group before direct layer before inner group.
     const iTopHidden = xml.indexOf('Hidden top');
     const iOuter = xml.indexOf('Outer &lt;Group&gt;');
@@ -255,6 +255,61 @@ describe('OpenRaster layered export', () => {
     const dataNames = [...entries.keys()].filter((n) => n.startsWith('data/'));
     expect(dataNames.length).toBe(5);
     expect([...entries.keys()].filter((n) => n.endsWith('.xml'))).toEqual(['stack.xml']);
+  });
+
+  it('writes isolated group opacity once on nested stacks and matches the isolated compositor', () => {
+    const source = src();
+    const base = createDefaultScene();
+    const scene: LayerScene = cloneScene(base);
+    scene.layers = [
+      { ...base.layers[0], visible: false },
+      {
+        ...base.layers[0],
+        id: 'layer-1',
+        name: 'Red overlap',
+        kind: 'cutout',
+        nodeType: 'image-layer',
+        locked: false,
+        opacity: 0.5,
+        mask: new Uint8Array(W * H).fill(255),
+        transform: { ...IDENTITY_TRANSFORM },
+        groupId: 'g-inner',
+      },
+      {
+        ...base.layers[0],
+        id: 'layer-2',
+        name: 'Blue overlap',
+        kind: 'cutout',
+        nodeType: 'image-layer',
+        locked: false,
+        opacity: 0.5,
+        mask: new Uint8Array(W * H).fill(255),
+        transform: { ...IDENTITY_TRANSFORM },
+        groupId: 'g-inner',
+      },
+    ];
+    scene.groups = [
+      { id: 'g-outer', name: 'Outer opacity', visible: true, locked: false, opacity: 0.8 },
+      { id: 'g-inner', name: 'Inner opacity', visible: true, locked: false, opacity: 0.5, parentId: 'g-outer' },
+    ];
+    const built = buildOpenRaster({
+      scene,
+      sourceRgba: source,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'group-opacity',
+      documentName: 'Group opacity',
+    });
+    const xml = new TextDecoder().decode(readZipStored(built.bytes).get('stack.xml'));
+    expect(xml).toContain('<stack name="Outer opacity" opacity="0.800" visibility="visible" isolation="isolate">');
+    expect(xml).toContain('<stack name="Inner opacity" opacity="0.500" visibility="visible" isolation="isolate">');
+    const comp = composeScene({ scene, sourceRgba: source, width: W, height: H, rawDepth: null, workingDepth: null, revisionKey: 'ora' });
+    expect(built.mergedRgba).toEqual(comp.rgba);
+    // Isolated stack: children 0.5 + 0.5 => 0.75, inner group 0.5 => 0.375, outer 0.8 => 0.3.
+    expect(built.mergedRgba[5 * 4 + 3]).toBeGreaterThanOrEqual(75);
+    expect(built.mergedRgba[5 * 4 + 3]).toBeLessThanOrEqual(78);
   });
 
   it('sanitizes nested group parents: drops dangling refs and breaks cycles', () => {
@@ -555,5 +610,18 @@ describe('OpenRaster layered export', () => {
       ],
     };
     write('non-contiguous-groups', noncontig, src(), W, H);
+    // Nested isolated groups with group opacity applied once over overlapping children.
+    const goBase = createDefaultScene();
+    const groupOpacityScene: LayerScene = cloneScene(goBase);
+    groupOpacityScene.layers = [
+      { ...goBase.layers[0], visible: false },
+      { ...goBase.layers[0], id: 'go-1', name: 'Overlap A', kind: 'cutout', nodeType: 'image-layer', locked: false, opacity: 0.5, mask: new Uint8Array(W * H).fill(255), transform: { ...IDENTITY_TRANSFORM }, groupId: 'go-inner' },
+      { ...goBase.layers[0], id: 'go-2', name: 'Overlap B', kind: 'cutout', nodeType: 'image-layer', locked: false, opacity: 0.5, mask: new Uint8Array(W * H).fill(255), transform: { ...IDENTITY_TRANSFORM }, groupId: 'go-inner' },
+    ];
+    groupOpacityScene.groups = [
+      { id: 'go-outer', name: 'Outer opacity', visible: true, locked: false, opacity: 0.8 },
+      { id: 'go-inner', name: 'Inner opacity', visible: true, locked: false, opacity: 0.5, parentId: 'go-outer' },
+    ];
+    write('group-opacity-nested', groupOpacityScene, src(), W, H);
   });
 });

@@ -602,6 +602,7 @@ export default function App() {
         scene: s.scene,
         editorMode: s.editorMode,
         selectedLayerId: s.selectedLayerId,
+        selectedNodeIds: s.selectedNodeIds,
         theme: s.theme,
       });
       const bytes = new TextEncoder().encode(text);

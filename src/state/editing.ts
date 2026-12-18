@@ -23,6 +23,20 @@ export interface SceneGroup {
   locked: boolean;
   /** Optional parent group for nested OpenRaster stacks (v0.5). */
   parentId?: string | null;
+  /** Isolated group opacity, finite and normalized 0..1 (default 1). */
+  opacity?: number;
+  /** Optional ordering key for empty groups so they can sit between layers. */
+  order?: number;
+}
+
+/** Finite normalized opacity for a group; malformed/missing values fall back to 1. */
+export function normalizeGroupOpacity(value: unknown, fallback = 1): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(1, Math.max(0, value));
+}
+
+export function groupOpacity(group: Pick<SceneGroup, 'opacity'> | undefined): number {
+  return normalizeGroupOpacity(group?.opacity, 1);
 }
 
 export interface SceneLayer {
@@ -194,14 +208,31 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
     const o = g as Record<string, unknown>;
     const id = typeof o.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(o.id) ? o.id : `group-${i + 1}`;
     if (groups.some((x) => x.id === id)) continue;
+    let opacity = 1;
+    if (o.opacity !== undefined) {
+      if (typeof o.opacity !== 'number' || !Number.isFinite(o.opacity) || o.opacity < 0 || o.opacity > 1) {
+        if (strict) throw new Error('Scene group opacity must be a finite number between 0 and 1.');
+        opacity = normalizeGroupOpacity(o.opacity, 1);
+      } else {
+        opacity = o.opacity;
+      }
+    }
     const group: SceneGroup = {
       id,
       name: sanitizeSceneText(o.name, 'Group'),
       visible: o.visible !== false,
       locked: o.locked === true,
+      opacity,
     };
     if (typeof o.parentId === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(o.parentId) && o.parentId !== id) {
       group.parentId = o.parentId;
+    }
+    if (o.order !== undefined) {
+      if (typeof o.order !== 'number' || !Number.isFinite(o.order)) {
+        if (strict) throw new Error('Scene group order must be a finite number.');
+      } else {
+        group.order = o.order;
+      }
     }
     groups.push(group);
   }
@@ -231,12 +262,51 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
   return { version: 1, layers, groups };
 }
 
+/** Legacy v3 scene serialization (groups without opacity) for hash migration checks. */
+export function serializeSceneLegacyV3(scene: LayerScene): unknown {
+  return {
+    version: 1,
+    groups: (scene.groups ?? []).map((g) => {
+      const out: Record<string, unknown> = { id: g.id, name: g.name, visible: g.visible, locked: g.locked };
+      if (g.parentId) out.parentId = g.parentId;
+      return out;
+    }),
+    layers: serializeSceneLayers(scene),
+  };
+}
+
+function serializeSceneLayers(scene: LayerScene): unknown[] {
+  return scene.layers.map((l) => ({
+    id: l.id,
+    name: l.name,
+    kind: l.kind,
+    nodeType: l.nodeType ?? (l.kind === 'source' ? 'source' : 'image-layer'),
+    editRevision: l.editRevision ?? 0,
+    sourceAssetId: l.sourceAssetId,
+    visible: l.visible,
+    locked: l.locked,
+    opacity: l.opacity,
+    maskBase64: l.mask ? uint8ToBase64(l.mask) : null,
+    transform: l.transform,
+    provenance: l.provenance,
+    groupId: l.groupId,
+    inferred: l.inferred,
+  }));
+}
+
 export function serializeScene(scene: LayerScene): unknown {
   return {
     version: 1,
     groups: (scene.groups ?? []).map((g) => {
-      const out: SceneGroup = { id: g.id, name: g.name, visible: g.visible, locked: g.locked };
+      const out: SceneGroup = {
+        id: g.id,
+        name: g.name,
+        visible: g.visible,
+        locked: g.locked,
+        opacity: normalizeGroupOpacity(g.opacity, 1),
+      };
       if (g.parentId) out.parentId = g.parentId;
+      if (typeof g.order === 'number' && Number.isFinite(g.order)) out.order = g.order;
       return out;
     }),
     layers: scene.layers.map((l) => ({
@@ -346,7 +416,16 @@ export interface EditPatch {
 export type EditCommand =
   | { kind: 'patch'; target: 'mask' | 'depth'; label: string; patches: EditPatch[] }
   | { kind: 'buffer'; target: 'mask' | 'depth'; label: string; before: Uint8Array; after: Uint8Array }
-  | { kind: 'scene'; label: string; before: LayerScene; after: LayerScene; selectedBefore?: string; selectedAfter?: string };
+  | {
+      kind: 'scene';
+      label: string;
+      before: LayerScene;
+      after: LayerScene;
+      selectedBefore?: string;
+      selectedAfter?: string;
+      selectedBeforeIds?: string[];
+      selectedAfterIds?: string[];
+    };
 
 export function maskFromSourceAlpha(sourceRgba: Uint8Array, width: number, height: number): { mask: Uint8Array; hasAlpha: boolean } {
   const mask = new Uint8Array(width * height);

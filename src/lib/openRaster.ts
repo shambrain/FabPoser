@@ -2,7 +2,7 @@
 // mimetype, stack.xml, per-layer PNGs, mergedimage.png and Thumbnails/thumbnail.png.
 import { encodePng } from './png';
 import { composeScene } from './compositor';
-import type { LayerScene, SceneLayer } from '../state/editing';
+import { groupOpacity, type LayerScene, type SceneGroup, type SceneLayer } from '../state/editing';
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -207,7 +207,7 @@ export function buildOpenRaster(options: {
   }
   interface GroupItem {
     kind: 'group';
-    group: { id: string; name: string; visible: boolean; locked: boolean; parentId?: string | null };
+    group: SceneGroup;
     childIds: string[];
     minIndex: number;
   }
@@ -223,7 +223,7 @@ export function buildOpenRaster(options: {
 
   // Normalize groups defensively (direct callers/tests may bypass sanitizeScene).
   const groupsRaw = scene.groups ?? [];
-  const groupById = new Map<string, { id: string; name: string; visible: boolean; locked: boolean; parentId?: string | null }>();
+  const groupById = new Map<string, SceneGroup>();
   for (const g of groupsRaw) {
     if (!g || typeof g.id !== 'string' || groupById.has(g.id)) continue;
     groupById.set(g.id, { ...g });
@@ -318,10 +318,24 @@ export function buildOpenRaster(options: {
     }
     return false;
   };
-  const layerLine = (item: LayerItem, indent: string, forceHidden = false): string =>
-    `${indent}<layer name="${xmlEscape(item.layer.name)}" src="${item.path}" x="0" y="0" opacity="${item.layer.opacity.toFixed(3)}" visibility="${item.layer.visible && !forceHidden ? 'visible' : 'hidden'}" composite-op="svg:src-over"${item.layer.locked ? ' edit-locked="true"' : ''}/>`;
+  const layerLine = (item: LayerItem, indent: string, forceHidden = false, opacityScale = 1): string =>
+    `${indent}<layer name="${xmlEscape(item.layer.name)}" src="${item.path}" x="0" y="0" opacity="${(item.layer.opacity * opacityScale).toFixed(3)}" visibility="${item.layer.visible && !forceHidden ? 'visible' : 'hidden'}" composite-op="svg:src-over"${item.layer.locked ? ' edit-locked="true"' : ''}/>`;
   const stackLine = (item: GroupItem): string =>
-    `<stack name="${xmlEscape(item.group.name)}" visibility="${item.group.visible ? 'visible' : 'hidden'}" isolation="isolate">`;
+    `<stack name="${xmlEscape(item.group.name)}" opacity="${groupOpacity(item.group).toFixed(3)}" visibility="${item.group.visible ? 'visible' : 'hidden'}" isolation="isolate">`;
+  const groupChainOpacity = (groupId: string | null | undefined): number => {
+    if (!groupId) return 1;
+    let opacity = 1;
+    const seen = new Set<string>();
+    let cur: string | null | undefined = groupId;
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const group = groupById.get(cur);
+      if (!group) break;
+      opacity *= groupOpacity(group);
+      cur = parentOf.get(cur) ?? null;
+    }
+    return opacity;
+  };
 
   const emitStack = (parentId: string | null, depth: number, lines: string[]): void => {
     const indent = '  '.repeat(depth);
@@ -346,7 +360,11 @@ export function buildOpenRaster(options: {
   const rootLines: string[] = [];
   if (flattenGroups) {
     const sorted = [...layerItems].sort((a, b) => a.topIndex - b.topIndex);
-    for (const item of sorted) rootLines.push(layerLine(item, '    ', groupChainHidden(item.layer.groupId)));
+    for (const item of sorted) {
+      // Flat fallback cannot express isolated group opacity; fold the chain opacity
+      // into the layer so the exported composite stays visually identical.
+      rootLines.push(layerLine(item, '    ', groupChainHidden(item.layer.groupId), groupChainOpacity(item.layer.groupId)));
+    }
   } else {
     emitStack(null, 0, rootLines);
   }

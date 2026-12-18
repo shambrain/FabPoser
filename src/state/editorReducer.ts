@@ -116,6 +116,8 @@ export interface EditorState extends EditorSnapshot {
   workingDepth: Uint8Array | null;
   scene: LayerScene;
   selectedLayerId: string;
+  /** Multi-selection of layer/group node ids (v0.5.1). */
+  selectedNodeIds: string[];
   maskTool: MaskToolSettings;
   depthTool: DepthToolSettings;
   editView: EditorViewPrefs;
@@ -159,6 +161,7 @@ export type EditorAction =
         scene: LayerScene;
         editorMode?: string;
         selectedLayerId?: string;
+        selectedNodeIds?: string[];
       };
       theme: ThemeMode;
       name: string;
@@ -205,13 +208,15 @@ export type EditorAction =
       workingDepth?: Uint8Array;
       scene?: LayerScene;
       selectedLayerId?: string;
+      selectedIds?: string[];
       now?: number;
       coalesceTag?: string;
     }
   | { type: 'SELECT_LAYER'; id: string }
+  | { type: 'SELECT_NODES'; ids: string[]; primary?: string }
   | { type: 'SET_MASK_BUFFER'; mask: Uint8Array | null }
   | { type: 'SET_WORKING_DEPTH'; workingDepth: Uint8Array | null }
-  | { type: 'SET_SCENE'; scene: LayerScene; selectedLayerId?: string; tag?: string; now?: number }
+  | { type: 'SET_SCENE'; scene: LayerScene; selectedLayerId?: string; selectedIds?: string[]; tag?: string; now?: number }
   | { type: 'SET_TOAST'; toast: ToastMessage | null }
   | { type: 'MARK_SAVED'; savedAt: string; name?: string };
 
@@ -283,6 +288,7 @@ export function initialEditorState(theme: ThemeMode = DEFAULT_THEME): EditorStat
     workingDepth: null,
     scene: createDefaultScene(),
     selectedLayerId: 'source',
+    selectedNodeIds: ['source'],
     maskTool: { ...DEFAULT_MASK_TOOL },
     depthTool: { ...DEFAULT_DEPTH_TOOL },
     editView: { ...DEFAULT_EDIT_VIEW },
@@ -329,6 +335,29 @@ function applySnapshot(state: EditorState, snap: EditorSnapshot): EditorState {
   };
 }
 
+/** Filter selected ids to existing layers/groups and pick a valid primary layer id. */
+function normalizeSelectedNodeIds(
+  scene: LayerScene,
+  ids: Array<string | undefined> | undefined,
+  preferredLayerId?: string,
+): { selectedNodeIds: string[]; selectedLayerId: string } {
+  const valid = new Set<string>([...scene.layers.map((l) => l.id), ...(scene.groups ?? []).map((g) => g.id)]);
+  const layerIds = new Set(scene.layers.map((l) => l.id));
+  const out: string[] = [];
+  for (const id of ids ?? []) {
+    if (typeof id === 'string' && valid.has(id) && !out.includes(id)) out.push(id);
+  }
+  if (out.length === 0) {
+    const fallback = preferredLayerId && layerIds.has(preferredLayerId) ? preferredLayerId : (scene.layers[0]?.id ?? 'source');
+    out.push(fallback);
+  }
+  const primary =
+    preferredLayerId && layerIds.has(preferredLayerId)
+      ? preferredLayerId
+      : out.find((id) => layerIds.has(id)) ?? scene.layers[0]?.id ?? 'source';
+  return { selectedNodeIds: out, selectedLayerId: primary };
+}
+
 /** Apply one side (before for undo, after for redo) of an edit command. */
 function applyEditCommand(state: EditorState, cmd: EditCommand, side: 'before' | 'after'): EditorState {
   const width = state.source?.width ?? 0;
@@ -336,8 +365,13 @@ function applyEditCommand(state: EditorState, cmd: EditCommand, side: 'before' |
   if (cmd.kind === 'scene') {
     const scene = cloneScene(side === 'before' ? cmd.before : cmd.after);
     const wanted = side === 'before' ? cmd.selectedBefore : cmd.selectedAfter;
-    const selectedLayerId = wanted && scene.layers.some((l) => l.id === wanted) ? wanted : 'source';
-    return { ...state, scene, selectedLayerId, dirty: true, editRevision: state.editRevision + 1 };
+    const wantedIds = side === 'before' ? cmd.selectedBeforeIds : cmd.selectedAfterIds;
+    const { selectedLayerId, selectedNodeIds } = normalizeSelectedNodeIds(
+      scene,
+      wantedIds && wantedIds.length > 0 ? wantedIds : wanted ? [wanted] : undefined,
+      wanted,
+    );
+    return { ...state, scene, selectedLayerId, selectedNodeIds, dirty: true, editRevision: state.editRevision + 1 };
   }
   const target = cmd.target;
   const current = target === 'mask' ? state.maskEdited : (state.workingDepth ?? state.depthRaw?.data ?? null);
@@ -395,6 +429,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         workingDepth: null,
         scene: createDefaultScene(),
         selectedLayerId: 'source',
+        selectedNodeIds: ['source'],
         editView: { ...DEFAULT_EDIT_VIEW },
         editRevision: state.editRevision + 1,
         parallax: sanitizeParallax({ ...state.parallax, stereoMode: 'full' }),
@@ -427,6 +462,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       const scene = action.editing ? cloneScene(action.editing.scene) : createDefaultScene();
       const editSelected = action.editing?.selectedLayerId;
       const selected = editSelected && scene.layers.some((l) => l.id === editSelected) ? editSelected : 'source';
+      const loadedSelection = normalizeSelectedNodeIds(
+        scene,
+        action.editing?.selectedNodeIds && action.editing.selectedNodeIds.length > 0
+          ? action.editing.selectedNodeIds
+          : [selected],
+        selected,
+      );
       const mode: EditorMode =
         action.editing?.editorMode === 'mask' || action.editing?.editorMode === 'depth' || action.editing?.editorMode === 'layers'
           ? action.editing.editorMode
@@ -440,7 +482,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         maskDerivedFromAlpha: !action.editing?.mask,
         workingDepth: action.editing?.workingDepth ?? null,
         scene,
-        selectedLayerId: selected,
+        selectedLayerId: loadedSelection.selectedLayerId,
+        selectedNodeIds: loadedSelection.selectedNodeIds,
         editView: { ...DEFAULT_EDIT_VIEW },
         editRevision: state.editRevision + 1,
         depthRaw: action.depthRaw,
@@ -707,7 +750,26 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'SELECT_LAYER': {
       if (!state.scene.layers.some((l) => l.id === action.id)) return state;
-      return { ...state, selectedLayerId: action.id };
+      return { ...state, selectedLayerId: action.id, selectedNodeIds: [action.id] };
+    }
+
+    case 'SELECT_NODES': {
+      const valid = new Set<string>([
+        ...state.scene.layers.map((l) => l.id),
+        ...(state.scene.groups ?? []).map((g) => g.id),
+      ]);
+      const ids: string[] = [];
+      for (const id of action.ids) if (valid.has(id) && !ids.includes(id)) ids.push(id);
+      if (ids.length === 0) return state;
+      const layerIds = new Set(state.scene.layers.map((l) => l.id));
+      let selectedLayerId = state.selectedLayerId;
+      if (action.primary && layerIds.has(action.primary)) selectedLayerId = action.primary;
+      else if (!ids.some((id) => layerIds.has(id))) {
+        if (!layerIds.has(selectedLayerId)) selectedLayerId = state.scene.layers[0]?.id ?? 'source';
+      } else if (!ids.includes(selectedLayerId)) {
+        selectedLayerId = ids.find((id) => layerIds.has(id))!;
+      }
+      return { ...state, selectedLayerId, selectedNodeIds: ids };
     }
 
     case 'SET_MASK_BUFFER':
@@ -738,10 +800,20 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       let workingDepth = state.workingDepth;
       let scene = state.scene;
       let selectedLayerId = state.selectedLayerId;
+      let selectedNodeIds = state.selectedNodeIds;
       if (cmd.kind === 'scene') {
         scene = cloneScene(cmd.after);
-        selectedLayerId = cmd.selectedAfter ?? state.selectedLayerId;
-        if (!scene.layers.some((l) => l.id === selectedLayerId)) selectedLayerId = scene.layers[0]?.id ?? 'source';
+        const normalized = normalizeSelectedNodeIds(
+          scene,
+          cmd.selectedAfterIds && cmd.selectedAfterIds.length > 0
+            ? cmd.selectedAfterIds
+            : cmd.selectedAfter
+              ? [cmd.selectedAfter]
+              : undefined,
+          cmd.selectedAfter ?? state.selectedLayerId,
+        );
+        selectedLayerId = normalized.selectedLayerId;
+        selectedNodeIds = normalized.selectedNodeIds;
       } else if (cmd.target === 'mask' && cmd.kind === 'patch') {
         if (!maskEdited) return state;
         maskEdited = new Uint8Array(maskEdited);
@@ -777,6 +849,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         workingDepth,
         scene,
         selectedLayerId,
+        selectedNodeIds,
         maskDerivedFromAlpha: cmd.kind !== 'scene' && cmd.target === 'mask' ? false : state.maskDerivedFromAlpha,
         dirty: true,
         editRevision: state.editRevision + 1,
@@ -790,14 +863,32 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       const before = cloneScene(state.scene);
       const after = cloneScene(action.scene);
       if (after.layers.length === 0) return state;
-      const selectedAfter = action.selectedLayerId ?? state.selectedLayerId;
+      const validAfterIds = new Set<string>([
+        ...after.layers.map((l) => l.id),
+        ...(after.groups ?? []).map((g) => g.id),
+      ]);
+      const requestedIds = action.selectedIds
+        ? action.selectedIds.filter((id) => validAfterIds.has(id))
+        : action.selectedLayerId && validAfterIds.has(action.selectedLayerId)
+          ? [action.selectedLayerId]
+          : [];
+      const inheritedIds =
+        action.selectedIds === undefined && action.selectedLayerId === undefined
+          ? state.selectedNodeIds.filter((id) => validAfterIds.has(id))
+          : [];
+      const selectedAfterRaw = action.selectedLayerId ?? state.selectedLayerId;
+      const fallbackLayer = after.layers.some((l) => l.id === selectedAfterRaw) ? selectedAfterRaw : (after.layers[0]?.id ?? 'source');
+      const afterIds = requestedIds.length > 0 ? requestedIds : inheritedIds.length > 0 ? inheritedIds : [fallbackLayer];
+      const normalizedAfter = normalizeSelectedNodeIds(after, afterIds, action.selectedLayerId ?? fallbackLayer);
       const command: EditCommand = {
         kind: 'scene',
         label: action.tag ?? 'scene',
         before,
         after,
         selectedBefore: state.selectedLayerId,
-        selectedAfter: after.layers.some((l) => l.id === selectedAfter) ? selectedAfter : after.layers[0].id,
+        selectedAfter: normalizedAfter.selectedLayerId,
+        selectedBeforeIds: state.selectedNodeIds,
+        selectedAfterIds: normalizedAfter.selectedNodeIds,
       };
       const h = state.history;
       const entry: HistoryEntry = {
@@ -810,7 +901,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return {
         ...state,
         scene: cloneScene(after),
-        selectedLayerId: command.selectedAfter ?? state.selectedLayerId,
+        selectedLayerId: normalizedAfter.selectedLayerId,
+        selectedNodeIds: normalizedAfter.selectedNodeIds,
         dirty: true,
         editRevision: state.editRevision + 1,
         history: { past: trimPast([...h.past, entry]), future: [], lastTag: command.label, lastTime: now },

@@ -8,13 +8,13 @@ import { MAX_EXPANSION_RADIUS } from '../lib/depth';
 import { sanitizeParallaxSettings, type ParallaxMathSettings, CAMERA_MOVEMENT_DEFAULT } from '../renderer/tiefling-compat/parallaxMath';
 import { DEFAULT_ORBIT, sanitizeOrbit, type OrbitSettings } from '../renderer/orbitCamera';
 import { RENDER_QUALITY_RESOLUTION, type RenderQuality } from '../renderer/depthMesh';
-import { createDefaultScene, sanitizeScene, serializeScene, type LayerScene } from './editing';
+import { createDefaultScene, sanitizeScene, serializeScene, serializeSceneLegacyV3, type LayerScene } from './editing';
 import { sanitizeTheme, type ThemeId } from '../theme/themes';
 import { STEREO_LIMITS, sanitizeStereoDisplayMode, sanitizeStereoStrength, type StereoDisplayMode } from '../renderer/stereo';
 
 export const APP_VERSION = '0.5.3';
 export const PROJECT_FORMAT = 'fabposer-project';
-export const PROJECT_SCHEMA_VERSION = 3;
+export const PROJECT_SCHEMA_VERSION = 4;
 export type ShaderMode = 'tiefling-compat' | 'enhanced';
 export type ExportFormat = 'png' | 'jpeg' | 'webp' | 'depth-png' | 'glb' | 'ora';
 export type ExportResolutionPreset = '50' | '100' | '150' | '200' | 'custom';
@@ -171,6 +171,7 @@ export interface ProjectManifest {
     scene: unknown;
     editorMode?: string;
     selectedLayerId?: string;
+    selectedNodeIds?: string[];
   };
   theme: ThemeMode;
 }
@@ -330,6 +331,7 @@ export function buildManifest(state: {
   scene?: LayerScene;
   editorMode?: string;
   selectedLayerId?: string;
+  selectedNodeIds?: string[];
   theme: ThemeMode;
 }): ProjectManifest {
   const { source, depthRaw } = state;
@@ -376,6 +378,7 @@ export function buildManifest(state: {
       scene: serializeScene(state.scene ?? createDefaultScene()),
       editorMode: state.editorMode,
       selectedLayerId: state.selectedLayerId,
+      selectedNodeIds: state.selectedNodeIds,
     },
     theme: state.theme,
   };
@@ -421,6 +424,7 @@ export interface ParsedProject {
       scene: LayerScene;
       editorMode?: string;
       selectedLayerId?: string;
+      selectedNodeIds?: string[];
     };
     schemaMigratedFrom?: number;
   };
@@ -649,7 +653,14 @@ export async function parseProject(text: string): Promise<ParsedProject> {
     if (sceneHashValid) {
       const actualSceneHash = await sha256Hex(new TextEncoder().encode(JSON.stringify(serializeScene(scene))));
       if (actualSceneHash !== sceneHash) {
-        throw new ProjectFormatError('HASH_MISMATCH', 'Project scene graph hash does not match the manifest.');
+        let legacyOk = false;
+        if (projectVersion < 4) {
+          const legacyHash = await sha256Hex(new TextEncoder().encode(JSON.stringify(serializeSceneLegacyV3(scene))));
+          legacyOk = legacyHash === sceneHash;
+        }
+        if (!legacyOk) {
+          throw new ProjectFormatError('HASH_MISMATCH', 'Project scene graph hash does not match the manifest.');
+        }
       }
     }
     editing = {
@@ -661,8 +672,30 @@ export async function parseProject(text: string): Promise<ParsedProject> {
           ? e.editorMode
           : undefined,
       selectedLayerId: typeof e.selectedLayerId === 'string' ? e.selectedLayerId : undefined,
+      selectedNodeIds: Array.isArray(e.selectedNodeIds)
+        ? e.selectedNodeIds.filter(
+            (id): id is string =>
+              typeof id === 'string' &&
+              (scene.layers.some((l) => l.id === id) || (scene.groups ?? []).some((g) => g.id === id)),
+          )
+        : undefined,
     };
     if (editing.selectedLayerId && !editing.scene.layers.some((l) => l.id === editing.selectedLayerId)) editing.selectedLayerId = 'source';
+    const parsedIds = Array.from(new Set(editing.selectedNodeIds ?? []));
+    if (parsedIds.length === 0) {
+      editing.selectedNodeIds = [editing.selectedLayerId ?? 'source'];
+    } else {
+      editing.selectedNodeIds = parsedIds;
+      if (!editing.selectedLayerId || !parsedIds.includes(editing.selectedLayerId)) {
+        const primaryLayer =
+          scene.layers.find((l) => parsedIds.includes(l.id)) ??
+          (() => {
+            const selectedGroup = parsedIds.find((id) => parsedIds.includes(id) && (scene.groups ?? []).some((g) => g.id === id));
+            return selectedGroup ? scene.layers.find((l) => l.groupId === selectedGroup) : undefined;
+          })();
+        editing.selectedLayerId = primaryLayer?.id ?? 'source';
+      }
+    }
   }
 
   const rendererMode: RendererMode = raw.rendererMode === 'orbit' ? 'orbit' : 'tiefling';
@@ -686,7 +719,7 @@ export async function parseProject(text: string): Promise<ParsedProject> {
       exportPrefs: sanitizeExportPrefs(raw.exportPrefs),
       editing,
       theme,
-      schemaMigratedFrom: projectVersion < 2 ? projectVersion : undefined,
+      schemaMigratedFrom: projectVersion < PROJECT_SCHEMA_VERSION ? projectVersion : undefined,
     },
   };
 }

@@ -489,7 +489,7 @@ describe('v0.3 freeze view, model presets and v2 project persistence', () => {
       theme: 'dark',
     });
     const raw = JSON.parse(text);
-    expect(raw.schemaVersion).toBe(3);
+    expect(raw.schemaVersion).toBe(4);
     expect(raw.editing?.scene?.layers?.[0]?.id).toBe('source');
     expect(raw.depth.rawFloatBase64).toBeTruthy();
     expect(raw.depth.confidenceBase64).toBeTruthy();

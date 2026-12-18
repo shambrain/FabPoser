@@ -8,7 +8,7 @@ import {
   type EditorState,
 } from './editorReducer';
 import { DEFAULT_PARALLAX, parseProject, serializeProject, type DepthAsset, type SourceAsset } from './project';
-import { cloneScene, createDefaultScene, sanitizeScene, sceneFromMask, serializeScene, type EditCommand } from './editing';
+import { cloneScene, createDefaultScene, sanitizeScene, sceneFromMask, serializeScene, serializeSceneLegacyV3, type EditCommand } from './editing';
 import { encodePng } from '../lib/png';
 import { sha256Hex } from '../lib/sha256';
 
@@ -349,7 +349,7 @@ describe('project schema v3 persistence and migration', () => {
     const s = await buildEditingState();
     const text = await serializeProject(serializeInput(s));
     const raw = JSON.parse(text);
-    expect(raw.schemaVersion).toBe(3);
+    expect(raw.schemaVersion).toBe(4);
     expect(raw.editing.maskSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(raw.editing.workingDepthSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(raw.editing.sceneSha256).toMatch(/^[0-9a-f]{64}$/);
@@ -369,7 +369,7 @@ describe('project schema v3 persistence and migration', () => {
     expect(m.editing.scene.layers[1]).toMatchObject({ name: 'Cutout', groupId: 'g1', provenance: 'masked-keyed' });
     expect(m.editing.scene.layers[1].transform).toEqual({ x: 2, y: 1, rotation: 5, scale: 1.1, depthOffset: 0.2 });
     expect(m.editing.scene.layers[1].mask![0]).toBe(10);
-    expect(m.editing.scene.groups).toEqual([{ id: 'g1', name: 'Group', visible: true, locked: false }]);
+    expect(m.editing.scene.groups).toEqual([{ id: 'g1', name: 'Group', visible: true, locked: false, opacity: 1 }]);
     expect(m.editing.editorMode).toBe('layers');
     expect(m.editing.selectedLayerId).toBe('layer-1');
 
@@ -438,7 +438,7 @@ describe('project schema v3 persistence and migration', () => {
     await expect(parseProject(JSON.stringify(wrongLen))).rejects.toMatchObject({ code: 'INVALID_ASSET' });
 
     const future = JSON.parse(text);
-    future.schemaVersion = 4;
+    future.schemaVersion = 5;
     await expect(parseProject(JSON.stringify(future))).rejects.toMatchObject({ code: 'UNSUPPORTED_VERSION' });
   });
 
@@ -450,7 +450,7 @@ describe('project schema v3 persistence and migration', () => {
     v2.schemaVersion = 2;
     delete v2.editing;
     const parsed2 = await parseProject(JSON.stringify(v2));
-    expect(parsed2.manifest.schemaMigratedFrom).toBeUndefined();
+    expect(parsed2.manifest.schemaMigratedFrom).toBe(2);
     expect(parsed2.manifest.editing.mask).toBeNull();
     expect(parsed2.manifest.editing.workingDepth).toBeNull();
     expect(parsed2.manifest.editing.scene.layers.map((l) => l.id)).toEqual(['source']);
@@ -480,5 +480,96 @@ describe('project schema v3 persistence and migration', () => {
     expect(parsed1.manifest.editing.scene.layers).toHaveLength(1);
     expect(parsed1.manifest.depth?.rawFloat).toBeNull();
     expect(parsed1.manifest.exportPrefs.format).toBe('png');
+  });
+});
+
+
+describe('project schema v4 group opacity and selection migration', () => {
+  function serializeInput(s: EditorState) {
+    return {
+      name: 'v4 layered',
+      source: s.source!,
+      depthRaw: s.depthRaw,
+      rendererMode: s.rendererMode,
+      exactFront: s.exactFront,
+      parallax: s.parallax,
+      orbit: s.orbit,
+      exportPrefs: s.exportPrefs,
+      maskEdited: s.maskEdited,
+      workingDepth: s.workingDepth,
+      scene: s.scene,
+      editorMode: s.editorMode,
+      selectedLayerId: s.selectedLayerId,
+      selectedNodeIds: s.selectedNodeIds,
+      theme: s.theme,
+    };
+  }
+  it('round-trips group opacity and multi-selection, and accepts a legacy v3 scene hash', async () => {
+    const source = await makeSource();
+    let s = reduce(initialEditorState(), { type: 'SOURCE_LOADED', source });
+    const mask = new Uint8Array(source.width * source.height).fill(255);
+    const built = sceneFromMask({ scene: s.scene, mask, width: source.width, height: source.height, name: 'Cutout' });
+    built.scene.groups = [{ id: 'g1', name: 'Hair', visible: true, locked: false, opacity: 0.4 }];
+    built.scene.layers[1].groupId = 'g1';
+    s = reduce(s, {
+      type: 'SET_SCENE',
+      scene: built.scene,
+      selectedIds: ['g1', 'layer-1'],
+      selectedLayerId: 'layer-1',
+      tag: 'Cutout',
+    });
+    const text = await serializeProject(serializeInput(s));
+    const raw = JSON.parse(text);
+    expect(raw.schemaVersion).toBe(4);
+    expect(raw.editing.scene.groups[0].opacity).toBe(0.4);
+    expect(raw.editing.selectedNodeIds).toEqual(['g1', 'layer-1']);
+    const parsed = await parseProject(text);
+    expect(parsed.manifest.editing.scene.groups![0].opacity).toBe(0.4);
+    expect(parsed.manifest.editing.selectedNodeIds).toEqual(['g1', 'layer-1']);
+    expect(parsed.manifest.editing.selectedLayerId).toBe('layer-1');
+    expect(parsed.manifest.schemaMigratedFrom).toBeUndefined();
+
+    // A real v3 project hashed groups without opacity. Its hash must still verify after migration.
+    const legacy = JSON.parse(text);
+    legacy.schemaVersion = 3;
+    legacy.editing.scene.groups[0] = { id: 'g1', name: 'Hair', visible: true, locked: false };
+    legacy.editing.selectedLayerId = 'layer-1';
+    delete legacy.editing.selectedNodeIds;
+    legacy.editing.sceneSha256 = await sha256Hex(
+      new TextEncoder().encode(JSON.stringify(serializeSceneLegacyV3(parsed.manifest.editing.scene))),
+    );
+    const parsedLegacy = await parseProject(JSON.stringify(legacy));
+    expect(parsedLegacy.manifest.schemaMigratedFrom).toBe(3);
+    expect(parsedLegacy.manifest.editing.scene.groups![0].opacity).toBe(1);
+    expect(parsedLegacy.manifest.editing.selectedNodeIds).toEqual(['layer-1']);
+
+    // Malformed persisted group opacity is rejected by strict scene sanitize/load.
+    const malformed = JSON.parse(text);
+    malformed.editing.scene.groups[0].opacity = 'not-a-number';
+    await expect(parseProject(JSON.stringify(malformed))).rejects.toMatchObject({ code: 'INVALID_ASSET' });
+  });
+
+  it('restores multi-selection across undo/redo of scene hierarchy commands', async () => {
+    const source = await makeSource();
+    let s = reduce(initialEditorState(), { type: 'SOURCE_LOADED', source });
+    const mask = new Uint8Array(source.width * source.height).fill(255);
+    const built = sceneFromMask({ scene: s.scene, mask, width: source.width, height: source.height, name: 'Cutout' });
+    s = reduce(s, { type: 'SET_SCENE', scene: built.scene, selectedLayerId: built.selectedId, tag: 'Cutout' });
+    s = reduce(s, { type: 'SELECT_NODES', ids: ['source', 'layer-1'], primary: 'layer-1' });
+    expect(s.selectedNodeIds).toEqual(['source', 'layer-1']);
+    expect(s.selectedLayerId).toBe('layer-1');
+    const after = cloneScene(s.scene);
+    after.groups = [{ id: 'g1', name: 'Group', visible: true, locked: false, opacity: 0.5 }];
+    after.layers[1].groupId = 'g1';
+    s = reduce(s, { type: 'SET_SCENE', scene: after, selectedIds: ['g1'], selectedLayerId: 'layer-1', tag: 'Group layer' });
+    expect(s.selectedNodeIds).toEqual(['g1']);
+    expect(s.selectedLayerId).toBe('layer-1');
+    s = reduce(s, { type: 'UNDO' });
+    expect(s.selectedNodeIds).toEqual(['source', 'layer-1']);
+    expect(s.scene.groups ?? []).toHaveLength(0);
+    s = reduce(s, { type: 'REDO' });
+    expect(s.selectedNodeIds).toEqual(['g1']);
+    expect(s.scene.groups![0].opacity).toBe(0.5);
+    expect(s.selectedLayerId).toBe('layer-1');
   });
 });
