@@ -108,3 +108,27 @@ layout; camera lock/unlock round-trip preserves nested hierarchy.
   are not implemented or advertised.
 - Manual interactive Krita and GIMP validation evidence is recorded separately in
   `docs/evidence/v051-krita/` and `docs/evidence/v051-gimp/`.
+
+## Actual Windows desktop host validation (WebView2)
+
+`FabPoser.Desktop` Release build (`npm run desktop:build`: 0 warnings, 0 errors) was launched from
+`desktop/FabPoser.Desktop/bin/Release/net10.0-windows/FabPoser.Desktop.exe` with the built `dist/`.
+`scripts/desktop-v051-test.mjs` connected to the real WebView2 process over a temporary local
+DevTools port and exercised the live desktop window (not a browser substitute):
+
+1. Native host bridge present; `tests/e2e-output/v051-hierarchy-saved.fposer` reopened the complex
+   nested hierarchy: `Group 1` (depth 0, 80%), `Lighting FX` (depth 1, 50%), `Face cutout copy copy`
+   (depth 2), empty `Group 2` subgroup (depth 2), `Face cutout`/`Face cutout copy` (depth 1), and
+   locked `Original composite`.
+2. Multi-select two adjacent layers ? Group ? undo removed the new group via unified history.
+3. Group 1 opacity slider changed to 65% and reflected in tree/inspector.
+4. Camera/Viewport mode: Lock View toggled locked/unlocked; switching back to Layers preserved the
+   nested tree and 65% group opacity.
+5. Reopened the stereo project: stereo controls present/enabled (`Anaglyph` mode, 0.125 strength,
+   FSBS etc.), Export dialog mode controls enabled before lock; after Lock View, stereo mode controls
+   became disabled and the dialog disclosed the locked state.
+6. **6/6 desktop checks passed** (`docs/evidence/v051-desktop-validation.json`), screenshots
+   `v051-desktop-hierarchy.png`, `v051-desktop-camera-locked.png`, `v051-desktop-stereo-locked.png`,
+   host startup screenshot `v051-desktop-app.png`, log `v051-desktop-log.txt` and interactive log
+   `v051-desktop-interactive-log.txt`.
+
