@@ -6,8 +6,9 @@
   (no install or configuration change). `installed-check.json` records paths/version; `gimp-version.json`
   records the artifact hashes.
 - **Input fixture:** the same actual FabPoser UI-exported ORA
-  `tests/e2e-output/v051-hierarchy-export.ora` (sha256
-  `b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6`); fixture untouched.
+  `tests/e2e-output/v051-hierarchy-export.ora` at validation time (sha256
+  `b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6`; current regenerated export after the review
+  indentation cleanup is `ea370ab822e53f1136c72a28d4b97e310a55cd66c291259469667b667066626d` with identical layers/attributes); fixture untouched.
 - **Automation:** Win32 physical input to the actual GIMP GUI; full-screen `PIL.ImageGrab` captures
   and right-dock crops. Real `roundtrip-gimp.ora` exported through GIMP 3's Export Image dialog.
 

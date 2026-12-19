@@ -349,11 +349,11 @@ export function buildOpenRaster(options: {
     });
     for (const item of items) {
       if (item.kind === 'layer') {
-        lines.push(layerLine(item, `${indent}  `));
+        lines.push(layerLine(item, indent));
       } else {
-        lines.push(`${indent}  ${stackLine(item)}`);
-        emitStack(item.group.id, depth + 2, lines);
-        lines.push(`${indent}  </stack>`);
+        lines.push(`${indent}${stackLine(item)}`);
+        emitStack(item.group.id, depth + 1, lines);
+        lines.push(`${indent}</stack>`);
       }
     }
   };
@@ -366,7 +366,7 @@ export function buildOpenRaster(options: {
       rootLines.push(layerLine(item, '    ', groupChainHidden(item.layer.groupId), groupChainOpacity(item.layer.groupId)));
     }
   } else {
-    emitStack(null, 0, rootLines);
+    emitStack(null, 2, rootLines);
   }
   if (rootLines.length === 0) {
     // Baseline OpenRaster stacks are non-empty; represent an empty scene as a

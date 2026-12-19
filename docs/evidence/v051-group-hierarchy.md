@@ -25,7 +25,7 @@ schema v1/v2/v3 project readability are preserved.
 - Every successful operation is a single `SET_SCENE` scene command in the existing unified bounded
   history; undo/redo restores hierarchy, order, visibility, lock, opacity and selection before/after.
   Drag cancellation clears drag state without dispatching; one drop = one history entry.
-- Unit coverage: `src/lib/layerHierarchy.test.ts` (14 tests: safe ids/names, nested create, group
+- Unit coverage: `src/lib/layerHierarchy.test.ts` (16 tests: safe ids/names, nested create, group
   selection ordering/contiguity/cross-parent/locks/source, ungroup, reparent inside/before/after/root,
   multi-select preservation, cycle rejection, reorder bounds, duplicate layer/group subtree, rename,
   visibility/lock/opacity malformed-value rejection, delete locked/source protection, malformed input,
@@ -48,7 +48,8 @@ Measured evidence is in `docs/evidence/v051-compositor-validation.json`:
   0.8: isolated alpha = `(1 - (1 - 0.5)^2) * 0.5 * 0.8 = 0.3` (merged alpha 77/255; naive per-child
   multiplication would be 0.36), validator reconstruction max channel diff **0** over 16 pixels.
 - App-exported nested group ORA (`tests/e2e-output/v051-hierarchy-export.ora`, SHA-256
-  `b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6`) preserves group opacity
+  `ea370ab822e53f1136c72a28d4b97e310a55cd66c291259469667b667066626d` after the review nested-stack indentation cleanup; the Krita/GIMP GUI evidence consumed
+the pre-cleanup byte snapshot `b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6` with identical layers/attributes and only whitespace indentation differing) preserves group opacity
   attributes and passes the independent validator.
 - Krita GUI round-trip vs FabPoser recomposed composite: max channel diff 1, 0 pixels over tolerance
   2 on 262,144 pixels, identical non-zero alpha pixel count 96,500.
@@ -85,17 +86,17 @@ E2E measures the complex reopened tree at 1440×900 (100%), 1536×864 (125%) and
 no horizontal document overflow, visible panel/search/tree, and `tree.scrollWidth <= clientWidth + 2`.
 Evidence: `docs/evidence/v051-01-nested-layers.png`, `docs/evidence/v051-e2e-evidence.json`.
 
-## E2E (new v0.5.1 section, 23 new checks in a 133/133 run)
+## E2E (new v0.5.1 section, 24 new checks in a 134/134 run)
 
 `npm run e2e` against the built app on Chrome 159 / AMD RX 6700 XT / WebGPU DA2 FP16 passed
-**133/133** checks. Historical `docs/evidence/v03/v04/v05-*` evidence files were preserved; the new
+**134/134** checks. Historical `docs/evidence/v03/v04/v05-*` evidence files were preserved; the new
 run writes v0.5.1-prefixed evidence under `docs/evidence/v051-*` (and ignored `tests/e2e-output/`).
 The v0.5.1 section verifies: duplicate + multi-select grouping/indent depths; new subgroup;
 move into nested group; group opacity slider 50%/80% display; real DragEvent inside/before/after/root
 with indicators; one drop = one undo/redo; invalid cycle rejection + toast + unchanged scene;
 cancelled drag; context New subgroup, inline rename, duplicate group subtree, delete + undo;
 keyboard reorder/group/ungroup; move out of group + undo; search filter with ancestors, individual
-collapse, collapse all/expand all; nested ORA export → independent validator PASS; schema v4 save
+collapse, collapse all/expand all; locked ancestor disables child transform edits; nested ORA export → independent validator PASS; schema v4 save
 (three groups, opacities 0.8/0.5, selectedNodeIds) + reopen restores names/opacity/depth; 100/125/150%
 layout; camera lock/unlock round-trip preserves nested hierarchy.
 
@@ -120,7 +121,7 @@ DevTools port and exercised the live desktop window (not a browser substitute):
    nested hierarchy: `Group 1` (depth 0, 80%), `Lighting FX` (depth 1, 50%), `Face cutout copy copy`
    (depth 2), empty `Group 2` subgroup (depth 2), `Face cutout`/`Face cutout copy` (depth 1), and
    locked `Original composite`.
-2. Multi-select two adjacent layers ? Group ? undo removed the new group via unified history.
+2. Multi-select two adjacent layers → Group → undo removed the new group via unified history.
 3. Group 1 opacity slider changed to 65% and reflected in tree/inspector.
 4. Camera/Viewport mode: Lock View toggled locked/unlocked; switching back to Layers preserved the
    nested tree and 65% group opacity.

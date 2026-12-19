@@ -118,7 +118,10 @@ try {
   await page.click('[data-testid=mode-camera]');
   await page.waitForTimeout(200);
   const stereoBefore = await page.evaluate(() => ({
-    dialog: document.querySelector('[data-testid=stereo-bar], [data-testid=stereo-panel], [data-testid=stereo-controls]')?.textContent?.slice(0, 180) || '',
+    dialog:
+      document
+        .querySelector('[data-testid=stereo-bar], [data-testid=stereo-panel], [data-testid=stereo-controls]')
+        ?.textContent?.slice(0, 180) || '',
     lockDisabled: document.querySelector('[data-testid=lock-view-btn]')?.hasAttribute('disabled') ?? null,
   }));
   // Open export dialog to verify stereo mode controls are present and switchable.

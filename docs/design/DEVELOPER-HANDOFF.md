@@ -126,16 +126,16 @@ Page 06 "v0.5 Stereo, ORA & Evaluation" added to `design/FabPoser.figcraft`:
 
 ## v0.5.1 hierarchical Layers page (2026-12-19)
 
-Page 07 "07 ? v0.5.1 Hierarchical Layers" added to `design/FabPoser.figcraft` (7 pages total,
+Page 07 "07 — v0.5.1 Hierarchical Layers" added to `design/FabPoser.figcraft` (7 pages total,
 latest file SHA-256 `740a8191da6545306443f8e0a4c6d8ac5fe856d448fa4197c2f3e7d4770ebbe1`):
-- `v051-layer-tree-hierarchy` (1280?860 ? `docs/design/v051-layer-tree-hierarchy.png`): dark Ember
+- `v051-layer-tree-hierarchy` (1280×860 → `docs/design/v051-layer-tree-hierarchy.png`): dark Ember
   shell with search/filter + Expand/Collapse all + New group/Subgroup toolbar, indented tree of
   nested groups (`Group 1` 80% `group-1`, `Lighting FX` 50% `group-2`, nested `Face cutout copy copy`,
   empty collapsed `Background FX`, multi-selected `Face cutout`, collapsed locked group, immutable
   source), drop-before/drop-inside indicators, context menu, root drop zone, selected group
   inspector (name, isolated opacity slider 50%, hide/lock, isolation semantics), keyboard/drag and
   history/validation contract notes.
-- `v051-layer-tree-states` (1280?860 ? `docs/design/v051-layer-tree-states.png`): tree states and
+- `v051-layer-tree-states` (1280×860 → `docs/design/v051-layer-tree-states.png`): tree states and
   drag/drop indicators (expanded/collapsed/empty/hidden/locked/multi-select/root zone), context menu
   actions + inline rename + New subgroup/empty-group note, isolated group opacity formula and
   nested group diagram, schema v4/ORA snippet and explicit ORA capability matrix.

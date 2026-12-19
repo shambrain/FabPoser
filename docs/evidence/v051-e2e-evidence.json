@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T16:33:05.067Z",
+  "startedAt": "2026-12-19T16:48:51.299Z",
   "checks": [
     {
       "name": "empty dropzone and disabled actions",
@@ -24,7 +24,7 @@
     {
       "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.79 s · WebGPU validated · 3990 ms wall"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 4.11 s · WebGPU validated · 4340 ms wall"
     },
     {
       "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
@@ -84,7 +84,7 @@
     {
       "name": "repeat export of locked snapshot is byte-identical",
       "pass": true,
-      "detail": "9bb966a617ddad52"
+      "detail": "8477d6f6c665e210"
     },
     {
       "name": "locked export keeps transparency/alpha (no checkerboard/UI)",
@@ -94,7 +94,7 @@
     {
       "name": "unlock resumes steering smoothly (gradual change, no jump)",
       "pass": true,
-      "detail": "80ms diff 8.12 → settled 13.56"
+      "detail": "80ms diff 8.13 → settled 13.56"
     },
     {
       "name": "JPEG export produced valid JPEG at 512×512 with forced background option",
@@ -134,7 +134,7 @@
     {
       "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
       "pass": true,
-      "detail": "Depth cached · da3-small-onnx (fp32) · 4.68 s · WebGPU validated"
+      "detail": "Depth cached · da3-small-onnx (fp32) · 4.94 s · WebGPU validated"
     },
     {
       "name": "DA3 output tensor metadata recorded (1,1,504,504)",
@@ -179,7 +179,7 @@
     {
       "name": "retry after installing model succeeds automatically",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.68 s · WebGPU validated"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 4.06 s · WebGPU validated"
     },
     {
       "name": "saved project downloads as .fposer with schema v3, source hash, raw float depth, metadata and prefs",
@@ -489,7 +489,7 @@
     {
       "name": "Locked HSBS export is repeatable byte-identically across pointer/viewport changes",
       "pass": true,
-      "detail": "96f379c21b88582c"
+      "detail": "f4488be79c897bbe"
     },
     {
       "name": "Unlock restores live stereo steering (export differs from the frozen snapshot)",
@@ -504,7 +504,7 @@
     {
       "name": "All four stereo modes maintain interactive frame loop and report measurements",
       "pass": true,
-      "detail": "full 144 fps p95 7ms, hsbs 144 fps p95 7ms, fsbs 144 fps p95 7ms, anaglyph 144 fps p95 7ms"
+      "detail": "full 144 fps p95 7ms, hsbs 142.4 fps p95 7ms, fsbs 142.5 fps p95 7.1ms, anaglyph 143.2 fps p95 7.1ms"
     },
     {
       "name": "Saved .fposer project persists stereoMode, stereoStrength and stereoSwapEyes",
@@ -612,6 +612,11 @@
       "detail": "{\"g2\":1,\"g1\":1,\"l1\":0} 0 0 1"
     },
     {
+      "name": "Locked ancestor group disables child layer transform edits in the inspector",
+      "pass": true,
+      "detail": ""
+    },
+    {
       "name": "OpenRaster export preserves nested group stacks, names, isolation and group opacity attributes",
       "pass": true,
       "detail": "opacity=\"0.800\",opacity=\"0.500\",opacity=\"1.000\",opacity=\"1.000\",opacity=\"1.000\",opacity=\"1.000\""
@@ -659,7 +664,7 @@
     {
       "name": "interactive frame loop",
       "pass": true,
-      "detail": "144 fps avg"
+      "detail": "142 fps avg"
     },
     {
       "name": "final source hash unchanged and no uncaught page errors",
@@ -684,13 +689,13 @@
     },
     {
       "scope": "locked-tiefling-transparent",
-      "sha256": "9bb966a617ddad5260be05fd22249c2c5a4398482f2af9dd9f85646e11021ff6",
-      "bytes": 93281,
+      "sha256": "8477d6f6c665e210cc3fe1e58f821ffe78e6df37fb18c32f5a63d41ed4a61106",
+      "bytes": 93320,
       "repeatable": true
     },
     {
       "format": "jpeg",
-      "sha256": "db4416217ffec516784d852d47934bd8b63f3fd4e4a687b4c0ec9b5f6eeda42b",
+      "sha256": "6884046974b0fbb9994588c406a93b73928e1949c95b9fcb40ac4f72ff5c0fc5",
       "bytes": 13667
     },
     {
@@ -712,33 +717,33 @@
     },
     {
       "scope": "openraster",
-      "sha256": "b32be2e352eea92d08a10ab0b482a8cc71dff132b0b41f2bc3bb7ae9bd9f639d",
+      "sha256": "f15f35da228063c63f1eef954e795b0f61ef902515061a30ec244284545b04d9",
       "layers": 2,
       "oraMismatch": 0
     },
     {
       "scope": "v051-nested-group-opacity",
-      "sha256": "b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6"
+      "sha256": "ea370ab822e53f1136c72a28d4b97e310a55cd66c291259469667b667066626d"
     }
   ],
   "inference": [
     {
       "step": "auto-fast-fp16-webgpu-1024",
-      "wallMs": 3990,
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.79 s · WebGPU validated"
+      "wallMs": 4340,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 4.11 s · WebGPU validated"
     },
     {
       "step": "balanced-da3-504",
-      "status": "Depth cached · da3-small-onnx (fp32) · 4.68 s · WebGPU validated"
+      "status": "Depth cached · da3-small-onnx (fp32) · 4.94 s · WebGPU validated"
     },
     {
       "step": "after-cancel-restart",
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.72 s · WebGPU validated"
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.71 s · WebGPU validated"
     }
   ],
   "benchmark": {
-    "frames": 359,
-    "avgFps": 144,
+    "frames": 354,
+    "avgFps": 142,
     "p95FrameMs": 7,
     "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
     "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
@@ -750,10 +755,10 @@
     "webgpuVendor": "amd",
     "webgpuArch": "rdna-2"
   },
-  "finishedAt": "2026-12-19T16:34:25.414Z",
+  "finishedAt": "2026-12-19T16:50:13.459Z",
   "summary": {
-    "total": 133,
-    "passed": 133,
+    "total": 134,
+    "passed": 134,
     "failed": 0
   }
 }

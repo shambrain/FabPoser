@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-19T16:36:32.110Z",
+  "startedAt": "2026-12-19T16:59:28.893Z",
   "checks": [
     {
       "name": "actual desktop WebView2 loads FabPoser with native host bridge",
@@ -32,7 +32,7 @@
       "detail": "{\"stereoBefore\":{\"dialog\":\"STEREO DISPLAY · TIEFLING COMPATANAGLYPHFullHalf SBSFull SBSAnaglyph3D strength (IPD)0.125Swap left / right eye viewsReset stereoCombined 512 × 512 · per eye 512 × 512Tiefling-comp\",\"lockDisabled\":false},\"modesEna"
     }
   ],
-  "finishedAt": "2026-12-19T16:36:40.998Z",
+  "finishedAt": "2026-12-19T16:59:37.578Z",
   "summary": {
     "total": 6,
     "passed": 6

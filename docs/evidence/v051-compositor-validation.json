@@ -9,7 +9,7 @@
   },
   "isolatedGroupFixture": {
     "fixture": "tests/e2e-output/ora-conformance/group-opacity-nested.ora",
-    "sha256": "a719a8c0b8cfcd3d4a5cbd008e9aff53f0dd8a644d65ee38f6696e93ef104cb7",
+    "sha256": "dd287b9a4892667a338e701534f23643ede78af5a4530a2c2264278dea2647f9",
     "structure": "hidden source; two overlapping layers opacity 0.5 each; inner group 0.5; outer group 0.8",
     "expectedIsolatedAlpha": 0.3,
     "naivePerChildAlpha": 0.36,
@@ -27,11 +27,13 @@
   },
   "e2eNestedOpacityExport": {
     "file": "tests/e2e-output/v051-hierarchy-export.ora",
-    "sha256": "b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6",
+    "sha256": "ea370ab822e53f1136c72a28d4b97e310a55cd66c291259469667b667066626d",
     "group1Opacity": 0.8,
     "lightingFxOpacity": 0.5,
-    "mergedAlphaSample": 255,
-    "validator": "docs/evidence/v051-ora-export-validation.json"
+    "mergedAlphaSample": 0,
+    "validator": "docs/evidence/v051-ora-export-validation.json",
+    "mergedAlphaSampleCenter": 255,
+    "note": "Current regenerated UI export after ORA nested-stack whitespace indentation cleanup; Krita/GIMP GUI runs consumed the earlier byte snapshot b3197... with identical layer pixels/stack attributes and only whitespace indentation differing."
   },
   "kritaRoundtripComparison": {
     "maxChannelDiff": 1,

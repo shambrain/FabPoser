@@ -529,7 +529,7 @@ standard reconstruction of its own layer PNGs (max channel diff 41, mean 1.25, a
 recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
 `docs/evidence/v051-ora-interoperability.md`.
 
-### v0.6 planning only ? See-through (`https://github.com/shitagaki-lab/see-through`)
+### v0.6 planning only — See-through (`https://github.com/shitagaki-lab/see-through`)
 
 - Pipeline: anime pseudo-depth (Marigold), LayerDiff 3D generation, body parsing and drawing order,
   up to 23 layered parts. Code license is Apache-2.0, but **model weights/models inherit separate
@@ -540,6 +540,6 @@ recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
   local-network inference machine; Windows-compatible backend only if verified working on available
   hardware. Prefer an independent depth-only specialist model separated from LayerDiff rather than
   coupling all generation to one pipeline. Keep local-first default: no cloud upload or model download
-  without explicit user action/disclosure. Planning only ? see-through inference is not implemented
+  without explicit user action/disclosure. Planning only — see-through inference is not implemented
   or claimed supported until a real backend output is inspected in FabPoser.
 

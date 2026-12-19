@@ -33,6 +33,7 @@ export type HierarchyMutation =
   | { kind: 'group-selection'; ids: string[] }
   | { kind: 'ungroup'; ids: string[] }
   | { kind: 'reparent'; ids: string[]; targetId: string | null; position: DropPosition }
+  | { kind: 'move-out'; ids: string[] }
   | { kind: 'reorder'; ids: string[]; direction: -1 | 1 }
   | { kind: 'delete'; ids: string[] }
   | { kind: 'duplicate'; id: string }
@@ -484,6 +485,11 @@ function hasLockedGroupChain(scene: LayerScene, groupId: string | null | undefin
   return false;
 }
 
+/** Public helper used by UI controls to disable edits inside a locked ancestor group. */
+export function hasLockedAncestorGroup(scene: LayerScene, groupId: string | null | undefined): boolean {
+  return hasLockedGroupChain(scene, groupId);
+}
+
 function subtreeHasLockedOrSource(scene: LayerScene, groupId: string): boolean {
   const group = (scene.groups ?? []).find((g) => g.id === groupId);
   if (!group) return false;
@@ -628,7 +634,7 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         if (!node) return fail(scene, 'not-found', `Selected group no longer exists: ${id}`, ids);
         if (node.kind !== 'group')
           return fail(scene, 'invalid-selection', 'Only groups can be ungrouped. Use Move out of group for a layer.', ids);
-        if (node.group!.locked || hasLockedGroupChain(work, node.group!.parentId))
+        if (node.group!.locked || hasLockedGroupChain(work, node.group!.parentId) || subtreeHasLockedOrSource(work, id))
           return fail(scene, 'locked', `Group “${node.group!.name}” is locked. Unlock it before ungrouping.`, ids);
       }
       const movedSelection: string[] = [];
@@ -670,6 +676,84 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
       const uniqueMoved = dedupeIds(movedSelection);
       const selected = uniqueMoved.length > 0 ? uniqueMoved : selectFirstValidId(out, []);
       return { ok: true, scene: out, selectedIds: selected, label: `Ungroup ${lastName}` };
+    }
+
+    case 'move-out': {
+      const ids = dedupeIds(mutation.ids);
+      if (ids.length === 0) return fail(scene, 'invalid-selection', 'Select at least one item to move out of its group.');
+      for (const id of ids) {
+        const node = ctx.byId.get(id);
+        if (!node) return fail(scene, 'not-found', `Selected item no longer exists: ${id}`, ids);
+        if (node.kind === 'layer') {
+          const l = node.layer!;
+          if (l.kind === 'source') return fail(scene, 'source-immutable', 'The original composite layer cannot be moved.', ids);
+          if (l.locked) return fail(scene, 'locked', `Layer ?${l.name}? is locked. Unlock it before moving.`, ids);
+          if (hasLockedGroupChain(work, l.groupId)) {
+            return fail(scene, 'locked', `Layer ?${l.name}? is inside a locked group and cannot be moved.`, ids);
+          }
+        } else {
+          const g = node.group!;
+          if (g.locked) return fail(scene, 'locked', `Group ?${g.name}? is locked. Unlock it before moving.`, ids);
+          if (hasLockedGroupChain(work, g.parentId)) {
+            return fail(scene, 'locked', `Group ?${g.name}? is inside a locked group and cannot be moved.`, ids);
+          }
+          if (subtreeHasLockedOrSource(work, g.id)) {
+            return fail(scene, 'locked', `Group ?${g.name}? contains locked items and cannot be moved.`, ids);
+          }
+        }
+      }
+      const beforeSig = hierarchySignature(ctx);
+      const idSet = new Set(ids);
+      const topNodes = ids
+        .map((id) => ctx.byId.get(id)!)
+        .filter((node) => {
+          let cur = node.parent;
+          while (cur && cur !== ctx.root) {
+            if (idSet.has(cur.id)) return false;
+            cur = cur.parent;
+          }
+          return true;
+        });
+      if (topNodes.some((node) => !node.parent || node.parent === ctx.root)) {
+        return fail(scene, 'no-change', 'Selected item is already at root.', ids);
+      }
+      const destinations = new Map<TNode, TNode>();
+      for (const node of topNodes) {
+        const parent = node.parent!;
+        const dest = parent.parent!;
+        if (dest !== ctx.root && hasLockedGroupChain(work, dest.id)) {
+          return fail(scene, 'locked', 'The destination group is locked.', ids);
+        }
+        if (dest !== ctx.root && subtreeHasLockedOrSource(work, dest.id)) {
+          return fail(scene, 'locked', 'The destination group contains locked items or the immutable source.', ids);
+        }
+        destinations.set(node, dest);
+      }
+      const orderMap = new Map<string, number>();
+      let orderCounter = 0;
+      const assignOrder = (node: TNode) => {
+        orderMap.set(node.id, orderCounter++);
+        for (const ch of node.children) if (ch.kind === 'group') assignOrder(ch);
+      };
+      for (const ch of ctx.root.children) {
+        if (ch.kind === 'group') assignOrder(ch);
+        else orderMap.set(ch.id, orderCounter++);
+      }
+      const moved = [...topNodes].sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
+      for (const node of moved) {
+        const parent = node.parent!;
+        const dest = destinations.get(node)!;
+        parent.children = parent.children.filter((c) => c !== node);
+        node.parent = dest;
+        dest.children.push(node);
+      }
+      if (hierarchySignature(ctx) === beforeSig) return fail(scene, 'no-change', 'No hierarchy change.', ids);
+      return {
+        ok: true,
+        scene: writeTree(ctx),
+        selectedIds: ids,
+        label: ids.length === 1 ? 'Move out of group' : `Move ${ids.length} items out of group`,
+      };
     }
 
     case 'reparent':
@@ -765,12 +849,18 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         if (mutation.position === 'inside') {
           if (targetNode.kind !== 'group') return fail(scene, 'invalid-parent', 'Drop inside a group, not onto a layer.', ids);
           if (hasLockedGroupChain(work, targetNode.group!.id)) return fail(scene, 'locked', 'The destination group is locked.', ids);
+          if (subtreeHasLockedOrSource(work, targetNode.id)) {
+            return fail(scene, 'locked', 'The destination group contains locked items or the immutable source.', ids);
+          }
           destParent = targetNode;
           insertMode = 'inside';
         } else {
           destParent = targetNode.parent!;
           const destGroupId = parentGroupIdOf(targetNode, ctx.root);
           if (hasLockedGroupChain(work, destGroupId)) return fail(scene, 'locked', 'The destination group is locked.', ids);
+          if (destGroupId && subtreeHasLockedOrSource(work, destGroupId)) {
+            return fail(scene, 'locked', 'The destination group contains locked items or the immutable source.', ids);
+          }
           insertMode = 'relative';
         }
       } else if (ids.some((id) => ctx.byId.get(id)!.kind === 'layer' && ctx.byId.get(id)!.layer!.kind === 'source')) {

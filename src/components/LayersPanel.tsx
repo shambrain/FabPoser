@@ -5,6 +5,7 @@ import { cloneScene, groupOpacity, IDENTITY_TRANSFORM, type LayerScene, type Sce
 import {
   applyHierarchyMutation,
   flattenTreeNodes,
+  hasLockedAncestorGroup,
   type DropPosition,
   type HierarchyMutation,
   type HierarchyResult,
@@ -29,6 +30,12 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
   const selectedLayer = scene.layers.find((l) => l.id === state.selectedLayerId) ?? scene.layers[0];
   const selectedGroup = selectedNodeIds.length === 1 ? (scene.groups ?? []).find((g) => g.id === selectedNodeIds[0]) : undefined;
   const primaryRowId = selectedNodeIds[0] ?? state.selectedLayerId;
+  const selectedLayerEffectiveLocked = Boolean(
+    selectedLayer && (selectedLayer.locked || hasLockedAncestorGroup(scene, selectedLayer.groupId)),
+  );
+  const selectedGroupEffectiveLocked = Boolean(
+    selectedGroup && (selectedGroup.locked || hasLockedAncestorGroup(scene, selectedGroup.parentId)),
+  );
 
   const [draftName, setDraftName] = useState(selectedLayer?.name ?? '');
   const [draftGroupName, setDraftGroupName] = useState(selectedGroup?.name ?? '');
@@ -215,7 +222,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
 
   const moveOutOfGroup = (ids?: string[]) => {
     const targets = ids && ids.length > 0 ? ids : selectedIdsForAction();
-    runMutation({ kind: 'reparent', ids: targets, targetId: null, position: 'inside' });
+    runMutation({ kind: 'move-out', ids: targets });
   };
 
   const commitRename = (id: string, value: string) => {
@@ -773,6 +780,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
                 data-testid="group-name-input"
                 value={draftGroupName}
                 maxLength={80}
+                disabled={selectedGroupEffectiveLocked}
                 onChange={(e) => setDraftGroupName(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
@@ -786,6 +794,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
               type="button"
               className="btn btn-secondary btn-sm"
               data-testid="group-rename-apply"
+              disabled={selectedGroupEffectiveLocked}
               onClick={() => commitRename(selectedGroup.id, draftGroupName)}
             >
               Rename
@@ -797,7 +806,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
             min={0}
             max={1}
             step={0.01}
-            disabled={selectedGroup.locked}
+            disabled={selectedGroupEffectiveLocked}
             onChange={(opacity) => runMutation({ kind: 'set-opacity', id: selectedGroup.id, opacity }, { preserveSelection: true })}
             format={(v) => `${Math.round(v * 100)}%`}
             testId="group-opacity"
@@ -894,7 +903,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
                 step={1}
                 min={-8192}
                 max={8192}
-                disabled={selectedLayer.locked}
+                disabled={selectedLayerEffectiveLocked}
                 value={selectedLayer.transform.x}
                 onChange={(e) =>
                   updateSelectedLayer((_n, l) => {
@@ -912,7 +921,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
                 step={1}
                 min={-8192}
                 max={8192}
-                disabled={selectedLayer.locked}
+                disabled={selectedLayerEffectiveLocked}
                 value={selectedLayer.transform.y}
                 onChange={(e) =>
                   updateSelectedLayer((_n, l) => {
@@ -928,7 +937,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
             min={-180}
             max={180}
             step={1}
-            disabled={selectedLayer.locked}
+            disabled={selectedLayerEffectiveLocked}
             onChange={(rotation) =>
               updateSelectedLayer((_n, l) => {
                 l.transform.rotation = rotation;
@@ -943,7 +952,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
             min={0.1}
             max={4}
             step={0.01}
-            disabled={selectedLayer.locked}
+            disabled={selectedLayerEffectiveLocked}
             onChange={(scale) =>
               updateSelectedLayer((_n, l) => {
                 l.transform.scale = scale;
@@ -958,7 +967,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
             min={-1}
             max={1}
             step={0.01}
-            disabled={selectedLayer.locked}
+            disabled={selectedLayerEffectiveLocked}
             onChange={(depthOffset) =>
               updateSelectedLayer((_n, l) => {
                 l.transform.depthOffset = depthOffset;
@@ -973,7 +982,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
             min={0}
             max={1}
             step={0.01}
-            disabled={selectedLayer.locked}
+            disabled={selectedLayerEffectiveLocked}
             onChange={(opacity) =>
               runMutation(
                 { kind: 'set-opacity', id: selectedLayer.id, opacity },
@@ -988,7 +997,7 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
               type="button"
               className="btn btn-secondary btn-sm"
               data-testid="layer-transform-reset"
-              disabled={selectedLayer.locked}
+              disabled={selectedLayerEffectiveLocked}
               onClick={() =>
                 updateSelectedLayer((_n, l) => {
                   l.transform = { ...IDENTITY_TRANSFORM };

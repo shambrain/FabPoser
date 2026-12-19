@@ -34,7 +34,7 @@ App verification: stereo E2E + comparison sheet, independent ORA validation and 
 
 
 ## v0.5.1 hierarchical layers (2026-12-19)
-Page 07 "07 ? v0.5.1 Hierarchical Layers" added to `design/FabPoser.figcraft`:
+Page 07 "07 — v0.5.1 Hierarchical Layers" added to `design/FabPoser.figcraft`:
 - `v051-layer-tree-hierarchy` exported to `docs/design/v051-layer-tree-hierarchy.png`.
 - `v051-layer-tree-states` exported to `docs/design/v051-layer-tree-states.png`.
 Real app validation screenshots/evidence: `docs/evidence/v051-01-nested-layers.png`,

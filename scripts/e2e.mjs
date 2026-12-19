@@ -2084,6 +2084,20 @@ async function main() {
     `${JSON.stringify(filtered)} ${collapsedG2} ${collapseAll} ${expandAll}`,
   );
 
+  // Locked ancestor group disables layer transform edits in the inspector through the canonical lock state.
+  await page.click('[data-testid=group-select-group-1]');
+  await page.click('[data-testid=group-lock-inspector]');
+  await page.waitForTimeout(90);
+  await page.click('[data-testid=layer-select-layer-1]');
+  const lockedAncestorDisabled = await page.locator('[data-testid=layer-x]').isDisabled();
+  await page.click('[data-testid=group-select-group-1]');
+  await page.click('[data-testid=group-lock-inspector]');
+  await page.waitForTimeout(90);
+  check(
+    'Locked ancestor group disables child layer transform edits in the inspector',
+    lockedAncestorDisabled && !(await page.locator('[data-testid=layer-row-layer-1]').getAttribute('class')).includes('is-selected'),
+  );
+
   // Put layer-3 back inside nested Lighting FX group for opacity/ORA round-trip checks.
   await page.click('[data-testid=layer-select-layer-3]');
   await page.selectOption('[data-testid=layer-move-target]', 'group-2');

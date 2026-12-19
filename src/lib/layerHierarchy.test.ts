@@ -300,6 +300,58 @@ describe('canonical hierarchy mutations', () => {
     expect(apply(unlocked.scene, { kind: 'reparent', ids: ['a'], targetId: null, position: 'inside' }).ok).toBe(true);
   });
 
+  it('rejects ungrouping or dropping into groups containing locked or source subtrees', () => {
+    const scene = sceneWithLayers(['a', 'b']);
+    scene.groups = [
+      { id: 'g-src', name: 'Source group', visible: true, locked: false, opacity: 1 },
+      { id: 'g-lock', name: 'Locked group', visible: true, locked: false, opacity: 1 },
+    ];
+    scene.layers.find((l) => l.id === 'source')!.groupId = 'g-src';
+    scene.layers.find((l) => l.id === 'a')!.groupId = 'g-lock';
+    scene.layers.find((l) => l.id === 'a')!.locked = true;
+    const ungroupSource = apply(scene, { kind: 'ungroup', ids: ['g-src'] });
+    expect(ungroupSource.ok).toBe(false);
+    expect(ungroupSource.code).toBe('locked');
+    expect(ungroupSource.scene).toBe(scene);
+    const ungroupLocked = apply(scene, { kind: 'ungroup', ids: ['g-lock'] });
+    expect(ungroupLocked.ok).toBe(false);
+    expect(ungroupLocked.code).toBe('locked');
+    expect(ungroupLocked.scene).toBe(scene);
+
+    const insideSource = apply(scene, { kind: 'reparent', ids: ['b'], targetId: 'g-src', position: 'inside' });
+    expect(insideSource.ok).toBe(false);
+    expect(insideSource.code).toBe('locked');
+    expect(insideSource.scene).toBe(scene);
+    const insideLocked = apply(scene, { kind: 'reparent', ids: ['b'], targetId: 'g-lock', position: 'inside' });
+    expect(insideLocked.ok).toBe(false);
+    expect(insideLocked.scene).toBe(scene);
+    // Relative insertion into the same source-bearing parent is also blocked.
+    const beforeInSource = apply(scene, { kind: 'reparent', ids: ['b'], targetId: 'source', position: 'before' });
+    expect(beforeInSource.ok).toBe(false);
+    expect(beforeInSource.code).toBe('locked');
+    expect(beforeInSource.scene).toBe(scene);
+  });
+
+  it('moves layers out one level at a time instead of jumping nested children straight to root', () => {
+    const base = sceneWithLayers(['a', 'b']);
+    const grouped = apply(base, { kind: 'group-selection', ids: ['a', 'b'] });
+    const nested = apply(grouped.scene, { kind: 'create-group', parentId: 'group-1' });
+    const innerId = nested.selectedIds[0];
+    const inInner = apply(nested.scene, { kind: 'reparent', ids: ['b'], targetId: innerId, position: 'inside' });
+    expect(inInner.ok).toBe(true);
+    const outOne = apply(inInner.scene, { kind: 'move-out', ids: ['b'] });
+    expect(outOne.ok).toBe(true);
+    expect(outOne.scene.layers.find((l) => l.id === 'b')!.groupId).toBe('group-1');
+    expect(outOne.selectedIds).toEqual(['b']);
+    const outRoot = apply(outOne.scene, { kind: 'move-out', ids: ['b'] });
+    expect(outRoot.ok).toBe(true);
+    expect(outRoot.scene.layers.find((l) => l.id === 'b')!.groupId).toBeNull();
+    const alreadyRoot = apply(outRoot.scene, { kind: 'move-out', ids: ['b'] });
+    expect(alreadyRoot.ok).toBe(false);
+    expect(alreadyRoot.code).toBe('no-change');
+    expect(alreadyRoot.scene).toBe(outRoot.scene);
+  });
+
   it('rejects malformed cyclic/invalid hierarchy input before any mutation', () => {
     const scene = sceneWithLayers(['a']);
     scene.groups = [

@@ -541,9 +541,9 @@ claimed as pixel-identical CSS layout.
   with unified undo/redo history.
 - Manual interactive Krita 5.3.2.1 and GIMP 3.2.8 GUI validation on actual FabPoser ORA, including
   new ORA export, authoritative project reopen, composite comparison and disclosed exporter caveats.
-- Evidence: `docs/evidence/v051-*`; FigCraft page 07; E2E 133/133; unit suite 20 files / 156 tests.
+- Evidence: `docs/evidence/v051-*`; FigCraft page 07; E2E 134/134; unit suite 20 files / 158 tests.
 
-## v0.6 planning only ? See-through anime decomposition (not started)
+## v0.6 planning only — See-through anime decomposition (not started)
 
 No model implementation is claimed. Candidate workflow: `shitagaki-lab/see-through` combines
 Marigold pseudo-depth, LayerDiff 3D, body parsing and drawing-order analysis for up to 23 layers.

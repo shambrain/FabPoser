@@ -316,7 +316,7 @@ claimed as pixel-identical CSS layout.
   non-contiguous grouping, invalid opacity and limits before commit, returning the unchanged scene.
   One drop/action is one `SET_SCENE` unified history entry; undo/redo restores hierarchy, order,
   visibility, lock, opacity and selection.
-- **Isolated compositor:** group children render bottom?top to a transparent group buffer, group
+- **Isolated compositor:** group children render bottom→top to a transparent group buffer, group
   opacity applies once, nested isolated groups recurse independently, hidden groups cascade, depth
   stays bounded; untouched default scene still returns original source RGBA by reference.
 - **Real layer tree UI:** nested indentation, expand/collapse per group + Expand/Collapse all,
@@ -327,7 +327,7 @@ claimed as pixel-identical CSS layout.
   and 100/125/150% layout checks. Legacy test ids/behaviours are preserved.
 - **ORA 0.0.6 writer:** nested stacks now write normalized group `opacity` alongside visibility and
   `isolation="isolate"`, preserving names/order; non-contiguous fallback and XML sanitization remain.
-  8 independent validation fixtures pass with max? 0, including `group-opacity-nested.ora`; explicit
+  8 independent validation fixtures pass with maxΔ 0, including `group-opacity-nested.ora`; explicit
   capability matrix in `docs/evidence/v051-ora-interoperability.md`.
 - **Interactive GUI interoperability:** Krita 5.3.2.1 GUI and GIMP 3.2.8 GUI (found at LocalAppData)
   were driven interactively on the actual exported ORA: inspected nested tree/order/thumbnails,
@@ -337,7 +337,7 @@ claimed as pixel-identical CSS layout.
   vs FabPoser recomposed: max channel diff 1, 0 pixels over tolerance 2, identical non-zero alpha
   count 96,500. GIMP round-trip preserves nested names/order/opacity attributes but its exporter
   omits `<image version>` and has a measured merged-image discrepancy (max 41, mean 1.21, alpha max 1)
-  ? disclosed as a GIMP 3 ORA exporter caveat. Evidence: `docs/evidence/v051-group-hierarchy.md`,
+  — disclosed as a GIMP 3 ORA exporter caveat. Evidence: `docs/evidence/v051-group-hierarchy.md`,
   `docs/evidence/v051-compositor-validation.json`, `docs/evidence/v051-krita/` (README, screenshots,
   hashes, comparison sheet), `docs/evidence/v051-gimp/`.
 - **FigCraft:** page 07 "v0.5.1 Hierarchical Layers" added to `design/FabPoser.figcraft` with

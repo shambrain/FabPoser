@@ -76,8 +76,9 @@ The app-exported nested hierarchy ORA is independently validated in
 ## Interactive Krita 5.3.2.1 GUI validation (`docs/evidence/v051-krita/`)
 
 Krita 5.3.2.1 was launched with the actual FabPoser GUI-exported fixture
-`tests/e2e-output/v051-hierarchy-export.ora` (SHA-256
-`b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6`). Physical screen automation used
+`tests/e2e-output/v051-hierarchy-export.ora` at validation time (SHA-256
+`b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6`; current regenerated export after the review
+whitespace-indentation fix is `ea370ab822e53f1136c72a28d4b97e310a55cd66c291259469667b667066626d` with identical layers/attributes). Physical screen automation used
 Win32 input plus screenshots; all screenshots are actual full-screen captures in
 `docs/evidence/v051-krita/` with right-dock crops for readability. Actions and observations are
 captured in `docs/evidence/v051-krita/README.md`.

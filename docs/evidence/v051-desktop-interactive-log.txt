@@ -3,3 +3,8 @@
 2026-12-19T16:36:32.5730771Z webview2-runtime=159.0.4402.55
 2026-12-19T16:36:32.8268405Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
 2026-12-19T16:36:34.8793290Z navigation-completed-success
+2026-12-19T16:59:29.2382856Z window-created baseDir=C:\Users\Administrator\Documents\GitHub\FabPoser-main\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-19T16:59:29.4285578Z window=$1440x$900 workarea=2293.3333333333335x926
+2026-12-19T16:59:29.4413440Z webview2-runtime=159.0.4402.55
+2026-12-19T16:59:29.7361042Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
+2026-12-19T16:59:31.7897681Z navigation-completed-success

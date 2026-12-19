@@ -313,6 +313,6 @@ claimed as pixel-identical CSS layout.
   under `docs/evidence/v051-krita/` (Krita round-trip vs recomposed max channel diff 1) and
   `docs/evidence/v051-gimp/` (GIMP exporter caveats disclosed). See-through remains v0.6 planning
   only. FigCraft page 07 added and exported.
-- Fresh E2E 133/133 (23 new v0.5.1 checks), unit suite and final verification commands recorded in
+- Fresh E2E 134/134 (24 new v0.5.1 checks), unit suite and final verification commands recorded in
   the completion report; historical v05 evidence preserved under v05 files, new evidence under v051.
 
