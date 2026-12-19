@@ -309,3 +309,17 @@ pm run fetch:model CLI (hash-verified); no automatic downloads. GLB validated wi
 - See-through real inference is not available/validated on this machine; only the adapter boundary, preflight, license metadata and tests are shipped. No Torch/CUDA/ROCm stack was installed.
 - PSD/EXR export not claimed; no Blender/Krita round-trip was performed for ORA beyond archive/XML/PNG/composite validation inside this environment.
 - Desktop host native Save dialog interaction still remains a manual QA step; atomically written smoke save and WebView2 launch are verified.
+
+
+## v0.5.1 hierarchical layers execution note (2026-12-19)
+
+- Contracted rendering/node scope for this milestone was realized as the canonical hierarchy API
+  (`src/lib/layerHierarchy.ts`), isolated group opacity compositor, schema v4 migration and a real
+  hierarchical LayersPanel with drag/drop/context-menu/keyboard parity through one mutation function.
+- Visual design stayed aligned through FigCraft page 07 (`v051-layer-tree-hierarchy`,
+  `v051-layer-tree-states`) and handoff exports under `docs/design/v051-*`.
+- Manual interactive Krita/GIMP GUI validation was performed (not CLI-only) with screenshots,
+  hashes, version records and composite comparisons in `docs/evidence/v051-krita/` and `v051-gimp/`.
+- v0.6 See-through remains planning only; no cloud default, model-weight licensing audit required,
+  no See-through inference support claimed.
+

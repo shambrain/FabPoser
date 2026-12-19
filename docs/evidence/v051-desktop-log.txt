@@ -1,0 +1,11 @@
+2026-12-19T16:34:49.5447639Z window-created baseDir=C:\Users\Administrator\Documents\GitHub\FabPoser-main\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-19T16:34:49.7108620Z window=$1440x$900 workarea=2293.3333333333335x926
+2026-12-19T16:34:49.7255234Z webview2-runtime=159.0.4402.55
+2026-12-19T16:34:50.0731756Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
+2026-12-19T16:34:52.1161441Z navigation-completed-success
+2026-12-19T16:35:41.3338475Z window-created baseDir=C:\Users\Administrator\Documents\GitHub\FabPoser-main\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-19T16:35:41.4824542Z window=$1440x$900 workarea=2293.3333333333335x926
+2026-12-19T16:35:41.4915597Z webview2-runtime=159.0.4402.55
+2026-12-19T16:35:41.7103638Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
+2026-12-19T16:35:43.7553488Z navigation-completed-success
+2026-12-19T16:35:46.5098148Z screenshot-saved path=C:\Users\Administrator\Documents\GitHub\FabPoser-main\docs\evidence\v051-desktop-app.png dom="{\"title\":\"FabPoser — Move the camera. Keep the artwork.\",\"ready\":true,\"hostBridge\":true,\"dropzone\":true}"

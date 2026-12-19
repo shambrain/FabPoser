@@ -1,0 +1,77 @@
+{
+  "startedAt": "2026-12-19T16:36:32.110Z",
+  "checks": [
+    {
+      "name": "actual desktop WebView2 loads FabPoser with native host bridge",
+      "pass": true,
+      "detail": "url https://fabposer.local/index.html"
+    },
+    {
+      "name": "desktop complex nested tree reopens with groups, subgroup, layer depth and opacity badges",
+      "pass": true,
+      "detail": "group-row-group-1@0:▾▣Group 1group-180%◉🔓 | group-row-group-2@1:▾▣Lighting FXgroup-250%◉🔓 | layer-row-layer-3@2:Face cutout copy copygroup-2◉🔓 | group-row-group-3@2:▫▣Group 2group-3◉🔓 | layer-row-layer-1@1:Face cutoutgroup-1◉🔓 | layer-"
+    },
+    {
+      "name": "desktop multi-selection group + undo via unified history",
+      "pass": true,
+      "detail": "multi 2"
+    },
+    {
+      "name": "desktop group opacity slider updates isolated group state",
+      "pass": true,
+      "detail": "▾▣Group 1group-165%◉🔓"
+    },
+    {
+      "name": "desktop camera lock/unlock works and complex tree + 65% group opacity survive round-trip",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop stereo project shows enabled stereo modes and lock disables stereo changes while locked",
+      "pass": true,
+      "detail": "{\"stereoBefore\":{\"dialog\":\"STEREO DISPLAY · TIEFLING COMPATANAGLYPHFullHalf SBSFull SBSAnaglyph3D strength (IPD)0.125Swap left / right eye viewsReset stereoCombined 512 × 512 · per eye 512 × 512Tiefling-comp\",\"lockDisabled\":false},\"modesEna"
+    }
+  ],
+  "finishedAt": "2026-12-19T16:36:40.998Z",
+  "summary": {
+    "total": 6,
+    "passed": 6
+  },
+  "rows": [
+    {
+      "id": "group-row-group-1",
+      "depth": "0",
+      "text": "▾▣Group 1group-180%◉🔓"
+    },
+    {
+      "id": "group-row-group-2",
+      "depth": "1",
+      "text": "▾▣Lighting FXgroup-250%◉🔓"
+    },
+    {
+      "id": "layer-row-layer-3",
+      "depth": "2",
+      "text": "Face cutout copy copygroup-2◉🔓"
+    },
+    {
+      "id": "group-row-group-3",
+      "depth": "2",
+      "text": "▫▣Group 2group-3◉🔓"
+    },
+    {
+      "id": "layer-row-layer-1",
+      "depth": "1",
+      "text": "Face cutoutgroup-1◉🔓"
+    },
+    {
+      "id": "layer-row-layer-2",
+      "depth": "1",
+      "text": "Face cutout copygroup-1◉🔓"
+    },
+    {
+      "id": "layer-row-source",
+      "depth": "0",
+      "text": "Original composite◉🔒"
+    }
+  ]
+}

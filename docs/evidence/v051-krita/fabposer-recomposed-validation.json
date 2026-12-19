@@ -1,0 +1,123 @@
+{
+  "validator": "validate-ora.py (stdlib+Pillow independent)",
+  "results": [
+    {
+      "file": "docs\\evidence\\v051-krita\\fabposer-recomposed.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 8,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 512,
+      "height": 512,
+      "imageName": "synthetic-character.png",
+      "layerCount": 4,
+      "groupCount": 2,
+      "maxGroupDepth": 2,
+      "groups": [
+        "root/stack0/stack[Group 1]",
+        "root/stack0/stack0/stack[Lighting FX]"
+      ],
+      "layers": [
+        {
+          "name": "Face cutout copy copy",
+          "src": "data/layer0.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Face cutout",
+          "src": "data/layer1.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 0.6,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Face cutout copy",
+          "src": "data/layer2.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Original composite",
+          "src": "data/layer3.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png",
+        "data/layer1.png",
+        "data/layer2.png",
+        "data/layer3.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer1.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer2.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer3.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 512,
+        "h": 512,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 256,
+        "h": 256,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 2,
+        "meanMaxChannelDiff": 0.0569,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 262144,
+        "rebuiltLayerImages": 4
+      }
+    }
+  ]
+}

@@ -529,3 +529,31 @@ claimed as pixel-identical CSS layout.
 - Final verification: `npm test` 19 files / 138 tests passed; `npm run format:check`, `typecheck`,
   `build`, `e2e` 110/110 (v0.3/v0.4/v0.5 regressions + stereo + ORA independent validation),
   `desktop:build` and desktop host launch/smoke save passed after the review fixes.
+
+
+## v0.5.1 nested layer editor gate (completed 2026-12-19)
+
+- Schema v4 group opacity + selectedNodeIds, legacy v1/v2/v3 migration; canonical `layerHierarchy`
+  mutation API with validation/locks/cycles/multi-selection; isolated group compositor and group
+  opacity tests; ORA 0.0.6 stack opacity/isolation writer + 8 independent validator fixtures.
+- Hierarchical LayersPanel (multi-select, drag/drop indicators/auto-scroll, context menu, search,
+  collapse/expand, thumbnails, inline rename, keyboard ops, layer/group opacity sliders) integrated
+  with unified undo/redo history.
+- Manual interactive Krita 5.3.2.1 and GIMP 3.2.8 GUI validation on actual FabPoser ORA, including
+  new ORA export, authoritative project reopen, composite comparison and disclosed exporter caveats.
+- Evidence: `docs/evidence/v051-*`; FigCraft page 07; E2E 133/133; unit suite 20 files / 156 tests.
+
+## v0.6 planning only ? See-through anime decomposition (not started)
+
+No model implementation is claimed. Candidate workflow: `shitagaki-lab/see-through` combines
+Marigold pseudo-depth, LayerDiff 3D, body parsing and drawing-order analysis for up to 23 layers.
+Licensing must be audited separately for code (Apache-2.0) and weights/model cards
+(`24yearsold/seethroughv0.0.1_marigold`, `layerdifforg/seethroughv0.0.2_layerdiff3d`, each with its
+own OpenRAIL terms; preserve exact upstream terms). Compare execution options:
+1. Separate local Linux/CUDA worker isolated from the Windows UI process;
+2. User-configured private local-network inference machine (explicit opt-in, no cloud upload);
+3. Windows-compatible backend only if actually verified on target hardware.
+Plan an independent depth-only specialist model separate from LayerDiff; default local-first, no
+default cloud uploads, explicit model download/provenance, and do not advertise See-through
+inference as supported until a real image backend output is inspected in FabPoser.
+

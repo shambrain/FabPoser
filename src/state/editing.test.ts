@@ -8,7 +8,15 @@ import {
   type EditorState,
 } from './editorReducer';
 import { DEFAULT_PARALLAX, parseProject, serializeProject, type DepthAsset, type SourceAsset } from './project';
-import { cloneScene, createDefaultScene, sanitizeScene, sceneFromMask, serializeScene, serializeSceneLegacyV3, type EditCommand } from './editing';
+import {
+  cloneScene,
+  createDefaultScene,
+  sanitizeScene,
+  sceneFromMask,
+  serializeScene,
+  serializeSceneLegacyV3,
+  type EditCommand,
+} from './editing';
 import { encodePng } from '../lib/png';
 import { sha256Hex } from '../lib/sha256';
 
@@ -482,7 +490,6 @@ describe('project schema v3 persistence and migration', () => {
     expect(parsed1.manifest.exportPrefs.format).toBe('png');
   });
 });
-
 
 describe('project schema v4 group opacity and selection migration', () => {
   function serializeInput(s: EditorState) {

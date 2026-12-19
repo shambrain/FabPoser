@@ -300,3 +300,19 @@ claimed as pixel-identical CSS layout.
 - Final verification: `npm test` 19 files / 138 tests passed; `npm run format:check`, `typecheck`,
   `build`, `e2e` 110/110 (v0.3/v0.4/v0.5 regressions + stereo + ORA independent validation),
   `desktop:build` and desktop host launch/smoke save passed after the review fixes.
+
+
+## v0.5.1 state (2026-12-19)
+
+- Branch `feat/v0.5.1-nested-layers-ora` implements schema v4 group opacity/selectedNodeIds with
+  v1/v2/v3 migration, canonical validated hierarchy mutations, isolated group compositor, ORA
+  nested-stack group opacity/isolation, and the real hierarchical LayersPanel (multi-select,
+  drag/drop indicators/auto-scroll/cancel, context menu, search, collapse/expand, thumbnails,
+  inline rename, keyboard, group/layer opacity sliders) with unified undo/redo.
+- Interactive Krita 5.3.2.1 and GIMP 3.2.8 GUI validation completed on actual FabPoser ORA; evidence
+  under `docs/evidence/v051-krita/` (Krita round-trip vs recomposed max channel diff 1) and
+  `docs/evidence/v051-gimp/` (GIMP exporter caveats disclosed). See-through remains v0.6 planning
+  only. FigCraft page 07 added and exported.
+- Fresh E2E 133/133 (23 new v0.5.1 checks), unit suite and final verification commands recorded in
+  the completion report; historical v05 evidence preserved under v05 files, new evidence under v051.
+

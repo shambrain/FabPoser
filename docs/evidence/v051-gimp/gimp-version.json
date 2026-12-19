@@ -1,0 +1,10 @@
+{
+  "capturedAt": "2026-12-19",
+  "gimpVersion": "3.2.8",
+  "gimpExe": "C:\\Users\\Administrator\\AppData\\Local\\Programs\\GIMP 3\\bin\\gimp-3.exe",
+  "fixture": "tests/e2e-output/v051-hierarchy-export.ora",
+  "fixtureSha256": "b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6",
+  "roundtripOra": "docs/evidence/v051-gimp/roundtrip-gimp.ora",
+  "roundtripSha256": "b6fa72d443af9623e02d04f6cd1ca24d4e09433800731927af84ebede4bac78c",
+  "guiMethod": "Win32 physical mouse/keyboard automation of actual GIMP GUI with full-screen ImageGrab screenshots"
+}

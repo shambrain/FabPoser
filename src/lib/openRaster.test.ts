@@ -615,8 +615,30 @@ describe('OpenRaster layered export', () => {
     const groupOpacityScene: LayerScene = cloneScene(goBase);
     groupOpacityScene.layers = [
       { ...goBase.layers[0], visible: false },
-      { ...goBase.layers[0], id: 'go-1', name: 'Overlap A', kind: 'cutout', nodeType: 'image-layer', locked: false, opacity: 0.5, mask: new Uint8Array(W * H).fill(255), transform: { ...IDENTITY_TRANSFORM }, groupId: 'go-inner' },
-      { ...goBase.layers[0], id: 'go-2', name: 'Overlap B', kind: 'cutout', nodeType: 'image-layer', locked: false, opacity: 0.5, mask: new Uint8Array(W * H).fill(255), transform: { ...IDENTITY_TRANSFORM }, groupId: 'go-inner' },
+      {
+        ...goBase.layers[0],
+        id: 'go-1',
+        name: 'Overlap A',
+        kind: 'cutout',
+        nodeType: 'image-layer',
+        locked: false,
+        opacity: 0.5,
+        mask: new Uint8Array(W * H).fill(255),
+        transform: { ...IDENTITY_TRANSFORM },
+        groupId: 'go-inner',
+      },
+      {
+        ...goBase.layers[0],
+        id: 'go-2',
+        name: 'Overlap B',
+        kind: 'cutout',
+        nodeType: 'image-layer',
+        locked: false,
+        opacity: 0.5,
+        mask: new Uint8Array(W * H).fill(255),
+        transform: { ...IDENTITY_TRANSFORM },
+        groupId: 'go-inner',
+      },
     ];
     groupOpacityScene.groups = [
       { id: 'go-outer', name: 'Outer opacity', visible: true, locked: false, opacity: 0.8 },

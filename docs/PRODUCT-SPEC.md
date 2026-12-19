@@ -656,3 +656,24 @@ claimed as pixel-identical CSS layout.
 - Final verification: `npm test` 19 files / 138 tests passed; `npm run format:check`, `typecheck`,
   `build`, `e2e` 110/110 (v0.3/v0.4/v0.5 regressions + stereo + ORA independent validation),
   `desktop:build` and desktop host launch/smoke save passed after the review fixes.
+
+
+## v0.5.1 nested layers, group opacity & OpenRaster round-trip (2026-12-19)
+
+- `.fposer` schema v4 preserves `SceneGroup.opacity` (finite normalized 0..1) and `selectedNodeIds`;
+  v1/v2/v3 remain readable. Existing source/mask/depth integrity and exact-front guarantees hold.
+- Layers UI is a real keyboard-accessible hierarchical tree with nested groups, New group / New
+  subgroup, Group adjacent selection / Ungroup, Move into/out, Duplicate group, rename, delete with
+  undo, expand/collapse individual/all, search/filter, thumbnails, visibility/lock, group opacity,
+  multi-selection, context menus and Drag/Drop before/after/inside/root with clear indicators and
+  auto-scroll. All operations use one canonical validated mutation function; invalid operations leave
+  the scene unchanged and create no empty group.
+- Group compositing is isolated: children render to a transparent group buffer, opacity applies once,
+  nested groups isolate independently, visibility cascades, locks/source immutable rules are enforced.
+- ORA 0.0.6 writer maps nested groups, names/order/visibility, group opacity and isolation; masks,
+  transforms and layer offsets are rasterized; limits and empty-group omission are explicit in
+  `docs/evidence/v051-ora-interoperability.md` (capability matrix). `.fposer` remains authoritative.
+- Interactive Krita 5.3.2.1 and GIMP 3.2.8 GUI round-trip evidence is recorded under
+  `docs/evidence/v051-krita/` and `docs/evidence/v051-gimp/`; GIMP 3 exporter caveats are disclosed.
+- v0.6 See-through remains planning only (no new model inference backend claimed).
+

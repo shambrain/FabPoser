@@ -675,8 +675,7 @@ export async function parseProject(text: string): Promise<ParsedProject> {
       selectedNodeIds: Array.isArray(e.selectedNodeIds)
         ? e.selectedNodeIds.filter(
             (id): id is string =>
-              typeof id === 'string' &&
-              (scene.layers.some((l) => l.id === id) || (scene.groups ?? []).some((g) => g.id === id)),
+              typeof id === 'string' && (scene.layers.some((l) => l.id === id) || (scene.groups ?? []).some((g) => g.id === id)),
           )
         : undefined,
     };

@@ -138,7 +138,15 @@ describe('layered 2.5D compositor', () => {
     scene.groups = [{ id: 'g1', name: 'Group', visible: true, locked: false, opacity: 0.5 }];
     scene.layers[1].groupId = 'g1';
     scene.layers[2].groupId = 'g1';
-    const out = composeScene({ scene, sourceRgba: src, width: W, height: H, rawDepth: null, workingDepth: null, revisionKey: 'group-opacity' });
+    const out = composeScene({
+      scene,
+      sourceRgba: src,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'group-opacity',
+    });
     // Isolated: child stack alpha = 1 - (1 - 0.5)^2 = 0.75; group opacity 0.5 applied once => 0.375.
     // Naive per-child multiplication would yield 1 - (1 - 0.25)^2 = 0.4375 (~112/255).
     expect(out.rgba[5 * 4 + 3]).toBeGreaterThanOrEqual(94);
@@ -156,17 +164,41 @@ describe('layered 2.5D compositor', () => {
     scene.layers[1].groupId = 'inner';
     scene.layers[1].opacity = 1;
     scene.layers[2].visible = false;
-    const nested = composeScene({ scene, sourceRgba: src, width: W, height: H, rawDepth: null, workingDepth: null, revisionKey: 'nested-opacity' });
+    const nested = composeScene({
+      scene,
+      sourceRgba: src,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'nested-opacity',
+    });
     expect(nested.rgba[5 * 4 + 3]).toBeGreaterThanOrEqual(63);
     expect(nested.rgba[5 * 4 + 3]).toBeLessThanOrEqual(65);
     // Hidden ancestor hides all descendants regardless of child visibility/opacity.
     scene.groups[0].visible = false;
-    const hidden = composeScene({ scene, sourceRgba: src, width: W, height: H, rawDepth: null, workingDepth: null, revisionKey: 'hidden-nested' });
+    const hidden = composeScene({
+      scene,
+      sourceRgba: src,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'hidden-nested',
+    });
     expect([...hidden.rgba].every((v) => v === 0)).toBe(true);
     // Depth remains bounded when compositing opacity groups.
     const depth = new Uint8Array(W * H).fill(180);
     scene.groups[0].visible = true;
-    const withDepth = composeScene({ scene, sourceRgba: src, width: W, height: H, rawDepth: null, workingDepth: depth, revisionKey: 'depth-opacity' });
+    const withDepth = composeScene({
+      scene,
+      sourceRgba: src,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: depth,
+      revisionKey: 'depth-opacity',
+    });
     expect(withDepth.depth).not.toBeNull();
     expect([...withDepth.depth!].every((v) => v >= 0 && v <= 255)).toBe(true);
     expect(withDepth.depth![5]).toBeGreaterThan(0);

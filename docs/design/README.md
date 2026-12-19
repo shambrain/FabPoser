@@ -31,3 +31,12 @@ Page 06 "v0.5 Stereo, ORA & Evaluation" added to `design/FabPoser.figcraft`:
 - `v05-stereo-parallax`: Tiefling-only Stereo Display inspector (Full / Half SBS / Full SBS / Anaglyph, 3D strength 0–0.4 default 0.04, swap eyes, reset, combined/per-eye dimensions, "presentation not reconstruction" note) plus four comparison cards and the Export/Lock row. Exported to `docs/design/v05-stereo-parallax.png`.
 - `v05-ora-nested-groups`: OpenRaster 0.0.6 `stack.xml` nested/hidden group example, mask/transform/empty-scene honesty notes, independent parser results, Krita 5.3.2.1 CLI interoperability summary and boundary caveats. Exported to `docs/design/v05-ora-nested-groups.png`.
 App verification: stereo E2E + comparison sheet, independent ORA validation and local artwork review sheets are recorded in `docs/evidence/v05-*.md/json/png` (artwork originals and review sheets remain local-only).
+
+
+## v0.5.1 hierarchical layers (2026-12-19)
+Page 07 "07 ? v0.5.1 Hierarchical Layers" added to `design/FabPoser.figcraft`:
+- `v051-layer-tree-hierarchy` exported to `docs/design/v051-layer-tree-hierarchy.png`.
+- `v051-layer-tree-states` exported to `docs/design/v051-layer-tree-states.png`.
+Real app validation screenshots/evidence: `docs/evidence/v051-01-nested-layers.png`,
+`docs/evidence/v051-group-hierarchy.md`, `docs/evidence/v051-krita/`, `docs/evidence/v051-gimp/`.
+

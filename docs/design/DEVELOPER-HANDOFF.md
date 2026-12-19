@@ -122,3 +122,23 @@ Page 06 "v0.5 Stereo, ORA & Evaluation" added to `design/FabPoser.figcraft`:
 - `v05-ora-nested-groups` (1280×760): 0.0.6 nested `stack.xml` tree, nested-group/hidden/mask-transform/empty-placeholder notes, independent Python/Pillow parser summary, Krita 5.3.2.1 CLI interoperability summary and manual-GUI/GIMP/MyPaint caveats.
 - Exports: `docs/design/v05-stereo-parallax.png`, `docs/design/v05-ora-nested-groups.png`. App screenshots for stereo modes: `docs/evidence/v05-stereo-hsbs.png`, `docs/evidence/v05-stereo-anaglyph.png`, `v05-stereo-fsbs.png`; comparison sheet: `docs/evidence/v05-stereo-comparison.png`.
 - Editable source saved as `design/FabPoser.figcraft` (6 pages).
+
+
+## v0.5.1 hierarchical Layers page (2026-12-19)
+
+Page 07 "07 ? v0.5.1 Hierarchical Layers" added to `design/FabPoser.figcraft` (7 pages total,
+latest file SHA-256 `740a8191da6545306443f8e0a4c6d8ac5fe856d448fa4197c2f3e7d4770ebbe1`):
+- `v051-layer-tree-hierarchy` (1280?860 ? `docs/design/v051-layer-tree-hierarchy.png`): dark Ember
+  shell with search/filter + Expand/Collapse all + New group/Subgroup toolbar, indented tree of
+  nested groups (`Group 1` 80% `group-1`, `Lighting FX` 50% `group-2`, nested `Face cutout copy copy`,
+  empty collapsed `Background FX`, multi-selected `Face cutout`, collapsed locked group, immutable
+  source), drop-before/drop-inside indicators, context menu, root drop zone, selected group
+  inspector (name, isolated opacity slider 50%, hide/lock, isolation semantics), keyboard/drag and
+  history/validation contract notes.
+- `v051-layer-tree-states` (1280?860 ? `docs/design/v051-layer-tree-states.png`): tree states and
+  drag/drop indicators (expanded/collapsed/empty/hidden/locked/multi-select/root zone), context menu
+  actions + inline rename + New subgroup/empty-group note, isolated group opacity formula and
+  nested group diagram, schema v4/ORA snippet and explicit ORA capability matrix.
+Implemented UI aligns with these frames via real React/TypeScript controls, `layerHierarchy`
+mutations, isolated compositor, schema v4 and undo/redo tested in E2E.
+

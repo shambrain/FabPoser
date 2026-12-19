@@ -1,0 +1,34 @@
+{
+  "checkedAt": "2026-12-19T19:18:22.0250333+03:00",
+  "checkedPaths": [
+    {
+      "path": "C:\\Program Files\\GIMP 3\\bin\\gimp-3.exe",
+      "exists": false
+    },
+    {
+      "path": "C:\\Program Files\\GIMP 3\\bin\\gimp-console-3.exe",
+      "exists": false
+    },
+    {
+      "path": "C:\\Program Files\\GIMP 2\\bin\\gimp-2.10.exe",
+      "exists": false
+    },
+    {
+      "path": "C:\\Program Files (x86)\\GIMP 2\\bin\\gimp-2.10.exe",
+      "exists": false
+    },
+    {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Programs\\GIMP 3\\bin\\gimp-3.exe",
+      "exists": true
+    }
+  ],
+  "whereGimp": "",
+  "gimpDirectoriesFound": [
+    "C:\\Users\\Administrator\\AppData\\Local\\Programs\\GIMP 3"
+  ],
+  "gimpProcesses": [],
+  "blocker": null,
+  "status": "GIMP 3.2.8 found installed at LocalAppData and actually validated interactively",
+  "gimpVersion": "3.2.8",
+  "gimpExe": "C:\\Users\\Administrator\\AppData\\Local\\Programs\\GIMP 3\\bin\\gimp-3.exe"
+}

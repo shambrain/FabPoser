@@ -1,0 +1,11 @@
+{
+  "capturedAt": "2026-12-19",
+  "kritaVersion": "5.3.2.1 (git 0619060)",
+  "kritaExe": "C:\\Program Files\\Krita (x64)\\bin\\krita.exe",
+  "fixture": "tests/e2e-output/v051-hierarchy-export.ora",
+  "fixtureSha256": "b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6",
+  "roundtripOra": "docs/evidence/v051-krita/roundtrip-krita.ora",
+  "roundtripSha256": "1fa3ad648f736d7f2896ae3a525d7d4f5807cc0f5569ee70fd945bbb654442e1",
+  "fabposerRecomposedSha256": "d76516e91c30c9bc1797c3b82c1ae47ac8623d6da6ded3d519f449541b85032f",
+  "guiMethod": "Win32 physical mouse/keyboard automation of actual Krita GUI with full-screen ImageGrab screenshots"
+}

@@ -301,3 +301,53 @@ claimed as pixel-identical CSS layout.
 - Final verification: `npm test` 19 files / 138 tests passed; `npm run format:check`, `typecheck`,
   `build`, `e2e` 110/110 (v0.3/v0.4/v0.5 regressions + stereo + ORA independent validation),
   `desktop:build` and desktop host launch/smoke save passed after the review fixes.
+
+
+## v0.5.1 hierarchical layers, isolated group opacity & ORA interoperability (2026-12-19)
+
+- **Schema v4:** `SceneGroup.opacity` (finite normalized 0..1) and `selectedNodeIds` persist in
+  `.fposer`; v1/v2/v3 projects remain readable, v3 scene-hash migration accepts legacy group
+  serialization, malformed persisted opacity is rejected safely. `.fposer` stays authoritative.
+- **Canonical hierarchy API:** `src/lib/layerHierarchy.ts` exposes `applyHierarchyMutation` shared by
+  toolbar, drag/drop, context menu and keyboard: create/new subgroup, group adjacent selection
+  (preserving composite/order), ungroup, reparent inside/before/after/root, reorder, duplicate
+  layer/group subtree, rename, visibility, lock, opacity, delete. Validation rejects cycles, invalid
+  parents, source/locked moves/deletes/edits (including locked ancestor groups), cross-parent or
+  non-contiguous grouping, invalid opacity and limits before commit, returning the unchanged scene.
+  One drop/action is one `SET_SCENE` unified history entry; undo/redo restores hierarchy, order,
+  visibility, lock, opacity and selection.
+- **Isolated compositor:** group children render bottom?top to a transparent group buffer, group
+  opacity applies once, nested isolated groups recurse independently, hidden groups cascade, depth
+  stays bounded; untouched default scene still returns original source RGBA by reference.
+- **Real layer tree UI:** nested indentation, expand/collapse per group + Expand/Collapse all,
+  thumbnails, group icons, visibility/locks, CTRL/SHIFT multi-select, search/filter + ancestors,
+  inline/context-menu rename, right-click actions, new group/subgroup, move into/out, duplicate
+  group, opacity slider for layers/groups, HTML5 drag/drop before/after/inside/root with clear
+  indicators, edge auto-scroll, cancelled drag cleanup, keyboard navigation/reorder/group/ungroup,
+  and 100/125/150% layout checks. Legacy test ids/behaviours are preserved.
+- **ORA 0.0.6 writer:** nested stacks now write normalized group `opacity` alongside visibility and
+  `isolation="isolate"`, preserving names/order; non-contiguous fallback and XML sanitization remain.
+  8 independent validation fixtures pass with max? 0, including `group-opacity-nested.ora`; explicit
+  capability matrix in `docs/evidence/v051-ora-interoperability.md`.
+- **Interactive GUI interoperability:** Krita 5.3.2.1 GUI and GIMP 3.2.8 GUI (found at LocalAppData)
+  were driven interactively on the actual exported ORA: inspected nested tree/order/thumbnails,
+  expanded/collapsed, toggled child/parent visibility, changed group opacity (50%) and layer opacity
+  (60%), hid/showed source, exported **new** ORA files (fixtures untouched), reopened the
+  authoritative `.fposer` in FabPoser with equivalent edits and compared composites. Krita round-trip
+  vs FabPoser recomposed: max channel diff 1, 0 pixels over tolerance 2, identical non-zero alpha
+  count 96,500. GIMP round-trip preserves nested names/order/opacity attributes but its exporter
+  omits `<image version>` and has a measured merged-image discrepancy (max 41, mean 1.21, alpha max 1)
+  ? disclosed as a GIMP 3 ORA exporter caveat. Evidence: `docs/evidence/v051-group-hierarchy.md`,
+  `docs/evidence/v051-compositor-validation.json`, `docs/evidence/v051-krita/` (README, screenshots,
+  hashes, comparison sheet), `docs/evidence/v051-gimp/`.
+- **FigCraft:** page 07 "v0.5.1 Hierarchical Layers" added to `design/FabPoser.figcraft` with
+  `v051-layer-tree-hierarchy` and `v051-layer-tree-states`; exports
+  `docs/design/v051-layer-tree-hierarchy.png` and `v051-layer-tree-states.png`.
+- **v0.6 planning only (no model implementation):** roadmap/research updated for See-through
+  (`shitagaki-lab/see-through`: Marigold pseudo-depth + LayerDiff 3D + body parsing + drawing order
+  up to 23 layers), separate local Linux/CUDA worker or user-configured private local-network
+  inference machine, optional verified Windows backend; code Apache-2.0 but model weights inherit
+  their own OpenRAIL terms (`24yearsold/seethroughv0.0.1_marigold`,
+  `layerdifforg/seethroughv0.0.2_layerdiff3d`); independent depth-only specialist separate from
+  LayerDiff; no default cloud uploads; no See-through inference claimed supported.
+

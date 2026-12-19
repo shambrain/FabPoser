@@ -1,0 +1,131 @@
+{
+  "validator": "validate-ora.py (stdlib+Pillow independent)",
+  "results": [
+    {
+      "file": "docs\\evidence\\v051-krita\\roundtrip-krita.ora",
+      "ok": false,
+      "errors": [
+        "root: disallowed root/stack attributes: ['composite-op', 'isolation', 'name', 'opacity', 'visibility', 'x', 'y']",
+        "root/stack0: disallowed root/stack attributes: ['x', 'y']",
+        "root/stack0/stack must not carry x/y offsets (0.0.6 baseline)",
+        "root/stack0/stack0: disallowed root/stack attributes: ['x', 'y']",
+        "root/stack0/stack0/stack must not carry x/y offsets (0.0.6 baseline)",
+        "thumbnail 148x221 should preserve aspect ratio near 256x256"
+      ],
+      "warnings": [],
+      "entryCount": 8,
+      "compression": [
+        "deflated",
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.1",
+      "width": 512,
+      "height": 512,
+      "imageName": "",
+      "layerCount": 4,
+      "groupCount": 2,
+      "maxGroupDepth": 2,
+      "groups": [
+        "root/stack0/stack[Group 1]",
+        "root/stack0/stack0/stack[Lighting FX]"
+      ],
+      "layers": [
+        {
+          "name": "Face cutout copy copy",
+          "src": "data/layer3.png",
+          "x": 99,
+          "y": 49,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Face cutout",
+          "src": "data/layer2.png",
+          "x": 99,
+          "y": 49,
+          "opacity": 0.6,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Face cutout copy",
+          "src": "data/layer1.png",
+          "x": 99,
+          "y": 49,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Original composite",
+          "src": "data/layer0.png",
+          "x": 83,
+          "y": 49,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png",
+        "data/layer1.png",
+        "data/layer2.png",
+        "data/layer3.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 285,
+          "h": 443,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer1.png": {
+          "w": 281,
+          "h": 443,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer2.png": {
+          "w": 281,
+          "h": 443,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer3.png": {
+          "w": 281,
+          "h": 443,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 512,
+        "h": 512,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 148,
+        "h": 221,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 2,
+        "meanMaxChannelDiff": 0.0019,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 262144,
+        "rebuiltLayerImages": 4
+      }
+    }
+  ]
+}

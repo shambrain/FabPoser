@@ -185,12 +185,7 @@ function compositeGroupOver(
   }
 }
 
-function renderNodes(
-  nodes: OrderedHierarchyNode[],
-  dest: Uint8Array,
-  destDepth: Uint8Array | null,
-  options: RenderOptions,
-): void {
+function renderNodes(nodes: OrderedHierarchyNode[], dest: Uint8Array, destDepth: Uint8Array | null, options: RenderOptions): void {
   for (const node of nodes) {
     if (node.kind === 'layer') {
       if (node.layer) renderLayerInto(dest, destDepth, node.layer, 1, options);
@@ -220,10 +215,7 @@ export function composeScene(options: {
   if (sourceRgba.length !== width * height * 4) throw new RangeError('Source RGBA mismatch');
   const activeDepth = workingDepth ?? rawDepth;
   const onlyOriginal =
-    scene.layers.length === 1 &&
-    scene.layers[0].id === 'source' &&
-    identityLayer(scene.layers[0]) &&
-    (scene.groups?.length ?? 0) === 0;
+    scene.layers.length === 1 && scene.layers[0].id === 'source' && identityLayer(scene.layers[0]) && (scene.groups?.length ?? 0) === 0;
   if (onlyOriginal) {
     return {
       rgba: sourceRgba,

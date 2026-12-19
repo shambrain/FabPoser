@@ -1,0 +1,40 @@
+{
+  "kritaRoundtripSha256": "1fa3ad648f736d7f2896ae3a525d7d4f5807cc0f5569ee70fd945bbb654442e1",
+  "fabposerRecomposedSha256": "d76516e91c30c9bc1797c3b82c1ae47ac8623d6da6ded3d519f449541b85032f",
+  "kritaStackXmlVersion": "0.0.1 (Krita export)",
+  "fabposerOraVersion": "0.0.6",
+  "hierarchy": {
+    "fabposer": [
+      "\u25be\u25a3Group 1group-150%\u25c9\ud83d\udd13",
+      "\u25be\u25a3Lighting FXgroup-250%\u25c9\ud83d\udd13",
+      "Face cutout copy copygroup-2\u25c9\ud83d\udd13",
+      "\u25ab\u25a3Group 2group-3\u25c9\ud83d\udd13",
+      "Face cutoutgroup-1\u25c9\ud83d\udd13",
+      "Face cutout copygroup-1\u25c9\ud83d\udd13",
+      "Original composite\u25c9\ud83d\udd12"
+    ],
+    "kritaOpacities": {
+      "Group 1": 0.498039,
+      "Lighting FX": 0.498039,
+      "Face cutout": 0.6,
+      "Face cutout copy": 1,
+      "Face cutout copy copy": 1
+    },
+    "note": "Krita carries the same nested names/order/visibility and quantizes 50% to 0.498039; layer opacity 0.6 preserved."
+  },
+  "visualDiffUnionAlphaRgb": {
+    "maxChannelDiff": 1,
+    "meanMaxChannelDiff": 0.1365,
+    "pixelsOver2": 0,
+    "pixelsOver5": 0,
+    "pixelsOver16": 0,
+    "totalPixels": 262144
+  },
+  "alphaDiff": {
+    "max": 1,
+    "mean": 0.0231,
+    "kritaNonZero": 96500,
+    "fabposerNonZero": 96500
+  },
+  "kritaValidatorNote": "Krita writes ORA 0.0.1 with root/stack attributes and stack x/y offsets plus a cropped 148x221 thumbnail; strict 0.0.6 baseline structural errors are expected from Krita export, while Pillow reconstruction max channel diff is 2 with 0 pixels over tolerance 2."
+}

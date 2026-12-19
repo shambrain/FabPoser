@@ -511,3 +511,35 @@ claimed as pixel-identical CSS layout.
 - Final verification: `npm test` 19 files / 138 tests passed; `npm run format:check`, `typecheck`,
   `build`, `e2e` 110/110 (v0.3/v0.4/v0.5 regressions + stereo + ORA independent validation),
   `desktop:build` and desktop host launch/smoke save passed after the review fixes.
+
+
+## v0.5.1 interoperability findings & v0.6 See-through research (2026-12-19)
+
+### ORA group opacity interoperability
+
+OpenRaster 0.0.6 stack `opacity` is reconstructed by the independent Pillow validator (theta:
+transparent group buffer, stack opacity once, then composite parent). Krita 5.3.2.1 GUI imports the
+FabPoser nested stack, displays/edits group and layer opacity, expands/collapses and toggles
+visibility, then exports a new ORA retaining nested names/order, stack opacity (quantized 0.498039
+for 50%) and `isolation="isolate"`; its merged vs FabPoser recomposite max channel diff is 1 (0
+pixels over tolerance 2) but Krita exports draft 0.0.1-style root/stack attrs and a cropped thumbnail.
+GIMP 3.2.8 GUI imports and edits the same hierarchy successfully, but its ORA exporter omits the
+required `<image version>`, writes no isolation attributes, and its mergedimage differs from
+standard reconstruction of its own layer PNGs (max channel diff 41, mean 1.25, alpha max 1). Both are
+recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
+`docs/evidence/v051-ora-interoperability.md`.
+
+### v0.6 planning only ? See-through (`https://github.com/shitagaki-lab/see-through`)
+
+- Pipeline: anime pseudo-depth (Marigold), LayerDiff 3D generation, body parsing and drawing order,
+  up to 23 layered parts. Code license is Apache-2.0, but **model weights/models inherit separate
+  terms**; audit exact terms from `24yearsold/seethroughv0.0.1_marigold` and
+  `layerdifforg/seethroughv0.0.2_layerdiff3d` independently, including OpenRAIL use/redistribution
+  restrictions. Code Apache-2.0 does not grant weight permissions.
+- Runtime deployment options to evaluate: isolated local Linux/CUDA worker; user-configured private
+  local-network inference machine; Windows-compatible backend only if verified working on available
+  hardware. Prefer an independent depth-only specialist model separated from LayerDiff rather than
+  coupling all generation to one pipeline. Keep local-first default: no cloud upload or model download
+  without explicit user action/disclosure. Planning only ? see-through inference is not implemented
+  or claimed supported until a real backend output is inspected in FabPoser.
+

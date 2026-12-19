@@ -85,13 +85,7 @@ interface TreeContext {
   groups: SceneGroup[];
 }
 
-function fail(
-  scene: LayerScene,
-  code: HierarchyErrorCode,
-  error: string,
-  selectedIds: string[] = [],
-  label = '',
-): HierarchyResult {
+function fail(scene: LayerScene, code: HierarchyErrorCode, error: string, selectedIds: string[] = [], label = ''): HierarchyResult {
   return { ok: false, scene, selectedIds, label, error, code };
 }
 
@@ -109,10 +103,7 @@ function validateSceneForMutation(scene: LayerScene): string | null {
     if (!g || typeof g.id !== 'string' || !g.id) return 'Scene group id is invalid.';
     if (groupIds.has(g.id)) return `Duplicate scene group id: ${g.id}`;
     if (layerIds.has(g.id)) return `Scene group id collides with layer id: ${g.id}`;
-    if (
-      g.opacity !== undefined &&
-      (typeof g.opacity !== 'number' || !Number.isFinite(g.opacity) || g.opacity < 0 || g.opacity > 1)
-    ) {
+    if (g.opacity !== undefined && (typeof g.opacity !== 'number' || !Number.isFinite(g.opacity) || g.opacity < 0 || g.opacity > 1)) {
       return `Group “${g.name || g.id}” has an invalid opacity.`;
     }
     groupIds.add(g.id);
@@ -226,10 +217,7 @@ function buildTree(scene: LayerScene): TreeContext {
 
   const rawParent = new Map<string, string | null>();
   groups.forEach((group, i) => {
-    const parent =
-      group.parentId && group.parentId !== group.id && groups.some((g) => g.id === group.parentId)
-        ? group.parentId
-        : null;
+    const parent = group.parentId && group.parentId !== group.id && groups.some((g) => g.id === group.parentId) ? group.parentId : null;
     rawParent.set(group.id, parent);
     const node: TNode = {
       kind: 'group',
@@ -343,7 +331,12 @@ function writeTree(ctx: TreeContext): LayerScene {
     for (const node of children) {
       if (node.kind === 'layer') {
         const src = node.layer!;
-        nextLayers.push({ ...src, groupId: parentGroupId, transform: { ...src.transform }, mask: src.mask ? new Uint8Array(src.mask) : null });
+        nextLayers.push({
+          ...src,
+          groupId: parentGroupId,
+          transform: { ...src.transform },
+          mask: src.mask ? new Uint8Array(src.mask) : null,
+        });
       } else {
         const src = node.group!;
         const isLeafGroup = node.children.length === 0;
@@ -444,9 +437,7 @@ export function flattenTreeNodes(
           childCount: node.children.length,
         });
         const childrenShown =
-          expandable &&
-          !(options.collapsed?.has(g.id) ?? false) &&
-          (options.expanded ? options.expanded.has(g.id) : true);
+          expandable && !(options.collapsed?.has(g.id) ?? false) && (options.expanded ? options.expanded.has(g.id) : true);
         if (childrenShown) walk(node.children, depth + 1, g.id, ancestorVisible && g.visible);
       }
     }
@@ -470,10 +461,7 @@ function nextLayerId(scene: LayerScene): string {
   return `layer-${n}`;
 }
 
-function findNode(
-  scene: LayerScene,
-  id: string,
-): { kind: HierarchyNodeKind; layer?: SceneLayer; group?: SceneGroup } | null {
+function findNode(scene: LayerScene, id: string): { kind: HierarchyNodeKind; layer?: SceneLayer; group?: SceneGroup } | null {
   const layer = scene.layers.find((l) => l.id === id);
   if (layer) return { kind: 'layer', layer };
   const group = (scene.groups ?? []).find((g) => g.id === id);
@@ -481,9 +469,19 @@ function findNode(
   return null;
 }
 
-function isGroupLocked(scene: LayerScene, groupId: string | null): boolean {
+/** True when the group itself or any ancestor group is locked. */
+function hasLockedGroupChain(scene: LayerScene, groupId: string | null | undefined): boolean {
   if (!groupId) return false;
-  return Boolean((scene.groups ?? []).find((x) => x.id === groupId)?.locked);
+  const seen = new Set<string>();
+  let cur: string | null | undefined = groupId;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const group = (scene.groups ?? []).find((g) => g.id === cur);
+    if (!group) break;
+    if (group.locked) return true;
+    cur = group.parentId ?? null;
+  }
+  return false;
 }
 
 function subtreeHasLockedOrSource(scene: LayerScene, groupId: string): boolean {
@@ -547,7 +545,7 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         if (!ctx.byId.has(parentId) || ctx.byId.get(parentId)!.kind !== 'group') {
           return fail(scene, 'invalid-parent', 'Parent group does not exist.');
         }
-        if (isGroupLocked(work, parentId)) return fail(scene, 'locked', 'The parent group is locked.');
+        if (hasLockedGroupChain(work, parentId)) return fail(scene, 'locked', 'The parent group is locked.');
       }
       if ((work.groups?.length ?? 0) >= MAX_SCENE_GROUPS)
         return fail(scene, 'limit', `Scene graph exceeds the ${MAX_SCENE_GROUPS}-group limit.`);
@@ -575,10 +573,8 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         if (!node) return fail(scene, 'not-found', `Selected item no longer exists: ${id}`, ids);
         if (node.kind === 'layer') {
           const l = node.layer!;
-          if (l.kind === 'source')
-            return fail(scene, 'source-immutable', 'The original composite layer cannot be moved or grouped.', ids);
-          if (l.locked)
-            return fail(scene, 'locked', `Layer “${l.name}” is locked. Unlock it before grouping.`, ids);
+          if (l.kind === 'source') return fail(scene, 'source-immutable', 'The original composite layer cannot be moved or grouped.', ids);
+          if (l.locked) return fail(scene, 'locked', `Layer “${l.name}” is locked. Unlock it before grouping.`, ids);
         } else {
           const g = node.group!;
           if (g.locked) return fail(scene, 'locked', `Group “${g.name}” is locked. Unlock it before grouping.`, ids);
@@ -589,10 +585,9 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
       if ((work.groups?.length ?? 0) >= MAX_SCENE_GROUPS)
         return fail(scene, 'limit', `Scene graph exceeds the ${MAX_SCENE_GROUPS}-group limit.`, ids);
       const parents = new Set(ids.map((id) => parentGroupIdOf(ctx.byId.get(id)!, ctx.root)));
-      if (parents.size !== 1)
-        return fail(scene, 'cross-parent', 'Select items that share the same parent before grouping.', ids);
+      if (parents.size !== 1) return fail(scene, 'cross-parent', 'Select items that share the same parent before grouping.', ids);
       const parentId = [...parents][0]!;
-      if (isGroupLocked(work, parentId)) return fail(scene, 'locked', 'The parent group is locked.', ids);
+      if (hasLockedGroupChain(work, parentId)) return fail(scene, 'locked', 'The parent group is locked.', ids);
       const siblings = parentId ? ctx.byId.get(parentId)!.children : ctx.root.children;
       const indices = ids.map((id) => siblings.findIndex((n) => n.id === id)).sort((a, b) => a - b);
       if (indices.some((i) => i < 0)) return fail(scene, 'not-found', 'Selected item is not a sibling in the target group.', ids);
@@ -633,7 +628,7 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         if (!node) return fail(scene, 'not-found', `Selected group no longer exists: ${id}`, ids);
         if (node.kind !== 'group')
           return fail(scene, 'invalid-selection', 'Only groups can be ungrouped. Use Move out of group for a layer.', ids);
-        if (node.group!.locked)
+        if (node.group!.locked || hasLockedGroupChain(work, node.group!.parentId))
           return fail(scene, 'locked', `Group “${node.group!.name}” is locked. Unlock it before ungrouping.`, ids);
       }
       const movedSelection: string[] = [];
@@ -686,12 +681,15 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         if (!node) return fail(scene, 'not-found', `Selected item no longer exists: ${id}`, ids);
         if (node.kind === 'layer') {
           const l = node.layer!;
-          if (l.kind === 'source')
-            return fail(scene, 'source-immutable', 'The original composite layer cannot be moved.', ids);
+          if (l.kind === 'source') return fail(scene, 'source-immutable', 'The original composite layer cannot be moved.', ids);
           if (l.locked) return fail(scene, 'locked', `Layer “${l.name}” is locked. Unlock it before moving.`, ids);
+          if (hasLockedGroupChain(work, l.groupId))
+            return fail(scene, 'locked', `Layer “${l.name}” is inside a locked group and cannot be moved.`, ids);
         } else {
           const g = node.group!;
           if (g.locked) return fail(scene, 'locked', `Group “${g.name}” is locked. Unlock it before moving.`, ids);
+          if (hasLockedGroupChain(work, g.parentId))
+            return fail(scene, 'locked', `Group “${g.name}” is inside a locked group and cannot be moved.`, ids);
           if (subtreeHasLockedOrSource(work, g.id))
             return fail(scene, 'locked', `Group “${g.name}” contains locked items and cannot be moved.`, ids);
         }
@@ -725,7 +723,7 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         }
         const i = indices[0];
         const j = indices[indices.length - 1];
-        if (parent !== ctx.root && isGroupLocked(work, parent.id)) {
+        if (parent !== ctx.root && hasLockedGroupChain(work, parent.id)) {
           return fail(scene, 'locked', 'Parent group is locked.', ids);
         }
         if (mutation.direction > 0 && j === siblings.length - 1) {
@@ -766,19 +764,19 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         }
         if (mutation.position === 'inside') {
           if (targetNode.kind !== 'group') return fail(scene, 'invalid-parent', 'Drop inside a group, not onto a layer.', ids);
-          if (targetNode.group!.locked) return fail(scene, 'locked', 'The destination group is locked.', ids);
+          if (hasLockedGroupChain(work, targetNode.group!.id)) return fail(scene, 'locked', 'The destination group is locked.', ids);
           destParent = targetNode;
           insertMode = 'inside';
         } else {
           destParent = targetNode.parent!;
           const destGroupId = parentGroupIdOf(targetNode, ctx.root);
-          if (isGroupLocked(work, destGroupId)) return fail(scene, 'locked', 'The destination group is locked.', ids);
+          if (hasLockedGroupChain(work, destGroupId)) return fail(scene, 'locked', 'The destination group is locked.', ids);
           insertMode = 'relative';
         }
       } else if (ids.some((id) => ctx.byId.get(id)!.kind === 'layer' && ctx.byId.get(id)!.layer!.kind === 'source')) {
         return fail(scene, 'source-immutable', 'The original composite layer cannot be moved.', ids);
       }
-      if (destParent !== ctx.root && isGroupLocked(work, destParent.id)) {
+      if (destParent !== ctx.root && hasLockedGroupChain(work, destParent.id)) {
         return fail(scene, 'locked', 'The destination group is locked.', ids);
       }
 
@@ -834,12 +832,18 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         if (removeGroups.has(groupId)) return;
         const group = (work.groups ?? []).find((g) => g.id === groupId);
         if (!group) return;
-        if (group.locked) throw Object.assign(new Error(`Group “${group.name}” is locked. Unlock it before deleting.`), { code: 'locked' as HierarchyErrorCode });
+        if (group.locked || hasLockedGroupChain(work, group.parentId)) {
+          throw Object.assign(new Error(`Group “${group.name}” is locked or inside a locked group. Unlock it before deleting.`), {
+            code: 'locked' as HierarchyErrorCode,
+          });
+        }
         removeGroups.add(groupId);
         for (const l of work.layers) {
           if (l.groupId !== groupId) continue;
           if (l.kind === 'source') {
-            throw Object.assign(new Error('The original composite layer cannot be deleted.'), { code: 'source-immutable' as HierarchyErrorCode });
+            throw Object.assign(new Error('The original composite layer cannot be deleted.'), {
+              code: 'source-immutable' as HierarchyErrorCode,
+            });
           }
           if (l.locked) {
             throw Object.assign(new Error(`Layer “${l.name}” is locked inside this group and cannot be deleted.`), {
@@ -860,6 +864,8 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
             const l = node.layer!;
             if (l.kind === 'source') return fail(scene, 'source-immutable', 'The original composite layer cannot be deleted.', ids);
             if (l.locked) return fail(scene, 'locked', `Layer “${l.name}” is locked. Unlock it before deleting.`, ids);
+            if (hasLockedGroupChain(work, l.groupId))
+              return fail(scene, 'locked', `Layer “${l.name}” is inside a locked group and cannot be deleted.`, ids);
             removeLayers.add(l.id);
           } else {
             collectGroup(node.id);
@@ -1005,6 +1011,8 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         const l = node.layer!;
         if (l.kind === 'source') return fail(scene, 'source-immutable', 'The original composite layer name is fixed.', [mutation.id]);
         if (l.locked) return fail(scene, 'locked', `Layer “${l.name}” is locked. Unlock it before renaming.`, [mutation.id]);
+        if (hasLockedGroupChain(work, l.groupId))
+          return fail(scene, 'locked', `Layer “${l.name}” is inside a locked group and cannot be renamed.`, [mutation.id]);
         const name = sanitizeSceneText(mutation.name, l.name);
         if (name === l.name) return fail(scene, 'no-change', 'Layer name is unchanged.', [mutation.id]);
         l.name = name;
@@ -1012,7 +1020,8 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         return { ok: true, scene: work, selectedIds: [mutation.id], label: `Rename layer: ${name}` };
       }
       const g = node.group!;
-      if (g.locked) return fail(scene, 'locked', `Group “${g.name}” is locked. Unlock it before renaming.`, [mutation.id]);
+      if (g.locked || hasLockedGroupChain(work, g.parentId))
+        return fail(scene, 'locked', `Group “${g.name}” is locked or inside a locked group.`, [mutation.id]);
       const name = sanitizeSceneText(mutation.name, g.name);
       if (name === g.name) return fail(scene, 'no-change', 'Group name is unchanged.', [mutation.id]);
       g.name = name;
@@ -1074,13 +1083,16 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
         const l = node.layer!;
         if (l.kind === 'source') return fail(scene, 'source-immutable', 'The original composite layer stays opaque.', [mutation.id]);
         if (l.locked) return fail(scene, 'locked', `Layer “${l.name}” is locked. Unlock it before changing opacity.`, [mutation.id]);
+        if (hasLockedGroupChain(work, l.groupId))
+          return fail(scene, 'locked', `Layer “${l.name}” is inside a locked group and cannot change opacity.`, [mutation.id]);
         if (l.opacity === mutation.opacity) return fail(scene, 'no-change', 'Layer opacity is unchanged.', [mutation.id]);
         l.opacity = mutation.opacity;
         l.editRevision = (l.editRevision ?? 0) + 1;
         return { ok: true, scene: work, selectedIds: [mutation.id], label: `Layer opacity ${Math.round(mutation.opacity * 100)}%` };
       }
       const g = node.group!;
-      if (g.locked) return fail(scene, 'locked', `Group “${g.name}” is locked. Unlock it before changing opacity.`, [mutation.id]);
+      if (g.locked || hasLockedGroupChain(work, g.parentId))
+        return fail(scene, 'locked', `Group “${g.name}” is locked or inside a locked group.`, [mutation.id]);
       const next = normalizeGroupOpacity(mutation.opacity, groupOpacity(g));
       if (groupOpacity(g) === next) return fail(scene, 'no-change', 'Group opacity is unchanged.', [mutation.id]);
       g.opacity = next;

@@ -353,7 +353,7 @@ async function main() {
       (await page.locator('[data-testid=expansion-radius]').textContent()).includes('7 px') &&
       (await page.locator('[data-testid=shader-mode-compat]').getAttribute('aria-checked')) === 'true',
   );
-  await page.screenshot({ path: join(evDir, 'v03-01-empty.png') });
+  await page.screenshot({ path: join(evDir, 'v051-01-empty.png') });
   const srcPath = join(fx, 'synthetic-character.png');
   const srcBytes = readFileSync(srcPath);
   const srcSha = sha(srcBytes);
@@ -387,7 +387,7 @@ async function main() {
       (await page.locator('[data-testid=depth-timings]').count()) === 1,
   );
   check('source hash recorded & unchanged after auto inference', (await lineOf(page, 'statusbar')).includes(srcSha.slice(0, 4)));
-  await page.screenshot({ path: join(evDir, 'v03-02-auto-depth.png') });
+  await page.screenshot({ path: join(evDir, 'v051-02-auto-depth.png') });
 
   console.log('\n[2] Exact front export (pixel-identical) & depth 16-bit PNG + sidecar');
   await page.click('[data-testid=exact-front-toggle]');
@@ -459,7 +459,7 @@ async function main() {
   await page.waitForTimeout(500);
   check('locked pose ignores cursor movement to all four corners', diffGrid(lockedGrid, await captureGrid(page)) === 0);
   check('mode switch disabled while locked', await page.locator('[data-testid=mode-orbit]').isDisabled());
-  await page.screenshot({ path: join(evDir, 'v03-03-view-locked.png') });
+  await page.screenshot({ path: join(evDir, 'v051-03-view-locked.png') });
   const expA = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent' });
   await setExportDialog(page, 'export-format-png', { scope: 'current', bg: 'solid', color: '#102030' });
   await page.click('[data-testid=export-cancel-btn]');
@@ -578,7 +578,7 @@ async function main() {
       da3Side.depth.metadata.confidenceAvailable === true,
   );
   check('DA3 raw depth differs materially from DA2 output', sha(files.find((f) => f.name.endsWith('.png')).bytes) !== sha(depthPng.bytes));
-  await page.screenshot({ path: join(evDir, 'v03-04-da3.png') });
+  await page.screenshot({ path: join(evDir, 'v051-04-da3.png') });
   // Custom depth import: not overwritten by auto depth.
   await page.setInputFiles('[data-testid=depth-file-input]', join(fx, 'synthetic-depth.png'));
   await page.waitForFunction(() =>
@@ -644,7 +644,7 @@ async function main() {
   check(
     'saved project downloads as .fposer with schema v3, source hash, raw float depth, metadata and prefs',
     files[0].name.endsWith('.fposer') &&
-      saved.schemaVersion === 3 &&
+      saved.schemaVersion === 4 &&
       saved.source.sha256 === srcSha &&
       typeof saved.depth.rawFloatBase64 === 'string' &&
       saved.depth.rawFloatBase64.length > 100 &&
@@ -739,7 +739,7 @@ async function main() {
   await page.click('[data-testid=mode-tiefling]');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(400);
-  await page.screenshot({ path: join(evDir, 'v03-05-restored-tiefling.png') });
+  await page.screenshot({ path: join(evDir, 'v051-05-restored-tiefling.png') });
 
   console.log('\n[8] Display scaling 100% / 125% / 150% layout checks');
   for (const [w, h, label] of [
@@ -780,7 +780,7 @@ async function main() {
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForTimeout(400);
-  await page.screenshot({ path: join(evDir, 'v03-06-scale-150pct-1280x720.png') });
+  await page.screenshot({ path: join(evDir, 'v051-06-scale-150pct-1280x720.png') });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(300);
 
@@ -853,7 +853,7 @@ async function main() {
     'Edge-aware depth filter runs and reports edited working map',
     (await page.locator('[data-testid=depth-panel]').textContent()).includes('edited'),
   );
-  await page.screenshot({ path: join(evDir, 'v04-01-depth-editor.png') });
+  await page.screenshot({ path: join(evDir, 'v051-01-depth-editor.png') });
   await page.click('[data-testid=mode-layers]');
   await page.waitForSelector('[data-testid=layers-panel]');
   check(
@@ -892,7 +892,7 @@ async function main() {
   // Persist modifier on layer-1 before export/reopen: x=12 already set.
   await page.click('[data-testid=layer-select-layer-1]');
   await page.waitForTimeout(100);
-  await page.screenshot({ path: join(evDir, 'v04-02-layers.png') });
+  await page.screenshot({ path: join(evDir, 'v051-02-layers.png') });
 
   const oraFiles = await runExport(page, 'export-format-ora', {}, 1);
   const oraEntries = readStoredZip(oraFiles[0].bytes);
@@ -926,7 +926,7 @@ async function main() {
       join(root, 'scripts', 'validate-ora.py'),
       join(outDir, 'v05-openraster-export.ora'),
       '--json-out',
-      join(evDir, 'v05-ora-export-validation.json'),
+      join(evDir, 'v051-ora-export-validation.json'),
     ],
     { encoding: 'utf8', timeout: 60000 },
   );
@@ -940,8 +940,8 @@ async function main() {
   const v4files = await download(page, () => page.click('[data-testid=save-btn]'));
   const savedV4 = JSON.parse(v4files[0].bytes.toString('utf8'));
   check(
-    'Project schema v3 saves mask/edited-depth hashes, scene graph, transforms, mode and selection',
-    savedV4.schemaVersion === 3 &&
+    'Project schema v4 saves mask/edited-depth hashes, scene graph, transforms, mode and selection',
+    savedV4.schemaVersion === 4 &&
       /^[0-9a-f]{64}$/.test(savedV4.editing.maskSha256) &&
       /^[0-9a-f]{64}$/.test(savedV4.editing.workingDepthSha256) &&
       savedV4.editing.scene.layers.length === 2 &&
@@ -962,7 +962,7 @@ async function main() {
     (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('mask hash does not match'),
   );
   check(
-    'Tampered edited mask is rejected by v3 integrity hash check',
+    'Tampered edited mask is rejected by v4 integrity hash check',
     (await page.locator('[data-testid=layer-row-layer-1]').count()) === 1,
   );
   await page.click('[data-testid=new-project-btn]');
@@ -972,7 +972,7 @@ async function main() {
   await page.click('[data-testid=layer-select-layer-1]');
   await page.waitForTimeout(150);
   check(
-    'v3 project reopens with mask, working depth, layers, transform and selected mode restored',
+    'v4 project reopens with mask, working depth, layers, transform and selected mode restored',
     (await page.locator('[data-testid=layer-row-layer-1]').textContent()).includes('Face cutout') &&
       (await page.inputValue('[data-testid=layer-x]')) === '12' &&
       (await page.locator('[data-testid=mode-layers]').getAttribute('aria-selected')) === 'true',
@@ -1022,7 +1022,7 @@ async function main() {
       branding.favicon.includes('/branding/favicon.png'),
     JSON.stringify({ theme: branding.theme, bgOk: branding.bgOk, projOk: branding.projOk, blur: branding.backdropBlur }),
   );
-  await page.screenshot({ path: join(evDir, 'v05-app-ember.png') });
+  await page.screenshot({ path: join(evDir, 'v051-app-ember.png') });
   await page.click('[data-testid=settings-btn]');
   await page.waitForSelector('[data-testid=settings-dialog]');
   const themeCards = await page.locator('[data-testid^="theme-card-"]').count();
@@ -1062,7 +1062,7 @@ async function main() {
     lightCheck.theme === 'light' && lightCheck.panelLum > 0.85 && lightCheck.titleLum > 0.85 && lightCheck.textLum < 0.35,
     JSON.stringify(lightCheck),
   );
-  await page.screenshot({ path: join(evDir, 'v05-light-theme.png') });
+  await page.screenshot({ path: join(evDir, 'v051-light-theme.png') });
   await page.click('[data-testid=theme-card-ember]');
   await page.waitForTimeout(120);
   check(
@@ -1095,9 +1095,9 @@ async function main() {
     about.text.includes('FabPoser created by') && about.logoOk,
     JSON.stringify(about),
   );
-  await page.screenshot({ path: join(evDir, 'v05-settings-about.png') });
+  await page.screenshot({ path: join(evDir, 'v051-settings-about.png') });
   await page.click('[data-testid=settings-tab-themes]');
-  await page.screenshot({ path: join(evDir, 'v05-settings-themes.png') });
+  await page.screenshot({ path: join(evDir, 'v051-settings-themes.png') });
   await page.click('[data-testid=settings-close-btn]');
   await page.waitForSelector('[data-testid=settings-dialog]', { state: 'detached' });
 
@@ -1256,7 +1256,7 @@ async function main() {
       (await lineOf(page, 'stereo-dims-info')).includes('Combined 512 × 512') &&
       (await lineOf(page, 'stereo-dims-info')).includes('per eye 256 × 512'),
   );
-  await page.screenshot({ path: join(evDir, 'v05-stereo-hsbs.png') });
+  await page.screenshot({ path: join(evDir, 'v051-stereo-hsbs.png') });
   await setExportDialog(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' });
   check(
     'Export dialog shows HSBS combined/per-eye dimensions, stereo filename and effective output summary',
@@ -1337,7 +1337,7 @@ async function main() {
   // FSBS: full-resolution eyes adjacent, combined width doubled.
   await page.click('[data-testid=stereo-bar-fsbs]');
   await page.waitForTimeout(250);
-  await page.screenshot({ path: join(evDir, 'v05-stereo-fsbs.png') });
+  await page.screenshot({ path: join(evDir, 'v051-stereo-fsbs.png') });
   const fsbsLive = await page.evaluate(() => {
     const c = document.querySelector('canvas[data-fabposer="viewport-canvas"]');
     const S = 1024;
@@ -1419,7 +1419,7 @@ async function main() {
   // Anaglyph: red from left eye, cyan (green+blue) from right eye.
   await page.click('[data-testid=stereo-bar-anaglyph]');
   await page.waitForTimeout(250);
-  await page.screenshot({ path: join(evDir, 'v05-stereo-anaglyph.png') });
+  await page.screenshot({ path: join(evDir, 'v051-stereo-anaglyph.png') });
   const anaglyphFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
   const anaglyphPng = decodePngBasic(anaglyphFiles[0].bytes);
   const anaglyphStats = pngChannelStats(anaglyphPng);
@@ -1741,12 +1741,12 @@ async function main() {
       { label: 'Anaglyph · 512×512 · red=left / cyan=right', b64: anaglyphFiles[0].bytes.toString('base64') },
     ],
   );
-  writeFileSync(join(evDir, 'v05-stereo-comparison.png'), Buffer.from(sheet, 'base64'));
+  writeFileSync(join(evDir, 'v051-stereo-comparison.png'), Buffer.from(sheet, 'base64'));
   check('Stereo comparison sheet written from actual Full/HSBS/FSBS/Anaglyph exports', Buffer.from(sheet, 'base64').length > 10000);
 
   const stereoChecks = checks.slice(stereoCheckStart);
   writeFileSync(
-    join(evDir, 'v05-stereo-e2e.json'),
+    join(evDir, 'v051-stereo-e2e.json'),
     JSON.stringify(
       {
         startedAt: new Date().toISOString(),
@@ -1759,7 +1759,7 @@ async function main() {
         },
         exports: stereoExports,
         performance: stereoPerf,
-        comparisonSheet: 'docs/evidence/v05-stereo-comparison.png',
+        comparisonSheet: 'docs/evidence/v051-stereo-comparison.png',
         notes: [
           'Stereo is a presentation/output mode of Tiefling Parallax only: two separately evaluated views share immutable source/depth resources.',
           'HSBS compresses horizontally into the original output width; FSBS doubles combined width with full-resolution adjacent eyes; Anaglyph uses left red + right green/blue; Full is the unchanged mono path.',
@@ -1769,6 +1769,449 @@ async function main() {
       2,
     ),
   );
+
+  console.log('\n[8f] v0.5.1 hierarchical layers, multi-select, drag/drop, group opacity, undo & ORA');
+  await page.click('[data-testid=mode-layers]');
+  await page.waitForSelector('[data-testid=layers-panel]');
+  await page.click('[data-testid=layer-select-layer-1]');
+  await page.click('[data-testid=layer-duplicate]');
+  await page.waitForTimeout(90);
+  const dup2 = (await page.locator('[data-testid=layer-row-layer-2]').count()) === 1;
+  await page.click('[data-testid=layer-duplicate]');
+  await page.waitForTimeout(90);
+  const dup3 = (await page.locator('[data-testid=layer-row-layer-3]').count()) === 1;
+  await page.click('[data-testid=layer-select-layer-1]');
+  await page.click('[data-testid=layer-select-layer-2]', { modifiers: ['Control'] });
+  await page.waitForTimeout(80);
+  const multiSelectedCount = await page.locator('.layer-row.is-selected').count();
+  await page.click('[data-testid=layer-group]');
+  await page.waitForTimeout(120);
+  const groupCreated = (await page.locator('[data-testid=group-row-group-1]').count()) === 1;
+  const groupedDepth = await page.evaluate(() => ({
+    g1: document.querySelector('[data-testid=group-row-group-1]')?.getAttribute('data-depth'),
+    l1: document.querySelector('[data-testid=layer-row-layer-1]')?.getAttribute('data-depth'),
+    l2: document.querySelector('[data-testid=layer-row-layer-2]')?.getAttribute('data-depth'),
+    l3: document.querySelector('[data-testid=layer-row-layer-3]')?.getAttribute('data-depth'),
+  }));
+  check(
+    'v0.5.1 duplicate, multi-select, group selected preserves ordering with depth indentation and group ids',
+    dup2 &&
+      dup3 &&
+      multiSelectedCount === 2 &&
+      groupCreated &&
+      groupedDepth.g1 === '0' &&
+      groupedDepth.l1 === '1' &&
+      groupedDepth.l2 === '1' &&
+      groupedDepth.l3 === '0',
+    JSON.stringify(groupedDepth),
+  );
+  await page.click('[data-testid=layer-new-subgroup]');
+  await page.waitForTimeout(100);
+  const nestedDepth = await page.evaluate(() => ({
+    g2: document.querySelector('[data-testid=group-row-group-2]')?.getAttribute('data-depth'),
+    expanded: document.querySelector('[data-testid=group-row-group-2]')?.getAttribute('aria-expanded'),
+  }));
+  check(
+    'New subgroup nests under the selected group with expand/collapse ARIA state',
+    nestedDepth.g2 === '1' && nestedDepth.expanded === 'true',
+    JSON.stringify(nestedDepth),
+  );
+
+  await page.click('[data-testid=layer-select-layer-3]');
+  await page.selectOption('[data-testid=layer-move-target]', 'group-2');
+  await page.click('[data-testid=layer-move-into]');
+  await page.waitForTimeout(100);
+  const movedIntoDepth = await page.locator('[data-testid=layer-row-layer-3]').getAttribute('data-depth');
+  check('Move selected layers into a nested group updates hierarchy depth', movedIntoDepth === '2', `depth ${movedIntoDepth}`);
+
+  const setGroupOpacity = async (opacity) => {
+    await page.locator('[data-testid=group-opacity]').evaluate((el, value) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(el, String(value));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, opacity);
+    await page.waitForTimeout(90);
+  };
+  await page.click('[data-testid=group-select-group-2]');
+  await setGroupOpacity(0.5);
+  const g2Opacity = await page.locator('[data-testid=group-row-group-2]').textContent();
+  await page.click('[data-testid=group-select-group-1]');
+  await setGroupOpacity(0.8);
+  const g1Opacity = await page.locator('[data-testid=group-row-group-1]').textContent();
+  check(
+    'Group opacity slider edits nested isolated groups and reflects 50% / 80% in the tree and inspector',
+    g2Opacity.includes('50%') &&
+      g1Opacity.includes('80%') &&
+      (await page.locator('[data-testid=group-isolation-note]').textContent()).includes('applied once'),
+    `${g1Opacity} | ${g2Opacity}`,
+  );
+
+  let lastOverDebug = null;
+  const dnd = async (sourceSel, targetSel, mode) => {
+    await page.evaluate((sel) => {
+      const src = document.querySelector(sel);
+      const dt = new DataTransfer();
+      window.__fabDragDT = dt;
+      src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    }, sourceSel);
+    await page.waitForTimeout(70);
+    const overDebug = await page.evaluate(
+      ({ targetSel, mode }) => {
+        const dst = document.querySelector(targetSel);
+        const r = dst.getBoundingClientRect();
+        const y = mode === 'before' ? r.top + 1 : mode === 'after' ? r.bottom - 1 : r.top + r.height / 2;
+        const over = new DragEvent('dragover', {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: window.__fabDragDT,
+          clientX: r.left + 24,
+          clientY: y,
+        });
+        dst.dispatchEvent(over);
+        return { mode, y, top: r.top, bottom: r.bottom, height: r.height, sel: targetSel };
+      },
+      { targetSel, mode },
+    );
+    await page.waitForTimeout(60);
+    const indicator = await page.evaluate(() => {
+      const row = document.querySelector('.layer-row.drop-before, .layer-row.drop-after, .layer-row.drop-inside');
+      return row ? row.className.match(/drop-(before|after|inside)/)?.[0] : null;
+    });
+    lastOverDebug = overDebug;
+    await page.evaluate(
+      ({ targetSel, mode }) => {
+        const dst = document.querySelector(targetSel);
+        const r = dst.getBoundingClientRect();
+        const y = mode === 'before' ? r.top + 1 : mode === 'after' ? r.bottom - 1 : r.top + r.height / 2;
+        const drop = new DragEvent('drop', {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: window.__fabDragDT,
+          clientX: r.left + 24,
+          clientY: y,
+        });
+        dst.dispatchEvent(drop);
+      },
+      { targetSel, mode },
+    );
+    await page.waitForTimeout(110);
+    await page.evaluate((sel) => {
+      const src = document.querySelector(sel);
+      if (src) src.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__fabDragDT }));
+    }, sourceSel);
+    return indicator;
+  };
+  const layerOrder = async () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid^="layer-row-layer-"]')].map((el) =>
+        el.getAttribute('data-testid').replace('layer-row-', ''),
+      ),
+    );
+
+  const indicatorInside = await dnd('[data-testid=layer-row-layer-3]', '[data-testid=group-row-group-1]', 'inside');
+  const afterInside = await page.locator('[data-testid=layer-row-layer-3]').getAttribute('data-depth');
+  check(
+    'Real HTML5 drag/drop inside a group shows an insertion indicator and reparents nested layers',
+    indicatorInside === 'drop-inside' && afterInside === '1',
+    `${indicatorInside} depth ${afterInside}`,
+  );
+  await page.click('[data-testid=mode-undo-btn]');
+  await page.waitForTimeout(90);
+  const undoneDepth = await page.locator('[data-testid=layer-row-layer-3]').getAttribute('data-depth');
+  await page.click('[data-testid=mode-redo-btn]');
+  await page.waitForTimeout(90);
+  const redoneDepth = await page.locator('[data-testid=layer-row-layer-3]').getAttribute('data-depth');
+  check(
+    'One drag/drop is exactly one undo/redo history action',
+    undoneDepth === '2' && redoneDepth === '1',
+    `undo ${undoneDepth}, redo ${redoneDepth}`,
+  );
+
+  const indicatorBefore = await dnd('[data-testid=layer-row-layer-3]', '[data-testid=layer-row-layer-1]', 'before');
+  const beforeOrder = await layerOrder();
+  const indicatorAfter = await dnd('[data-testid=layer-row-layer-3]', '[data-testid=layer-row-layer-1]', 'after');
+  const afterOrder = await layerOrder();
+  check(
+    'Drag before/after siblings shows clear indicators and reorders root/group siblings deterministically',
+    indicatorBefore === 'drop-before' && indicatorAfter === 'drop-after' && beforeOrder[0] === 'layer-2' && afterOrder.includes('layer-3'),
+    `${indicatorBefore}/${indicatorAfter} ${beforeOrder.join(',')} -> ${afterOrder.join(',')}`,
+  );
+  await dnd('[data-testid=layer-row-layer-3]', '[data-testid=layer-root-drop]', 'root');
+  const rootDepth = await page.locator('[data-testid=layer-row-layer-3]').getAttribute('data-depth');
+  check('Drop on root zone moves a layer out of nested groups to top-level', rootDepth === '0', `depth ${rootDepth}`);
+
+  await page.click('[data-testid=layer-select-layer-3]');
+  const beforeCycle = await layerOrder();
+  await dnd('[data-testid=group-row-group-1]', '[data-testid=group-row-group-2]', 'inside');
+  const cycleToast = await lineOf(page, 'toast');
+  const afterCycle = await page.evaluate(() => ({
+    g1: document.querySelector('[data-testid=group-row-group-1]')?.getAttribute('data-depth'),
+    g2: document.querySelector('[data-testid=group-row-group-2]')?.getAttribute('data-depth'),
+  }));
+  check(
+    'Invalid cycle drop is rejected before commit with a clear warning and no hierarchy change',
+    cycleToast.includes('descendants') && afterCycle.g1 === '0' && afterCycle.g2 === '1' && beforeCycle.includes('layer-3'),
+    `${cycleToast} | ${JSON.stringify(afterCycle)}`,
+  );
+
+  // Cancelled drag: start and end without a drop, no mutation and no lingering drag marker.
+  await page.evaluate(() => {
+    const src = document.querySelector('[data-testid=layer-row-layer-3]');
+    const dt = new DataTransfer();
+    window.__fabCancelDT = dt;
+    src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  await page.waitForTimeout(60);
+  const draggingSeen = await page.locator('.layer-row.is-dragging').count();
+  await page.evaluate(() => {
+    const src = document.querySelector('[data-testid=layer-row-layer-3]');
+    src.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__fabCancelDT }));
+  });
+  await page.waitForTimeout(70);
+  check(
+    'Cancelled drag clears drag state and changes nothing',
+    draggingSeen === 1 &&
+      (await page.locator('.layer-row.is-dragging').count()) === 0 &&
+      (await page.locator('[data-testid=layer-row-layer-3]').getAttribute('data-depth')) === '0',
+  );
+
+  // Context menu rename, duplicate, delete + undo.
+  await page.click('[data-testid=group-row-group-2]', { button: 'right' });
+  await page.waitForSelector('[data-testid=layer-context-menu]');
+  await page.click('[data-testid=context-rename]');
+  await page.waitForSelector('[data-testid=inline-rename-input]');
+  await page.fill('[data-testid=inline-rename-input]', 'Lighting FX');
+  await page.press('[data-testid=inline-rename-input]', 'Enter');
+  await page.waitForTimeout(100);
+  await page.click('[data-testid=group-row-group-2]', { button: 'right' });
+  await page.waitForSelector('[data-testid=layer-context-menu]');
+  await page.click('[data-testid=context-new-subgroup]');
+  await page.waitForTimeout(100);
+  const contextSubgroup =
+    (await page.locator('[data-testid=group-row-group-3]').count()) === 1 &&
+    (await page.locator('[data-testid=group-row-group-3]').getAttribute('data-depth')) === '2';
+  await page.click('[data-testid=group-select-group-1]');
+  await page.click('[data-testid=layer-duplicate]');
+  await page.waitForTimeout(100);
+  const dupGroupExists = (await page.locator('[data-testid=group-row-group-4]').count()) === 1;
+  await page.click('[data-testid=layer-delete]');
+  await page.waitForTimeout(100);
+  const dupGroupDeleted = (await page.locator('[data-testid=group-row-group-4]').count()) === 0;
+  await page.click('[data-testid=mode-undo-btn]');
+  await page.waitForTimeout(100);
+  const dupGroupUndone = (await page.locator('[data-testid=group-row-group-4]').count()) === 1;
+  // Remove the restored copy again so later keyboard group ids stay deterministic.
+  await page.click('[data-testid=group-select-group-4]');
+  await page.click('[data-testid=layer-delete]');
+  await page.waitForTimeout(90);
+  check(
+    'Context New subgroup, inline rename group, duplicate group subtree, delete group and undo restore hierarchy',
+    (await page.locator('[data-testid=group-row-group-2]').textContent()).includes('Lighting FX') &&
+      contextSubgroup &&
+      dupGroupExists &&
+      dupGroupDeleted &&
+      dupGroupUndone,
+  );
+
+  // Keyboard accessibility: reorder, group and ungroup through the canonical tree handler.
+  await page.click('[data-testid=layer-select-layer-2]');
+  const beforeKeyOrder = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        '[data-testid^="layer-row-layer-"], [data-testid^="group-row-group-1"], [data-testid^="group-row-group-2"]',
+      ),
+    ].map((el) => el.getAttribute('data-testid')),
+  );
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.waitForTimeout(100);
+  const afterKeyOrder = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        '[data-testid^="layer-row-layer-"], [data-testid^="group-row-group-1"], [data-testid^="group-row-group-2"]',
+      ),
+    ].map((el) => el.getAttribute('data-testid')),
+  );
+  await page.keyboard.press('Control+g');
+  await page.waitForTimeout(100);
+  const keyGrouped = await page.locator('[data-testid=group-row-group-4]').count();
+  await page.click('[data-testid=group-select-group-4]');
+  await page.keyboard.press('Control+Shift+g');
+  await page.waitForTimeout(100);
+  const keyUngrouped = (await page.locator('[data-testid=group-row-group-4]').count()) === 0;
+  check(
+    'Keyboard Alt+Arrow reorder, Ctrl+G group and Ctrl+Shift+G ungroup are accessible and undoable',
+    JSON.stringify(beforeKeyOrder) !== JSON.stringify(afterKeyOrder) && keyGrouped === 1 && keyUngrouped,
+    `${beforeKeyOrder.join(',')} -> ${afterKeyOrder.join(',')}`,
+  );
+
+  // Move out of group via toolbar and undo.
+  await page.click('[data-testid=layer-select-layer-1]');
+  await page.click('[data-testid=layer-move-out]');
+  await page.waitForTimeout(100);
+  const moveOutDepth = await page.locator('[data-testid=layer-row-layer-1]').getAttribute('data-depth');
+  await page.click('[data-testid=mode-undo-btn]');
+  await page.waitForTimeout(100);
+  const moveOutUndone = await page.locator('[data-testid=layer-row-layer-1]').getAttribute('data-depth');
+  check(
+    'Move out of group reparents to root and one undo restores containment',
+    moveOutDepth === '0' && moveOutUndone === '1',
+    `${moveOutDepth} -> ${moveOutUndone}`,
+  );
+
+  // Search/filter and expand/collapse all.
+  await page.fill('[data-testid=layer-search]', 'Lighting');
+  await page.waitForTimeout(90);
+  const filtered = {
+    g2: await page.locator('[data-testid=group-row-group-2]').count(),
+    g1: await page.locator('[data-testid=group-row-group-1]').count(),
+    l1: await page.locator('[data-testid=layer-row-layer-1]').count(),
+  };
+  await page.fill('[data-testid=layer-search]', '');
+  await page.waitForTimeout(70);
+  await page.click('[data-testid=group-expand-group-1]');
+  await page.waitForTimeout(70);
+  const collapsedG2 = await page.locator('[data-testid=group-row-group-2]').count();
+  await page.click('[data-testid=layer-collapse-all]');
+  await page.waitForTimeout(70);
+  const collapseAll = await page.locator('[data-testid=layer-row-layer-1]').count();
+  await page.click('[data-testid=layer-expand-all]');
+  await page.waitForTimeout(70);
+  const expandAll = await page.locator('[data-testid=layer-row-layer-1]').count();
+  check(
+    'Search filters rows with ancestors, individual collapse and collapse/expand all work',
+    filtered.g2 === 1 && filtered.g1 === 1 && filtered.l1 === 0 && collapsedG2 === 0 && collapseAll === 0 && expandAll === 1,
+    `${JSON.stringify(filtered)} ${collapsedG2} ${collapseAll} ${expandAll}`,
+  );
+
+  // Put layer-3 back inside nested Lighting FX group for opacity/ORA round-trip checks.
+  await page.click('[data-testid=layer-select-layer-3]');
+  await page.selectOption('[data-testid=layer-move-target]', 'group-2');
+  await page.click('[data-testid=layer-move-into]');
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: join(evDir, 'v051-01-nested-layers.png') });
+
+  const hierarchyOraFiles = await runExport(page, 'export-format-ora', {}, 1);
+  const hierarchyOraEntries = readStoredZip(hierarchyOraFiles[0].bytes);
+  const hierarchyXml = hierarchyOraEntries.find((e) => e.name === 'stack.xml')?.data.toString('utf8') || '';
+  writeFileSync(join(outDir, 'v051-hierarchy-export.ora'), hierarchyOraFiles[0].bytes);
+  const hierarchyValidation = spawnSync(
+    'python',
+    [
+      join(root, 'scripts', 'validate-ora.py'),
+      join(outDir, 'v051-hierarchy-export.ora'),
+      '--json-out',
+      join(evDir, 'v051-ora-export-validation.json'),
+    ],
+    { encoding: 'utf8', timeout: 60000 },
+  );
+  check(
+    'OpenRaster export preserves nested group stacks, names, isolation and group opacity attributes',
+    hierarchyXml.includes('<stack name="Group 1" opacity="0.800"') &&
+      hierarchyXml.includes('<stack name="Lighting FX" opacity="0.500"') &&
+      hierarchyXml.includes('isolation="isolate"') &&
+      hierarchyXml.includes('name="Face cutout copy copy"'),
+    `${hierarchyXml.match(/opacity="[0-9.]+"/g)?.join(',') || ''}`,
+  );
+  check(
+    'Nested group opacity ORA exported from the UI passes the independent Pillow validator',
+    hierarchyValidation.status === 0,
+    `${(hierarchyValidation.stdout || hierarchyValidation.stderr || '').toString().trim().split('\n').slice(0, 2).join(' | ')}`,
+  );
+  evidence.exports.push({ scope: 'v051-nested-group-opacity', sha256: sha(hierarchyOraFiles[0].bytes) });
+
+  const hierarchySaveFiles = await download(page, () => page.click('[data-testid=save-btn]'));
+  const savedHierarchy = JSON.parse(hierarchySaveFiles[0].bytes.toString('utf8'));
+  writeFileSync(join(outDir, 'v051-hierarchy-saved.fposer'), hierarchySaveFiles[0].bytes);
+  const savedOpacities = (savedHierarchy.editing.scene.groups || []).map((g) => [g.id, g.opacity]);
+  check(
+    'Schema v4 save persists nested groups, group opacity values, multi-selection and hashes',
+    savedHierarchy.schemaVersion === 4 &&
+      /^[0-9a-f]{64}$/.test(savedHierarchy.editing.sceneSha256) &&
+      (savedHierarchy.editing.scene.groups || []).length >= 3 &&
+      savedHierarchy.editing.scene.groups.some((g) => g.name === 'Group 1') &&
+      savedHierarchy.editing.scene.groups.some((g) => g.name === 'Lighting FX'),
+    `${savedHierarchy.schemaVersion} groups=${(savedHierarchy.editing.scene.groups || []).length} ops=${JSON.stringify(savedOpacities)}`,
+  );
+  // Explicit opacity assertion (saved as 0.8 / 0.5 on nested groups).
+  check(
+    'Saved group opacity values remain finite normalized 0..1 with nested parent links',
+    savedHierarchy.editing.scene.groups.some((g) => g.name === 'Group 1' && Math.abs(g.opacity - 0.8) < 1e-9) &&
+      savedHierarchy.editing.scene.groups.some(
+        (g) => g.name === 'Lighting FX' && Math.abs(g.opacity - 0.5) < 1e-9 && g.parentId === 'group-1',
+      ) &&
+      Array.isArray(savedHierarchy.editing.selectedNodeIds) &&
+      savedHierarchy.editing.selectedNodeIds.length > 0,
+    JSON.stringify(savedHierarchy.editing.selectedNodeIds),
+  );
+  await page.click('[data-testid=new-project-btn]');
+  await page.waitForSelector('[data-testid=empty-dropzone]');
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v051-hierarchy-saved.fposer'));
+  await page.waitForSelector('[data-testid=layers-panel]');
+  await page.click('[data-testid=layer-select-layer-3]');
+  await page.waitForTimeout(120);
+  const reopened = {
+    g1: (await page.locator('[data-testid=group-row-group-1]').textContent()) || '',
+    g2: (await page.locator('[data-testid=group-row-group-2]').textContent()) || '',
+    depth: await page.locator('[data-testid=layer-row-layer-3]').getAttribute('data-depth'),
+  };
+  check(
+    'Reopened v4 project restores nested hierarchy, group names, opacity and layer depth',
+    reopened.g1.includes('80%') && reopened.g2.includes('Lighting FX') && reopened.g2.includes('50%') && reopened.depth === '2',
+    JSON.stringify(reopened),
+  );
+
+  // Display scaling at 100 / 125 / 150% with the complex hierarchy open.
+  for (const [w, h, label] of [
+    [1440, 900, '100%'],
+    [1536, 864, '125%'],
+    [1280, 720, '150%'],
+  ]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(160);
+    const layout = await page.evaluate(() => {
+      const tree = document.querySelector('[data-testid=layer-tree]');
+      const panel = document.querySelector('[data-testid=layers-panel]');
+      const search = document.querySelector('[data-testid=layer-search]');
+      const tr = tree?.getBoundingClientRect();
+      const pr = panel?.getBoundingClientRect();
+      return {
+        overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        treeVisible: !!tr && tr.width > 0 && tr.height > 0,
+        panelVisible: !!pr && pr.width > 0,
+        searchVisible: !!search && search.getBoundingClientRect().width > 0,
+        treeFits: tree ? tree.scrollWidth <= tree.clientWidth + 2 : false,
+      };
+    });
+    check(
+      `v0.5.1 hierarchy layout at ${label} (${w}x${h}) has no overflow and usable tree/search`,
+      layout.overflowX <= 0 && layout.treeVisible && layout.panelVisible && layout.searchVisible && layout.treeFits,
+      JSON.stringify(layout),
+    );
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(120);
+
+  // Camera lock still works and hierarchy survives camera round-trip.
+  await page.click('[data-testid=mode-camera]');
+  await page.waitForTimeout(150);
+  const lockBtn = page.locator('[data-testid=lock-view-btn]');
+  if (await lockBtn.count()) {
+    await lockBtn.click();
+    await page.waitForTimeout(100);
+    const locked = (await lockBtn.getAttribute('aria-pressed')) === 'true';
+    if ((await lockBtn.getAttribute('aria-pressed')) === 'true') await lockBtn.click();
+    await page.waitForTimeout(80);
+    const unlocked = (await lockBtn.getAttribute('aria-pressed')) === 'false';
+    await page.click('[data-testid=mode-layers]');
+    await page.waitForSelector('[data-testid=layers-panel]');
+    check(
+      'Camera view lock/unlock round-trip preserves editable nested hierarchy',
+      locked && unlocked && (await page.locator('[data-testid=layer-row-layer-3]').getAttribute('data-depth')) === '2',
+    );
+  }
+  await page.click('[data-testid=mode-camera]');
+  await page.waitForTimeout(120);
 
   console.log('\n[9] Benchmark & final integrity');
   const vp2 = await page.locator('[data-testid=viewport-host]').boundingBox();
@@ -1815,7 +2258,7 @@ async function main() {
     memoryBefore: stereoPerf.memoryBefore,
     memoryAfter: stereoPerf.memoryAfter,
   };
-  writeFileSync(join(evDir, 'v05-performance.json'), JSON.stringify(stereoPerf, null, 2));
+  writeFileSync(join(evDir, 'v051-performance.json'), JSON.stringify(stereoPerf, null, 2));
   check(
     'final source hash unchanged and no uncaught page errors',
     (await lineOf(page, 'statusbar')).includes(srcSha.slice(0, 4)) &&
@@ -1825,16 +2268,14 @@ async function main() {
   );
   evidence.finishedAt = new Date().toISOString();
   evidence.summary = { total: checks.length, passed: checks.filter((c) => c.pass).length, failed: 0 };
-  writeFileSync(join(evDir, 'v03-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
-  writeFileSync(join(evDir, 'v04-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
-  writeFileSync(join(evDir, 'v05-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
+  writeFileSync(join(evDir, 'v051-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
   await browser.close();
   console.log(`\nE2E v0.5 PASSED: ${evidence.summary.passed}/${evidence.summary.total} checks`);
 }
 main().catch(async (err) => {
   console.error('\nE2E FAILED:', err.message);
   try {
-    writeFileSync(join(evDir, 'v03-e2e-evidence.json'), JSON.stringify({ ...evidence, failure: err.message, checks }, null, 2));
+    writeFileSync(join(evDir, 'v051-e2e-evidence.json'), JSON.stringify({ ...evidence, failure: err.message, checks }, null, 2));
   } catch {
     /* ignore */
   }

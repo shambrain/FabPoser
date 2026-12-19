@@ -1,0 +1,47 @@
+{
+  "rows": [
+    {
+      "id": "group-row-group-1",
+      "depth": "0",
+      "text": "▾▣Group 1group-150%◉🔓"
+    },
+    {
+      "id": "group-row-group-2",
+      "depth": "1",
+      "text": "▾▣Lighting FXgroup-250%◉🔓"
+    },
+    {
+      "id": "layer-row-layer-3",
+      "depth": "2",
+      "text": "Face cutout copy copygroup-2◉🔓"
+    },
+    {
+      "id": "group-row-group-3",
+      "depth": "2",
+      "text": "▫▣Group 2group-3◉🔓"
+    },
+    {
+      "id": "layer-row-layer-1",
+      "depth": "1",
+      "text": "Face cutoutgroup-1◉🔓"
+    },
+    {
+      "id": "layer-row-layer-2",
+      "depth": "1",
+      "text": "Face cutout copygroup-1◉🔓"
+    },
+    {
+      "id": "layer-row-source",
+      "depth": "0",
+      "text": "Original composite◉🔒"
+    }
+  ],
+  "opacityTexts": {
+    "group1": "▾▣Group 1group-150%◉🔓",
+    "group2": "▾▣Lighting FXgroup-250%◉🔓",
+    "layer1": "Face cutoutgroup-1◉🔓"
+  },
+  "exported": "synthetic-character_layers.ora",
+  "bytes": 5510477,
+  "pageErrors": []
+}

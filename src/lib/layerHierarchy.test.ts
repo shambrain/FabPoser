@@ -276,6 +276,30 @@ describe('canonical hierarchy mutations', () => {
     expect(apply(groupLock.scene, { kind: 'delete', ids: ['group-1'] }).code).toBe('locked');
   });
 
+  it('respects locked ancestor groups when moving, deleting, renaming or changing opacity of children', () => {
+    const base = sceneWithLayers(['a']);
+    const grouped = apply(base, { kind: 'group-selection', ids: ['a'] });
+    const locked = apply(grouped.scene, { kind: 'set-lock', id: 'group-1', locked: true });
+    expect(locked.ok).toBe(true);
+    for (const mutation of [
+      { kind: 'reparent', ids: ['a'], targetId: null, position: 'inside' },
+      { kind: 'reorder', ids: ['a'], direction: 1 },
+      { kind: 'delete', ids: ['a'] },
+      { kind: 'rename', id: 'a', name: 'Renamed' },
+      { kind: 'set-opacity', id: 'a', opacity: 0.5 },
+      { kind: 'create-group', parentId: 'group-1' },
+    ] as HierarchyMutation[]) {
+      const res = apply(locked.scene, mutation);
+      expect(res.ok).toBe(false);
+      expect(res.code).toBe('locked');
+      expect(res.scene).toBe(locked.scene);
+    }
+    // Visibility/lock toggles remain possible to inspect/unlock without unlocking hierarchy movement first.
+    expect(apply(locked.scene, { kind: 'set-visibility', id: 'a', visible: false }).ok).toBe(true);
+    const unlocked = apply(locked.scene, { kind: 'set-lock', id: 'group-1', locked: false });
+    expect(apply(unlocked.scene, { kind: 'reparent', ids: ['a'], targetId: null, position: 'inside' }).ok).toBe(true);
+  });
+
   it('rejects malformed cyclic/invalid hierarchy input before any mutation', () => {
     const scene = sceneWithLayers(['a']);
     scene.groups = [

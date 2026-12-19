@@ -195,3 +195,20 @@ The app icon (`Fposer Icon.jpeg`), project icon (`projectfile.png`), background 
   its non-interactive CLI to open/export and round-trip ORA fixtures; Krita is not bundled or
   redistributed. `scripts/evaluate-artwork.mjs` uses the already-installed Playwright/Chrome
   environment for local evaluation; no user artwork or review sheets are committed.
+
+
+## v0.5.1 OpenRaster GUI validation tooling (2026-12-19)
+
+- OpenRaster 0.0.6 layout/layer-stack specification remains the writer conformance target
+  (evaluation only; no code bundled).
+- Krita 5.3.2.1 (`C:\Program Files\Krita (x64)`) and GIMP 3.2.8
+  (`C:\Users\Administrator\AppData\Local\Programs\GIMP 3`) were used as locally installed
+  interactive GUI validation targets on FabPoser-exported ORA fixtures. Neither application is
+  bundled, redistributed, linked as a dependency, or configured globally by FabPoser. Their own ORA
+  export quirks (Krita 0.0.1 draft-style stack fields/thumbnail; GIMP missing version attribute and
+  merged-image discrepancy) are documented in `docs/evidence/v051-ora-interoperability.md`.
+- Python Pillow used by `scripts/validate-ora.py` is an evaluation-only dependency, not shipped in
+  the desktop app. FabPoser source art/model weights are unchanged and no third-party model was
+  added for v0.5.1. See-through v0.6 remains planning only; its code/weights licensing must be
+  audited independently from the upstream repositories before any integration.
+

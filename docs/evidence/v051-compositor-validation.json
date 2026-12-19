@@ -1,0 +1,56 @@
+{
+  "generatedAt": "2026-12-19",
+  "engine": "src/lib/compositor.ts isolated group recursion",
+  "semantics": {
+    "groupIsolation": "children render bottom-to-top into transparent group buffer; group opacity applied once to completed stack alpha; group buffer composited source-over onto parent",
+    "nestedGroups": "each nested group renders into its own transparent buffer and applies its own opacity once",
+    "visibility": "group visibility cascades to all descendants; hidden group contributes zero pixels",
+    "alpha": "straight RGBA source-over with deterministic rounding; untouched default scene returns original source buffer by reference"
+  },
+  "isolatedGroupFixture": {
+    "fixture": "tests/e2e-output/ora-conformance/group-opacity-nested.ora",
+    "sha256": "a719a8c0b8cfcd3d4a5cbd008e9aff53f0dd8a644d65ee38f6696e93ef104cb7",
+    "structure": "hidden source; two overlapping layers opacity 0.5 each; inner group 0.5; outer group 0.8",
+    "expectedIsolatedAlpha": 0.3,
+    "naivePerChildAlpha": 0.36,
+    "observedMergedAlpha255": 77,
+    "expectedAlpha255": 76.5,
+    "independentValidator": {
+      "maxChannelDiff": 0,
+      "meanMaxChannelDiff": 0.0,
+      "pixelsOverTolerance": 0,
+      "tolerance": 2,
+      "comparedPixels": 16,
+      "rebuiltLayerImages": 2
+    },
+    "validatorOk": true
+  },
+  "e2eNestedOpacityExport": {
+    "file": "tests/e2e-output/v051-hierarchy-export.ora",
+    "sha256": "b3197fa4b6c6ff2741af6cc6d5bde8b392475159a3acb10d5ef2b90caab358c6",
+    "group1Opacity": 0.8,
+    "lightingFxOpacity": 0.5,
+    "mergedAlphaSample": 255,
+    "validator": "docs/evidence/v051-ora-export-validation.json"
+  },
+  "kritaRoundtripComparison": {
+    "maxChannelDiff": 1,
+    "meanMaxChannelDiff": 0.1365,
+    "pixelsOver2": 0,
+    "pixelsOver5": 0,
+    "pixelsOver16": 0,
+    "totalPixels": 262144
+  },
+  "unitTestCoverage": [
+    "src/lib/compositor.test.ts isolated once over overlapping children",
+    "nested groups opacity once",
+    "hidden parent/child cascade",
+    "group opacity zero",
+    "depth bounded"
+  ],
+  "e2eSummary": {
+    "total": 133,
+    "passed": 133,
+    "failed": 0
+  }
+}

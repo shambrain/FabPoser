@@ -354,7 +354,7 @@ function normalizeSelectedNodeIds(
   const primary =
     preferredLayerId && layerIds.has(preferredLayerId)
       ? preferredLayerId
-      : out.find((id) => layerIds.has(id)) ?? scene.layers[0]?.id ?? 'source';
+      : (out.find((id) => layerIds.has(id)) ?? scene.layers[0]?.id ?? 'source');
   return { selectedNodeIds: out, selectedLayerId: primary };
 }
 
@@ -464,9 +464,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       const selected = editSelected && scene.layers.some((l) => l.id === editSelected) ? editSelected : 'source';
       const loadedSelection = normalizeSelectedNodeIds(
         scene,
-        action.editing?.selectedNodeIds && action.editing.selectedNodeIds.length > 0
-          ? action.editing.selectedNodeIds
-          : [selected],
+        action.editing?.selectedNodeIds && action.editing.selectedNodeIds.length > 0 ? action.editing.selectedNodeIds : [selected],
         selected,
       );
       const mode: EditorMode =
@@ -754,10 +752,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'SELECT_NODES': {
-      const valid = new Set<string>([
-        ...state.scene.layers.map((l) => l.id),
-        ...(state.scene.groups ?? []).map((g) => g.id),
-      ]);
+      const valid = new Set<string>([...state.scene.layers.map((l) => l.id), ...(state.scene.groups ?? []).map((g) => g.id)]);
       const ids: string[] = [];
       for (const id of action.ids) if (valid.has(id) && !ids.includes(id)) ids.push(id);
       if (ids.length === 0) return state;
@@ -863,10 +858,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       const before = cloneScene(state.scene);
       const after = cloneScene(action.scene);
       if (after.layers.length === 0) return state;
-      const validAfterIds = new Set<string>([
-        ...after.layers.map((l) => l.id),
-        ...(after.groups ?? []).map((g) => g.id),
-      ]);
+      const validAfterIds = new Set<string>([...after.layers.map((l) => l.id), ...(after.groups ?? []).map((g) => g.id)]);
       const requestedIds = action.selectedIds
         ? action.selectedIds.filter((id) => validAfterIds.has(id))
         : action.selectedLayerId && validAfterIds.has(action.selectedLayerId)
