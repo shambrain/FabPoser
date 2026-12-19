@@ -543,17 +543,43 @@ claimed as pixel-identical CSS layout.
   new ORA export, authoritative project reopen, composite comparison and disclosed exporter caveats.
 - Evidence: `docs/evidence/v051-*`; FigCraft page 07; E2E 134/134; unit suite 20 files / 158 tests.
 
-## v0.6 planning only — See-through anime decomposition (not started)
+## v0.6.0 See-through Anime Reconstruction foundation (2026-12-20)
 
-No model implementation is claimed. Candidate workflow: `shitagaki-lab/see-through` combines
-Marigold pseudo-depth, LayerDiff 3D, body parsing and drawing-order analysis for up to 23 layers.
-Licensing must be audited separately for code (Apache-2.0) and weights/model cards
-(`24yearsold/seethroughv0.0.1_marigold`, `layerdifforg/seethroughv0.0.2_layerdiff3d`, each with its
-own OpenRAIL terms; preserve exact upstream terms). Compare execution options:
-1. Separate local Linux/CUDA worker isolated from the Windows UI process;
-2. User-configured private local-network inference machine (explicit opt-in, no cloud upload);
-3. Windows-compatible backend only if actually verified on target hardware.
-Plan an independent depth-only specialist model separate from LayerDiff; default local-first, no
-default cloud uploads, explicit model download/provenance, and do not advertise See-through
-inference as supported until a real image backend output is inspected in FabPoser.
-
+**Status: foundation complete; real inference/evaluation gates BLOCKED by missing compatible
+compute environment.** This milestone is not reported as a completed See-through integration.
+- Gate 1 (research/license audit): pinned `shitagaki-lab/see-through@fc4440db7c076518e313f378e28b1504e9886a95`
+  and 5 model repos/revisions with byte size + SHA-256 in `docs/evidence/v06-model-manifest.json`;
+  verbatim LICENSE/NOTICE captured under `docs/third-party/see-through/`; actual upstream paths and
+  PSD output contract recorded in `docs/SEE-THROUGH-INTEGRATION.md`; licensing clarification #43
+  documented. No weights bundled/auto-downloaded.
+- Gate 2 (compute feasibility): **BLOCKED** ? Windows 10 19045 + AMD RX 6700 XT, no CUDA/validated
+  ROCm, Python 3.15.1/3.11 (no 3.12 isolated env), no torch/diffusers/bitsandbytes/psd-tools, no
+  verified weights, no configured private host. Worker preflight exits 3; no unsupported installs.
+- Gate 3 (isolated execution foundation): Python worker protocol v1, request/hash validation,
+  full snapshot file pins (weights + configs/tokenizers/LICENSE/NOTICE) with unexpected-file rejection,
+  explicit no-shell argv, offline minimal env, private job dirs, named stages, process-tree
+  timeout/cancel, local private-compute refusal, same-filesystem staged rename publish/cleanup;
+  **12/12** worker tests. TypeScript protocol/private-compute security/transport contract tests. No live private
+  server/transport or native UI job launch on this host (honestly disabled).
+- Gate 4 (actual inference): **BLOCKED** ? no model run, no raw output inspection, no VRAM/RAM or
+  timing claims. See `v06-inference-results.json`, `v06-backend-preflight.md`.
+- Gate 5 (native scene importer): normalized package validation/importer into existing scene graph,
+  `ai-inferred` `semantic-part` layers with derived RGBA/depth/provenance, immutable source, undoable
+  group import, schema v4 optional derived persistence verified by hashes, compositor/ORA export.
+  Tested against synthetic normalized fixture (real PSD branch unexecuted).
+- Gate 6 (review workflow): optional mode 5 Anime Reconstruction UI, license ack/install gate,
+  private endpoint validation/confirmation, before/after review, selectable import/reject/undo,
+  source preservation, 100/125/150% layout; integrated with existing layer/camera/save/export tools.
+- Gate 7 (real artwork evaluation): **BLOCKED** ? not performed; `v06-artwork-evaluation.md`.
+- Gate 8 (independent review/release): see `docs/evidence/v06-review.md`.
+- Independent review: two separate-context reviews (code/security and licensing/honesty) completed;
+  critical/high and material medium findings fixed before release (camera texture refresh,
+  exact-front overlay/export identity, full snapshot pins, local private-compute refusal, staged
+  no-replace publish, streaming transport bounds + native pin verifier, decoded/file-read memory
+  budgets, immutable-source derived-field rejection, provenance validation, consent reset/unpair,
+  fixture warning, verbatim LICENSE and documentation honesty). Disposition:
+  `docs/evidence/v06-review.md`.
+- Verification observed after review fixes: unit 23 files / **185 tests**, E2E **152/152**, real
+  desktop host `desktop-v06-test` **7/7**, Python worker **12/12**, typecheck/build/format/desktop
+  build pass. Schema stays v4 per requirement (older v0.5.3 readers report HASH_MISMATCH; use v0.6+).
+- Evidence: `docs/SEE-THROUGH-INTEGRATION.md`, `docs/evidence/v06-*`, FigCraft page 08 + exports.

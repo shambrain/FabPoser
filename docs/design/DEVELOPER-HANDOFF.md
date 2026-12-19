@@ -142,3 +142,20 @@ latest file SHA-256 `740a8191da6545306443f8e0a4c6d8ac5fe856d448fa4197c2f3e7d4770
 Implemented UI aligns with these frames via real React/TypeScript controls, `layerHierarchy`
 mutations, isolated compositor, schema v4 and undo/redo tested in E2E.
 
+## v0.6 Anime Reconstruction workflow (2026-12-20)
+
+Page 08 "08 ? v0.6 See-through Anime Reconstruction" added to `design/FabPoser.figcraft`:
+- `v06-anime-reconstruction` exported to `docs/design/v06-anime-reconstruction.png`: optional mode 5
+  Anime Reconstruction panel with source hash, honest blocked local compute preflight, fixture-only
+  before/after review, semantic layer stack selection, pinned model provenance/license terms,
+  weight SHA-256 pins, acknowledgment-gated manual install commands and private-compute contract notes.
+- `v06-reconstruction-imported` exported to `docs/design/v06-reconstruction-imported.png`: Layers
+  mode after selective import ? `See-through Reconstruction` isolated group with `ai-inferred`
+  semantic-part layers (derived RGBA + depth) above immutable locked original composite; selected
+  layer provenance/transform inspector, schema v4 save/reopen and ORA export notes, undoable history,
+  and explicit fixture-only/real-inference-blocked honesty banner.
+App alignment: implemented in `src/components/ReconstructionPanel.tsx` (mode 5), validated by
+fixture-only E2E and real desktop host checks; real See-through inference and artwork evaluation
+remain blocked on this host (`docs/evidence/v06-backend-preflight.md`, `v06-artwork-evaluation.md`).
+
+Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented; existing global mask/depth editors remain source-buffer tools while imported layers support transform/visibility/locking/opacity/order/rename/undo.

@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "gate": "v0.6-see-through-real-inference",
+  "checkedAt": "2026-12-19T21:16:27Z",
+  "status": "blocked",
+  "realInferencePerformed": false,
+  "reason": "No compatible See-through inference environment exists or is configured on this host: Windows 10 19045 + AMD RX 6700 XT with no CUDA, no validated ROCm runtime, default Python 3.15.1/3.11 (no Python 3.12 isolated environment), no torch/diffusers/bitsandbytes/psd-tools runtime, no verified pinned weights, and no paired private compute host. Unsupported drivers/runtimes/weights were not installed or downloaded.",
+  "upstream": {
+    "repository": "https://github.com/shitagaki-lab/see-through",
+    "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "verifiedCheckoutHead": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "license": "Apache-2.0",
+    "licenseFile": "docs/third-party/see-through/shitagaki-lab__see-through_fc4440db7c076518e313f378e28b1504e9886a95_LICENSE",
+    "actualPipelineScript": "inference/scripts/inference_psd_quantized.py",
+    "actualOutputContractNote": "With --save_to_psd upstream writes <save_dir>/<stem>.psd, <stem>_depth.psd, <stem>.psd.json and a per-source directory containing src_img.png/<tag>.png/<tag>_depth.png. PSD frame_size is the square inference resolution; layer iteration order is background-to-foreground."
+  },
+  "modelsPinned": [
+    {
+      "key": "seethrough-marigold",
+      "repo": "layerdifforg/seethroughv0.0.1_marigold",
+      "revision": "4f4ffc46050b6feb764b628859968a26e76e6b6a",
+      "weightsInstalled": false
+    },
+    {
+      "key": "seethrough-marigold-nf4",
+      "repo": "24yearsold/seethroughv0.0.1_marigold_nf4",
+      "revision": "e53b344b5aa5beec7c141bd5601decaaff0898c9",
+      "weightsInstalled": false
+    },
+    {
+      "key": "seethrough-layerdiff3d",
+      "repo": "layerdifforg/seethroughv0.0.2_layerdiff3d",
+      "revision": "4477e6ce529bc6a141732e1a55a4932176db3b89",
+      "weightsInstalled": false
+    },
+    {
+      "key": "seethrough-layerdiff3d-nf4",
+      "repo": "24yearsold/seethroughv0.0.2_layerdiff3d_nf4",
+      "revision": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+      "weightsInstalled": false
+    },
+    {
+      "key": "seethrough-l2d-sam-iter2",
+      "repo": "24yearsold/l2d_sam_iter2",
+      "revision": "0b0608310fb7a89e32ecd7397147a249540cf1e7",
+      "weightsInstalled": false,
+      "note": "Optional SAM-HQ/SAM annotator; not loaded by inference_psd_quantized.py."
+    }
+  ],
+  "environment": {
+    "os": "Microsoft Windows 10 Pro 10.0.19045 64-bit",
+    "cpu": "AMD Ryzen 5 7600X 6-Core",
+    "ramGb": 31.1,
+    "gpu": "AMD Radeon RX 6700 XT 12 GB class (driver 32.0.21045.35002)",
+    "cudaAvailable": false,
+    "rocmValidated": false,
+    "pythonDefault": "3.15.1",
+    "pythonVersionsDetected": [
+      "3.15",
+      "3.11"
+    ],
+    "presentPackages": {
+      "Pillow": "13.0.0"
+    },
+    "missingRuntimePackages": [
+      "torch",
+      "diffusers",
+      "transformers",
+      "bitsandbytes",
+      "psd_tools",
+      "onnxruntime"
+    ],
+    "wslDistributionAvailable": false,
+    "dockerAvailable": false,
+    "sshConfigured": false,
+    "privateComputeHostConfigured": false
+  },
+  "commands": [
+    {
+      "command": "python worker/seethrough/worker.py preflight --upstream-dir <pinned-checkout> --quantization nf4",
+      "exitCode": 3,
+      "result": "available:false (see docs/evidence/v06-backend-preflight.md for full JSON)"
+    },
+    {
+      "command": "git -C <pinned-checkout> rev-parse HEAD",
+      "exitCode": 0,
+      "result": "fc4440db7c076518e313f378e28b1504e9886a95"
+    },
+    {
+      "command": "import torch / diffusers / transformers / bitsandbytes / psd_tools / onnxruntime",
+      "exitCode": 1,
+      "result": "ModuleNotFoundError for each package"
+    }
+  ],
+  "realRunResults": null,
+  "realArtifacts": [],
+  "rawOutputsInventoried": false,
+  "qualityMetrics": null,
+  "performance": {
+    "realInferenceWallTimeS": null,
+    "peakRamMb": null,
+    "peakVramMb": null,
+    "note": "No real inference ran; no timing or memory claims are made. Fixture/UI importer timings are recorded separately in v06-scene-import-validation.json and v06-performance.json."
+  },
+  "fixtureAndProtocolFoundation": {
+    "realInferenceClaimed": false,
+    "pythonWorkerTests": {
+      "command": "python -m unittest worker/seethrough/test_worker.py -v",
+      "passed": 12,
+      "total": 12,
+      "scope": "synthetic captures, request/path/hash/type/confirmation validation, local private-compute refusal, full snapshot pin/extra-file/hash checks, clean vs dirty/untracked checkout checks, no-shell argv, backend-unavailable cleanup, existing-dir refusal, requested max-layers, same-filesystem staged publish and rollback; mocked process boundary"
+    },
+    "typescriptProtocolAndTransportTests": {
+      "command": "npx vitest run src/models/seeThrough.test.ts src/models/seeThroughPackage.test.ts src/models/seeThroughProtocol.test.ts src/models/seeThroughTransport.test.ts src/models/registry.test.ts",
+      "scope": "pinned upstream/model revisions, full snapshot pin list, package schema/path/PNG/alignment/decoded-budget validation, stale-result rejection, stats sanitization, manifest hash helper, private endpoint/consent/cert-pin verifier/auth/streaming-bounds/cancel contract via injected transport; no live host"
+    },
+    "sceneImportValidationEvidence": "docs/evidence/v06-scene-import-validation.json",
+    "e2eEvidence": "docs/evidence/v06-e2e-evidence.json",
+    "desktopValidationEvidence": "docs/evidence/v06-desktop-validation.json"
+  },
+  "gateStatus": {
+    "gate1_researchAndLicenseAudit": "foundation complete; exact revisions/licenses captured; not legal advice",
+    "gate2_computeHostFeasibility": "blocked - no compatible local/private host",
+    "gate3_isolatedExecutionFoundation": "worker protocol, normalizer, security and fixture tests implemented; live private transport and host UI process launch not implemented",
+    "gate4_actualInference": "blocked - no real inference performed",
+    "gate5_nativeSceneImporter": "implemented and tested against normalized synthetic fixture; real PSD branch unexecuted without psd-tools/runtime",
+    "gate6_reviewWorkflow": "implemented and tested in browser E2E + real desktop host",
+    "gate7_realArtworkValidation": "blocked - not performed",
+    "gate8_independentReview": "see docs/evidence/v06-review.md"
+  },
+  "notClaimed": [
+    "Real See-through model inference",
+    "Real upstream raw output extraction from a live run",
+    "Real artwork quality or depth-accuracy evaluation",
+    "GPU VRAM/RAM benchmarks for See-through",
+    "Live private-network worker transport or native certificate pinning"
+  ]
+}

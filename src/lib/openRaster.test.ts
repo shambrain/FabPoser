@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildOpenRaster, buildZip, readZipStored } from './openRaster';
+import { decodePng } from './png';
 import { composeScene } from './compositor';
 import {
   cloneScene,
@@ -495,6 +496,52 @@ describe('OpenRaster layered export', () => {
     expect(pngDims(entries.get('Thumbnails/thumbnail.png')!)).toMatchObject({ w: 256, h: 128, bit: 8, interlace: 0 });
   });
 
+  it('rasterizes derived AI semantic layer pixels into ORA layer PNGs and merged output', async () => {
+    const source = src();
+    const scene: LayerScene = cloneScene(createDefaultScene());
+    scene.layers[0].visible = false;
+    const derived = new Uint8Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      derived[i * 4] = 30;
+      derived[i * 4 + 1] = 210;
+      derived[i * 4 + 2] = 90;
+      derived[i * 4 + 3] = i === 0 ? 0 : 255;
+    }
+    scene.layers.push({
+      ...scene.layers[0],
+      id: 'seethrough-face',
+      name: 'Derived face',
+      kind: 'cutout',
+      nodeType: 'semantic-part',
+      provenance: 'ai-inferred',
+      visible: true,
+      locked: false,
+      mask: null,
+      transform: { ...IDENTITY_TRANSFORM },
+      derivedRgba: derived,
+    });
+    const built = buildOpenRaster({
+      scene,
+      sourceRgba: source,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'derived-ora',
+    });
+    const entries = readZipStored(built.bytes);
+    const layerPng = entries.get('data/layer0.png')!;
+    const { decodePng } = await import('./png');
+    const decoded = await decodePng(layerPng);
+    expect(decoded.width).toBe(W);
+    expect(decoded.rgba[1 * 4]).toBe(30);
+    expect(decoded.rgba[1 * 4 + 1]).toBe(210);
+    expect(decoded.rgba[1 * 4 + 2]).toBe(90);
+    expect(decoded.rgba[1 * 4 + 3]).toBe(255);
+    expect(built.mergedRgba[0 * 4 + 3]).toBe(0);
+    expect(built.mergedRgba.slice(4)).toEqual(derived.slice(4));
+  });
+
   it('writes external conformance fixtures for the independent Python validator when requested', () => {
     if (process.env.FABPOSER_WRITE_ORA_FIXTURES !== '1') return;
     const outDir = join(process.cwd(), 'tests', 'e2e-output', 'ora-conformance');
@@ -645,5 +692,35 @@ describe('OpenRaster layered export', () => {
       { id: 'go-inner', name: 'Inner opacity', visible: true, locked: false, opacity: 0.5, parentId: 'go-outer' },
     ];
     write('group-opacity-nested', groupOpacityScene, src(), W, H);
+  });
+  it('ignores crafted derived pixels on the immutable source layer when writing source PNGs and merged output', async () => {
+    const source = src();
+    const mask = new Uint8Array(W * H).fill(255);
+    const built = sceneFromMask({ scene: createDefaultScene(), mask, width: W, height: H, name: 'Copy' });
+    const red = new Uint8Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      red[i * 4] = 255;
+      red[i * 4 + 3] = 255;
+    }
+    built.scene.layers[0] = { ...built.scene.layers[0], derivedRgba: red };
+    const result = buildOpenRaster({
+      scene: built.scene,
+      sourceRgba: source,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'source-derived-ora',
+    });
+    const entries = readZipStored(result.bytes);
+    // Top-to-bottom entries: layer0 = cutout, layer1 = immutable source.
+    const srcPng = await decodePng(entries.get('data/layer1.png')!);
+    expect([...srcPng.rgba]).toEqual([...source]);
+    const merged = await decodePng(entries.get('mergedimage.png')!);
+    for (let i = 0; i < W * H; i++) {
+      expect(merged.rgba[i * 4]).toBe(source[i * 4]);
+      expect(merged.rgba[i * 4 + 1]).toBe(source[i * 4 + 1]);
+      expect(merged.rgba[i * 4 + 2]).toBe(source[i * 4 + 2]);
+    }
   });
 });

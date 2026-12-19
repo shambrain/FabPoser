@@ -508,9 +508,9 @@ export class ViewportEngine {
     this.disposeLiveStereo();
   }
 
-  setSource(source: SourceAsset | null): void {
+  setSource(source: SourceAsset | null, sceneRevisionKey = ''): void {
     this.lastSource = source;
-    const key = source ? `${source.sha256}` : '';
+    const key = source ? `${source.sha256}:${sceneRevisionKey}` : '';
     if (key === this.sourceBundleKey) return;
     this.sourceBundleKey = key;
     this.disposeTexture();
@@ -531,7 +531,6 @@ export class ViewportEngine {
     texture.wrapT = THREE.ClampToEdgeWrapping;
     texture.needsUpdate = true;
     this.sourceTexture = texture;
-    this.sourceBundleKey = source.sha256;
     if (this.tieflingMaterial) this.tieflingMaterial.uniforms.map.value = texture;
     if (this.orbitMaterial) {
       this.orbitMaterial.map = texture;

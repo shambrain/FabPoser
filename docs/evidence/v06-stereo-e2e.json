@@ -1,0 +1,310 @@
+{
+  "startedAt": "2026-12-19T21:54:17.627Z",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpuAdapter": true,
+    "webgpuVendor": "amd",
+    "webgpuArch": "rdna-2"
+  },
+  "checks": [
+    {
+      "name": "Stereo panel defaults to Full/mono, strength 0.04, no eye swap, mono source dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stereo presentation is Tiefling Parallax only (Orbit mode has no stereo controls)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Full mono export remains the existing 512×512 *_parallax_view.png path",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view.png 512x512 alpha0=165280"
+    },
+    {
+      "name": "3D strength control accepts 0..0.4 values (set to 0.25)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Viewport stereo bar + Inspector switch to HSBS and show per-eye dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog shows HSBS combined/per-eye dimensions, stereo filename and effective output summary",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "HSBS export is 512×512 with two opposing eye halves, suffix _hsbs and transparency preserved",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view_hsbs.png; halves mean abs diff 6.878, max 255"
+    },
+    {
+      "name": "Eye swap exchanges left/right HSBS eye halves (cross-swapped views match; same-half differs)",
+      "pass": true,
+      "detail": "aria=true crossMean=0 sameHalfMean~=6.878 sameHalfChangedBytes=189562"
+    },
+    {
+      "name": "FSBS live preview shows the complete character uniformly at half scale (no top/bottom crop)",
+      "pass": true,
+      "detail": "alpha bounds x 114-880, y 304-750 (full=1024), pixels 171163"
+    },
+    {
+      "name": "Export dialog shows FSBS effective combined 1024×512 and 512×512 per eye",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "FSBS export is 1024×512 (two full-resolution 512×512 eyes) with suffix _fsbs and transparency",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view_fsbs.png; halves mean abs diff 6.953"
+    },
+    {
+      "name": "Anaglyph export is 512×512 with red/cyan channel separation, suffix _anaglyph and transparency union",
+      "pass": true,
+      "detail": "red-dominant 51133, cyan-dominant 17127, transparent 161472"
+    },
+    {
+      "name": "Eye swap in Anaglyph changes the red/cyan composite",
+      "pass": true,
+      "detail": "f0b5a5ed82435336"
+    },
+    {
+      "name": "Returning to Full restores byte-identical mono output (no renderer regression)",
+      "pass": true,
+      "detail": "948082510af3ba62 vs 948082510af3ba62"
+    },
+    {
+      "name": "Exact Front stays pixel-identical 512x512 composite even while HSBS is selected",
+      "pass": true,
+      "detail": "2808c64d78f50083 vs 2808c64d78f50083"
+    },
+    {
+      "name": "Lock View disables stereo mode/strength/eye-swap/reset controls and captures the stereo snapshot",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Locked stereo view ignores pointer movement (both eye states frozen)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog disables stereo mode switching while locked and shows locked HSBS dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Locked HSBS export is repeatable byte-identically across pointer/viewport changes",
+      "pass": true,
+      "detail": "5717925f7ab85ae0"
+    },
+    {
+      "name": "Unlock restores live stereo steering (export differs from the frozen snapshot)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Reset stereo restores Full, strength 0.04 and swap off",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "All four stereo modes maintain interactive frame loop and report measurements",
+      "pass": true,
+      "detail": "full 137 fps p95 7.1ms, hsbs 144 fps p95 7.1ms, fsbs 135.5 fps p95 13.9ms, anaglyph 143.2 fps p95 7ms"
+    },
+    {
+      "name": "Saved .fposer project persists stereoMode, stereoStrength and stereoSwapEyes",
+      "pass": true,
+      "detail": "mode anaglyph strength 0.125 swap true"
+    },
+    {
+      "name": "Reopened project restores stereo controls and renders stereo output",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Reopened stereo project exports correct Anaglyph suffix and dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Removing depth resets stereo to Full, disables controls/bar and shows the depth-required note",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog hides stereo without depth and keeps the mono filename/summary",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depthless export stays 512x512 mono Full (no duplicated half/combined layout)",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view.png"
+    },
+    {
+      "name": "Stereo comparison sheet written from actual Full/HSBS/FSBS/Anaglyph exports",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "summary": {
+    "total": 29,
+    "passed": 29,
+    "failed": 0
+  },
+  "exports": [
+    {
+      "mode": "full",
+      "name": "synthetic-character_parallax_view.png",
+      "sha256": "948082510af3ba620bf4261102a885a8d3dacca38cda60bb699f3db12b0570dd",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "mode": "hsbs",
+      "name": "synthetic-character_parallax_view_hsbs.png",
+      "sha256": "3881b28f9b53c286c843531cef19999f2207fb0b1a601891ff34e0dff314403a",
+      "width": 512,
+      "height": 512,
+      "perEye": [
+        256,
+        512
+      ],
+      "halfDiff": {
+        "meanAbsDiff": 6.878,
+        "maxAbsDiff": 255
+      },
+      "alpha": {
+        "transparent": 162573,
+        "opaque": 88538,
+        "partial": 11033
+      }
+    },
+    {
+      "mode": "hsbs-swapped",
+      "name": "synthetic-character_parallax_view_hsbs.png",
+      "sha256": "587a575c122b778923341b842c802fe0cb36180799e56713e110bf11107601de",
+      "swapMismatchPixels": 0
+    },
+    {
+      "mode": "fsbs",
+      "name": "synthetic-character_parallax_view_fsbs.png",
+      "sha256": "dcf8faccd32750a5b0ab2dca332f59c365b6bf7dc9954744300610b5d5f9b1b7",
+      "width": 1024,
+      "height": 512,
+      "perEye": [
+        512,
+        512
+      ],
+      "halfDiff": {
+        "meanAbsDiff": 6.953,
+        "maxAbsDiff": 255
+      },
+      "alpha": {
+        "transparent": 328229,
+        "opaque": 179261,
+        "partial": 16798
+      }
+    },
+    {
+      "mode": "anaglyph",
+      "name": "synthetic-character_parallax_view_anaglyph.png",
+      "sha256": "89e954079a73a6e6fe0ec945abb1799fd52a68c78ff6c06269030754137886f3",
+      "width": 512,
+      "height": 512,
+      "redDominant": 51133,
+      "cyanDominant": 17127,
+      "alpha": {
+        "transparent": 161472,
+        "opaque": 92697,
+        "partial": 7975
+      }
+    },
+    {
+      "mode": "hsbs-locked",
+      "name": "synthetic-character_parallax_view_hsbs.png",
+      "sha256": "5717925f7ab85ae0719b94a6cec8591d1a21371064f0c2dc4aa5ec2641c01291",
+      "repeatable": true
+    }
+  ],
+  "performance": {
+    "modes": {
+      "full": {
+        "frames": 177,
+        "avgFps": 137,
+        "avgFrameMs": 7.3,
+        "p95FrameMs": 7.1,
+        "durationMs": 1301,
+        "memory": {
+          "usedMB": 45.6,
+          "limitMB": 4192
+        }
+      },
+      "hsbs": {
+        "frames": 186,
+        "avgFps": 144,
+        "avgFrameMs": 6.95,
+        "p95FrameMs": 7.1,
+        "durationMs": 1304,
+        "memory": {
+          "usedMB": 46.3,
+          "limitMB": 4192
+        }
+      },
+      "fsbs": {
+        "frames": 176,
+        "avgFps": 135.5,
+        "avgFrameMs": 7.38,
+        "p95FrameMs": 13.9,
+        "durationMs": 1307,
+        "memory": {
+          "usedMB": 33,
+          "limitMB": 4192
+        }
+      },
+      "anaglyph": {
+        "frames": 185,
+        "avgFps": 143.2,
+        "avgFrameMs": 6.98,
+        "p95FrameMs": 7,
+        "durationMs": 1305,
+        "memory": {
+          "usedMB": 33.1,
+          "limitMB": 4192
+        }
+      }
+    },
+    "startedAt": "2026-12-19T21:53:53.168Z",
+    "env": {
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "webgpuAdapter": true,
+      "webgpuVendor": "amd",
+      "webgpuArch": "rdna-2"
+    },
+    "memoryBefore": {
+      "usedMB": 45.1,
+      "limitMB": 4192
+    },
+    "memoryAfter": {
+      "usedMB": 33.3,
+      "limitMB": 4192
+    },
+    "notes": [
+      "Measured in the real Chrome 159 headless app on built dist/ with synthetic 512x512 fixture + DA2 FP16 WebGPU depth mesh.",
+      "Each mode measured while pointer moved across the viewport; software JIT/heap metrics are browser-reported."
+    ]
+  },
+  "comparisonSheet": "docs/evidence/v06-stereo-comparison.png",
+  "notes": [
+    "Stereo is a presentation/output mode of Tiefling Parallax only: two separately evaluated views share immutable source/depth resources.",
+    "HSBS compresses horizontally into the original output width; FSBS doubles combined width with full-resolution adjacent eyes; Anaglyph uses left red + right green/blue; Full is the unchanged mono path."
+  ]
+}

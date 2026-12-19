@@ -209,6 +209,97 @@ The app icon (`Fposer Icon.jpeg`), project icon (`projectfile.png`), background 
   merged-image discrepancy) are documented in `docs/evidence/v051-ora-interoperability.md`.
 - Python Pillow used by `scripts/validate-ora.py` is an evaluation-only dependency, not shipped in
   the desktop app. FabPoser source art/model weights are unchanged and no third-party model was
-  added for v0.5.1. See-through v0.6 remains planning only; its code/weights licensing must be
-  audited independently from the upstream repositories before any integration.
+  added for v0.5.1. See-through v0.6 licensing audit is recorded in the v0.6 section below; no
+  See-through weights are bundled or downloaded by FabPoser.
 
+## v0.6.0 See-through Anime Reconstruction - exact provenance & license audit (2026-12-20)
+
+**No See-through code archive, model weights, artwork or temporary worker output is bundled,
+committed, redistributed or auto-downloaded by FabPoser.** The material below is a provenance and
+terms audit for an explicit, user-installed optional backend plus the pinned constants/manifest in
+`src/models/seeThrough.ts`, `src/models/registry.ts`, `worker/seethrough/` and
+`docs/evidence/v06-model-manifest.json`. Real inference is blocked on the current host; see
+`docs/evidence/v06-backend-preflight.md`. This is not legal advice.
+
+### Upstream code (inspected/reference only; not bundled)
+
+- Component: See-through (`https://github.com/shitagaki-lab/see-through`)
+- Pinned revision: `fc4440db7c076518e313f378e28b1504e9886a95`
+- License: Apache-2.0. The LICENSE file was retrieved from the pinned raw upstream file and saved
+  LF-verbatim at `docs/third-party/see-through/shitagaki-lab__see-through_fc4440db7c076518e313f378e28b1504e9886a95_LICENSE`
+  (11,357 bytes, SHA-256 `c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4`).
+- Attribution: retain copyright, license text and NOTICE requirements when reusing code. The
+  worker calls a user-installed upstream checkout at the pinned revision; FabPoser does not
+  vendor or redistribute upstream code.
+- Actual paths at this revision: `inference/scripts/inference_psd_quantized.py`,
+  `common/utils/inference_utils.py`, `common/utils/io_utils.py`, `common/utils/cv.py`,
+  `common/assets/bodytags_v3.json` (the task brief referenced older `inference/utils/` paths).
+
+### Model weights - exact individual pins (never bundled; explicit manual install only)
+
+All repository IDs, revisions, file paths, byte sizes and SHA-256 values are recorded in
+`docs/evidence/v06-model-manifest.json` (including every config/tokenizer/LICENSE/NOTICE file) and
+mirrored in `worker/seethrough/model_pins.json`. Verbatim LICENSE/NOTICE files fetched at each
+pinned model revision are stored under `docs/third-party/see-through/` using exact file names
+`<org>__<repo>_<revision>_LICENSE` and `..._NOTICE`.
+
+1. **Anime Marigold depth (baseline)** - `layerdifforg/seethroughv0.0.1_marigold` @
+   `4f4ffc46050b6feb764b628859968a26e76e6b6a`
+   - See-through authors' contribution: Apache-2.0.
+   - Inherited terms: Marigold Depth v1.1 **OpenRAIL++-M** and Stable Diffusion 2
+     **CreativeML Open RAIL++-M** (including Attachment A use-based restrictions).
+   - Captured LICENSE (39,470 bytes) and NOTICE (1,909 bytes).
+   - Note: upstream `--quant_mode none` REPO_MAP aliases `24yearsold/seethroughv0.0.1_marigold`;
+     Hugging Face reports the same commit `4f4ffc46050b6feb764b628859968a26e76e6b6a` for both
+     repositories during this audit.
+2. **Marigold depth NF4** - `24yearsold/seethroughv0.0.1_marigold_nf4` @
+   `e53b344b5aa5beec7c141bd5601decaaff0898c9`
+   - NF4 derivative of the pinned Marigold weights; See-through contribution Apache-2.0; inherits
+     OpenRAIL++-M / SD2 Attachment A restrictions.
+   - Captured LICENSE (39,476 bytes) and NOTICE (2,126 bytes).
+   - Pinned weights (2.65 GB class) include `text_encoder/model.safetensors` 264,872,716 B,
+     `unet/diffusion_pytorch_model.safetensors` 1,494,967,495 B and
+     `vae/diffusion_pytorch_model.safetensors` 167,335,590 B (exact SHA-256 in manifest/model_pins).
+3. **LayerDiff 3D (baseline)** - `layerdifforg/seethroughv0.0.2_layerdiff3d` @
+   `4477e6ce529bc6a141732e1a55a4932176db3b89`
+   - See-through authors' contribution: Apache-2.0.
+   - Inherited terms: Animagine XL 4.0 / Stable Diffusion XL 1.0 **CreativeML OpenRAIL++-M**,
+     LayerDiffuse **CreativeML Open RAIL-M**, and SDXL-VAE-FP16-Fix **MIT**.
+   - Captured LICENSE (43,567 bytes) and NOTICE (2,321 bytes).
+4. **LayerDiff 3D NF4** - `24yearsold/seethroughv0.0.2_layerdiff3d_nf4` @
+   `96f9311ff449dc86cfaba101ce4dfb4fd4958b80`
+   - NF4 derivative of pinned LayerDiff 3D; inherits the same OpenRAIL++-M / Open RAIL-M / VAE MIT
+     terms; See-through contribution Apache-2.0.
+   - Captured LICENSE (43,573 bytes) and NOTICE (2,568 bytes).
+   - Pinned weights (3.71 GB class) include `text_encoder/model.safetensors` 124,089,024 B,
+     `text_encoder_2/model.safetensors` 485,089,576 B,
+     `trans_vae/diffusion_pytorch_model.safetensors` 210,639,792 B,
+     `unet/diffusion_pytorch_model.safetensors` 2,774,123,207 B and
+     `vae/diffusion_pytorch_model.safetensors` 167,335,590 B (exact SHA-256 in manifest/model_pins).
+5. **Body-part parser (optional annotator)** - `24yearsold/l2d_sam_iter2` @
+   `0b0608310fb7a89e32ecd7397147a249540cf1e7`
+   - Apache-2.0 per model LICENSE/NOTICE; derived from SAM-HQ (ViT-H) and SAM under Apache-2.0;
+     retain attribution/NOTICE. Captured LICENSE (11,357 bytes) and NOTICE (1,672 bytes); weight
+     `checkpoint-18000.pt` 1,294,766,917 B (exact SHA-256 in manifest).
+   - Not loaded by `inference_psd_quantized.py` at this revision (separate optional annotators).
+
+### Use-based restrictions / commercial-use clarification
+
+The upstream authors' position in
+`https://github.com/shitagaki-lab/see-through/issues/43` is that commercial use is permitted for
+the released weights, **but the two OpenRAIL-derived model families require the applicable use
+restrictions to be included in enforceable terms governing use when weights are distributed or
+hosted as a service**. A generic Apache-2.0 label or README statement is not a substitute for the
+inherited OpenRAIL terms and notices. FabPoser displays the terms/restrictions and captured
+LICENSE/NOTICE references, requires explicit acknowledgment before revealing manual install
+commands/package import, and does not bundle or silently download weights. Anyone deploying a
+hosted compute service must include the applicable restrictions in their enforceable terms; consult
+counsel.
+
+### Third-party tooling referenced by optional worker/evaluation paths (not bundled)
+
+- `psd-tools[composite]==1.14.2`, `diffusers==0.37.0`, `torch==2.8.0+cu128`,
+  `bitsandbytes==0.49.2`, Python 3.12 and upstream requirements are user-installed only on a
+  compatible host; none are installed by FabPoser or committed here.
+- Pillow is present locally only for evaluation/worker normalization tests and is not bundled in
+  the desktop application.

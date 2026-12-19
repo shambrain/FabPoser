@@ -675,5 +675,42 @@ claimed as pixel-identical CSS layout.
   `docs/evidence/v051-ora-interoperability.md` (capability matrix). `.fposer` remains authoritative.
 - Interactive Krita 5.3.2.1 and GIMP 3.2.8 GUI round-trip evidence is recorded under
   `docs/evidence/v051-krita/` and `docs/evidence/v051-gimp/`; GIMP 3 exporter caveats are disclosed.
-- v0.6 See-through remains planning only (no new model inference backend claimed).
+- v0.6 See-through foundation is implemented (pinned provenance/license audit, isolated worker protocol/normalizer, normalized package importer, editable derived AI layers, mode 5 review UI); **real inference and real artwork evaluation remain blocked/not performed** on this host (see v0.6 section below).
 
+## v0.6.0 Anime Reconstruction workflow & normalized package contract (2026-12-20)
+
+**Status:** UI/protocol/importer foundation implemented and verified; **real See-through inference
+and real artwork evaluation are blocked** on the current Windows 10 + RX 6700 XT host and are not
+claimed. Full technical contract: `docs/SEE-THROUGH-INTEGRATION.md`.
+
+- **Mode 5 Anime Reconstruction** is optional and does not replace Camera/Mask/Depth/Layers.
+  Before processing it shows an actual source preview/name/dimensions/SHA-256, pinned
+  upstream/model revisions, a clearly labeled recorded-host preflight snapshot (live host probing is
+  not wired in this build), quantization/resolution expectations, license/use-restriction details
+  and an explicit acknowledgment gate before revealing manual (non-auto-download) install commands
+  or enabling package import.
+- **Private compute:** HTTPS origin only, pairing token (session-only, never project JSON),
+  endpoint/host identity, a per-job transfer summary (source filename/dims/hash, target, models,
+  stages, assets, retention), explicit per-job confirmation bound to the current endpoint fields
+  (editing fields resets consent/validation), clear/unpair session control, certificate validation
+  caveats (pin accepted only with a native verifier), no cloud fallback, no automatic upload. Live
+  submission is disabled without a paired host.
+- **Normalized package input:** worker output is validated before review (source SHA-256/dims,
+  pinned upstream/model revisions, source-aligned PNGs, grayscale depth/masks, unique safe tags and
+  orders, file limits/path safety, no executables/unreferenced assets). Review compares original
+  vs reconstructed composite and lists semantic layers; user may reject (no scene change) or
+  selectively import as one undoable command.
+- **Editable result:** imported layers live in one isolated `See-through Reconstruction` group
+  above the immutable locked original source; provenance is `ai-inferred`/`semantic-part` with
+  worker job, upstream revision, model revisions, quantization, resolution/depth/steps/seed,
+  source hash and asset/depth SHA-256. Existing hierarchy/transform/visibility/opacity/lock/history
+  tools, schema v4 save/reopen with derived asset integrity, camera/lock/stereo and ORA/PNG export
+  apply. The v0.6 global mask/depth editors operate on the source/global working buffers; painting
+  per-layer derived alpha or `layerDepth` directly is a known future requirement gap.
+- **Exact Front:** shows/export the current scene composite at zero angle (pixel-identical to source
+  for the untouched default scene); the immutable `Original composite` source layer remains
+  available by hiding reconstruction groups. Schema remains v4 with optional derived fields;
+  v0.6.0+ is required to open v0.6-derived projects (older v0.5.3 readers reject via hash mismatch).
+- **Honesty:** synthetic fixtures used in tests are labeled fixture-only; hidden/back content is
+  never described as recovered truth; local/private runtime stays blocked without a compatible
+  environment. Exact evidence and limitations: `docs/evidence/v06-*`.

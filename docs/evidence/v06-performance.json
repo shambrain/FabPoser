@@ -1,0 +1,117 @@
+{
+  "modes": {
+    "full": {
+      "frames": 177,
+      "avgFps": 137,
+      "avgFrameMs": 7.3,
+      "p95FrameMs": 7.1,
+      "durationMs": 1301,
+      "memory": {
+        "usedMB": 45.6,
+        "limitMB": 4192
+      }
+    },
+    "hsbs": {
+      "frames": 186,
+      "avgFps": 144,
+      "avgFrameMs": 6.95,
+      "p95FrameMs": 7.1,
+      "durationMs": 1304,
+      "memory": {
+        "usedMB": 46.3,
+        "limitMB": 4192
+      }
+    },
+    "fsbs": {
+      "frames": 176,
+      "avgFps": 135.5,
+      "avgFrameMs": 7.38,
+      "p95FrameMs": 13.9,
+      "durationMs": 1307,
+      "memory": {
+        "usedMB": 33,
+        "limitMB": 4192
+      }
+    },
+    "anaglyph": {
+      "frames": 185,
+      "avgFps": 143.2,
+      "avgFrameMs": 6.98,
+      "p95FrameMs": 7,
+      "durationMs": 1305,
+      "memory": {
+        "usedMB": 33.1,
+        "limitMB": 4192
+      }
+    }
+  },
+  "startedAt": "2026-12-19T21:53:53.168Z",
+  "env": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpuAdapter": true,
+    "webgpuVendor": "amd",
+    "webgpuArch": "rdna-2"
+  },
+  "memoryBefore": {
+    "usedMB": 45.1,
+    "limitMB": 4192
+  },
+  "memoryAfter": {
+    "usedMB": 33.3,
+    "limitMB": 4192
+  },
+  "notes": [
+    "Measured in the real Chrome 159 headless app on built dist/ with synthetic 512x512 fixture + DA2 FP16 WebGPU depth mesh.",
+    "Each mode measured while pointer moved across the viewport; software JIT/heap metrics are browser-reported."
+  ],
+  "monoFixtureBenchmark": {
+    "frames": 342,
+    "avgFps": 137.2,
+    "p95FrameMs": 7.1,
+    "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
+    "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "finishedAt": "2026-12-19T21:54:35.912Z",
+  "summary": {
+    "modes": {
+      "full": {
+        "avgFps": 137,
+        "p95FrameMs": 7.1,
+        "frames": 177
+      },
+      "hsbs": {
+        "avgFps": 144,
+        "p95FrameMs": 7.1,
+        "frames": 186
+      },
+      "fsbs": {
+        "avgFps": 135.5,
+        "p95FrameMs": 13.9,
+        "frames": 176
+      },
+      "anaglyph": {
+        "avgFps": 143.2,
+        "p95FrameMs": 7,
+        "frames": 185
+      }
+    },
+    "memoryBefore": {
+      "usedMB": 45.1,
+      "limitMB": 4192
+    },
+    "memoryAfter": {
+      "usedMB": 33.3,
+      "limitMB": 4192
+    }
+  },
+  "seeThrough": {
+    "realInferencePerformed": false,
+    "gateStatus": "blocked-no-compatible-runtime-or-private-host",
+    "fixtureOnly": true,
+    "normalizedPackageUploadAndReviewMs": 522,
+    "importSelectedCommandMs": 253,
+    "importedLayerCount": 3,
+    "note": "Only synthetic normalized-package UI/importer timings and existing v0.5.1 stereo rendering are measured. No See-through model inference, VRAM or RAM performance is claimed."
+  }
+}

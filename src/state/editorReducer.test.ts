@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { editorReducer, initialEditorState, type EditorAction, type EditorState } from './editorReducer';
+import {
+  MAX_HISTORY_BYTES,
+  editorReducer,
+  editCommandBytes,
+  initialEditorState,
+  type EditorAction,
+  type EditorState,
+} from './editorReducer';
+import { MAX_SCENE_PAYLOAD_BYTES } from './editing';
 import { DEFAULT_PARALLAX, ProjectFormatError, parseProject, serializeProject, type DepthAsset, type SourceAsset } from './project';
 import { encodePng } from '../lib/png';
 import { sha256Hex } from '../lib/sha256';
@@ -743,5 +751,66 @@ describe('v0.5 Tiefling stereo persistence and lock behavior', () => {
     expect(withDepth.parallax.stereoMode).toBe('anaglyph');
     expect(withDepth.parallax.stereoStrength).toBe(0.25);
     expect(withDepth.parallax.stereoSwapEyes).toBe(true);
+  });
+  it('restores reconstruct mode on project load, shares immutable scene history refs and bounds single-command history payloads', async () => {
+    const source = await makeSource();
+    let s = reduce(initialEditorState(), { type: 'SOURCE_LOADED', source });
+    const editScene = (name: string) => ({
+      ...s.scene,
+      layers: s.scene.layers.map((l) => (l.id === 'source' ? { ...l, name } : l)),
+    });
+    s = reduce(s, { type: 'SET_SCENE', scene: editScene('Original A'), tag: 'scene-1' });
+    const firstStored = s.scene;
+    s = reduce(s, { type: 'SET_SCENE', scene: editScene('Original B'), tag: 'scene-2' });
+    const secondStored = s.scene;
+    expect(firstStored).not.toBe(secondStored);
+    s = reduce(s, { type: 'UNDO' });
+    expect(s.scene).toBe(firstStored);
+    s = reduce(s, { type: 'REDO' });
+    expect(s.scene).toBe(secondStored);
+    s = reduce(s, { type: 'SET_EDITOR_MODE', mode: 'reconstruct' });
+    const loaded = editorReducer(initialEditorState(), {
+      type: 'PROJECT_LOADED',
+      source,
+      depthRaw: null,
+      rendererMode: 'tiefling',
+      exactFront: false,
+      parallax: s.parallax,
+      orbit: s.orbit,
+      theme: 'dark',
+      name: 'Reconstruct mode',
+      savedAt: '',
+      editing: {
+        mask: null,
+        workingDepth: null,
+        scene: s.scene,
+        editorMode: 'reconstruct',
+        selectedLayerId: 'source',
+        selectedNodeIds: ['source'],
+      },
+    });
+    expect(loaded.editorMode).toBe('reconstruct');
+    expect(MAX_HISTORY_BYTES).toBeGreaterThanOrEqual(2 * MAX_SCENE_PAYLOAD_BYTES + 256);
+    // Derived/depth/mask bytes are all counted in command payload accounting.
+    const command = {
+      kind: 'scene' as const,
+      label: 'payload',
+      before: s.scene,
+      after: {
+        ...s.scene,
+        layers: s.scene.layers.map((l) =>
+          l.id === 'source'
+            ? {
+                ...l,
+                kind: 'cutout' as const,
+                derivedRgba: new Uint8Array(16),
+                layerDepth: new Uint8Array(4),
+                mask: new Uint8Array(4),
+              }
+            : l,
+        ),
+      },
+    };
+    expect(editCommandBytes(command)).toBeGreaterThanOrEqual(64 * 2 + 16 + 4 + 4);
   });
 });

@@ -1,6 +1,6 @@
 # FabPoser Execution State
 
-**Last updated:** 2026-12-15  
+**Last updated:** 2026-12-20  
 **Repository:** https://github.com/shambrain/FabPoser  
 **Default branch:** main
 
@@ -8,9 +8,9 @@
 
 - **Product/research foundation:** committed (`db166d2`).
 - **FigCraft design source + handoff:** created (`design/FabPoser.figcraft`, `docs/design/DEVELOPER-HANDOFF.md`, 8 review PNGs).
-- **Application implementation:** v0.2.0 vertical slice implemented (see checkpoint 2026-12-15 below). Tiefling Parallax, depth preprocessing/expansion, ONNX Depth Anything V2 Small worker with WebGPU validation + WASM fallback, project persistence, transparent/solid PNG export, exact front export, Orbitable 2.5D camera, and a .NET 10 WPF + WebView2 host are built and exercised.
-- **Current release gate:** Gates T0–T1 and the single-view parts of T2–T5 passed in the vertical slice; stereo modes, manual mask/depth editing, See-through layers and installer work remain future milestones.
-- **Next highest-priority action:** see "Next task" in the latest checkpoint.
+- **Current application implementation:** v0.6.0 See-through Anime Reconstruction foundation (mode 5, pinned worker/protocol/importer, AI-inferred derived layer schema v4, license gate, compositor/ORA/reopen, FigCraft page 08) built on the v0.4/v0.5/v0.5.1 scene/ORA/desktop work; **real See-through inference/evaluation remain blocked** on this host. Historical checkpoints below record earlier slices.
+- **Current release gate:** v0.6 foundation verified on browser E2E (152/152 after review fixes) and real Windows desktop host (7/7); real See-through inference (Gate 4) and artwork evaluation (Gate 7) remain blocked. Older v0.5.3 readers cannot verify schema v4 derived fields and report HASH_MISMATCH; use v0.6.0+ to open v0.6 projects.
+- **Next highest-priority action:** Gate 2/4/7 on an explicitly provisioned compatible GPU host or paired private worker (real See-through inference/evaluation remain blocked on this host; see the 2026-12-20 checkpoint at the end).
 
 ## Current product decisions
 
@@ -140,7 +140,11 @@ Append one section per actual implementation checkpoint:
 - **Excluded models:** DA3 Mono-Large (no validated ONNX export); See-through Marigold anime depth (Diffusers/PyTorch stack, OpenRAIL++ restrictions, preflight failed: no CUDA/PyTorch, Win10 AMD); Marigold V2 (Linux/CUDA + ~17 GB GPU requirement); Apple Depth Pro 2 (non-commercial research-only weights).
 - **Limitations:** manual mask brush/depth painting, WebP lossless (Canvas encoder is lossy only), ORA/PSD layered export (no layer scene yet), EXR normals, native DirectML/WinML execution, stereo modes remain future work. Model manager installs via explicit 
 pm run fetch:model CLI (hash-verified); no automatic downloads. GLB validated with Khronos glTF Validator (0 errors); PNG/JPEG/WebP/GLB decoded/validated in browser/tests. Independent code review requested via subagent.
-- **Evidence:** docs/evidence/parity-comparison-sheet.png, parity-report.json, parity-1024.json, 03-e2e-evidence.json, 03-*.png, directml-benchmark.txt, 	ests/parity-output/live-default, live-1024. Unit tests 75/75; E2E v0.3 51/51; benchmark 60 fps avg on DA2 FP16 WebGPU 1024 with 1024 mesh. FigCraft updated (page 03, frames 03-freeze-and-model-manager, 03-export-workflow; docs/design/v03-*.png).
+- **Evidence:** docs/evidence/parity-comparison-sheet.png, parity-report.json, parity-1024.json, 
+03-e2e-evidence.json, 
+03-*.png, directml-benchmark.txt, 	ests/parity-output/live-default, live-1024. Unit tests 75/75; E2E v0.3 51/51; benchmark 60 fps avg on DA2 FP16 WebGPU 1024 with 1024 mesh. FigCraft updated (page 03, frames 
+03-freeze-and-model-manager, 
+03-export-workflow; docs/design/v03-*.png).
 
 ### v0.3.0 independent review hardening (2026-12-16)
 Independent oracle review returned 4 high / 2 medium findings; all addressed: (1) renderer premultipliedAlpha now true for correct straight-alpha edge colours on export/composite; (2) GLB UV v flipped (glTF top-left) and normals negated to +Z; (3) project limits aligned with 32 MP sources (400M char guard, 32 MP depth cap) so saved legal projects reopen; (4) renderQuality uses own-property check (prototype keys rejected); (5) schema v2 requires rawFloatSha256 + new confidenceSha256 hashes and verifies both; (6) orbit snapshots store captureAspect and refit framing for other output/viewport aspects while keeping yaw/pitch/roll/zoom/pan/FOV. Added regression tests; 77/77 unit tests and 51/51 E2E checks pass after fixes; build passes. DirectML/WinML and other limitations unchanged.
@@ -311,8 +315,74 @@ claimed as pixel-identical CSS layout.
   inline rename, keyboard, group/layer opacity sliders) with unified undo/redo.
 - Interactive Krita 5.3.2.1 and GIMP 3.2.8 GUI validation completed on actual FabPoser ORA; evidence
   under `docs/evidence/v051-krita/` (Krita round-trip vs recomposed max channel diff 1) and
-  `docs/evidence/v051-gimp/` (GIMP exporter caveats disclosed). See-through remains v0.6 planning
+  `docs/evidence/v051-gimp/` (GIMP exporter caveats disclosed). See-through remained v0.6 planning at that checkpoint (later foundation implemented ? see 2026-12-20 checkpoint)
   only. FigCraft page 07 added and exported.
 - Fresh E2E 134/134 (24 new v0.5.1 checks), unit suite and final verification commands recorded in
   the completion report; historical v05 evidence preserved under v05 files, new evidence under v051.
 
+## Checkpoint 2026-12-20 ? v0.6.0 See-through Anime Reconstruction foundation
+
+- **Branch:** `feat/v0.6.0-see-through` from local `main` `8b8272e` (v0.5.1); committed as the v0.6
+  feature commit, with the local fast-forward merge to `main` as the final release step after
+  verification (no remote configured, nothing pushed).
+- **Goal:** implement the largest safely verifiable See-through integration foundation on this
+  unsupported-GPU host and report the exact blocker without fabricating inference.
+- **Implemented:**
+  - Pinned upstream `shitagaki-lab/see-through@fc4440db7c076518e313f378e28b1504e9886a95` and five
+    model repositories/revisions with SHA-256 weight pins in `docs/evidence/v06-model-manifest.json`;
+    captured verbatim LICENSE/NOTICE files under `docs/third-party/see-through/`;
+    `THIRD-PARTY-NOTICES.md` and model registry exact provenance; issue #43 clarification documented.
+  - Isolated Python worker (`worker/seethrough/`): protocol v1 request validation, hashing,
+    pinned weight verification, explicit argv/no shell, offline minimal env, private job dirs,
+    named stages, timeout/cancel, real upstream PSD normalizer code + fixture validator,
+    staging/validation/same-filesystem staged publish/cleanup/rollback + full snapshot pins/cancel tree; 12/12 unit tests using synthetic fixtures.
+  - TypeScript contracts (`seeThroughProtocol.ts`, `seeThroughTransport.ts`): versioned worker
+    request/progress/result validation, stale-job rejection, pinned upstream/model enforcement,
+    private endpoint HTTPS/token/consent/pin validation, allowlisted API transport over injected
+    fetch with unauthenticated/TLS/cancel/response-size handling; tests via mocks only.
+  - Normalized package importer (`seeThroughPackage.ts`): manifest/path/PNG/alpha/depth/source
+    SHA/dimension/order/duplicate/unreferenced validation before mutation; one undoable
+    `See-through Reconstruction` group with `ai-inferred` semantic-part layers, derived RGBA/depth
+    and full provenance above immutable locked source; tampered packages rejected unchanged.
+  - Schema v4 additive derived fields (`derivedRgbaBase64`, `layerDepthBase64`, `seeThrough`) with
+    strict validation/hash verification/old-v4 compatibility; deterministic compositor and
+    OpenRaster export use derived pixels/depth; unit + E2E save/reopen/ORA checks.
+  - Optional Anime Reconstruction mode 5 (`ReconstructionPanel`): honest blocked local preflight,
+    exact provenance/license details + ack-gated manual install commands, private compute contract
+    validation/consent, package folder review (before/after previews/semantic layers), selective
+    import/reject/undo, existing layer/camera/save/export integration, 100/125/150% layout.
+  - FigCraft page 08 (`v06-anime-reconstruction`, `v06-reconstruction-imported`) + exports
+    `docs/design/v06-anime-reconstruction.png`, `docs/design/v06-reconstruction-imported.png`;
+    handoff/doc updates.
+- **Review + fixes:** two separate-context independent reviews (code/security + licensing/honesty)
+  completed and findings applied before release: scene-revision texture cache refresh (H1), exact
+  front overlay/export consistency, refusal of local private-compute execution, full snapshot file
+  pins/config verification, decoded-package memory budget and pre-read UI file limits, streaming
+  private transport bounds + native pin verifier hook, same-filesystem rename publish without
+  deleting existing targets, immutable-source derived-field rejection, endpoint/consent/header
+  validation, shared immutable scene history within a bounded payload, APP_VERSION/package 0.6.0,
+  provenance validation on load, reconstruct-mode reload, license-ack-gated import, source preview,
+  fixture-only UI warning and corrected/verbatim license/documentation claims. Details:
+  `docs/evidence/v06-review.md`.
+- **Observed verification after review fixes:**
+  - `npm run format:check`, `npm run typecheck`: pass (0 errors).
+  - `npm test`: **23 files / 185 tests passed**.
+  - `python -m unittest worker/seethrough/test_worker.py -v`: **12/12 passed**.
+  - `npm run build`: pass (Vite 8.4.3).
+  - `npm run e2e`: **152/152 checks passed** (v0.3-v0.5.1 regressions + v0.6 checks incl. camera
+    texture refresh, exact-front consistency, transfer summary/consent reset/unpair, fixture warning).
+  - `npm run desktop:build`: pass 0 warnings/0 errors; `node scripts/desktop-v06-test.mjs`:
+    **7/7 checks passed** on real FabPoser.Desktop.exe/WebView2 (v4 reconstructed reopen/provenance,
+    edit/undo, camera lock, license gate, v0.5.1 hierarchy regression).
+  - Worker preflight CLI on host: exit 3, `available:false`.
+- **Backend/runtime:** Windows 10 19045, Ryzen 5 7600X, 31.1 GB RAM, RX 6700 XT 12 GB, Python
+  3.15.1/3.11 (no 3.12 isolated env, no torch/diffusers/bitsandbytes/psd-tools), no WSL/Docker/SSH
+  or configured private host. **No real model inference, no real artwork quality evaluation, no
+  VRAM/RAM inference benchmark, no live private-compute transport.** No weights or private artwork
+  committed.
+- **Evidence:** `docs/evidence/v06-*` (E2E/desktop logs/screenshots, backend preflight, inference
+  results, model manifest, scene import validation, artwork evaluation, performance),
+  `docs/SEE-THROUGH-INTEGRATION.md`, `docs/design/v06-*.png`, `design/FabPoser.figcraft`.
+- **Next task:** Gate 2/4/7 on an explicitly provisioned compatible CUDA/ROCm host or paired
+  private worker: install pinned runtime/weights after license review, run real inference,
+  inspect raw outputs, evaluate authorized artwork, record hashes/timing/memory in v0.6 evidence.

@@ -11,8 +11,14 @@ import { RENDER_QUALITY_RESOLUTION, type RenderQuality } from '../renderer/depth
 import { createDefaultScene, sanitizeScene, serializeScene, serializeSceneLegacyV3, type LayerScene } from './editing';
 import { sanitizeTheme, type ThemeId } from '../theme/themes';
 import { STEREO_LIMITS, sanitizeStereoDisplayMode, sanitizeStereoStrength, type StereoDisplayMode } from '../renderer/stereo';
+import {
+  SEETHROUGH_MODEL_REVISIONS,
+  SEETHROUGH_UPSTREAM_REPOSITORY,
+  SEETHROUGH_UPSTREAM_REVISION,
+  type SeeThroughQuantizationMode,
+} from '../models/seeThrough';
 
-export const APP_VERSION = '0.5.3';
+export const APP_VERSION = '0.6.0';
 export const PROJECT_FORMAT = 'fabposer-project';
 export const PROJECT_SCHEMA_VERSION = 4;
 export type ShaderMode = 'tiefling-compat' | 'enhanced';
@@ -645,6 +651,24 @@ export async function parseProject(text: string): Promise<ParsedProject> {
     } catch (err) {
       throw new ProjectFormatError('INVALID_ASSET', `Project scene graph is invalid: ${err instanceof Error ? err.message : String(err)}`);
     }
+    for (const layer of scene.layers) {
+      const st = layer.seeThrough;
+      if (!st) continue;
+      if (st.sourceSha256 !== src.sha256) {
+        throw new ProjectFormatError('INVALID_MANIFEST', 'See-through layer provenance source hash does not match this project source.');
+      }
+      if (st.upstreamRepository !== SEETHROUGH_UPSTREAM_REPOSITORY || st.upstreamRevision !== SEETHROUGH_UPSTREAM_REVISION) {
+        throw new ProjectFormatError('INVALID_MANIFEST', 'See-through layer provenance upstream revision is not pinned.');
+      }
+      const quant = st.quantization as SeeThroughQuantizationMode;
+      const expected = SEETHROUGH_MODEL_REVISIONS[quant];
+      if (!expected || st.modelRevisions.length !== 2 || !Object.values(expected).every((rev) => st.modelRevisions.includes(rev))) {
+        throw new ProjectFormatError(
+          'INVALID_MANIFEST',
+          'See-through layer provenance model revisions do not match the pinned quantization mode.',
+        );
+      }
+    }
     const sceneHash = e.sceneSha256;
     const sceneHashValid = typeof sceneHash === 'string' && /^[0-9a-f]{64}$/.test(sceneHash);
     if (projectVersion >= 3 && !sceneHashValid) {
@@ -668,7 +692,11 @@ export async function parseProject(text: string): Promise<ParsedProject> {
       workingDepth: await parsePlane('workingDepthBase64', 'workingDepthSha256', 'working depth'),
       scene,
       editorMode:
-        e.editorMode === 'camera' || e.editorMode === 'mask' || e.editorMode === 'depth' || e.editorMode === 'layers'
+        e.editorMode === 'camera' ||
+        e.editorMode === 'mask' ||
+        e.editorMode === 'depth' ||
+        e.editorMode === 'layers' ||
+        e.editorMode === 'reconstruct'
           ? e.editorMode
           : undefined,
       selectedLayerId: typeof e.selectedLayerId === 'string' ? e.selectedLayerId : undefined,

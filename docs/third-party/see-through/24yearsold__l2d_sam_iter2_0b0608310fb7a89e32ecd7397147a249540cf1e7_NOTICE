@@ -1,0 +1,39 @@
+See-through: Body-Part Parsing (SAM)
+Copyright 2026 The See-through Authors
+
+This model is part of See-through (https://github.com/shitagaki-lab/see-through).
+The See-through code is licensed under the Apache License, Version 2.0.
+These model weights are licensed under the Apache License, Version 2.0 (see LICENSE).
+
+==============================================================================
+Third-party models
+==============================================================================
+
+This model is derived from, or includes components of, the following:
+
+* SAM-HQ (Segment Anything in High Quality), ViT-H
+  https://github.com/SysCV/sam-hq
+  https://huggingface.co/lkeab/hq-sam
+  Apache License 2.0
+  This model was fine-tuned from it.
+
+* Segment Anything (SAM) by Meta Platforms, Inc. and affiliates
+  https://github.com/facebookresearch/segment-anything
+  Apache License 2.0
+  Base model of SAM-HQ.
+
+==============================================================================
+Changes made by The See-through Authors
+==============================================================================
+
+* Fine-tuned from SAM-HQ (ViT-H) for 19-class body-part parsing, with the mask
+  decoder extended by per-class tokens.
+
+==============================================================================
+Citation
+==============================================================================
+
+Jian Lin, Chengze Li, Haoyun Qin, Kwun Wang Chan, Yanghua Jin, Hanyuan Liu,
+Stephen Chun Wang Choy, and Xueting Liu. 2026. See-through: Single-image Layer
+Decomposition for Anime Characters. In SIGGRAPH Conference Papers '26. ACM.
+https://doi.org/10.1145/3799902.3811209

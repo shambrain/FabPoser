@@ -1,0 +1,45 @@
+{
+  "startedAt": "2026-12-19T21:54:38.020Z",
+  "checks": [
+    {
+      "name": "actual desktop WebView2 loads FabPoser v0.6 build with native host bridge",
+      "pass": true,
+      "detail": "url https://fabposer.local/index.html"
+    },
+    {
+      "name": "desktop reopens saved v4 reconstructed project with reconstruction group, derived AI layers and immutable source",
+      "pass": true,
+      "detail": "{\"group\":\"▾▣See-through Reconstructionseethrough-root◉🔓\",\"face\":\"Faceseethrough-root◉🔓\",\"back\":\"Back Hairseethrough-root◉🔓\",\"front\":\"Front Hairseethrough-root◉🔓\",\"top\":\"\",\"source\":\"Original composite◉🔒\"}"
+    },
+    {
+      "name": "desktop layer inspector exposes ai-inferred semantic-part provenance and restored transform x=5",
+      "pass": true,
+      "detail": "x=5"
+    },
+    {
+      "name": "desktop edit + undo on derived semantic layer uses unified history",
+      "pass": true,
+      "detail": "9 -> 5"
+    },
+    {
+      "name": "desktop camera lock/unlock works on reconstructed scene",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop reconstruction panel shows blocked local runtime, pinned licenses and ack-gated manual install flow",
+      "pass": true,
+      "detail": "Supported OS: win32 build 19045. No Torch/CUDA/ROCm runtime or model weights were installed automati"
+    },
+    {
+      "name": "desktop regression: v0.5.1 nested hierarchy/group opacity project still reopens",
+      "pass": true,
+      "detail": "{\"g1\":\"▾▣Group 1group-180%◉🔓\",\"g2\":\"▾▣Lighting FXgroup-250%◉🔓\",\"l3\":\"Face cutout copy copygroup-2◉🔓\",\"g1Depth\":\"0\",\"g2Depth\":\"1\",\"l3Depth\":\"2\"}"
+    }
+  ],
+  "finishedAt": "2026-12-19T21:54:44.479Z",
+  "summary": {
+    "total": 7,
+    "passed": 7
+  }
+}

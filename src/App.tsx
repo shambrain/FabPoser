@@ -12,6 +12,7 @@ import { EditorCanvas, type CursorInfo } from './components/EditorCanvas';
 import { MaskPanel } from './components/MaskPanel';
 import { DepthPanel } from './components/DepthPanel';
 import { LayersPanel } from './components/LayersPanel';
+import { ReconstructionPanel } from './components/ReconstructionPanel';
 import { editorReducer, initialEditorState, type EditorState } from './state/editorReducer';
 import {
   DEFAULT_PARALLAX,
@@ -243,18 +244,6 @@ export default function App() {
     };
   }, [zoomActiveView]);
 
-  // Object URL for the exact front overlay (revoked on replacement/close).
-  useEffect(() => {
-    if (!state.source) {
-      setSourceUrl(null);
-      return;
-    }
-    const blob = new Blob([state.source.bytes.slice().buffer as ArrayBuffer], { type: state.source.mime });
-    const url = URL.createObjectURL(blob);
-    setSourceUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [state.source]);
-
   // Depth worker client lifecycle (cleaned up on unmount).
   useEffect(() => {
     const client = new DepthClient();
@@ -320,6 +309,24 @@ export default function App() {
       editRevision: state.editRevision,
     };
   }, [state, sceneComposite]);
+
+  const exactOverlayActive = state.viewLocked && state.lockedView ? state.lockedView.exactFront : state.exactFront;
+
+  // Object URL for the Exact Front overlay, using the exact same scene composite
+  // buffer that exact-front PNG export encodes (original source bytes only for the
+  // untouched default scene). Revoked on replacement/close.
+  useEffect(() => {
+    if (!state.source || !exactOverlayActive) {
+      setSourceUrl(null);
+      return;
+    }
+    const useComposite = Boolean(sceneComposite && !sceneComposite.isDefault);
+    const bytes = useComposite ? encodePng(sceneComposite!.rgba, state.source.width, state.source.height) : state.source.bytes;
+    const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: useComposite ? 'image/png' : state.source.mime });
+    const url = URL.createObjectURL(blob);
+    setSourceUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [state.source, sceneComposite, exactOverlayActive]);
 
   const previews = useMemo(() => {
     const raw = state.depthRaw;
@@ -892,8 +899,8 @@ export default function App() {
         return;
       }
       if (!s.source) return;
-      if (!ctrl && e.key >= '1' && e.key <= '4') {
-        const modes = ['camera', 'mask', 'depth', 'layers'] as const;
+      if (!ctrl && e.key >= '1' && e.key <= '5') {
+        const modes = ['camera', 'mask', 'depth', 'layers', 'reconstruct'] as const;
         dispatch({ type: 'SET_EDITOR_MODE', mode: modes[Number(e.key) - 1] });
         return;
       }
@@ -1012,6 +1019,7 @@ export default function App() {
                     { mode: 'mask', label: 'Mask', testId: 'mode-mask', key: '2' },
                     { mode: 'depth', label: 'Depth', testId: 'mode-depth', key: '3' },
                     { mode: 'layers', label: 'Layers', testId: 'mode-layers', key: '4' },
+                    { mode: 'reconstruct', label: 'Anime Reconstruction', testId: 'mode-reconstruct', key: '5' },
                   ] as const
                 ).map((m) => (
                   <button
@@ -1094,6 +1102,8 @@ export default function App() {
             <DepthPanel state={state} dispatch={dispatch} onToast={toast} />
           ) : state.editorMode === 'layers' ? (
             <LayersPanel state={state} dispatch={dispatch} onToast={toast} />
+          ) : state.editorMode === 'reconstruct' ? (
+            <ReconstructionPanel state={state} dispatch={dispatch} onToast={toast} />
           ) : (
             <Inspector
               state={state}

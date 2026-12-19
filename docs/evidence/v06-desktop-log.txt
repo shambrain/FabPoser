@@ -1,0 +1,25 @@
+2026-12-19T19:34:52.6110054Z window-created baseDir=C:\Users\Administrator\Documents\GitHub\FabPoser-main\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-19T19:34:52.8128577Z window=$1440x$900 workarea=2293.3333333333335x926
+2026-12-19T19:34:52.8283786Z webview2-runtime=159.0.4402.55
+2026-12-19T19:34:53.2006851Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
+2026-12-19T19:34:55.2527733Z navigation-completed-success
+2026-12-19T19:35:08.1071224Z window-created baseDir=C:\Users\Administrator\Documents\GitHub\FabPoser-main\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-19T19:35:08.2882093Z window=$1440x$900 workarea=2293.3333333333335x926
+2026-12-19T19:35:08.3034233Z webview2-runtime=159.0.4402.55
+2026-12-19T19:35:08.5600675Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
+2026-12-19T19:35:10.6172006Z navigation-completed-success
+2026-12-19T21:23:45.6232989Z window-created baseDir=C:\Users\Administrator\Documents\GitHub\FabPoser-main\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-19T21:23:45.8293775Z window=$1440x$900 workarea=2293.3333333333335x926
+2026-12-19T21:23:45.8462485Z webview2-runtime=159.0.4402.55
+2026-12-19T21:23:46.1739710Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
+2026-12-19T21:23:48.2036517Z navigation-completed-success
+2026-12-19T21:51:27.7401656Z window-created baseDir=C:\Users\Administrator\Documents\GitHub\FabPoser-main\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-19T21:51:27.9194006Z window=$1440x$900 workarea=2293.3333333333335x926
+2026-12-19T21:51:27.9364413Z webview2-runtime=159.0.4402.55
+2026-12-19T21:51:28.2083759Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
+2026-12-19T21:51:30.2718300Z navigation-completed-success
+2026-12-19T21:54:38.3143967Z window-created baseDir=C:\Users\Administrator\Documents\GitHub\FabPoser-main\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\
+2026-12-19T21:54:38.4968395Z window=$1440x$900 workarea=2293.3333333333335x926
+2026-12-19T21:54:38.5119231Z webview2-runtime=159.0.4402.55
+2026-12-19T21:54:38.7920606Z web-root=C:\Users\Administrator\Documents\GitHub\FabPoser-main\dist navigate=https://fabposer.local/index.html
+2026-12-19T21:54:40.8487260Z navigation-completed-success

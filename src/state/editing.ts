@@ -1,6 +1,6 @@
 // v0.4 manual reconstruction data model: editable mask/depth state, unified
 // non-destructive edit commands and a real layered scene graph.
-export type EditorMode = 'camera' | 'mask' | 'depth' | 'layers';
+export type EditorMode = 'camera' | 'mask' | 'depth' | 'layers' | 'reconstruct';
 
 export type Provenance = 'source-faithful' | 'masked-keyed' | 'depth-warped' | 'manually-repaired' | 'ai-inferred';
 
@@ -39,6 +39,25 @@ export function groupOpacity(group: Pick<SceneGroup, 'opacity'> | undefined): nu
   return normalizeGroupOpacity(group?.opacity, 1);
 }
 
+export interface SeeThroughLayerMeta {
+  jobId: string;
+  upstreamRepository: string;
+  upstreamRevision: string;
+  modelRevisions: string[];
+  backend: string;
+  quantization: string;
+  resolution: number;
+  depthResolution: number;
+  steps: number;
+  seed: number;
+  sourceSha256: string;
+  tag: string;
+  displayName: string;
+  order: number;
+  assetSha256?: string;
+  depthSha256?: string;
+}
+
 export interface SceneLayer {
   id: string;
   name: string;
@@ -59,6 +78,12 @@ export interface SceneLayer {
   groupId: string | null;
   /** Paint/repair layers carry no source pixels yet; honesty marker for future use. */
   inferred: boolean;
+  /** Optional full-canvas straight RGBA pixels from explicit derived reconstruction (never source). */
+  derivedRgba?: Uint8Array | null;
+  /** Optional full-canvas 0..255 layer depth map from explicit derived reconstruction. */
+  layerDepth?: Uint8Array | null;
+  /** Provenance metadata for See-through-imported semantic layers. */
+  seeThrough?: SeeThroughLayerMeta | null;
 }
 
 export interface LayerScene {
@@ -127,13 +152,108 @@ export function cloneScene(scene: LayerScene): LayerScene {
     layers: scene.layers.map((l) => ({
       ...l,
       mask: l.mask ? new Uint8Array(l.mask) : null,
+      derivedRgba: l.derivedRgba ? new Uint8Array(l.derivedRgba) : null,
+      layerDepth: l.layerDepth ? new Uint8Array(l.layerDepth) : null,
       transform: { ...l.transform },
+      seeThrough: l.seeThrough ? { ...l.seeThrough, modelRevisions: [...(l.seeThrough.modelRevisions ?? [])] } : (l.seeThrough ?? null),
     })),
   };
 }
 
 export const MAX_SCENE_LAYERS = 256;
 export const MAX_SCENE_GROUPS = 128;
+/** Total derived RGBA + layer-depth payload bound enforced on strict project load. */
+export const MAX_DERIVED_SCENE_BYTES = 256 * 1024 * 1024;
+/** Total per-layer payload bound (masks + derived pixels + layer depth) enforced on strict load. */
+export const MAX_SCENE_PAYLOAD_BYTES = 256 * 1024 * 1024;
+
+function decodeSceneBytes(value: unknown, expectedLength: number, label: string, strict: boolean): Uint8Array | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'string') {
+    if (strict) throw new Error(`${label} is not a string.`);
+    return null;
+  }
+  try {
+    const bin = atob(value);
+    if (bin.length !== expectedLength) {
+      if (strict) throw new Error(`${label} dimensions do not match the source.`);
+      return null;
+    }
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch (err) {
+    if (strict) throw err instanceof Error ? err : new Error(`${label} is invalid base64.`);
+    return null;
+  }
+}
+
+function sanitizeSeeThroughMeta(input: unknown, strict: boolean): SeeThroughLayerMeta | null {
+  if (input === null || input === undefined) return null;
+  if (typeof input !== 'object' || Array.isArray(input)) {
+    if (strict) throw new Error('See-through layer metadata is invalid.');
+    return null;
+  }
+  const o = input as Record<string, unknown>;
+  const str = (key: string, fallback: string, max = 160): string => {
+    const v = o[key];
+    if (typeof v === 'string' && v.trim()) return sanitizeSceneText(v, fallback, max);
+    if (strict) throw new Error(`See-through layer metadata field ${key} is missing.`);
+    return fallback;
+  };
+  const num = (key: string, fallback: number, min: number, max: number): number => {
+    const v = o[key];
+    if (typeof v === 'number' && Number.isFinite(v)) return Math.min(max, Math.max(min, v));
+    if (strict) throw new Error(`See-through layer metadata field ${key} is invalid.`);
+    return fallback;
+  };
+  const revisions = Array.isArray(o.modelRevisions)
+    ? o.modelRevisions.filter((v): v is string => typeof v === 'string').map((v) => sanitizeSceneText(v, 'model', 160))
+    : [];
+  if (strict) {
+    if (revisions.length < 2 || revisions.some((r) => !/^[0-9a-f]{40}$/.test(r))) {
+      throw new Error('See-through layer metadata modelRevisions must contain pinned 40-hex revisions.');
+    }
+    if (typeof o.sourceSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(o.sourceSha256)) {
+      throw new Error('See-through layer metadata sourceSha256 must be a 64-hex SHA-256.');
+    }
+    if (typeof o.upstreamRevision !== 'string' || !/^[0-9a-f]{40}$/.test(o.upstreamRevision)) {
+      throw new Error('See-through layer metadata upstreamRevision must be a pinned 40-hex revision.');
+    }
+    if (o.quantization !== 'nf4' && o.quantization !== 'none') {
+      throw new Error('See-through layer metadata quantization must be nf4 or none.');
+    }
+    if (typeof o.jobId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,79}$/.test(o.jobId)) {
+      throw new Error('See-through layer metadata jobId is invalid.');
+    }
+  }
+  const out: SeeThroughLayerMeta = {
+    jobId: str('jobId', 'unknown', 96),
+    upstreamRepository: str('upstreamRepository', 'https://github.com/shitagaki-lab/see-through', 240),
+    upstreamRevision: str('upstreamRevision', 'unknown', 96),
+    modelRevisions: revisions,
+    backend: str('backend', 'seethrough', 96),
+    quantization: str('quantization', 'unknown', 48),
+    resolution: num('resolution', 1280, 64, 8192),
+    depthResolution: num('depthResolution', 768, 64, 8192),
+    steps: num('steps', 30, 1, 500),
+    seed: num('seed', 0, -2147483648, 2147483647),
+    sourceSha256: str('sourceSha256', '', 64),
+    tag: str('tag', 'semantic-part', 80),
+    displayName: str('displayName', 'Semantic part', 80),
+    order: num('order', 0, 0, 10000),
+  };
+  for (const key of ['assetSha256', 'depthSha256'] as const) {
+    const v = o[key];
+    if (v === undefined) continue;
+    if (typeof v !== 'string' || !/^[0-9a-f]{64}$/.test(v)) {
+      if (strict) throw new Error(`See-through layer metadata ${key} must be a 64-hex SHA-256.`);
+      continue;
+    }
+    out[key] = v;
+  }
+  return out;
+}
 
 export function sanitizeScene(input: unknown, width: number, height: number, options: { strict?: boolean } = {}): LayerScene {
   const strict = options.strict === true;
@@ -147,6 +267,8 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
   if (strict && arr.length > MAX_SCENE_LAYERS) throw new Error(`Scene graph exceeds the ${MAX_SCENE_LAYERS}-layer limit.`);
   const seen = new Set<string>();
   const layers: SceneLayer[] = [];
+  let totalDerivedBytes = 0;
+  let totalPayloadBytes = 0;
   for (const item of arr) {
     if (layers.length >= MAX_SCENE_LAYERS) break;
     if (typeof item !== 'object' || item === null) continue;
@@ -176,6 +298,24 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
         }
       }
     }
+    const derivedRgba =
+      kind === 'source' ? null : decodeSceneBytes(o.derivedRgbaBase64, width * height * 4, `Scene layer derived pixels`, strict);
+    const layerDepth = kind === 'source' ? null : decodeSceneBytes(o.layerDepthBase64, width * height, `Scene layer depth map`, strict);
+    const seeThrough = kind === 'source' ? null : sanitizeSeeThroughMeta(o.seeThrough, strict);
+    if (kind === 'source' && (o.derivedRgbaBase64 || o.layerDepthBase64 || (o.seeThrough !== null && o.seeThrough !== undefined))) {
+      if (strict) throw new Error('Immutable source layer cannot carry derived pixels, layer depth or See-through provenance.');
+    }
+    const derivedBytes = (derivedRgba?.length ?? 0) + (layerDepth?.length ?? 0);
+    const payloadBytes = derivedBytes + (mask?.length ?? 0);
+    if (totalDerivedBytes + derivedBytes > MAX_DERIVED_SCENE_BYTES) {
+      if (strict) throw new Error('Scene graph derived assets exceed the retained asset limit.');
+    }
+    if (totalPayloadBytes + payloadBytes > MAX_SCENE_PAYLOAD_BYTES) {
+      if (strict) throw new Error('Scene graph per-layer assets exceed the retained payload limit.');
+      continue;
+    }
+    totalDerivedBytes += derivedBytes;
+    totalPayloadBytes += payloadBytes;
     layers.push({
       id,
       name: sanitizeSceneText(o.name, id === 'source' ? 'Original composite' : 'Layer'),
@@ -195,6 +335,9 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
           ? 'source'
           : 'image-layer',
       editRevision: typeof o.editRevision === 'number' && Number.isFinite(o.editRevision) ? Math.max(0, Math.floor(o.editRevision)) : 0,
+      ...(derivedRgba ? { derivedRgba } : {}),
+      ...(layerDepth ? { layerDepth } : {}),
+      ...(seeThrough ? { seeThrough } : {}),
     });
   }
   if (!layers.some((l) => l.id === 'source')) layers.unshift(createDefaultScene().layers[0]);
@@ -320,6 +463,9 @@ export function serializeScene(scene: LayerScene): unknown {
       locked: l.locked,
       opacity: l.opacity,
       maskBase64: l.mask ? uint8ToBase64(l.mask) : null,
+      ...(l.derivedRgba ? { derivedRgbaBase64: uint8ToBase64(l.derivedRgba) } : {}),
+      ...(l.layerDepth ? { layerDepthBase64: uint8ToBase64(l.layerDepth) } : {}),
+      ...(l.seeThrough ? { seeThrough: { ...l.seeThrough, modelRevisions: [...l.seeThrough.modelRevisions] } } : {}),
       transform: l.transform,
       provenance: l.provenance,
       groupId: l.groupId,

@@ -320,6 +320,33 @@ pm run fetch:model CLI (hash-verified); no automatic downloads. GLB validated wi
   `v051-layer-tree-states`) and handoff exports under `docs/design/v051-*`.
 - Manual interactive Krita/GIMP GUI validation was performed (not CLI-only) with screenshots,
   hashes, version records and composite comparisons in `docs/evidence/v051-krita/` and `v051-gimp/`.
-- v0.6 See-through remains planning only; no cloud default, model-weight licensing audit required,
-  no See-through inference support claimed.
+- v0.6 See-through foundation was implemented after that note (v0.6 section below); real
+  inference/evaluation remains blocked on this host and is not claimed.
 
+## v0.6.0 See-through reconstruction execution note (2026-12-20)
+
+- **Executed foundation:** pinned upstream/model provenance + LICENSE/NOTICE audit, license-aware
+  model registry and ack-gated manual install/package-import UI; isolated Python worker protocol v1
+  + full snapshot file pins + normalized package normalizer/validator; TypeScript package importer
+  + editable AI-inferred semantic layers with schema v4 derived persistence, compositor and ORA
+  export; private-compute security/streaming transport contracts; optional Anime Reconstruction mode
+  with source preview/hash, fixture-only warning, before/after review/selective import/reject/undo/
+  provenance; FigCraft page 08 and handoff/evidence updates.
+- **Independent review + fixes:** two separate-context reviews (code/security and licensing/honesty)
+  completed; critical/high and material medium findings fixed before release. Details:
+  `docs/evidence/v06-review.md`.
+- **Verified after review fixes:** unit 23 files / **185 tests**; Python worker **12/12**; browser E2E
+  **152/152**; real Windows desktop host **7/7** (`scripts/desktop-v06-test.mjs`); `format:check`,
+  `typecheck`, `build`, `desktop:build` pass. Evidence under `docs/evidence/v06-*`,
+  `docs/SEE-THROUGH-INTEGRATION.md`.
+- **Blocked / not claimed:** Gate 2/4/7 - this host has Windows 10 19045 + RX 6700 XT with no
+  compatible runtime/weights/private host; preflight exits 3. No real model inference, raw output
+  inspection, artwork quality result, VRAM/RAM inference benchmark, live private transport or
+  per-layer derived alpha/depth painting is claimed. No cloud fallback, no auto-downloads, no bundled
+  weights, no private artwork committed. Schema stays v4 per requirement; older v0.5.3 readers report
+  HASH_MISMATCH on derived projects, so v0.6.0+ is required.
+- **Next action:** on an explicitly provided compatible GPU host (or paired private worker), follow
+  `docs/SEE-THROUGH-INTEGRATION.md`/`worker/seethrough/README.md`, review the captured inherited
+  OpenRAIL terms, install pinned environment/weights explicitly, run preflight, perform a real
+  inference + artwork evaluation and record raw outputs/hashes/timing/memory; then continue the
+  validator/exporter/tooling roadmap without fabricating results on unsupported hardware.

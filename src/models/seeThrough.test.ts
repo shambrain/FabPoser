@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   CURRENT_ENVIRONMENT,
   SEETHROUGH_BACKEND,
+  SEETHROUGH_MODEL_PROVENANCE,
+  SEETHROUGH_MODEL_REVISIONS,
+  SEETHROUGH_MODEL_WEIGHT_FILES,
+  SEETHROUGH_UPSTREAM_REVISION,
   createSeeThroughJobSpec,
   preflightSeeThrough,
   sceneFromSeeThroughOutput,
@@ -15,7 +19,16 @@ describe('See-through integration boundary', () => {
     expect(SEETHROUGH_BACKEND.id).toBe('seethrough');
     expect(SEETHROUGH_BACKEND.bundled).toBe(false);
     expect(SEETHROUGH_BACKEND.remoteUpload).toBe(false);
-    expect(SEETHROUGH_BACKEND.revision).toContain('2026');
+    expect(SEETHROUGH_BACKEND.revision).toBe(SEETHROUGH_UPSTREAM_REVISION);
+    expect(SEETHROUGH_UPSTREAM_REVISION).toBe('fc4440db7c076518e313f378e28b1504e9886a95');
+    expect(SEETHROUGH_MODEL_PROVENANCE).toHaveLength(6);
+    expect(SEETHROUGH_MODEL_PROVENANCE.find((c) => c.component.includes('Marigold depth') && !c.component.includes('NF4'))!.revision).toBe(
+      '4f4ffc46050b6feb764b628859968a26e76e6b6a',
+    );
+    expect(SEETHROUGH_MODEL_PROVENANCE.find((c) => c.component.includes('LayerDiff 3D') && !c.component.includes('NF4'))!.revision).toBe(
+      '4477e6ce529bc6a141732e1a55a4932176db3b89',
+    );
+    expect(SEETHROUGH_MODEL_PROVENANCE.some((c) => 'noticeFile' in c && c.noticeFile.endsWith('NOTICE'))).toBe(true);
     const code = SEETHROUGH_BACKEND.components.find((c) => c.name === 'See-through code')!;
     expect(code.license).toBe('Apache-2.0');
     const marigold = SEETHROUGH_BACKEND.components.find((c) => c.name.includes('Marigold'))!;
@@ -26,8 +39,20 @@ describe('See-through integration boundary', () => {
     expect(layerdiff.inheritedRestrictions).toContain('Open RAIL++-M');
     expect(layerdiff.inheritedRestrictions).toContain('commercial use permitted');
     const parser = SEETHROUGH_BACKEND.components.find((c) => c.name.includes('Body-part'))!;
-    expect(parser.license).toBe('Apache-2.0');
+    expect(parser.license).toContain('Apache-2.0');
+    expect(SEETHROUGH_BACKEND.pipeline).not.toMatch(/simple depth/);
+    expect(SEETHROUGH_BACKEND.pipeline).toContain('LayerDiff 3D');
     expect(SEETHROUGH_BACKEND.components.every((c) => c.revision.length > 0 && c.repo.startsWith('https://'))).toBe(true);
+    expect(SEETHROUGH_MODEL_REVISIONS.nf4).toEqual({
+      layerdiff3d: '96f9311ff449dc86cfaba101ce4dfb4fd4958b80',
+      marigold: 'e53b344b5aa5beec7c141bd5601decaaff0898c9',
+    });
+    expect(SEETHROUGH_MODEL_REVISIONS.none.layerdiff3d).toBe('4477e6ce529bc6a141732e1a55a4932176db3b89');
+    expect(SEETHROUGH_MODEL_WEIGHT_FILES['seethrough-layerdiff3d-nf4'][3]).toMatchObject({
+      file: 'unet/diffusion_pytorch_model.safetensors',
+      bytes: 2774123207,
+      sha256: '854ce2d0cb639416b9e5eadf95c4eef3ce6ac00c3bb6eee7e7cf8034723b7565',
+    });
   });
 
   it('fails preflight on the current Windows 10 + RX 6700 XT environment without guessing from VRAM', () => {
@@ -103,7 +128,7 @@ describe('See-through integration boundary', () => {
       cancelMechanism: 'terminate-isolated-process',
     });
     expect(spec.progressPhases[0]).toBe('preflight');
-    expect(spec.progressPhases[spec.progressPhases.length - 1]).toBe('import');
+    expect(spec.progressPhases[spec.progressPhases.length - 1]).toBe('ready-for-import');
     expect(() => createSeeThroughJobSpec({ sourceWidth: 0, sourceHeight: 10 })).toThrow();
     expect(() => createSeeThroughJobSpec({ sourceWidth: 9000, sourceHeight: 10 })).toThrow();
 

@@ -580,3 +580,175 @@ describe('project schema v4 group opacity and selection migration', () => {
     expect(s.selectedLayerId).toBe('layer-1');
   });
 });
+
+describe('v0.6 derived semantic layers in project schema v4', () => {
+  it('round-trips derived pixels, layer depth and See-through provenance with hash verification', async () => {
+    const source = await makeSource();
+    let s = reduce(initialEditorState(), { type: 'SOURCE_LOADED', source });
+    const mask = new Uint8Array(source.width * source.height).fill(255);
+    const built = sceneFromMask({ scene: s.scene, mask, width: source.width, height: source.height, name: 'Reconstruction' });
+    const scene = cloneScene(built.scene);
+    const derivedRgba = new Uint8Array(source.width * source.height * 4);
+    for (let i = 0; i < derivedRgba.length; i += 4) {
+      derivedRgba[i] = 12;
+      derivedRgba[i + 1] = 34;
+      derivedRgba[i + 2] = 56;
+      derivedRgba[i + 3] = i === 0 ? 0 : 255;
+    }
+    const layerDepth = new Uint8Array(source.width * source.height).fill(120);
+    scene.groups = [{ id: 'seethrough-root', name: 'See-through Reconstruction', visible: true, locked: false, opacity: 1 }];
+    scene.layers[1] = {
+      ...scene.layers[1],
+      id: 'seethrough-face',
+      name: 'Face',
+      nodeType: 'semantic-part',
+      provenance: 'ai-inferred',
+      groupId: 'seethrough-root',
+      locked: false,
+      derivedRgba,
+      layerDepth,
+      seeThrough: {
+        jobId: 'job-001',
+        upstreamRepository: 'https://github.com/shitagaki-lab/see-through',
+        upstreamRevision: 'fc4440db7c076518e313f378e28b1504e9886a95',
+        modelRevisions: ['e53b344b5aa5beec7c141bd5601decaaff0898c9', '96f9311ff449dc86cfaba101ce4dfb4fd4958b80'],
+        backend: 'local',
+        quantization: 'nf4',
+        resolution: 1280,
+        depthResolution: 768,
+        steps: 30,
+        seed: 42,
+        sourceSha256: source.sha256,
+        tag: 'face',
+        displayName: 'Face',
+        order: 0,
+        assetSha256: 'a'.repeat(64),
+        depthSha256: 'b'.repeat(64),
+      },
+    };
+    s = reduce(s, { type: 'SET_SCENE', scene, selectedIds: ['seethrough-root'], selectedLayerId: 'source', tag: 'Import See-through' });
+    const text = await serializeProject({
+      name: 'v06 derived',
+      source,
+      depthRaw: s.depthRaw,
+      rendererMode: s.rendererMode,
+      exactFront: s.exactFront,
+      parallax: s.parallax,
+      orbit: s.orbit,
+      exportPrefs: s.exportPrefs,
+      maskEdited: s.maskEdited,
+      workingDepth: s.workingDepth,
+      scene: s.scene,
+      editorMode: s.editorMode,
+      selectedLayerId: s.selectedLayerId,
+      selectedNodeIds: s.selectedNodeIds,
+      theme: s.theme,
+    });
+    const raw = JSON.parse(text);
+    expect(raw.schemaVersion).toBe(4);
+    expect(raw.editing.scene.layers[1].derivedRgbaBase64).toBeTruthy();
+    expect(raw.editing.scene.layers[1].layerDepthBase64).toBeTruthy();
+    const parsed = await parseProject(text);
+    const restored = parsed.manifest.editing.scene.layers.find((l) => l.id === 'seethrough-face')!;
+    expect(restored.provenance).toBe('ai-inferred');
+    expect(restored.nodeType).toBe('semantic-part');
+    expect(restored.groupId).toBe('seethrough-root');
+    expect(restored.derivedRgba).toEqual(derivedRgba);
+    expect(restored.layerDepth).toEqual(layerDepth);
+    expect(restored.seeThrough).toMatchObject({ jobId: 'job-001', tag: 'face', order: 0, quantization: 'nf4' });
+    expect(restored.seeThrough!.modelRevisions).toEqual([
+      'e53b344b5aa5beec7c141bd5601decaaff0898c9',
+      '96f9311ff449dc86cfaba101ce4dfb4fd4958b80',
+    ]);
+    expect(restored.seeThrough!.assetSha256).toBe('a'.repeat(64));
+    expect(parsed.manifest.editing.selectedNodeIds).toEqual(['seethrough-root']);
+    // Tampered derived bytes fail hash verification.
+    const tampered = JSON.parse(text);
+    const bytes = Buffer.from(tampered.editing.scene.layers[1].derivedRgbaBase64, 'base64');
+    bytes[4] ^= 0xff;
+    tampered.editing.scene.layers[1].derivedRgbaBase64 = bytes.toString('base64');
+    await expect(parseProject(JSON.stringify(tampered))).rejects.toMatchObject({ code: 'HASH_MISMATCH' });
+  });
+  it('rejects derived payloads on the immutable source layer and provenance/source hash mismatches', async () => {
+    const source = await makeSource();
+    const base = createDefaultScene();
+    const crafted = JSON.parse(JSON.stringify(serializeScene(base))) as {
+      version: 1;
+      layers: Array<Record<string, unknown>>;
+    };
+    // Serialize a crafted source layer with derived pixels directly through strict load.
+    crafted.layers[0].derivedRgbaBase64 = Buffer.alloc(source.width * source.height * 4, 255).toString('base64');
+    crafted.layers[0].seeThrough = {
+      jobId: 'job-001',
+      upstreamRepository: 'https://github.com/shitagaki-lab/see-through',
+      upstreamRevision: 'fc4440db7c076518e313f378e28b1504e9886a95',
+      modelRevisions: ['e53b344b5aa5beec7c141bd5601decaaff0898c9', '96f9311ff449dc86cfaba101ce4dfb4fd4958b80'],
+      backend: 'local',
+      quantization: 'nf4',
+      resolution: 1280,
+      depthResolution: 768,
+      steps: 30,
+      seed: 42,
+      sourceSha256: source.sha256,
+      tag: 'source',
+      displayName: 'Source',
+      order: 0,
+    };
+    expect(() => sanitizeScene(crafted, source.width, source.height, { strict: true })).toThrow(/Immutable source layer/);
+
+    // Hash-valid project whose See-through provenance claims a different source hash is rejected.
+    const scene = createDefaultScene();
+    scene.groups = [{ id: 'st-root', name: 'See-through Reconstruction', visible: true, locked: false, opacity: 1 }];
+    scene.layers.push({
+      id: 'st-face',
+      name: 'Face',
+      kind: 'cutout',
+      nodeType: 'semantic-part',
+      editRevision: 0,
+      sourceAssetId: 'source',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      mask: null,
+      transform: { x: 0, y: 0, rotation: 0, scale: 1, depthOffset: 0 },
+      provenance: 'ai-inferred',
+      groupId: 'st-root',
+      inferred: false,
+      seeThrough: {
+        jobId: 'job-001',
+        upstreamRepository: 'https://github.com/shitagaki-lab/see-through',
+        upstreamRevision: 'fc4440db7c076518e313f378e28b1504e9886a95',
+        modelRevisions: ['e53b344b5aa5beec7c141bd5601decaaff0898c9', '96f9311ff449dc86cfaba101ce4dfb4fd4958b80'],
+        backend: 'local',
+        quantization: 'nf4',
+        resolution: 1280,
+        depthResolution: 768,
+        steps: 30,
+        seed: 42,
+        sourceSha256: 'f'.repeat(64),
+        tag: 'face',
+        displayName: 'Face',
+        order: 0,
+      },
+    });
+    const baseState = reduce(initialEditorState(), { type: 'SOURCE_LOADED', source });
+    const text = await serializeProject({
+      name: 'bad provenance',
+      source,
+      depthRaw: baseState.depthRaw,
+      rendererMode: baseState.rendererMode,
+      exactFront: baseState.exactFront,
+      parallax: baseState.parallax,
+      orbit: baseState.orbit,
+      exportPrefs: baseState.exportPrefs,
+      maskEdited: baseState.maskEdited,
+      workingDepth: baseState.workingDepth,
+      scene,
+      editorMode: 'layers',
+      selectedLayerId: 'st-face',
+      selectedNodeIds: ['st-face'],
+      theme: baseState.theme,
+    });
+    await expect(parseProject(text)).rejects.toMatchObject({ code: 'INVALID_MANIFEST' });
+  });
+});

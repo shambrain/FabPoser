@@ -1,0 +1,175 @@
+{
+  "validator": "validate-ora.py (stdlib+Pillow independent)",
+  "results": [
+    {
+      "file": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\v06-derived-reconstruction.ora",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "entryCount": 11,
+      "compression": [
+        "stored"
+      ],
+      "firstEntry": "mimetype",
+      "version": "0.0.6",
+      "width": 512,
+      "height": 512,
+      "imageName": "synthetic-character.png",
+      "layerCount": 7,
+      "groupCount": 3,
+      "maxGroupDepth": 2,
+      "groups": [
+        "root/stack0/stack[See-through Reconstruction]",
+        "root/stack1/stack[Group 1]",
+        "root/stack1/stack0/stack[Lighting FX]"
+      ],
+      "layers": [
+        {
+          "name": "Front Hair",
+          "src": "data/layer0.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Face",
+          "src": "data/layer1.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Back Hair",
+          "src": "data/layer2.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Face cutout copy copy",
+          "src": "data/layer3.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Face cutout",
+          "src": "data/layer4.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Face cutout copy",
+          "src": "data/layer5.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": false
+        },
+        {
+          "name": "Original composite",
+          "src": "data/layer6.png",
+          "x": 0,
+          "y": 0,
+          "opacity": 1.0,
+          "visibility": "visible",
+          "locked": true
+        }
+      ],
+      "referencedData": [
+        "data/layer0.png",
+        "data/layer1.png",
+        "data/layer2.png",
+        "data/layer3.png",
+        "data/layer4.png",
+        "data/layer5.png",
+        "data/layer6.png"
+      ],
+      "layerHeaders": {
+        "data/layer0.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer1.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer2.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer3.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer4.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer5.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        },
+        "data/layer6.png": {
+          "w": 512,
+          "h": 512,
+          "bit": 8,
+          "color_type": 6,
+          "interlace": 0
+        }
+      },
+      "merged": {
+        "w": 512,
+        "h": 512,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "thumbnail": {
+        "w": 256,
+        "h": 256,
+        "bit": 8,
+        "color_type": 6,
+        "interlace": 0
+      },
+      "composite": {
+        "maxChannelDiff": 2,
+        "meanMaxChannelDiff": 0.0045,
+        "pixelsOverTolerance": 0,
+        "tolerance": 2,
+        "comparedPixels": 262144,
+        "rebuiltLayerImages": 7
+      }
+    }
+  ]
+}

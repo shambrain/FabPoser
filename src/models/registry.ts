@@ -1,4 +1,5 @@
-// Model registry and provider-aware artifacts for FabPoser v0.3.
+// Model registry and provider-aware artifacts for FabPoser v0.3+.
+import { SEETHROUGH_MODEL_PROVENANCE, SEETHROUGH_MODEL_REVISIONS, SEETHROUGH_MODEL_WEIGHT_FILES } from './seeThrough';
 // Code licenses and weight licenses are recorded separately; every downloadable
 // artifact is pinned by URL, byte size and SHA-256 and verified before use.
 export type DepthModelFamily = 'da2' | 'da3';
@@ -193,9 +194,10 @@ export const DEPTH_MODELS: DepthModelDescriptor[] = [
     variant: 'Diffusers/PyTorch · OpenRAIL++',
     task: 'Anime-finetuned pseudo-depth (specialist backend)',
     repository: 'https://huggingface.co/layerdifforg/seethroughv0.0.1_marigold',
-    revision: 'layerdifforg/seethroughv0.0.1_marigold',
-    codeLicense: 'See-through project (https://github.com/shitagaki-lab/see-through)',
-    weightsLicense: 'OpenRAIL++ (inherited CreativeML/Stable Diffusion restrictions; use restrictions apply)',
+    revision: '4f4ffc46050b6feb764b628859968a26e76e6b6a',
+    codeLicense: 'Apache-2.0 (See-through code; https://github.com/shitagaki-lab/see-through)',
+    weightsLicense:
+      "Apache-2.0 for authors' contribution; weights inherit Marigold Depth v1.1 OpenRAIL++-M and Stable Diffusion 2 CreativeML OpenRAIL++-M use restrictions",
     precision: 'fp32',
     quantization: 'none',
     providers: [],
@@ -207,12 +209,13 @@ export const DEPTH_MODELS: DepthModelDescriptor[] = [
     approxMemoryMB: 8000,
     files: [],
     limitations: [
-      'Diffusers/PyTorch pipeline, not ONNX; needs separate Python environment with compatible torch and GPU.',
-      'Weights inherit OpenRAIL++ use restrictions; not bundled or auto-downloaded.',
+      'Diffusers/PyTorch pipeline, not ONNX; needs separate isolated Python 3.12 + PyTorch 2.8 CUDA/ROCm environment (upstream pins torch 2.8.0+cu128).',
+      'NF4 variant: 24yearsold/seethroughv0.0.1_marigold_nf4 @ e53b344b5aa5beec7c141bd5601decaaff0898c9 (upstream REPO_MAP alias 24yearsold/seethroughv0.0.1_marigold @ 4f4ffc... shares the non-NF4 revision).',
+      'Weights inherit OpenRAIL++-M / Attachment A use restrictions; never bundled or auto-downloaded. Full LICENSE/NOTICE are captured under docs/third-party/see-through.',
     ],
     evaluationStatus: 'excluded',
     evaluationReason:
-      'Preflight on this Windows AMD RX 6700 XT (Win10 19045, no CUDA, Python 3.15) cannot satisfy the See-through Marigold Diffusers stack; requires separately installed backend and license acknowledgement. Not advertised as supported.',
+      'Preflight on this Windows 10 19045 AMD RX 6700 XT host (no CUDA/validated ROCm, Python 3.15.1, no torch/diffusers runtime or verified weights) cannot run the See-through pipeline; requires an explicitly provisioned compatible environment and license acknowledgement. Not advertised as supported.',
   },
   {
     id: 'marigold-v2',
@@ -297,3 +300,55 @@ export interface InstalledModelsManifest {
 export function findFile(model: DepthModelDescriptor, role: 'model' | 'external-data'): ModelFileRef | undefined {
   return model.files.find((f) => f.role === role);
 }
+
+/**
+ * Exact individual See-through provenance for the PINNED upstream revision.
+ * Every entry is excluded from downloadable/automatic installs: weights are
+ * installed explicitly by the user after reviewing the captured LICENSE/NOTICE
+ * terms and satisfying inherited OpenRAIL obligations. No weights are bundled.
+ */
+export interface SeeThroughRegistryComponent {
+  key: string;
+  component: string;
+  repository: string;
+  revision: string;
+  codeLicense: string;
+  weightsLicense: string;
+  inheritedRestrictions: string;
+  licenseFile: string;
+  noticeFile?: string;
+  weightFiles: ReadonlyArray<{ file: string; bytes: number; sha256: string }>;
+  bundled: false;
+  automaticDownload: false;
+  installPolicy: 'explicit-pinned-manual-only';
+}
+
+const SEETHROUGH_COMPONENT_KEYS: Record<string, string> = {
+  'See-through code': 'seethrough-code',
+  'See-through Marigold depth': 'seethrough-marigold',
+  'See-through Marigold depth NF4': 'seethrough-marigold-nf4',
+  'LayerDiff 3D': 'seethrough-layerdiff3d',
+  'LayerDiff 3D NF4': 'seethrough-layerdiff3d-nf4',
+  'Body-part parser (l2d_sam_iter2)': 'seethrough-l2d-sam-iter2',
+};
+
+export const SEETHROUGH_MODEL_REGISTRY: SeeThroughRegistryComponent[] = SEETHROUGH_MODEL_PROVENANCE.map((component) => {
+  const key = SEETHROUGH_COMPONENT_KEYS[component.component] ?? component.component.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return {
+    key,
+    component: component.component,
+    repository: component.repository,
+    revision: component.revision,
+    codeLicense: component.codeLicense,
+    weightsLicense: component.weightsLicense,
+    inheritedRestrictions: component.inheritedRestrictions,
+    licenseFile: component.licenseFile,
+    ...('noticeFile' in component && component.noticeFile ? { noticeFile: component.noticeFile } : {}),
+    weightFiles: SEETHROUGH_MODEL_WEIGHT_FILES[key] ?? [],
+    bundled: false,
+    automaticDownload: false,
+    installPolicy: 'explicit-pinned-manual-only',
+  };
+});
+
+export { SEETHROUGH_MODEL_REVISIONS };

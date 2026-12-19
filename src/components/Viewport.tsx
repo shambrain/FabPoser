@@ -117,8 +117,10 @@ export function Viewport({
   }, []);
 
   useEffect(() => {
-    engineRef.current?.setSource(state.source);
-  }, [state.source]);
+    // The texture cache key must include the scene revision: derived AI layers and
+    // edits replace source RGBA while the immutable source SHA-256 stays the same.
+    engineRef.current?.setSource(state.source, `${state.editRevision}`);
+  }, [state.source, state.editRevision]);
 
   useEffect(() => {
     const res = meshResolutionForQuality(state.parallax.renderQuality);
@@ -186,7 +188,7 @@ export function Viewport({
         <img
           className="exact-overlay"
           src={sourceUrl!}
-          alt="Exact source view (front, zero angle)"
+          alt="Exact Front view of the current scene composite at zero angle"
           data-testid="exact-overlay"
           draggable={false}
         />
@@ -262,7 +264,7 @@ export function Viewport({
               data-testid="exact-front-toggle"
               disabled={state.viewLocked}
               onClick={() => dispatch({ type: 'SET_EXACT_FRONT', value: !state.exactFront })}
-              title="Show the untouched source pixels at zero angle (key: 0)"
+              title="Show the current scene at exact front/zero angle (pixel-identical to source when unedited; key: 0)"
             >
               Exact front
             </button>

@@ -112,6 +112,8 @@ function xmlEscape(s: string): string {
 function renderLayerRgba(layer: SceneLayer, sourceRgba: Uint8Array, width: number, height: number): Uint8Array {
   const out = new Uint8Array(width * height * 4);
   if (layer.sourceAssetId !== 'source' || layer.inferred) return out;
+  const pixels = layer.kind === 'source' || layer.id === 'source' ? sourceRgba : (layer.derivedRgba ?? sourceRgba);
+  if (pixels.length !== width * height * 4) return out;
   const { x: tx, y: ty, rotation, scale } = layer.transform;
   const identity = tx === 0 && ty === 0 && rotation === 0 && scale === 1;
   if (identity) {
@@ -119,10 +121,10 @@ function renderLayerRgba(layer: SceneLayer, sourceRgba: Uint8Array, width: numbe
       const lm = layer.mask ? layer.mask[i] : 255;
       if (lm <= 0) continue;
       const so = i * 4;
-      out[so] = sourceRgba[so];
-      out[so + 1] = sourceRgba[so + 1];
-      out[so + 2] = sourceRgba[so + 2];
-      out[so + 3] = Math.round((sourceRgba[so + 3] * lm) / 255);
+      out[so] = pixels[so];
+      out[so + 1] = pixels[so + 1];
+      out[so + 2] = pixels[so + 2];
+      out[so + 3] = Math.round((pixels[so + 3] * lm) / 255);
     }
     return out;
   }
@@ -143,10 +145,10 @@ function renderLayerRgba(layer: SceneLayer, sourceRgba: Uint8Array, width: numbe
       if (lm <= 0) continue;
       const so = si * 4,
         di = (y * width + x) * 4;
-      out[di] = sourceRgba[so];
-      out[di + 1] = sourceRgba[so + 1];
-      out[di + 2] = sourceRgba[so + 2];
-      out[di + 3] = Math.round((sourceRgba[so + 3] * lm) / 255);
+      out[di] = pixels[so];
+      out[di + 1] = pixels[so + 1];
+      out[di + 2] = pixels[so + 2];
+      out[di + 3] = Math.round((pixels[so + 3] * lm) / 255);
     }
   }
   return out;

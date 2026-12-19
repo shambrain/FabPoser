@@ -1,0 +1,959 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-19",
+  "upstream": {
+    "repository": "https://github.com/shitagaki-lab/see-through",
+    "commit": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "license": "Apache-2.0",
+    "licenseFile": "docs/third-party/see-through/shitagaki-lab__see-through_fc4440db7c076518e313f378e28b1504e9886a95_LICENSE",
+    "licenseSha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "noticeFile": null,
+    "inspectedPaths": [
+      "inference/scripts/inference_psd.py",
+      "inference/scripts/inference_psd_quantized.py",
+      "inference/scripts/inference_psd_blockswap.py",
+      "common/utils/inference_utils.py",
+      "common/utils/io_utils.py",
+      "common/utils/cv.py",
+      "common/assets/bodytags_v3.json",
+      "common/assets/tagcluster_bodypart_v2.json",
+      "common/assets/layerdiff3d.json",
+      "common/assets/marigold.json",
+      "requirements.txt",
+      "requirements-inference-bnb.txt",
+      "LICENSE",
+      "README.md"
+    ],
+    "upstreamPathsNote": "v0.6 task text named inference/utils/inference_utils.py and inference/utils/io_utils.py; pinned revision fc4440db has them at common/utils/inference_utils.py and common/utils/io_utils.py (and annotators/ instead of inference/scripts/annotators).",
+    "licenseCaptureNote": "Captured from https://raw.githubusercontent.com/shitagaki-lab/see-through/fc4440db7c076518e313f378e28b1504e9886a95/LICENSE (LF verbatim, 11358 bytes)."
+  },
+  "models": [
+    {
+      "key": "seethrough-marigold",
+      "repo": "layerdifforg/seethroughv0.0.1_marigold",
+      "revision": "4f4ffc46050b6feb764b628859968a26e76e6b6a",
+      "lastModified": "2026-09-28T10:52:13.000Z",
+      "licenseTag": "openrail++",
+      "baseModel": "prs-eth/marigold-depth-v1-1",
+      "usedStorage": 3274638782,
+      "files": [
+        {
+          "path": ".gitattributes",
+          "bytes": 1519,
+          "gitBlobId": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "LICENSE",
+          "bytes": 39470,
+          "gitBlobId": "447ff5a7dbe9450b8c97c5eb7da196927385c4c6",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "14461cde423cb9dd892e8d448fa9b8a8b106329241d35c691db63278c6c28cea",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "NOTICE",
+          "bytes": 1909,
+          "gitBlobId": "243694479d490640d31d66342e9f4f3c4c8a3173",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "b6e37754c3561b8920412f393409787ef851ac53b7b8143265e32323c4de72b8",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "README.md",
+          "bytes": 2634,
+          "gitBlobId": "3312e38bc2f2f3c821d3fe7e303fc5070119e8eb",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "90ee5bc09a540980072d4b00fb93e98563b6cb0e70edf6756ead91e0d63560d6",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "model_index.json",
+          "bytes": 499,
+          "gitBlobId": "503a2ec28d6d20759efc004ee4be4cfd224a48d3",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "4afb86d401903499497af0d0d9202ecc341b321b23a42e42867e8cc50c1df4cf",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "scheduler/scheduler_config.json",
+          "bytes": 538,
+          "gitBlobId": "077bfbd780f0c0a7898ae7a1a7197c79aed8a48b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "5cc63ea04344def32977bf0a049a1c4b4f1453f63ce4913afca103c717cc4b5c",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder/config.json",
+          "bytes": 556,
+          "gitBlobId": "a149b3c1ae840e9da60bb7b2ff3be97d6c9d4d8d",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "21b605929e6d88dab311763cc2f0c67aedc05889c143b82614ff681af234d239",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder/model.safetensors",
+          "bytes": 680820760,
+          "gitBlobId": "57011861c4dd49afe4eba604e1c87daab9bfc70a",
+          "lfsSha256": "305b018799a2e1dba83e9db17654309814ff4212e40b8096b237ce2e3794a132",
+          "lfsOid": null,
+          "sha256": "305b018799a2e1dba83e9db17654309814ff4212e40b8096b237ce2e3794a132",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "tokenizer/merges.txt",
+          "bytes": 524619,
+          "gitBlobId": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/special_tokens_map.json",
+          "bytes": 460,
+          "gitBlobId": "ae0c5be6f35217e51c4c000fd325d8de0294e99c",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "f118ab3a983206e4f32583448de6bd6aae4ee21869135cef1f5848a753cdaab6",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "bytes": 886,
+          "gitBlobId": "94655315ab76e016a2ae4c594e13df5c54342183",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "cb591546bf1d3135b59adc6da78326e03a3d6b067c26cb81960fef8ef491708f",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/vocab.json",
+          "bytes": 1059962,
+          "gitBlobId": "469be27c5c010538f845f518c4f5e8574c78f7c8",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "unet/config.json",
+          "bytes": 1890,
+          "gitBlobId": "fdce9929db4883757c28389d5a037149aee86f2a",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "0c892bfa328adef668e93abc931ba10449429c8d20e0500d28164c3ef648ff29",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "unet/diffusion_pytorch_model.safetensors",
+          "bytes": 2426482432,
+          "gitBlobId": "b3dd5f439107de99aaffbc2064b8cef08e34736b",
+          "lfsSha256": "baf19abcc3b59af0e9a32b19781bf062aa99ced5d6f7d661902b59b0b4e1fb29",
+          "lfsOid": null,
+          "sha256": "baf19abcc3b59af0e9a32b19781bf062aa99ced5d6f7d661902b59b0b4e1fb29",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "vae/config.json",
+          "bytes": 919,
+          "gitBlobId": "3de849a1cb61c767c47ce3ebf54507975ba32414",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "c96018ba17135cf0d34ddc3b73653f75393a3a0406bdc363234cda5b40ae3296",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "vae/diffusion_pytorch_model.safetensors",
+          "bytes": 167335590,
+          "gitBlobId": "ae4bb53593b4381098d3afb99c5ca2b253c0d86b",
+          "lfsSha256": "8d0c34f57abe50f323040f2366c8e22b941068dcdf53c8eb1d6fafb838afecb7",
+          "lfsOid": null,
+          "sha256": "8d0c34f57abe50f323040f2366c8e22b941068dcdf53c8eb1d6fafb838afecb7",
+          "sha256Source": "huggingface_lfs_sha256"
+        }
+      ],
+      "licenseFiles": [
+        {
+          "kind": "LICENSE",
+          "path": "docs/third-party/see-through/layerdifforg__seethroughv0.0.1_marigold_4f4ffc46050b6feb764b628859968a26e76e6b6a_LICENSE",
+          "bytes": 39470,
+          "sha256": "14461cde423cb9dd892e8d448fa9b8a8b106329241d35c691db63278c6c28cea"
+        },
+        {
+          "kind": "NOTICE",
+          "path": "docs/third-party/see-through/layerdifforg__seethroughv0.0.1_marigold_4f4ffc46050b6feb764b628859968a26e76e6b6a_NOTICE",
+          "bytes": 1909,
+          "sha256": "b6e37754c3561b8920412f393409787ef851ac53b7b8143265e32323c4de72b8"
+        }
+      ],
+      "termsAudit": "Weights inherit Marigold Depth v1.1 OpenRAIL++-M and Stable Diffusion 2 CreativeML OpenRAIL++-M (Attachment A use restrictions); See-through contribution Apache-2.0; commercial use permitted subject to inherited restrictions and notice obligations."
+    },
+    {
+      "key": "seethrough-layerdiff3d",
+      "repo": "layerdifforg/seethroughv0.0.2_layerdiff3d",
+      "revision": "4477e6ce529bc6a141732e1a55a4932176db3b89",
+      "lastModified": "2026-09-28T09:50:05.000Z",
+      "licenseTag": "openrail++",
+      "baseModel": "cagliostrolab/animagine-xl-4.0",
+      "usedStorage": 10156422094,
+      "files": [
+        {
+          "path": ".gitattributes",
+          "bytes": 1519,
+          "gitBlobId": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "LICENSE",
+          "bytes": 43567,
+          "gitBlobId": "c8fbc5e0969b7d4a424ac096d7f7c449a30c6cd4",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "57e3460bc137b2490f406933e384f871c42bd553f63c95028f8ced694b2d8985",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "NOTICE",
+          "bytes": 2321,
+          "gitBlobId": "7f4b3f70eefc6bd4465e9131bed05b4006aca406",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "25419f9bb964f83d0dedaa753c018ff14bc26ccfa2908525588385b811eaf84f",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "README.md",
+          "bytes": 2656,
+          "gitBlobId": "b4df872731d9a4e0968077d62dbbfd6c2a5d1848",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "3deb5cb4d8d3653be69dfeb6a73d4e9f67dca2580bb48617483f1d36459b5f8a",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "model_index.json",
+          "bytes": 668,
+          "gitBlobId": "3bf962198a9bcee304310516457916338f909520",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "694e1737bd7fadbefbd09cc26f30add5d5101ec0f877f3cc546471b130362ecf",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "scheduler/scheduler_config.json",
+          "bytes": 992,
+          "gitBlobId": "ed256528d77fda40249c8ab68434fa2e0178aaff",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "5e6ec01fb7a66422914d3c082504d0912ba6611aa2b5c6bb1da1038bf58d423e",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder/config.json",
+          "bytes": 561,
+          "gitBlobId": "184c41a8a1122dbf4125eb4ecfab3cf9f679cfe9",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "1dfd8a8a934ab14483bb5127bc4fe9bd26e3d8aaa6798e6ede950fee54975ebf",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder/model.safetensors",
+          "bytes": 246144352,
+          "gitBlobId": "f7ac268280a3e59932a0758fc003e32a3f0f971f",
+          "lfsSha256": "e4c36502d1f3fca20e6a8db3af2ab8213bb59178a5ff77aab086f0992cd0237d",
+          "lfsOid": null,
+          "sha256": "e4c36502d1f3fca20e6a8db3af2ab8213bb59178a5ff77aab086f0992cd0237d",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "text_encoder_2/config.json",
+          "bytes": 571,
+          "gitBlobId": "5c56b6649e5039930e088dee8f609070f156f26f",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "f441ebed4168e0fde5fbac6fee15da75d65ade0f2f497bd1f8c2ab2640dcb2dd",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder_2/model.safetensors",
+          "bytes": 1389382688,
+          "gitBlobId": "737345156d1bff9e60d46cedf1a79aa8bde165fe",
+          "lfsSha256": "b361da6fb93514411949c779d3abd7684e19900a6e566eaf64ea5a3697b23a21",
+          "lfsOid": null,
+          "sha256": "b361da6fb93514411949c779d3abd7684e19900a6e566eaf64ea5a3697b23a21",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "tokenizer/merges.txt",
+          "bytes": 524619,
+          "gitBlobId": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/special_tokens_map.json",
+          "bytes": 585,
+          "gitBlobId": "b5018cd2c0d0f31e08ba78d639e05736101ca08a",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "a46982c1c09487f4ba4118d4d491a01d7e1b3a9e457662aa93f7c7159f11eaf7",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "bytes": 755,
+          "gitBlobId": "0ad88c5e80ee19b52006a7330ae588a34a399848",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "d650e9eaa38ed46fc61c1d218f8133101c552ebf4d752d8c1707479d361943ed",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/vocab.json",
+          "bytes": 1059962,
+          "gitBlobId": "469be27c5c010538f845f518c4f5e8574c78f7c8",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer_2/merges.txt",
+          "bytes": 524619,
+          "gitBlobId": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer_2/special_tokens_map.json",
+          "bytes": 574,
+          "gitBlobId": "eaf8780e3c90b1af01a8574bf8596a9acebe6858",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "c2d0fb8b86ad86b1f46134d4a5f93fd1e688c932a78efc8d149087c33a53ad06",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer_2/tokenizer_config.json",
+          "bytes": 906,
+          "gitBlobId": "dc097ae967f931ac94b3762db0073a76abf66b41",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "a7cda9f488d12f08f294d50f65472feb1d74b2e31be386a79ec621d0212f86d9",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer_2/vocab.json",
+          "bytes": 1059962,
+          "gitBlobId": "469be27c5c010538f845f518c4f5e8574c78f7c8",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "trans_vae/config.json",
+          "bytes": 139,
+          "gitBlobId": "b87fabc870d5f3ed2a0c9990d168394693ac7fac",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "4dcb702898f532ecd92be3f9a6b592dd3da25331fbcc7257e3064feb9ef22b8d",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "trans_vae/diffusion_pytorch_model.safetensors",
+          "bytes": 210639792,
+          "gitBlobId": "9ff4b4d92ee28203732be48858e2ee12b78a3f56",
+          "lfsSha256": "925ffed4df7b2f57dbb549ac1ef374a26a1ead8d247eaf054dab641f82a8e0b7",
+          "lfsOid": null,
+          "sha256": "925ffed4df7b2f57dbb549ac1ef374a26a1ead8d247eaf054dab641f82a8e0b7",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "unet/config.json",
+          "bytes": 1985,
+          "gitBlobId": "f63649415e2b89eed138af0e8cdce46ceda7812f",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "4eb52473870c393883bf38967b9f3c4cf0883ab86f43458e19e7d0152c6a2e1e",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "unet/diffusion_pytorch_model.safetensors",
+          "bytes": 8142919672,
+          "gitBlobId": "0da4ac69dc6d9716c828eb9f418896ea44e4755c",
+          "lfsSha256": "05b5cd5ee2cbd7cd9c23008b7f76918cfc8e75aa0c45e7ce4cd1c741629b8f1d",
+          "lfsOid": null,
+          "sha256": "05b5cd5ee2cbd7cd9c23008b7f76918cfc8e75aa0c45e7ce4cd1c741629b8f1d",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "vae/config.json",
+          "bytes": 932,
+          "gitBlobId": "52868beadc84182071c8bc41804560dac30bc660",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "0084b76f6221d3aa992053b06249fa932bdc55b2fb1b5590560e02bda2f7821c",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "vae/diffusion_pytorch_model.safetensors",
+          "bytes": 167335590,
+          "gitBlobId": "c11ec3241fe711c38cfccab9ef8ff65c8f87cde4",
+          "lfsSha256": "ce4b137acad050c9072769cfb02fdc6ecb8dc0957586db5f6fab71d18103ccc1",
+          "lfsOid": null,
+          "sha256": "ce4b137acad050c9072769cfb02fdc6ecb8dc0957586db5f6fab71d18103ccc1",
+          "sha256Source": "huggingface_lfs_sha256"
+        }
+      ],
+      "licenseFiles": [
+        {
+          "kind": "LICENSE",
+          "path": "docs/third-party/see-through/layerdifforg__seethroughv0.0.2_layerdiff3d_4477e6ce529bc6a141732e1a55a4932176db3b89_LICENSE",
+          "bytes": 43567,
+          "sha256": "57e3460bc137b2490f406933e384f871c42bd553f63c95028f8ced694b2d8985"
+        },
+        {
+          "kind": "NOTICE",
+          "path": "docs/third-party/see-through/layerdifforg__seethroughv0.0.2_layerdiff3d_4477e6ce529bc6a141732e1a55a4932176db3b89_NOTICE",
+          "bytes": 2321,
+          "sha256": "25419f9bb964f83d0dedaa753c018ff14bc26ccfa2908525588385b811eaf84f"
+        }
+      ],
+      "termsAudit": "Weights inherit Animagine XL 4.0 / Stable Diffusion XL 1.0 CreativeML OpenRAIL++-M, LayerDiffuse CreativeML OpenRAIL-M and SDXL-VAE-FP16-Fix MIT; See-through contribution Apache-2.0; commercial use permitted subject to inherited restrictions and notice obligations."
+    },
+    {
+      "key": "seethrough-marigold-nf4",
+      "repo": "24yearsold/seethroughv0.0.1_marigold_nf4",
+      "revision": "e53b344b5aa5beec7c141bd5601decaaff0898c9",
+      "lastModified": "2026-09-28T10:52:15.000Z",
+      "licenseTag": "openrail++",
+      "baseModel": "layerdifforg/seethroughv0.0.1_marigold",
+      "usedStorage": 1927175801,
+      "files": [
+        {
+          "path": ".gitattributes",
+          "bytes": 1519,
+          "gitBlobId": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "LICENSE",
+          "bytes": 39476,
+          "gitBlobId": "24e5fefc588f12a20c05a467a1c7c4c4955d7af4",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "a2ae09d229d24f663d1b9a68231b325e68f60a0cb71a3db7762fbf4e551694bb",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "NOTICE",
+          "bytes": 2126,
+          "gitBlobId": "be7c302371b15ba2d7a2983c8ae62e7376db35b5",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "2596c319492ab6878a45b140b56bff6be2fc36b90e4b6ad28c940cd587c03034",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "README.md",
+          "bytes": 2708,
+          "gitBlobId": "dd254825d9fa7fd59e7b35f40a934b1d35c19545",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "29d7e42ab81092a3e32fa550b3923a4be5f1026692dbe45483309a1752c6cfb5",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "model_index.json",
+          "bytes": 499,
+          "gitBlobId": "503a2ec28d6d20759efc004ee4be4cfd224a48d3",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "4afb86d401903499497af0d0d9202ecc341b321b23a42e42867e8cc50c1df4cf",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "scheduler/scheduler_config.json",
+          "bytes": 538,
+          "gitBlobId": "077bfbd780f0c0a7898ae7a1a7197c79aed8a48b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "5cc63ea04344def32977bf0a049a1c4b4f1453f63ce4913afca103c717cc4b5c",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder/config.json",
+          "bytes": 1031,
+          "gitBlobId": "08b551f0d2304d55817bc8ab5cd77ee183f430c7",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "e729538f56658a35ee04ee19343d7220eefe82b5e4c4c82df2e47c92e0c1ff42",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder/model.safetensors",
+          "bytes": 264872716,
+          "gitBlobId": "685b444d01d0b34e1bda8a6f6de5485352077036",
+          "lfsSha256": "acae8b5f8324c2bc87ad94a1cfc8495ce2b8d31b25aa6623f8da0bf1677cc95b",
+          "lfsOid": null,
+          "sha256": "acae8b5f8324c2bc87ad94a1cfc8495ce2b8d31b25aa6623f8da0bf1677cc95b",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "tokenizer/merges.txt",
+          "bytes": 524619,
+          "gitBlobId": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/special_tokens_map.json",
+          "bytes": 460,
+          "gitBlobId": "ae0c5be6f35217e51c4c000fd325d8de0294e99c",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "f118ab3a983206e4f32583448de6bd6aae4ee21869135cef1f5848a753cdaab6",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "bytes": 886,
+          "gitBlobId": "94655315ab76e016a2ae4c594e13df5c54342183",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "cb591546bf1d3135b59adc6da78326e03a3d6b067c26cb81960fef8ef491708f",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/vocab.json",
+          "bytes": 1059962,
+          "gitBlobId": "469be27c5c010538f845f518c4f5e8574c78f7c8",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "unet/config.json",
+          "bytes": 2571,
+          "gitBlobId": "ad7c1bcd6a74a108052015d6041a54c6da2bf712",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "b3633ae11b92e7b1cb388ed17f84b643337104986fd53a426c886e04a49a09ec",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "unet/diffusion_pytorch_model.safetensors",
+          "bytes": 1494967495,
+          "gitBlobId": "a030ec6802e93c3102c6a19d48f68099d2c3c0dc",
+          "lfsSha256": "b66d2601bed0be56b4e17bc38487baf30f458eb91b2934479a2c75efecab8937",
+          "lfsOid": null,
+          "sha256": "b66d2601bed0be56b4e17bc38487baf30f458eb91b2934479a2c75efecab8937",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "vae/config.json",
+          "bytes": 919,
+          "gitBlobId": "3de849a1cb61c767c47ce3ebf54507975ba32414",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "c96018ba17135cf0d34ddc3b73653f75393a3a0406bdc363234cda5b40ae3296",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "vae/diffusion_pytorch_model.safetensors",
+          "bytes": 167335590,
+          "gitBlobId": "ae4bb53593b4381098d3afb99c5ca2b253c0d86b",
+          "lfsSha256": "8d0c34f57abe50f323040f2366c8e22b941068dcdf53c8eb1d6fafb838afecb7",
+          "lfsOid": null,
+          "sha256": "8d0c34f57abe50f323040f2366c8e22b941068dcdf53c8eb1d6fafb838afecb7",
+          "sha256Source": "huggingface_lfs_sha256"
+        }
+      ],
+      "licenseFiles": [
+        {
+          "kind": "LICENSE",
+          "path": "docs/third-party/see-through/24yearsold__seethroughv0.0.1_marigold_nf4_e53b344b5aa5beec7c141bd5601decaaff0898c9_LICENSE",
+          "bytes": 39476,
+          "sha256": "a2ae09d229d24f663d1b9a68231b325e68f60a0cb71a3db7762fbf4e551694bb"
+        },
+        {
+          "kind": "NOTICE",
+          "path": "docs/third-party/see-through/24yearsold__seethroughv0.0.1_marigold_nf4_e53b344b5aa5beec7c141bd5601decaaff0898c9_NOTICE",
+          "bytes": 2126,
+          "sha256": "2596c319492ab6878a45b140b56bff6be2fc36b90e4b6ad28c940cd587c03034"
+        }
+      ],
+      "termsAudit": "NF4 derivative of layerdifforg/seethroughv0.0.1_marigold; same inherited OpenRAIL++-M restrictions; See-through contribution Apache-2.0."
+    },
+    {
+      "key": "seethrough-layerdiff3d-nf4",
+      "repo": "24yearsold/seethroughv0.0.2_layerdiff3d_nf4",
+      "revision": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+      "lastModified": "2026-09-28T09:50:01.000Z",
+      "licenseTag": "openrail++",
+      "baseModel": "layerdifforg/seethroughv0.0.2_layerdiff3d",
+      "usedStorage": 3761277189,
+      "files": [
+        {
+          "path": ".gitattributes",
+          "bytes": 1519,
+          "gitBlobId": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "LICENSE",
+          "bytes": 43573,
+          "gitBlobId": "2d790a3b07108d59b1a76f1e2f2954924aa88a20",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "a303819ffc9b14ff54fe8d5cdd7045e15318d95a383cea96ce0b7f1ee2766615",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "NOTICE",
+          "bytes": 2568,
+          "gitBlobId": "161ed9620d1d8466262e3bec1a84432fe1b2b55f",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "b7f7446873464141ca4af4ea1f9e74efad422e21c8c54074a8372e4312a5b82f",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "README.md",
+          "bytes": 2763,
+          "gitBlobId": "b740cbc03fc348047981df33570ae2230e296c6f",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "97d32b25da3418c39c5e722df39a99ce8d14defb66dd6a6f1b15a6bf748b0a99",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "model_index.json",
+          "bytes": 668,
+          "gitBlobId": "3bf962198a9bcee304310516457916338f909520",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "694e1737bd7fadbefbd09cc26f30add5d5101ec0f877f3cc546471b130362ecf",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "scheduler/scheduler_config.json",
+          "bytes": 992,
+          "gitBlobId": "ed256528d77fda40249c8ab68434fa2e0178aaff",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "5e6ec01fb7a66422914d3c082504d0912ba6611aa2b5c6bb1da1038bf58d423e",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder/config.json",
+          "bytes": 1036,
+          "gitBlobId": "4adbe56868f6be11c47afe916d28dd109f68d8d9",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "2db23832791cfc56bd56e33c1679fc4fbc5a8f5b030766ea98c38293abebcc47",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder/model.safetensors",
+          "bytes": 124089024,
+          "gitBlobId": "935dc9789482b61f7671d291c3765968bed20e1f",
+          "lfsSha256": "2a54f4b63f049d5f219b258c2cbdbc32576d3b99d87406d3c6537706eb7c75a2",
+          "lfsOid": null,
+          "sha256": "2a54f4b63f049d5f219b258c2cbdbc32576d3b99d87406d3c6537706eb7c75a2",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "text_encoder_2/config.json",
+          "bytes": 1046,
+          "gitBlobId": "bdda46e43518bc8b7ed982426cbde2fe22267c2d",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "92a12b2881e89e6b292ad71d174092365021d4c80624a4f0227121f874dcd3a9",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "text_encoder_2/model.safetensors",
+          "bytes": 485089576,
+          "gitBlobId": "abf502590fc17e85bee80b7940b877cc8b8ceffd",
+          "lfsSha256": "f020fa75fa059f09b666bb4afa75c9637425a304a3e37c03e5fc979c2e07cdf7",
+          "lfsOid": null,
+          "sha256": "f020fa75fa059f09b666bb4afa75c9637425a304a3e37c03e5fc979c2e07cdf7",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "tokenizer/merges.txt",
+          "bytes": 524619,
+          "gitBlobId": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/special_tokens_map.json",
+          "bytes": 585,
+          "gitBlobId": "b5018cd2c0d0f31e08ba78d639e05736101ca08a",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "a46982c1c09487f4ba4118d4d491a01d7e1b3a9e457662aa93f7c7159f11eaf7",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/tokenizer_config.json",
+          "bytes": 755,
+          "gitBlobId": "0ad88c5e80ee19b52006a7330ae588a34a399848",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "d650e9eaa38ed46fc61c1d218f8133101c552ebf4d752d8c1707479d361943ed",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer/vocab.json",
+          "bytes": 1059962,
+          "gitBlobId": "469be27c5c010538f845f518c4f5e8574c78f7c8",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer_2/merges.txt",
+          "bytes": 524619,
+          "gitBlobId": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer_2/special_tokens_map.json",
+          "bytes": 574,
+          "gitBlobId": "eaf8780e3c90b1af01a8574bf8596a9acebe6858",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "c2d0fb8b86ad86b1f46134d4a5f93fd1e688c932a78efc8d149087c33a53ad06",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer_2/tokenizer_config.json",
+          "bytes": 906,
+          "gitBlobId": "dc097ae967f931ac94b3762db0073a76abf66b41",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "a7cda9f488d12f08f294d50f65472feb1d74b2e31be386a79ec621d0212f86d9",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "tokenizer_2/vocab.json",
+          "bytes": 1059962,
+          "gitBlobId": "469be27c5c010538f845f518c4f5e8574c78f7c8",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "trans_vae/config.json",
+          "bytes": 139,
+          "gitBlobId": "b87fabc870d5f3ed2a0c9990d168394693ac7fac",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "4dcb702898f532ecd92be3f9a6b592dd3da25331fbcc7257e3064feb9ef22b8d",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "trans_vae/diffusion_pytorch_model.safetensors",
+          "bytes": 210639792,
+          "gitBlobId": "9ff4b4d92ee28203732be48858e2ee12b78a3f56",
+          "lfsSha256": "925ffed4df7b2f57dbb549ac1ef374a26a1ead8d247eaf054dab641f82a8e0b7",
+          "lfsOid": null,
+          "sha256": "925ffed4df7b2f57dbb549ac1ef374a26a1ead8d247eaf054dab641f82a8e0b7",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "unet/config.json",
+          "bytes": 2527,
+          "gitBlobId": "e5d4ae1838c42de6c5dfdb1926690b6c65896afb",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "52977a7b6e4aef9498584529d6ffb928c00317765a679af56081158a8a210a84",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "unet/diffusion_pytorch_model.safetensors",
+          "bytes": 2774123207,
+          "gitBlobId": "d66b14fbeef5a314a57dec7398f8675eefd9113d",
+          "lfsSha256": "854ce2d0cb639416b9e5eadf95c4eef3ce6ac00c3bb6eee7e7cf8034723b7565",
+          "lfsOid": null,
+          "sha256": "854ce2d0cb639416b9e5eadf95c4eef3ce6ac00c3bb6eee7e7cf8034723b7565",
+          "sha256Source": "huggingface_lfs_sha256"
+        },
+        {
+          "path": "vae/config.json",
+          "bytes": 932,
+          "gitBlobId": "52868beadc84182071c8bc41804560dac30bc660",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "0084b76f6221d3aa992053b06249fa932bdc55b2fb1b5590560e02bda2f7821c",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "vae/diffusion_pytorch_model.safetensors",
+          "bytes": 167335590,
+          "gitBlobId": "c11ec3241fe711c38cfccab9ef8ff65c8f87cde4",
+          "lfsSha256": "ce4b137acad050c9072769cfb02fdc6ecb8dc0957586db5f6fab71d18103ccc1",
+          "lfsOid": null,
+          "sha256": "ce4b137acad050c9072769cfb02fdc6ecb8dc0957586db5f6fab71d18103ccc1",
+          "sha256Source": "huggingface_lfs_sha256"
+        }
+      ],
+      "licenseFiles": [
+        {
+          "kind": "LICENSE",
+          "path": "docs/third-party/see-through/24yearsold__seethroughv0.0.2_layerdiff3d_nf4_96f9311ff449dc86cfaba101ce4dfb4fd4958b80_LICENSE",
+          "bytes": 43573,
+          "sha256": "a303819ffc9b14ff54fe8d5cdd7045e15318d95a383cea96ce0b7f1ee2766615"
+        },
+        {
+          "kind": "NOTICE",
+          "path": "docs/third-party/see-through/24yearsold__seethroughv0.0.2_layerdiff3d_nf4_96f9311ff449dc86cfaba101ce4dfb4fd4958b80_NOTICE",
+          "bytes": 2568,
+          "sha256": "b7f7446873464141ca4af4ea1f9e74efad422e21c8c54074a8372e4312a5b82f"
+        }
+      ],
+      "termsAudit": "NF4 derivative of layerdifforg/seethroughv0.0.2_layerdiff3d; same inherited OpenRAIL++/OpenRAIL-M restrictions and VAE MIT notice; See-through contribution Apache-2.0."
+    },
+    {
+      "key": "seethrough-l2d-sam-iter2",
+      "repo": "24yearsold/l2d_sam_iter2",
+      "revision": "0b0608310fb7a89e32ecd7397147a249540cf1e7",
+      "lastModified": "2026-09-28T09:49:58.000Z",
+      "licenseTag": "apache-2.0",
+      "baseModel": "lkeab/hq-sam",
+      "usedStorage": 1294766917,
+      "files": [
+        {
+          "path": ".gitattributes",
+          "bytes": 1519,
+          "gitBlobId": "a6344aac8c09253b3b630fb776ae94478aa0275b",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "LICENSE",
+          "bytes": 11357,
+          "gitBlobId": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "NOTICE",
+          "bytes": 1672,
+          "gitBlobId": "d7a103ecdb3483b14e5e09735835bb80d8be3a55",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "c2e51848bc8f4eaa3a55f433664bc92d9aee8655458fcea69d482219f2e135ed",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "README.md",
+          "bytes": 1691,
+          "gitBlobId": "7b3d85e0cc0d509d8d548836852abd352914725f",
+          "lfsSha256": null,
+          "lfsOid": null,
+          "sha256": "50a32a759bd261ce297820767caede4fa07447450a5eaca044b66f7132f5b0c1",
+          "sha256Source": "huggingface_raw_at_pinned_revision"
+        },
+        {
+          "path": "checkpoint-18000.pt",
+          "bytes": 1294766917,
+          "gitBlobId": "1852c96ddee4b0722c5a02fa336d0e5953dc008d",
+          "lfsSha256": "dda82b916f6c340bc5a6c3a077ff1214f9906906abe3707b1076d55b508f253f",
+          "lfsOid": null,
+          "sha256": "dda82b916f6c340bc5a6c3a077ff1214f9906906abe3707b1076d55b508f253f",
+          "sha256Source": "huggingface_lfs_sha256"
+        }
+      ],
+      "licenseFiles": [
+        {
+          "kind": "LICENSE",
+          "path": "docs/third-party/see-through/24yearsold__l2d_sam_iter2_0b0608310fb7a89e32ecd7397147a249540cf1e7_LICENSE",
+          "bytes": 11357,
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "kind": "NOTICE",
+          "path": "docs/third-party/see-through/24yearsold__l2d_sam_iter2_0b0608310fb7a89e32ecd7397147a249540cf1e7_NOTICE",
+          "bytes": 1672,
+          "sha256": "c2e51848bc8f4eaa3a55f433664bc92d9aee8655458fcea69d482219f2e135ed"
+        }
+      ],
+      "termsAudit": "Apache-2.0 per LICENSE/NOTICE; fine-tuned from SAM-HQ (ViT-H) and SAM, both Apache-2.0; retain attribution/NOTICE."
+    }
+  ],
+  "modelsNotBundled": true,
+  "defaultNetworkDownload": false,
+  "licenseNoticesDirectory": "docs/third-party/see-through",
+  "licenseClarification": {
+    "source": "https://github.com/shitagaki-lab/see-through/issues/43 (See-through authors license clarification referenced in v0.6 brief)",
+    "summary": "Authors state commercial use is permitted for released weights, but the OpenRAIL-derived model families require applicable use restrictions to be included in enforceable terms governing use when distributed or hosted as a service. Do not rely on Apache-2.0 code license or README alone.",
+    "url": "https://github.com/shitagaki-lab/see-through/issues/43"
+  },
+  "weightHashesSource": "Hugging Face model API /api/models/<repo>?blobs=true at pinned revision for file list/sizes/LFS SHA-256 of large weights, plus raw file download at the pinned commit for small config/tokenizer/LICENSE/NOTICE files; all SHA-256 values recorded.",
+  "upstreamOutputContract": {
+    "verifiedRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "quantizedPipelineScript": "inference/scripts/inference_psd_quantized.py",
+    "psdAssembly": "common/utils/inference_utils.py::further_extr / dump_parts_psd",
+    "files": [
+      "<save_dir>/<source_stem>.psd",
+      "<save_dir>/<source_stem>_depth.psd",
+      "<save_dir>/<source_stem>.psd.json",
+      "<save_dir>/<source_stem>/src_img.png",
+      "<save_dir>/<source_stem>/<tag>.png",
+      "<save_dir>/<source_stem>/<tag>_depth.png",
+      "<save_dir>/<source_stem>/reconstruction.png",
+      "<save_dir>/<source_stem>/info.json",
+      "<save_dir>/<source_stem>/stats.json"
+    ],
+    "orderingNote": "psd-tools==1.14.2 iterates layers background -> foreground (bottom -> top); upstream dump_parts_psd writes layers sorted by depth_median descending via create_pixel_layer (adds to top). Normalizer preserves PSD iteration order.",
+    "frameNote": "PSD frame_size is [resolution, resolution] (square inference canvas), not original source dimensions. Normalizer applies inverse center_square_pad_resize to source dimensions.",
+    "repoAliasNote": "Upstream quantized script REPO_MAP maps --quant_mode none depth to 24yearsold/seethroughv0.0.1_marigold; HF API reports the same commit 4f4ffc46050b6feb764b628859968a26e76e6b6a as layerdifforg/seethroughv0.0.1_marigold. Worker passes explicit local model directories via --repo_id_layerdiff/--repo_id_depth.",
+    "optionalAnnotatorNote": "24yearsold/l2d_sam_iter2 and annotators/ are separate optional upstream components not loaded by inference_psd_quantized.py; pinned/audited/licensed separately."
+  },
+  "generatedAt": "2026-12-19T21:16:27Z",
+  "snapshotPinsFile": "worker/seethrough/model_pins.json",
+  "snapshotPinsNote": "Contains all files for the four required baseline/NF4 model snapshots with SHA-256; worker preflight verifies every file and rejects extra files."
+}

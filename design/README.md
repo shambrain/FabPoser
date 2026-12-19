@@ -66,3 +66,21 @@ Save exported review images and the human-readable handoff under `docs/design/`.
 Page 04 (v0.4) adds Mask editor, Depth editor and Layers + OpenRaster frames; review exports are under docs/design/v04-*.png.
 
 Page 06 (v0.5) adds Tiefling Stereo display (Full / HSBS / FSBS / Anaglyph) and OpenRaster 0.0.6 nested-group validation frames; review exports are `docs/design/v05-stereo-parallax.png` and `docs/design/v05-ora-nested-groups.png`.
+
+## v0.6 Anime Reconstruction workflow (2026-12-20)
+
+Page 08 "08 ? v0.6 See-through Anime Reconstruction" added to `design/FabPoser.figcraft`:
+- `v06-anime-reconstruction` exported to `docs/design/v06-anime-reconstruction.png`: optional mode 5
+  Anime Reconstruction panel with source hash, honest blocked local compute preflight, fixture-only
+  before/after review, semantic layer stack selection, pinned model provenance/license terms,
+  weight SHA-256 pins, acknowledgment-gated manual install commands and private-compute contract notes.
+- `v06-reconstruction-imported` exported to `docs/design/v06-reconstruction-imported.png`: Layers
+  mode after selective import ? `See-through Reconstruction` isolated group with `ai-inferred`
+  semantic-part layers (derived RGBA + depth) above immutable locked original composite; selected
+  layer provenance/transform inspector, schema v4 save/reopen and ORA export notes, undoable history,
+  and explicit fixture-only/real-inference-blocked honesty banner.
+App alignment: implemented in `src/components/ReconstructionPanel.tsx` (mode 5), validated by
+fixture-only E2E and real desktop host checks; real See-through inference and artwork evaluation
+remain blocked on this host (`docs/evidence/v06-backend-preflight.md`, `v06-artwork-evaluation.md`).
+
+Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented; existing global mask/depth editors remain source-buffer tools while imported layers support transform/visibility/locking/opacity/order/rename/undo.

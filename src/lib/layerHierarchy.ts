@@ -337,6 +337,9 @@ function writeTree(ctx: TreeContext): LayerScene {
           groupId: parentGroupId,
           transform: { ...src.transform },
           mask: src.mask ? new Uint8Array(src.mask) : null,
+          derivedRgba: src.derivedRgba ? new Uint8Array(src.derivedRgba) : null,
+          layerDepth: src.layerDepth ? new Uint8Array(src.layerDepth) : null,
+          seeThrough: src.seeThrough ? { ...src.seeThrough, modelRevisions: [...src.seeThrough.modelRevisions] } : null,
         });
       } else {
         const src = node.group!;
@@ -1001,6 +1004,9 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
           nodeType: src.nodeType === 'source' ? 'image-layer' : src.nodeType,
           locked: false,
           mask: src.mask ? new Uint8Array(src.mask) : null,
+          derivedRgba: src.derivedRgba ? new Uint8Array(src.derivedRgba) : null,
+          layerDepth: src.layerDepth ? new Uint8Array(src.layerDepth) : null,
+          seeThrough: src.seeThrough ? { ...src.seeThrough, modelRevisions: [...src.seeThrough.modelRevisions] } : null,
           transform: { ...src.transform },
           editRevision: 0,
         };
@@ -1048,6 +1054,11 @@ export function applyHierarchyMutation(scene: LayerScene, mutation: HierarchyMut
             nodeType: src.layer!.nodeType === 'source' ? 'image-layer' : src.layer!.nodeType,
             locked: false,
             mask: src.layer!.mask ? new Uint8Array(src.layer!.mask) : null,
+            derivedRgba: src.layer!.derivedRgba ? new Uint8Array(src.layer!.derivedRgba) : null,
+            layerDepth: src.layer!.layerDepth ? new Uint8Array(src.layer!.layerDepth) : null,
+            seeThrough: src.layer!.seeThrough
+              ? { ...src.layer!.seeThrough, modelRevisions: [...src.layer!.seeThrough.modelRevisions] }
+              : null,
             transform: { ...src.layer!.transform },
             editRevision: 0,
             groupId: groupParentId,

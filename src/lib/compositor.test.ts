@@ -204,6 +204,71 @@ describe('layered 2.5D compositor', () => {
     expect(withDepth.depth![5]).toBeGreaterThan(0);
   });
 
+  it('renders derived AI semantic layers with their own pixels, masks, layer depth and group isolation', () => {
+    const src = sourceRgba();
+    const scene: LayerScene = cloneScene(createDefaultScene());
+    scene.layers[0].visible = false;
+    const derived = new Uint8Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      derived[i * 4] = 20;
+      derived[i * 4 + 1] = (i * 30) & 255;
+      derived[i * 4 + 2] = 200;
+      derived[i * 4 + 3] = i === 0 ? 0 : 255;
+    }
+    const layerDepth = new Uint8Array(W * H);
+    layerDepth.fill(180);
+    scene.groups = [{ id: 'g-st', name: 'See-through Reconstruction', visible: true, locked: false, opacity: 0.5 }];
+    scene.layers.push({
+      ...scene.layers[0],
+      id: 'seethrough-face',
+      name: 'Face',
+      kind: 'cutout',
+      nodeType: 'semantic-part',
+      provenance: 'ai-inferred',
+      visible: true,
+      locked: false,
+      groupId: 'g-st',
+      derivedRgba: derived,
+      layerDepth,
+      seeThrough: {
+        jobId: 'j1',
+        upstreamRepository: 'https://github.com/shitagaki-lab/see-through',
+        upstreamRevision: 'fc4440db7c076518e313f378e28b1504e9886a95',
+        modelRevisions: ['r1'],
+        backend: 'test',
+        quantization: 'nf4',
+        resolution: 1280,
+        depthResolution: 768,
+        steps: 30,
+        seed: 42,
+        sourceSha256: 'a'.repeat(64),
+        tag: 'face',
+        displayName: 'Face',
+        order: 0,
+      },
+    });
+    const out = composeScene({ scene, sourceRgba: src, width: W, height: H, rawDepth: null, workingDepth: null, revisionKey: 'derived' });
+    expect(out.rgba[5 * 4 + 1]).toBe(derived[5 * 4 + 1]);
+    expect(out.rgba[5 * 4 + 3]).toBeGreaterThanOrEqual(127);
+    expect(out.rgba[5 * 4 + 3]).toBeLessThanOrEqual(128);
+    expect(out.rgba[0 * 4 + 3]).toBe(0);
+    expect(out.depth).not.toBeNull();
+    expect(out.depth![5]).toBeGreaterThanOrEqual(89);
+    expect(out.depth![5]).toBeLessThanOrEqual(91);
+    // Existing layer mask multiplies derived alpha if supplied.
+    const masked = composeScene({
+      scene: { ...scene, groups: [], layers: [{ ...scene.layers[1], groupId: null, mask: new Uint8Array(W * H).fill(128) }] },
+      sourceRgba: src,
+      width: W,
+      height: H,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: 'masked-derived',
+    });
+    expect(masked.rgba[5 * 4 + 3]).toBeGreaterThanOrEqual(127);
+    expect(masked.rgba[5 * 4 + 3]).toBeLessThanOrEqual(128);
+  });
+
   it('rejects mismatched source buffer length and skips unknown asset refs safely', () => {
     expect(() =>
       composeScene({
@@ -221,5 +286,42 @@ describe('layered 2.5D compositor', () => {
     scene.layers.push({ ...scene.layers[0], id: 'x', kind: 'cutout', sourceAssetId: 'missing' });
     const out = composeScene({ scene, sourceRgba: src, width: W, height: H, rawDepth: null, workingDepth: null, revisionKey: 'x' });
     expect(out.rgba.length).toBe(src.length);
+  });
+  it('ignores derived pixels and layer depth on the immutable source layer even in non-default scenes', () => {
+    const src = sourceRgba();
+    const mask = new Uint8Array(W * H).fill(255);
+    const built = sceneFromMask({ scene: createDefaultScene(), mask, width: W, height: H, name: 'Copy' });
+    const scene = cloneScene(built.scene);
+    const red = new Uint8Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      red[i * 4] = 255;
+      red[i * 4 + 3] = 255;
+    }
+    scene.layers[0] = {
+      ...scene.layers[0],
+      derivedRgba: red,
+      layerDepth: new Uint8Array(W * H).fill(250),
+    };
+    const rawDepth = new Uint8Array(W * H).fill(80);
+    const out = composeScene({
+      scene,
+      sourceRgba: src,
+      width: W,
+      height: H,
+      rawDepth,
+      workingDepth: null,
+      revisionKey: 'source-derived-ignored',
+    });
+    for (let i = 0; i < W * H; i++) {
+      if (src[i * 4 + 3] === 0) {
+        expect(out.rgba[i * 4 + 3]).toBe(0);
+      } else {
+        expect(out.rgba[i * 4]).toBe(src[i * 4]);
+        expect(out.rgba[i * 4 + 1]).toBe(src[i * 4 + 1]);
+        expect(out.rgba[i * 4 + 2]).toBe(src[i * 4 + 2]);
+        expect(out.rgba[i * 4 + 3]).toBe(src[i * 4 + 3]);
+      }
+      expect(out.depth![i]).toBe(80);
+    }
   });
 });

@@ -1,0 +1,171 @@
+{
+  "generatedAt": "2026-12-19T21:54:30.079Z",
+  "fixtureOnly": true,
+  "note": "Synthetic generated normalized package exercising protocol/importer/UI contracts. NOT See-through model inference.",
+  "source": {
+    "sha256": "4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e",
+    "width": 512,
+    "height": 512,
+    "immutableLayer": "source"
+  },
+  "package": {
+    "manifestSha256": "0f6a62cd00ba2a547f9b6090b6a9eba606ccb8b4a27bb6fb37cd8e4f98b717fa",
+    "fileHashes": {
+      "manifest.json": "0f6a62cd00ba2a547f9b6090b6a9eba606ccb8b4a27bb6fb37cd8e4f98b717fa",
+      "layers/00-back-hair.png": "d79300081ff7d1cf42379cdf67431c2d4ac3aa47ec184657ee598368c83d8b7c",
+      "layers/00-back-hair-depth.png": "563e0a92fbb064b24df3cdcdcc0375b845dc2978ac18a1a7f24755079d6a0568",
+      "layers/01-face.png": "403b55e8a74e5c6ad875b6a53b06d34a6adada54e445321ed2db1197bdaf0064",
+      "layers/01-face-depth.png": "fe78cc1a43e58f24e8f15bab2b2a0faa395a804234db155cb7f73c0c039b8172",
+      "layers/02-topwear.png": "2214ddbf91c0b8c315352c2148295f6fb1aa1bc0314bd6a863b2bbce44ff7e28",
+      "layers/02-topwear-depth.png": "622f1c5a771fe72294807bc086da7c17b54a9683dd5e2afacefe646b5f27eda8",
+      "layers/03-front-hair.png": "fb3a7458b86db70bafef4e6c361bc0d47100672fcef46802d39063c64567ca52",
+      "layers/03-front-hair-depth.png": "8bfadfce6e6df8d9bffbd86827e2c411fd3edeae1cedd01b7e0380736b57ab35"
+    },
+    "layerTags": [
+      "back hair",
+      "face",
+      "topwear",
+      "front hair"
+    ],
+    "importedTags": [
+      "back hair",
+      "face",
+      "front hair"
+    ],
+    "excludedTag": "topwear"
+  },
+  "timingsMs": {
+    "validateDecodeReview": 522,
+    "importSelected": 253
+  },
+  "tamperRejection": {
+    "status": "rejected",
+    "errorContainsSha256": true,
+    "reviewNotShown": true
+  },
+  "scene": {
+    "schemaVersion": 4,
+    "sourceSha256": "4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e",
+    "sceneSha256": "31580c2395058966820c3daa9cde3e2da5a09989fc020c428e409f8e3517d7c5",
+    "group": {
+      "id": "seethrough-root",
+      "name": "See-through Reconstruction",
+      "visible": true,
+      "locked": false,
+      "opacity": 1
+    },
+    "layers": [
+      {
+        "id": "seethrough-back-hair",
+        "name": "Back Hair",
+        "provenance": "ai-inferred",
+        "nodeType": "semantic-part",
+        "groupId": "seethrough-root",
+        "visible": true,
+        "locked": false,
+        "opacity": 1,
+        "transform": {
+          "x": 0,
+          "y": 0,
+          "rotation": 0,
+          "scale": 1,
+          "depthOffset": 0
+        },
+        "maskBytes": 0,
+        "derivedRgbaBytes": 1048576,
+        "layerDepthBytes": 262144,
+        "tag": "back hair",
+        "order": 0,
+        "jobId": "e2e-fixture-job-001",
+        "upstreamRepository": "https://github.com/shitagaki-lab/see-through",
+        "upstreamRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "modelRevisions": [
+          "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        ],
+        "backend": "fixture-local-worker-contract-test",
+        "quantization": "nf4",
+        "assetSha256": "d79300081ff7d1cf42379cdf67431c2d4ac3aa47ec184657ee598368c83d8b7c",
+        "depthSha256": "563e0a92fbb064b24df3cdcdcc0375b845dc2978ac18a1a7f24755079d6a0568"
+      },
+      {
+        "id": "seethrough-face",
+        "name": "Face",
+        "provenance": "ai-inferred",
+        "nodeType": "semantic-part",
+        "groupId": "seethrough-root",
+        "visible": true,
+        "locked": false,
+        "opacity": 1,
+        "transform": {
+          "x": 5,
+          "y": 0,
+          "rotation": 0,
+          "scale": 1,
+          "depthOffset": 0
+        },
+        "maskBytes": 0,
+        "derivedRgbaBytes": 1048576,
+        "layerDepthBytes": 262144,
+        "tag": "face",
+        "order": 1,
+        "jobId": "e2e-fixture-job-001",
+        "upstreamRepository": "https://github.com/shitagaki-lab/see-through",
+        "upstreamRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "modelRevisions": [
+          "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        ],
+        "backend": "fixture-local-worker-contract-test",
+        "quantization": "nf4",
+        "assetSha256": "403b55e8a74e5c6ad875b6a53b06d34a6adada54e445321ed2db1197bdaf0064",
+        "depthSha256": "fe78cc1a43e58f24e8f15bab2b2a0faa395a804234db155cb7f73c0c039b8172"
+      },
+      {
+        "id": "seethrough-front-hair",
+        "name": "Front Hair",
+        "provenance": "ai-inferred",
+        "nodeType": "semantic-part",
+        "groupId": "seethrough-root",
+        "visible": true,
+        "locked": false,
+        "opacity": 1,
+        "transform": {
+          "x": 0,
+          "y": 0,
+          "rotation": 0,
+          "scale": 1,
+          "depthOffset": 0
+        },
+        "maskBytes": 0,
+        "derivedRgbaBytes": 1048576,
+        "layerDepthBytes": 262144,
+        "tag": "front hair",
+        "order": 3,
+        "jobId": "e2e-fixture-job-001",
+        "upstreamRepository": "https://github.com/shitagaki-lab/see-through",
+        "upstreamRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "modelRevisions": [
+          "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        ],
+        "backend": "fixture-local-worker-contract-test",
+        "quantization": "nf4",
+        "assetSha256": "fb3a7458b86db70bafef4e6c361bc0d47100672fcef46802d39063c64567ca52",
+        "depthSha256": "8bfadfce6e6df8d9bffbd86827e2c411fd3edeae1cedd01b7e0380736b57ab35"
+      }
+    ],
+    "sourceLayerPresent": true
+  },
+  "reopen": {
+    "groupRestored": true,
+    "derivedLayersRestored": 3,
+    "transformEditPreserved": true,
+    "editable": true
+  },
+  "export": {
+    "derivedOraSha256": "02dd2093806c7cd2b3307ffed67d4e501cc356784764b730cf3e787b163441c9",
+    "validatorExitCode": 0
+  },
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+}

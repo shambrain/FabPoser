@@ -223,7 +223,8 @@ export type EditorAction =
 const MAX_HISTORY = 60;
 const COALESCE_MS = 700;
 /** Bounded undo payload budget so whole-image 4K edits cannot grow history without limit. */
-export const MAX_HISTORY_BYTES = 192 * 1024 * 1024;
+/** Bounded undo payload budget. Two strict-max scenes fit (2 * 256 MB + overhead); scene commands share immutable refs. */
+export const MAX_HISTORY_BYTES = 544 * 1024 * 1024;
 
 export function editCommandBytes(cmd: EditCommand | undefined): number {
   if (!cmd) return 0;
@@ -235,7 +236,11 @@ export function editCommandBytes(cmd: EditCommand | undefined): number {
   }
   const sceneBytes = (scene: typeof cmd.before): number => {
     let n = 64;
-    for (const l of scene.layers) if (l.mask) n += l.mask.length;
+    for (const l of scene.layers) {
+      if (l.mask) n += l.mask.length;
+      if (l.derivedRgba) n += l.derivedRgba.length;
+      if (l.layerDepth) n += l.layerDepth.length;
+    }
     return n;
   };
   return sceneBytes(cmd.before) + sceneBytes(cmd.after);
@@ -363,7 +368,8 @@ function applyEditCommand(state: EditorState, cmd: EditCommand, side: 'before' |
   const width = state.source?.width ?? 0;
   const height = state.source?.height ?? 0;
   if (cmd.kind === 'scene') {
-    const scene = cloneScene(side === 'before' ? cmd.before : cmd.after);
+    // Scene refs are treated as immutable; reuse the stored snapshot without duplicating derived buffers.
+    const scene = side === 'before' ? cmd.before : cmd.after;
     const wanted = side === 'before' ? cmd.selectedBefore : cmd.selectedAfter;
     const wantedIds = side === 'before' ? cmd.selectedBeforeIds : cmd.selectedAfterIds;
     const { selectedLayerId, selectedNodeIds } = normalizeSelectedNodeIds(
@@ -468,7 +474,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         selected,
       );
       const mode: EditorMode =
-        action.editing?.editorMode === 'mask' || action.editing?.editorMode === 'depth' || action.editing?.editorMode === 'layers'
+        action.editing?.editorMode === 'mask' ||
+        action.editing?.editorMode === 'depth' ||
+        action.editing?.editorMode === 'layers' ||
+        action.editing?.editorMode === 'reconstruct'
           ? action.editing.editorMode
           : 'camera';
       const loadedParallax = sanitizeParallax(action.depthRaw ? action.parallax : { ...action.parallax, stereoMode: 'full' });
@@ -797,7 +806,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       let selectedLayerId = state.selectedLayerId;
       let selectedNodeIds = state.selectedNodeIds;
       if (cmd.kind === 'scene') {
-        scene = cloneScene(cmd.after);
+        scene = cmd.after;
         const normalized = normalizeSelectedNodeIds(
           scene,
           cmd.selectedAfterIds && cmd.selectedAfterIds.length > 0
@@ -855,7 +864,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'SET_SCENE': {
       if (!state.source) return state;
       const now = action.now ?? Date.now();
-      const before = cloneScene(state.scene);
+      const before = state.scene;
       const after = cloneScene(action.scene);
       if (after.layers.length === 0) return state;
       const validAfterIds = new Set<string>([...after.layers.map((l) => l.id), ...(after.groups ?? []).map((g) => g.id)]);
@@ -892,7 +901,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       };
       return {
         ...state,
-        scene: cloneScene(after),
+        scene: after,
         selectedLayerId: normalizedAfter.selectedLayerId,
         selectedNodeIds: normalizedAfter.selectedNodeIds,
         dirty: true,

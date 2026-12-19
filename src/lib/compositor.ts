@@ -89,6 +89,10 @@ function renderLayerInto(
   const { sourceRgba, width, height, activeDepth } = options;
   if (!layer.visible || layer.opacity <= 0 || layer.inferred) return;
   if (layer.sourceAssetId !== 'source') return;
+  const sourceLayer = layer.kind === 'source' || layer.id === 'source';
+  const pixels = sourceLayer ? sourceRgba : (layer.derivedRgba ?? sourceRgba);
+  if (pixels.length !== sourceRgba.length) return;
+  const layerBaseDepth = sourceLayer ? null : (layer.layerDepth ?? null);
   const layerOpacity = layer.opacity * opacityScale;
   if (layerOpacity <= 0) return;
   const { x: tx, y: ty, rotation, scale, depthOffset } = layer.transform;
@@ -104,18 +108,19 @@ function renderLayerInto(
       const lm = layer.mask ? layer.mask[i] : 255;
       if (lm <= 0) continue;
       const so = i * 4;
-      const sa = (sourceRgba[so + 3] / 255) * (lm / 255) * layerOpacity;
+      const sa = (pixels[so + 3] / 255) * (lm / 255) * layerOpacity;
       if (sa <= 0) continue;
       const oo = i * 4;
       const da = dest[oo + 3] / 255;
       const outA = sa + da * (1 - sa);
       if (outA <= 0) continue;
-      dest[oo] = clamp255((sourceRgba[so] * sa + dest[oo] * da * (1 - sa)) / outA);
-      dest[oo + 1] = clamp255((sourceRgba[so + 1] * sa + dest[oo + 1] * da * (1 - sa)) / outA);
-      dest[oo + 2] = clamp255((sourceRgba[so + 2] * sa + dest[oo + 2] * da * (1 - sa)) / outA);
+      dest[oo] = clamp255((pixels[so] * sa + dest[oo] * da * (1 - sa)) / outA);
+      dest[oo + 1] = clamp255((pixels[so + 1] * sa + dest[oo + 1] * da * (1 - sa)) / outA);
+      dest[oo + 2] = clamp255((pixels[so + 2] * sa + dest[oo + 2] * da * (1 - sa)) / outA);
       dest[oo + 3] = clamp255(outA * 255);
-      if (destDepth && activeDepth) {
-        const layerDepth = clamp255(activeDepth[i] + depthOffset * 255);
+      if (destDepth && (layerBaseDepth || activeDepth)) {
+        const base = layerBaseDepth ? layerBaseDepth[i] : activeDepth![i];
+        const layerDepth = clamp255(base + depthOffset * 255);
         destDepth[i] = clamp255(destDepth[i] * (1 - sa) + layerDepth * sa);
       }
     }
@@ -136,19 +141,20 @@ function renderLayerInto(
       const lm = layer.mask ? layer.mask[si] : 255;
       if (lm <= 0) continue;
       const so = si * 4;
-      const sa = (sourceRgba[so + 3] / 255) * (lm / 255) * layerOpacity;
+      const sa = (pixels[so + 3] / 255) * (lm / 255) * layerOpacity;
       if (sa <= 0) continue;
       const di = y * width + x;
       const oo = di * 4;
       const da = dest[oo + 3] / 255;
       const outA = sa + da * (1 - sa);
       if (outA <= 0) continue;
-      dest[oo] = clamp255((sourceRgba[so] * sa + dest[oo] * da * (1 - sa)) / outA);
-      dest[oo + 1] = clamp255((sourceRgba[so + 1] * sa + dest[oo + 1] * da * (1 - sa)) / outA);
-      dest[oo + 2] = clamp255((sourceRgba[so + 2] * sa + dest[oo + 2] * da * (1 - sa)) / outA);
+      dest[oo] = clamp255((pixels[so] * sa + dest[oo] * da * (1 - sa)) / outA);
+      dest[oo + 1] = clamp255((pixels[so + 1] * sa + dest[oo + 1] * da * (1 - sa)) / outA);
+      dest[oo + 2] = clamp255((pixels[so + 2] * sa + dest[oo + 2] * da * (1 - sa)) / outA);
       dest[oo + 3] = clamp255(outA * 255);
-      if (destDepth && activeDepth) {
-        const layerDepth = clamp255(activeDepth[si] + depthOffset * 255);
+      if (destDepth && (layerBaseDepth || activeDepth)) {
+        const base = layerBaseDepth ? layerBaseDepth[si] : activeDepth![si];
+        const layerDepth = clamp255(base + depthOffset * 255);
         destDepth[di] = clamp255(destDepth[di] * (1 - sa) + layerDepth * sa);
       }
     }
@@ -227,9 +233,9 @@ export function composeScene(options: {
     };
   }
   const out = new Uint8Array(width * height * 4);
-  const outDepth = activeDepth ? new Uint8Array(activeDepth) : null;
-  const hasDepth = Boolean(activeDepth);
-  if (!hasDepth && workingDepth) outDepth!.fill(0);
+  const hasLayerDepth = scene.layers.some((l) => l.layerDepth !== null && l.layerDepth !== undefined);
+  const outDepth = activeDepth ? new Uint8Array(activeDepth) : hasLayerDepth ? new Uint8Array(width * height) : null;
+  const hasDepth = Boolean(outDepth);
   const renderOptions: RenderOptions = { sourceRgba, width, height, activeDepth, hasDepth };
 
   if (hasNonContiguousGroups(scene)) {

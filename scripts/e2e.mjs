@@ -5,9 +5,10 @@
 // recovery and 100/125/150% display-scaling layout checks.
 import { chromium } from 'playwright-core';
 import validator from 'gltf-validator';
+import { writeSeeThroughPackage } from './make-seethrough-fixture.mjs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
@@ -353,7 +354,7 @@ async function main() {
       (await page.locator('[data-testid=expansion-radius]').textContent()).includes('7 px') &&
       (await page.locator('[data-testid=shader-mode-compat]').getAttribute('aria-checked')) === 'true',
   );
-  await page.screenshot({ path: join(evDir, 'v051-01-empty.png') });
+  await page.screenshot({ path: join(evDir, 'v06-01-empty.png') });
   const srcPath = join(fx, 'synthetic-character.png');
   const srcBytes = readFileSync(srcPath);
   const srcSha = sha(srcBytes);
@@ -387,7 +388,7 @@ async function main() {
       (await page.locator('[data-testid=depth-timings]').count()) === 1,
   );
   check('source hash recorded & unchanged after auto inference', (await lineOf(page, 'statusbar')).includes(srcSha.slice(0, 4)));
-  await page.screenshot({ path: join(evDir, 'v051-02-auto-depth.png') });
+  await page.screenshot({ path: join(evDir, 'v06-02-auto-depth.png') });
 
   console.log('\n[2] Exact front export (pixel-identical) & depth 16-bit PNG + sidecar');
   await page.click('[data-testid=exact-front-toggle]');
@@ -459,7 +460,7 @@ async function main() {
   await page.waitForTimeout(500);
   check('locked pose ignores cursor movement to all four corners', diffGrid(lockedGrid, await captureGrid(page)) === 0);
   check('mode switch disabled while locked', await page.locator('[data-testid=mode-orbit]').isDisabled());
-  await page.screenshot({ path: join(evDir, 'v051-03-view-locked.png') });
+  await page.screenshot({ path: join(evDir, 'v06-03-view-locked.png') });
   const expA = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent' });
   await setExportDialog(page, 'export-format-png', { scope: 'current', bg: 'solid', color: '#102030' });
   await page.click('[data-testid=export-cancel-btn]');
@@ -578,7 +579,7 @@ async function main() {
       da3Side.depth.metadata.confidenceAvailable === true,
   );
   check('DA3 raw depth differs materially from DA2 output', sha(files.find((f) => f.name.endsWith('.png')).bytes) !== sha(depthPng.bytes));
-  await page.screenshot({ path: join(evDir, 'v051-04-da3.png') });
+  await page.screenshot({ path: join(evDir, 'v06-04-da3.png') });
   // Custom depth import: not overwritten by auto depth.
   await page.setInputFiles('[data-testid=depth-file-input]', join(fx, 'synthetic-depth.png'));
   await page.waitForFunction(() =>
@@ -739,7 +740,7 @@ async function main() {
   await page.click('[data-testid=mode-tiefling]');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(400);
-  await page.screenshot({ path: join(evDir, 'v051-05-restored-tiefling.png') });
+  await page.screenshot({ path: join(evDir, 'v06-05-restored-tiefling.png') });
 
   console.log('\n[8] Display scaling 100% / 125% / 150% layout checks');
   for (const [w, h, label] of [
@@ -780,7 +781,7 @@ async function main() {
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForTimeout(400);
-  await page.screenshot({ path: join(evDir, 'v051-06-scale-150pct-1280x720.png') });
+  await page.screenshot({ path: join(evDir, 'v06-06-scale-150pct-1280x720.png') });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(300);
 
@@ -853,7 +854,7 @@ async function main() {
     'Edge-aware depth filter runs and reports edited working map',
     (await page.locator('[data-testid=depth-panel]').textContent()).includes('edited'),
   );
-  await page.screenshot({ path: join(evDir, 'v051-01-depth-editor.png') });
+  await page.screenshot({ path: join(evDir, 'v06-01-depth-editor.png') });
   await page.click('[data-testid=mode-layers]');
   await page.waitForSelector('[data-testid=layers-panel]');
   check(
@@ -892,7 +893,7 @@ async function main() {
   // Persist modifier on layer-1 before export/reopen: x=12 already set.
   await page.click('[data-testid=layer-select-layer-1]');
   await page.waitForTimeout(100);
-  await page.screenshot({ path: join(evDir, 'v051-02-layers.png') });
+  await page.screenshot({ path: join(evDir, 'v06-02-layers.png') });
 
   const oraFiles = await runExport(page, 'export-format-ora', {}, 1);
   const oraEntries = readStoredZip(oraFiles[0].bytes);
@@ -926,7 +927,7 @@ async function main() {
       join(root, 'scripts', 'validate-ora.py'),
       join(outDir, 'v05-openraster-export.ora'),
       '--json-out',
-      join(evDir, 'v051-ora-export-validation.json'),
+      join(evDir, 'v06-ora-export-validation.json'),
     ],
     { encoding: 'utf8', timeout: 60000 },
   );
@@ -1022,7 +1023,7 @@ async function main() {
       branding.favicon.includes('/branding/favicon.png'),
     JSON.stringify({ theme: branding.theme, bgOk: branding.bgOk, projOk: branding.projOk, blur: branding.backdropBlur }),
   );
-  await page.screenshot({ path: join(evDir, 'v051-app-ember.png') });
+  await page.screenshot({ path: join(evDir, 'v06-app-ember.png') });
   await page.click('[data-testid=settings-btn]');
   await page.waitForSelector('[data-testid=settings-dialog]');
   const themeCards = await page.locator('[data-testid^="theme-card-"]').count();
@@ -1062,7 +1063,7 @@ async function main() {
     lightCheck.theme === 'light' && lightCheck.panelLum > 0.85 && lightCheck.titleLum > 0.85 && lightCheck.textLum < 0.35,
     JSON.stringify(lightCheck),
   );
-  await page.screenshot({ path: join(evDir, 'v051-light-theme.png') });
+  await page.screenshot({ path: join(evDir, 'v06-light-theme.png') });
   await page.click('[data-testid=theme-card-ember]');
   await page.waitForTimeout(120);
   check(
@@ -1095,9 +1096,9 @@ async function main() {
     about.text.includes('FabPoser created by') && about.logoOk,
     JSON.stringify(about),
   );
-  await page.screenshot({ path: join(evDir, 'v051-settings-about.png') });
+  await page.screenshot({ path: join(evDir, 'v06-settings-about.png') });
   await page.click('[data-testid=settings-tab-themes]');
-  await page.screenshot({ path: join(evDir, 'v051-settings-themes.png') });
+  await page.screenshot({ path: join(evDir, 'v06-settings-themes.png') });
   await page.click('[data-testid=settings-close-btn]');
   await page.waitForSelector('[data-testid=settings-dialog]', { state: 'detached' });
 
@@ -1256,7 +1257,7 @@ async function main() {
       (await lineOf(page, 'stereo-dims-info')).includes('Combined 512 × 512') &&
       (await lineOf(page, 'stereo-dims-info')).includes('per eye 256 × 512'),
   );
-  await page.screenshot({ path: join(evDir, 'v051-stereo-hsbs.png') });
+  await page.screenshot({ path: join(evDir, 'v06-stereo-hsbs.png') });
   await setExportDialog(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' });
   check(
     'Export dialog shows HSBS combined/per-eye dimensions, stereo filename and effective output summary',
@@ -1337,7 +1338,7 @@ async function main() {
   // FSBS: full-resolution eyes adjacent, combined width doubled.
   await page.click('[data-testid=stereo-bar-fsbs]');
   await page.waitForTimeout(250);
-  await page.screenshot({ path: join(evDir, 'v051-stereo-fsbs.png') });
+  await page.screenshot({ path: join(evDir, 'v06-stereo-fsbs.png') });
   const fsbsLive = await page.evaluate(() => {
     const c = document.querySelector('canvas[data-fabposer="viewport-canvas"]');
     const S = 1024;
@@ -1419,7 +1420,7 @@ async function main() {
   // Anaglyph: red from left eye, cyan (green+blue) from right eye.
   await page.click('[data-testid=stereo-bar-anaglyph]');
   await page.waitForTimeout(250);
-  await page.screenshot({ path: join(evDir, 'v051-stereo-anaglyph.png') });
+  await page.screenshot({ path: join(evDir, 'v06-stereo-anaglyph.png') });
   const anaglyphFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
   const anaglyphPng = decodePngBasic(anaglyphFiles[0].bytes);
   const anaglyphStats = pngChannelStats(anaglyphPng);
@@ -1741,12 +1742,12 @@ async function main() {
       { label: 'Anaglyph · 512×512 · red=left / cyan=right', b64: anaglyphFiles[0].bytes.toString('base64') },
     ],
   );
-  writeFileSync(join(evDir, 'v051-stereo-comparison.png'), Buffer.from(sheet, 'base64'));
+  writeFileSync(join(evDir, 'v06-stereo-comparison.png'), Buffer.from(sheet, 'base64'));
   check('Stereo comparison sheet written from actual Full/HSBS/FSBS/Anaglyph exports', Buffer.from(sheet, 'base64').length > 10000);
 
   const stereoChecks = checks.slice(stereoCheckStart);
   writeFileSync(
-    join(evDir, 'v051-stereo-e2e.json'),
+    join(evDir, 'v06-stereo-e2e.json'),
     JSON.stringify(
       {
         startedAt: new Date().toISOString(),
@@ -1759,7 +1760,7 @@ async function main() {
         },
         exports: stereoExports,
         performance: stereoPerf,
-        comparisonSheet: 'docs/evidence/v051-stereo-comparison.png',
+        comparisonSheet: 'docs/evidence/v06-stereo-comparison.png',
         notes: [
           'Stereo is a presentation/output mode of Tiefling Parallax only: two separately evaluated views share immutable source/depth resources.',
           'HSBS compresses horizontally into the original output width; FSBS doubles combined width with full-resolution adjacent eyes; Anaglyph uses left red + right green/blue; Full is the unchanged mono path.',
@@ -2103,19 +2104,19 @@ async function main() {
   await page.selectOption('[data-testid=layer-move-target]', 'group-2');
   await page.click('[data-testid=layer-move-into]');
   await page.waitForTimeout(100);
-  await page.screenshot({ path: join(evDir, 'v051-01-nested-layers.png') });
+  await page.screenshot({ path: join(evDir, 'v06-01-nested-layers.png') });
 
   const hierarchyOraFiles = await runExport(page, 'export-format-ora', {}, 1);
   const hierarchyOraEntries = readStoredZip(hierarchyOraFiles[0].bytes);
   const hierarchyXml = hierarchyOraEntries.find((e) => e.name === 'stack.xml')?.data.toString('utf8') || '';
-  writeFileSync(join(outDir, 'v051-hierarchy-export.ora'), hierarchyOraFiles[0].bytes);
+  writeFileSync(join(outDir, 'v06-hierarchy-export.ora'), hierarchyOraFiles[0].bytes);
   const hierarchyValidation = spawnSync(
     'python',
     [
       join(root, 'scripts', 'validate-ora.py'),
-      join(outDir, 'v051-hierarchy-export.ora'),
+      join(outDir, 'v06-hierarchy-export.ora'),
       '--json-out',
-      join(evDir, 'v051-ora-export-validation.json'),
+      join(evDir, 'v06-ora-export-validation.json'),
     ],
     { encoding: 'utf8', timeout: 60000 },
   );
@@ -2132,11 +2133,11 @@ async function main() {
     hierarchyValidation.status === 0,
     `${(hierarchyValidation.stdout || hierarchyValidation.stderr || '').toString().trim().split('\n').slice(0, 2).join(' | ')}`,
   );
-  evidence.exports.push({ scope: 'v051-nested-group-opacity', sha256: sha(hierarchyOraFiles[0].bytes) });
+  evidence.exports.push({ scope: 'v06-nested-group-opacity', sha256: sha(hierarchyOraFiles[0].bytes) });
 
   const hierarchySaveFiles = await download(page, () => page.click('[data-testid=save-btn]'));
   const savedHierarchy = JSON.parse(hierarchySaveFiles[0].bytes.toString('utf8'));
-  writeFileSync(join(outDir, 'v051-hierarchy-saved.fposer'), hierarchySaveFiles[0].bytes);
+  writeFileSync(join(outDir, 'v06-hierarchy-saved.fposer'), hierarchySaveFiles[0].bytes);
   const savedOpacities = (savedHierarchy.editing.scene.groups || []).map((g) => [g.id, g.opacity]);
   check(
     'Schema v4 save persists nested groups, group opacity values, multi-selection and hashes',
@@ -2160,7 +2161,7 @@ async function main() {
   );
   await page.click('[data-testid=new-project-btn]');
   await page.waitForSelector('[data-testid=empty-dropzone]');
-  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v051-hierarchy-saved.fposer'));
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v06-hierarchy-saved.fposer'));
   await page.waitForSelector('[data-testid=layers-panel]');
   await page.click('[data-testid=layer-select-layer-3]');
   await page.waitForTimeout(120);
@@ -2227,6 +2228,427 @@ async function main() {
   await page.click('[data-testid=mode-camera]');
   await page.waitForTimeout(120);
 
+  console.log('\n[8g] v0.6 See-through worker contract, package review & native derived scene import');
+  const stPackageDir = join(outDir, 'seethrough-package');
+  const stFixture = writeSeeThroughPackage(stPackageDir, {
+    width: 512,
+    height: 512,
+    sourceSha256: srcSha,
+    jobId: 'e2e-fixture-job-001',
+  });
+  await page.click('[data-testid=mode-reconstruct]');
+  await page.waitForSelector('[data-testid=reconstruction-panel]');
+  let stReviewMs = 0;
+  let stImportMs = 0;
+  const preflightText = await lineOf(page, 'reconstruct-preflight');
+  const blockerText = await lineOf(page, 'reconstruct-local-blocker');
+  const sourcePreviewText = await lineOf(page, 'reconstruct-source-preview');
+  check(
+    'v0.6 reconstruction mode pins upstream fc4440db + model revisions, exposes source preview/hash and honest blocked static-host preflight',
+    preflightText.includes('fc4440db') &&
+      preflightText.includes('OpenRAIL') &&
+      blockerText.includes('Python') &&
+      sourcePreviewText.includes('synthetic-character.png') &&
+      sourcePreviewText.includes('512 ? 512') &&
+      sourcePreviewText.includes(srcSha.slice(0, 16)) &&
+      (await page.locator('[data-testid=reconstruct-source-preview] img').count()) === 1 &&
+      (await page.locator('[data-testid=reconstruct-local-start]').isDisabled()),
+    `${preflightText.slice(0, 70)} | ${sourcePreviewText.slice(0, 70)}`,
+  );
+  const packageLockedBeforeAck =
+    (await page.locator('[data-testid=reconstruct-import-package]').isDisabled()) &&
+    (await page.locator('[data-testid=reconstruct-import-locked]').count()) === 1;
+  // Model provenance, captured LICENSE/NOTICE and explicit acknowledgment gate install commands.
+  const installLockedBefore = (await page.locator('[data-testid=reconstruct-install-flow]').count()) === 0;
+  await page.click('[data-testid=reconstruct-license-details] summary');
+  const licenseText = await lineOf(page, 'reconstruct-license-details');
+  check(
+    'License panel exposes all six pinned components, weight SHA-256 pins, inherited OpenRAIL terms and requires acknowledgment before install steps',
+    installLockedBefore &&
+      packageLockedBeforeAck &&
+      licenseText.includes('See-through code') &&
+      licenseText.includes('See-through Marigold depth NF4') &&
+      licenseText.includes('LayerDiff 3D NF4') &&
+      licenseText.includes('l2d_sam_iter2') &&
+      licenseText.includes('OpenRAIL++-M') &&
+      licenseText.includes('NOTICE') &&
+      licenseText.includes('issues/43') &&
+      (await page.locator('[data-testid=reconstruct-install-locked]').count()) === 1 &&
+      (await page.locator('[data-testid=reconstruct-local-start]').isDisabled()),
+    licenseText.slice(0, 180),
+  );
+  await page.check('[data-testid=reconstruct-terms-ack]');
+  const installFlowText = await lineOf(page, 'reconstruct-install-flow');
+  check(
+    'Acknowledged license terms reveal explicit manual upstream/weight install and worker commands (no auto-download)',
+    installFlowText.includes('never bundles or auto-downloads') &&
+      installFlowText.includes('git -C <upstream-dir> checkout fc4440db') &&
+      installFlowText.includes('worker.py preflight') &&
+      installFlowText.includes('worker.py run') &&
+      installFlowText.includes('torch==2.8.0+cu128') &&
+      (await page.locator('[data-testid=reconstruct-local-start]').isDisabled()) &&
+      !(await page.locator('[data-testid=reconstruct-import-package]').isDisabled()) &&
+      (await page.locator('[data-testid=reconstruct-import-locked]').count()) === 0,
+    installFlowText.slice(0, 160),
+  );
+  await page.screenshot({ path: join(evDir, 'v06-reconstruction-license-install.png') });
+  // Private compute contract validation: HTTPS required, explicit confirmation required, no source sent.
+  await page.click('[data-testid=reconstruct-backend-private]');
+  await page.fill('[data-testid=reconstruct-endpoint-url]', 'http://10.0.0.5:8443');
+  await page.fill('[data-testid=reconstruct-endpoint-id]', 'worker-1');
+  await page.fill('[data-testid=reconstruct-host-label]', 'Studio GPU worker');
+  await page.fill('[data-testid=reconstruct-pairing-token]', 'pairing-token-abcdefghijklmnopqrstuvwxyz-012345');
+  await page.click('[data-testid=reconstruct-remote-validate]');
+  const privateHttpResult = await lineOf(page, 'reconstruct-remote-result');
+  await page.fill('[data-testid=reconstruct-endpoint-url]', 'https://10.0.0.5:8443');
+  await page.fill('[data-testid=reconstruct-cert-pin]', 'not-a-valid-pin');
+  await page.click('[data-testid=reconstruct-remote-validate]');
+  const privateBadPin = await lineOf(page, 'reconstruct-remote-result');
+  await page.fill('[data-testid=reconstruct-cert-pin]', '');
+  await page.click('[data-testid=reconstruct-remote-validate]');
+  const privateNoConsent = await lineOf(page, 'reconstruct-remote-result');
+  await page.check('[data-testid=reconstruct-remote-consent]');
+  await page.click('[data-testid=reconstruct-remote-validate]');
+  const privateOk = await lineOf(page, 'reconstruct-remote-result');
+  check(
+    'Private compute endpoint rejects HTTP, malformed certificate pin and missing consent; accepts confirmed HTTPS contract without uploading',
+    privateHttpResult.includes('HTTPS') &&
+      privateBadPin.includes('Certificate pin') &&
+      privateNoConsent.includes('Explicit confirmation') &&
+      privateOk.includes('Endpoint contract valid') &&
+      privateOk.includes('No image has been sent'),
+    `${privateHttpResult.slice(0, 55)} | ${privateBadPin.slice(0, 55)} | ${privateNoConsent.slice(0, 55)} | ${privateOk.slice(0, 55)}`,
+  );
+  const transferSummary = await lineOf(page, 'reconstruct-transfer-summary');
+  await page.fill('[data-testid=reconstruct-host-label]', 'Different host');
+  await page.waitForTimeout(80);
+  const consentResetAfterEdit =
+    !(await page.isChecked('[data-testid=reconstruct-remote-consent]')) &&
+    (await page.locator('[data-testid=reconstruct-remote-result]').count()) === 0;
+  await page.click('[data-testid=reconstruct-unpair]');
+  const unpairCleared =
+    (await page.inputValue('[data-testid=reconstruct-endpoint-url]')) === '' &&
+    (await page.inputValue('[data-testid=reconstruct-pairing-token]')) === '' &&
+    !(await page.isChecked('[data-testid=reconstruct-remote-consent]'));
+  check(
+    'Private compute shows transfer summary; editing endpoint fields resets consent/validation and unpair clears session secrets',
+    transferSummary.includes('synthetic-character.png') &&
+      transferSummary.includes(srcSha.slice(0, 16)) &&
+      transferSummary.includes('preflight -> validate-source') &&
+      transferSummary.includes('Retention:') &&
+      consentResetAfterEdit &&
+      unpairCleared,
+    JSON.stringify({ consentResetAfterEdit, unpairCleared, summary: transferSummary.slice(0, 80) }),
+  );
+  await page.click('[data-testid=reconstruct-backend-local]');
+  // Tampered package (wrong source SHA-256) is rejected before review or any scene mutation.
+  const stTamperedDir = join(outDir, 'seethrough-package-tampered');
+  cpSync(stPackageDir, stTamperedDir, { recursive: true });
+  const tamperedManifest = JSON.parse(readFileSync(join(stTamperedDir, 'manifest.json'), 'utf8'));
+  tamperedManifest.source.sha256 = '0'.repeat(64);
+  writeFileSync(join(stTamperedDir, 'manifest.json'), JSON.stringify(tamperedManifest, null, 2));
+  await page.setInputFiles('[data-testid=seethrough-package-input]', stTamperedDir);
+  await page.waitForSelector('[data-testid=reconstruct-error]');
+  const tamperedError = await lineOf(page, 'reconstruct-error');
+  check(
+    'Tampered package source mismatch is rejected with actionable error and no review/import state',
+    tamperedError.includes('SHA-256') &&
+      (await page.locator('[data-testid=reconstruct-review]').count()) === 0 &&
+      (await page.locator('[data-testid=reconstruct-imported]').count()) === 0,
+    tamperedError.slice(0, 140),
+  );
+  // Package folder upload + review + reject does not mutate scene.
+  const stReviewStarted = Date.now();
+  await page.setInputFiles('[data-testid=seethrough-package-input]', stPackageDir);
+  await page.waitForSelector('[data-testid=reconstruct-review]');
+  await page.waitForTimeout(200);
+  stReviewMs = Date.now() - stReviewStarted;
+  const reviewState = await page.evaluate(() => ({
+    layers: document.querySelectorAll('#reconstruct-layers input[type=checkbox], [data-testid=reconstruct-layers] input[type=checkbox]')
+      .length,
+    before: (document.querySelector('[data-testid=reconstruct-before]')?.getAttribute('src') || '').slice(0, 22),
+    after: (document.querySelector('[data-testid=reconstruct-after]')?.getAttribute('src') || '').slice(0, 22),
+    text: document.querySelector('[data-testid=reconstruct-review]')?.textContent || '',
+  }));
+  check(
+    'Source-aligned normalized package decodes into before/after previews and four semantic layers',
+    reviewState.layers === 4 &&
+      reviewState.before.startsWith('data:image/png') &&
+      reviewState.after.startsWith('data:image/png') &&
+      reviewState.text.includes('Back Hair') &&
+      reviewState.text.includes('Front Hair') &&
+      (await lineOf(page, 'reconstruct-fixture-warning')).includes('NOT real See-through model inference') &&
+      (await lineOf(page, 'reconstruct-fixture-warning')).includes('fixture-local-worker-contract-test'),
+    JSON.stringify({ layers: reviewState.layers, before: reviewState.before, after: reviewState.after }),
+  );
+  await page.screenshot({ path: join(evDir, 'v06-reconstruction-review.png') });
+  await page.click('[data-testid=reconstruct-reject-all]');
+  await page.waitForSelector('[data-testid=reconstruct-review]', { state: 'detached' });
+  await page.click('[data-testid=mode-layers]');
+  await page.waitForSelector('[data-testid=layers-panel]');
+  const rejectedNoScene = (await page.locator('[data-testid=group-row-seethrough-root]').count()) === 0;
+  await page.click('[data-testid=mode-reconstruct]');
+  await page.waitForSelector('[data-testid=reconstruction-panel]');
+  // Mode switch remounts the panel; re-acknowledge license terms before package import.
+  if (!(await page.isChecked('[data-testid=reconstruct-terms-ack]'))) await page.check('[data-testid=reconstruct-terms-ack]');
+  await page.setInputFiles('[data-testid=seethrough-package-input]', stPackageDir);
+  await page.waitForSelector('[data-testid=reconstruct-review]');
+  await page.waitForTimeout(150);
+  await page.uncheck('[data-testid=reconstruct-layer-topwear]');
+  const stImportStarted = Date.now();
+  await page.click('[data-testid=reconstruct-import-selected]');
+  await page.waitForSelector('[data-testid=reconstruct-imported]');
+  stImportMs = Date.now() - stImportStarted;
+  const importedMsg = await lineOf(page, 'reconstruct-imported');
+  check(
+    'Reject leaves the scene untouched; selectable import creates one undoable AI-inferred group with 3 of 4 layers',
+    rejectedNoScene && importedMsg.includes('Imported 3 layers') && importedMsg.includes('See-through Reconstruction'),
+    importedMsg.slice(0, 140),
+  );
+  await page.screenshot({ path: join(evDir, 'v06-reconstruction-imported.png') });
+  await page.click('[data-testid=reconstruct-undo-import]');
+  await page.waitForTimeout(150);
+  await page.click('[data-testid=mode-layers]');
+  await page.waitForSelector('[data-testid=layer-tree]');
+  const undoneGroup = (await page.locator('[data-testid=group-row-seethrough-root]').count()) === 0;
+  await page.click('[data-testid=mode-redo-btn]');
+  await page.waitForTimeout(150);
+  const redoState = {
+    group: await page.locator('[data-testid=group-row-seethrough-root]').count(),
+    back: await page.locator('[data-testid=layer-row-seethrough-back-hair]').count(),
+    face: await page.locator('[data-testid=layer-row-seethrough-face]').count(),
+    front: await page.locator('[data-testid=layer-row-seethrough-front-hair]').count(),
+    top: await page.locator('[data-testid=layer-row-seethrough-topwear]').count(),
+    source: await page.locator('[data-testid=layer-row-source]').count(),
+  };
+  check(
+    'Undo removes the reconstruction as one scene command and redo restores editable semantic layers above immutable source',
+    undoneGroup &&
+      redoState.group === 1 &&
+      redoState.back === 1 &&
+      redoState.face === 1 &&
+      redoState.front === 1 &&
+      redoState.top === 0 &&
+      redoState.source === 1,
+    JSON.stringify(redoState),
+  );
+  // Imported layer is editable through existing v0.5.1 transform/history controls.
+  await page.click('[data-testid=layer-select-seethrough-face]');
+  await page.fill('[data-testid=layer-x]', '5');
+  await page.waitForTimeout(120);
+  const derivedEdit =
+    (await page.locator('[data-testid=layer-x]').inputValue()) === '5' &&
+    (await page.locator('[data-testid=layer-row-seethrough-face]').textContent()).includes('Face');
+  // Export derived scene through OpenRaster and independently validate.
+  const derivedOra = await runExport(page, 'export-format-ora', {}, 1);
+  const derivedOraPath = join(outDir, 'v06-derived-reconstruction.ora');
+  writeFileSync(derivedOraPath, derivedOra[0].bytes);
+  const derivedXml =
+    readStoredZip(derivedOra[0].bytes)
+      .find((e) => e.name === 'stack.xml')
+      ?.data.toString('utf8') || '';
+  const derivedOraValidation = spawnSync(
+    'python',
+    [join(root, 'scripts', 'validate-ora.py'), derivedOraPath, '--json-out', join(evDir, 'v06-ora-export-validation.json')],
+    { encoding: 'utf8', timeout: 60000 },
+  );
+  check(
+    'Derived scene exports OpenRaster with AI semantic layers + reconstruction group and passes independent validator',
+    derivedEdit &&
+      derivedXml.includes('See-through Reconstruction') &&
+      derivedXml.includes('Back Hair') &&
+      derivedXml.includes('Face') &&
+      derivedXml.includes('Front Hair') &&
+      !derivedXml.includes('Topwear') &&
+      derivedOraValidation.status === 0,
+    `${(derivedXml.match(/name="[^"]+"/g) || []).slice(0, 6).join(',')} validator=${derivedOraValidation.status}`,
+  );
+  evidence.exports.push({
+    scope: 'v06-derived-reconstruction',
+    sha256: sha(derivedOra[0].bytes),
+    fixtureManifest: stFixture.hashes['manifest.json'],
+  });
+  // Save v4 project with derived assets and reopen.
+  const derivedFiles = await download(page, () => page.click('[data-testid=save-btn]'));
+  const savedDerived = JSON.parse(derivedFiles[0].bytes.toString('utf8'));
+  writeFileSync(join(outDir, 'v06-reconstruction-saved.fposer'), derivedFiles[0].bytes);
+  const savedDerivedLayer = savedDerived.editing.scene.layers.find((l) => l.id === 'seethrough-face');
+  const savedRoot = savedDerived.editing.scene.groups.find((g) => g.id === 'seethrough-root');
+  check(
+    'Schema v4 save persists derived RGBA/depth/provenance, source SHA and reconstruction group with hashes',
+    savedDerived.schemaVersion === 4 &&
+      /^[0-9a-f]{64}$/.test(savedDerived.editing.sceneSha256) &&
+      savedDerived.source.sha256 === srcSha &&
+      savedRoot.name === 'See-through Reconstruction' &&
+      typeof savedDerivedLayer.derivedRgbaBase64 === 'string' &&
+      typeof savedDerivedLayer.layerDepthBase64 === 'string' &&
+      savedDerivedLayer.provenance === 'ai-inferred' &&
+      savedDerivedLayer.seeThrough.tag === 'face' &&
+      savedDerivedLayer.seeThrough.jobId === 'e2e-fixture-job-001',
+    `derived=${savedDerivedLayer.derivedRgbaBase64?.length || 0} depth=${savedDerivedLayer.layerDepthBase64?.length || 0}`,
+  );
+  await page.click('[data-testid=new-project-btn]');
+  await page.waitForSelector('[data-testid=empty-dropzone]');
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v06-reconstruction-saved.fposer'));
+  await page.waitForSelector('[data-testid=layers-panel]');
+  await page.click('[data-testid=layer-select-seethrough-face]');
+  await page.waitForTimeout(120);
+  check(
+    'Reopened v4 project restores AI-inferred derived layers, group, transform edit and editability',
+    (await page.locator('[data-testid=group-row-seethrough-root]').count()) === 1 &&
+      (await page.locator('[data-testid=layer-row-seethrough-face]').textContent()).includes('Face') &&
+      (await page.inputValue('[data-testid=layer-x]')) === '5' &&
+      (await page.locator('[data-testid=layer-row-source]').count()) === 1 &&
+      (await page.locator('[data-testid=layer-select-seethrough-face]').isEnabled()),
+  );
+  const derivedLayerSummaries = savedDerived.editing.scene.layers
+    .filter((l) => l.seeThrough)
+    .map((l) => ({
+      id: l.id,
+      name: l.name,
+      provenance: l.provenance,
+      nodeType: l.nodeType,
+      groupId: l.groupId,
+      visible: l.visible,
+      locked: l.locked,
+      opacity: l.opacity,
+      transform: l.transform,
+      maskBytes: l.maskBase64 ? Buffer.from(l.maskBase64, 'base64').length : 0,
+      derivedRgbaBytes: Buffer.from(l.derivedRgbaBase64, 'base64').length,
+      layerDepthBytes: Buffer.from(l.layerDepthBase64, 'base64').length,
+      tag: l.seeThrough.tag,
+      order: l.seeThrough.order,
+      jobId: l.seeThrough.jobId,
+      upstreamRepository: l.seeThrough.upstreamRepository,
+      upstreamRevision: l.seeThrough.upstreamRevision,
+      modelRevisions: l.seeThrough.modelRevisions,
+      backend: l.seeThrough.backend,
+      quantization: l.seeThrough.quantization,
+      assetSha256: l.seeThrough.assetSha256,
+      depthSha256: l.seeThrough.depthSha256,
+    }));
+  writeFileSync(
+    join(evDir, 'v06-scene-import-validation.json'),
+    JSON.stringify(
+      {
+        generatedAt: new Date().toISOString(),
+        fixtureOnly: true,
+        note: 'Synthetic generated normalized package exercising protocol/importer/UI contracts. NOT See-through model inference.',
+        source: { sha256: srcSha, width: 512, height: 512, immutableLayer: 'source' },
+        package: {
+          manifestSha256: stFixture.hashes['manifest.json'],
+          fileHashes: stFixture.hashes,
+          layerTags: ['back hair', 'face', 'topwear', 'front hair'],
+          importedTags: ['back hair', 'face', 'front hair'],
+          excludedTag: 'topwear',
+        },
+        timingsMs: { validateDecodeReview: stReviewMs, importSelected: stImportMs },
+        tamperRejection: { status: 'rejected', errorContainsSha256: tamperedError.includes('SHA-256'), reviewNotShown: true },
+        scene: {
+          schemaVersion: savedDerived.schemaVersion,
+          sourceSha256: savedDerived.source.sha256,
+          sceneSha256: savedDerived.editing.sceneSha256,
+          group: savedRoot,
+          layers: derivedLayerSummaries,
+          sourceLayerPresent: savedDerived.editing.scene.layers.some((l) => l.id === 'source' && l.locked === true),
+        },
+        reopen: { groupRestored: true, derivedLayersRestored: 3, transformEditPreserved: true, editable: true },
+        export: { derivedOraSha256: sha(derivedOra[0].bytes), validatorExitCode: derivedOraValidation.status },
+        browser: evidence.env.userAgent || '',
+      },
+      null,
+      2,
+    ),
+  );
+  // Derived layers must actually render in the camera/WebGL viewport and refresh when the scene changes.
+  await page.click('[data-testid=mode-camera]');
+  await page.waitForTimeout(300);
+  const derivedCameraGrid = await captureGrid(page);
+  await page.click('[data-testid=mode-layers]');
+  await page.waitForSelector('[data-testid=layer-tree]');
+  await page.click('[data-testid=group-vis-seethrough-root]');
+  await page.waitForTimeout(120);
+  await page.click('[data-testid=mode-camera]');
+  await page.waitForTimeout(300);
+  const sourceOnlyCameraGrid = await captureGrid(page);
+  await page.click('[data-testid=mode-layers]');
+  await page.waitForSelector('[data-testid=layer-tree]');
+  await page.click('[data-testid=group-vis-seethrough-root]');
+  await page.waitForTimeout(120);
+  await page.click('[data-testid=mode-camera]');
+  await page.waitForTimeout(300);
+  const restoredCameraGrid = await captureGrid(page);
+  const cameraDerivedDiff = diffGrid(derivedCameraGrid, sourceOnlyCameraGrid);
+  const cameraRestoredDiff = diffGrid(derivedCameraGrid, restoredCameraGrid);
+  check(
+    'Camera WebGL viewport renders derived AI layers and refreshes when group visibility changes',
+    cameraDerivedDiff > 0.01 && cameraRestoredDiff < 0.5,
+    `derived-vs-source diff ${cameraDerivedDiff.toFixed(3)}, restored diff ${cameraRestoredDiff.toFixed(3)}`,
+  );
+  // Exact Front overlay must use the same current scene composite buffer as exact-front PNG export.
+  await page.click('[data-testid=exact-front-toggle]');
+  await page.waitForSelector('[data-testid=exact-overlay]');
+  await page.waitForTimeout(180);
+  const exactOverlaySha = await page.evaluate(async () => {
+    const img = document.querySelector('[data-testid=exact-overlay]');
+    if (!img || !img.src) return '';
+    const buf = await (await fetch(img.src)).arrayBuffer();
+    const hash = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(hash))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  });
+  const exactFrontExport = await runExport(page, 'export-format-png', { scope: 'front', bg: 'transparent' }, 1);
+  const exactFrontExportSha = sha(exactFrontExport[0].bytes);
+  check(
+    'Exact Front overlay and exact-front PNG export share the identical current scene composite',
+    exactOverlaySha.length === 64 && exactOverlaySha === exactFrontExportSha && exactFrontExport[0].name.endsWith('_front_exact.png'),
+    `overlay ${exactOverlaySha.slice(0, 12)} export ${exactFrontExportSha.slice(0, 12)}`,
+  );
+  await page.click('[data-testid=exact-front-toggle]');
+  await page.waitForTimeout(100);
+
+  // Reconstruction workflow remains usable at 100/125/150% scaling.
+  await page.click('[data-testid=mode-reconstruct]');
+  await page.waitForSelector('[data-testid=reconstruction-panel]');
+  const scalingResults = [];
+  for (const [w, h, label] of [
+    [1440, 900, '100%'],
+    [1536, 864, '125%'],
+    [1280, 720, '150%'],
+  ]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(140);
+    const layout = await page.evaluate(() => {
+      const panel = document.querySelector('[data-testid=reconstruction-panel]');
+      const pre = document.querySelector('[data-testid=reconstruct-preflight]');
+      const pr = panel?.getBoundingClientRect();
+      return {
+        overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        panel: !!pr && pr.width > 0 && pr.height > 0,
+        pre: !!pre && pre.getBoundingClientRect().width > 0,
+      };
+    });
+    scalingResults.push({ label, ...layout });
+    check(
+      `v0.6 reconstruction panel layout at ${label} (${w}x${h}) has no overflow`,
+      layout.overflowX <= 0 && layout.panel && layout.pre,
+      JSON.stringify(layout),
+    );
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Camera view mode works on the reopened reconstructed scene with lock round-trip.
+  await page.click('[data-testid=mode-camera]');
+  await page.waitForTimeout(200);
+  const lockBtnV6 = page.locator('[data-testid=lock-view-btn]');
+  await lockBtnV6.click();
+  await page.waitForTimeout(100);
+  const lockedV6 = (await lockBtnV6.getAttribute('aria-pressed')) === 'true';
+  await page.screenshot({ path: join(evDir, 'v06-reconstruction-camera.png') });
+  await lockBtnV6.click();
+  await page.waitForTimeout(100);
+  check('Camera/lock works on the reopened reconstructed scene', lockedV6 && (await lockBtnV6.getAttribute('aria-pressed')) === 'false');
+
   console.log('\n[9] Benchmark & final integrity');
   const vp2 = await page.locator('[data-testid=viewport-host]').boundingBox();
   await page.mouse.move(vp2.x + vp2.width * 0.2, vp2.y + vp2.height * 0.3);
@@ -2272,7 +2694,19 @@ async function main() {
     memoryBefore: stereoPerf.memoryBefore,
     memoryAfter: stereoPerf.memoryAfter,
   };
-  writeFileSync(join(evDir, 'v051-performance.json'), JSON.stringify(stereoPerf, null, 2));
+  const perfOut = {
+    ...stereoPerf,
+    seeThrough: {
+      realInferencePerformed: false,
+      gateStatus: 'blocked-no-compatible-runtime-or-private-host',
+      fixtureOnly: true,
+      normalizedPackageUploadAndReviewMs: stReviewMs,
+      importSelectedCommandMs: stImportMs,
+      importedLayerCount: 3,
+      note: 'Only synthetic normalized-package UI/importer timings and existing v0.5.1 stereo rendering are measured. No See-through model inference, VRAM or RAM performance is claimed.',
+    },
+  };
+  writeFileSync(join(evDir, 'v06-performance.json'), JSON.stringify(perfOut, null, 2));
   check(
     'final source hash unchanged and no uncaught page errors',
     (await lineOf(page, 'statusbar')).includes(srcSha.slice(0, 4)) &&
@@ -2282,14 +2716,14 @@ async function main() {
   );
   evidence.finishedAt = new Date().toISOString();
   evidence.summary = { total: checks.length, passed: checks.filter((c) => c.pass).length, failed: 0 };
-  writeFileSync(join(evDir, 'v051-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
+  writeFileSync(join(evDir, 'v06-e2e-evidence.json'), JSON.stringify(evidence, null, 2));
   await browser.close();
-  console.log(`\nE2E v0.5 PASSED: ${evidence.summary.passed}/${evidence.summary.total} checks`);
+  console.log(`\nE2E v0.6 PASSED: ${evidence.summary.passed}/${evidence.summary.total} checks`);
 }
 main().catch(async (err) => {
   console.error('\nE2E FAILED:', err.message);
   try {
-    writeFileSync(join(evDir, 'v051-e2e-evidence.json'), JSON.stringify({ ...evidence, failure: err.message, checks }, null, 2));
+    writeFileSync(join(evDir, 'v06-e2e-evidence.json'), JSON.stringify({ ...evidence, failure: err.message, checks }, null, 2));
   } catch {
     /* ignore */
   }

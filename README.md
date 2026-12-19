@@ -7,7 +7,7 @@ illustration into a controllable 2.5D scene. The original source image is immuta
 depth maps, expanded depth maps and camera views are derived assets, and moving the camera
 renders from those assets instead of regenerating the character.
 
-Current implementation (v0.2.0 vertical slice):
+Current implementation (v0.6.0 foundation; real See-through inference is blocked on this host):
 
 - **Tiefling Parallax** — fast cursor-driven shader displacement over a dense textured depth
   mesh. Adapted from [Tiefling](https://github.com/combatwombat/tiefling) at revision
@@ -52,16 +52,16 @@ URL and verifies SHA-256 `df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcd
 
 ```powershell
 npm run typecheck           # strict TypeScript, no emit
-npm run test                # Vitest unit suite (115 tests)
+npm run test                # Vitest unit suite (185 tests)
 npm run build               # tsc + Vite production build (dist/)
 npm run fixtures            # regenerate synthetic test images (git-ignored)
 npm run preview             # serve dist/ at http://localhost:4173 (needed for e2e)
-npm run e2e                 # Playwright-core against the built app (Chrome + local GPU/WebGPU)
+npm run e2e                 # Playwright-core against built app (152 checks incl. v0.6 fixture-only workflow)
 npm run format:check        # Prettier check
 npm run desktop:build       # dotnet build -c Release
 ```
 
-E2E writes screenshots and JSON results to `docs/evidence/benchmark.json`. The script expects
+E2E writes screenshots and JSON results to `docs/evidence/v06-*` (latest) and `benchmark.json`. The script expects
 `http://localhost:4173/` and Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe`
 (override with `FABPOSER_URL` / `CHROME_PATH`). It also expects the model file to be present for
 the inference checks.
@@ -96,7 +96,11 @@ to enable WebView2 DevTools.
 | ONNX Runtime Web worker + job client (protocol v3 lifecycle) | `src/worker/depthWorker.ts`, `src/worker/depthClient.ts` |
 | Mask/depth editors, tiled history, unified reducer history | `src/lib/maskEditor.ts`, `src/lib/depthEditor.ts`, `src/state/editing.ts`, `src/state/editorReducer.ts` |
 | Layered scene compositor + OpenRaster export | `src/lib/compositor.ts`, `src/lib/openRaster.ts` |
-| See-through integration boundary/preflight | `src/models/seeThrough.ts` |
+| See-through pinned provenance, preflight and model registry | `src/models/seeThrough.ts`, `src/models/registry.ts` |
+| See-through normalized package importer + scene persistence | `src/models/seeThroughPackage.ts`, `src/state/editing.ts`, `src/state/project.ts` |
+| See-through worker protocol / private-compute transport contract | `src/models/seeThroughProtocol.ts`, `src/models/seeThroughTransport.ts` |
+| Isolated Python worker + PSD normalizer + snapshot pins + fixture tests | `worker/seethrough/` |
+| Anime Reconstruction review UI (mode 5) | `src/components/ReconstructionPanel.tsx` |
 | Mask/Depth/Layers panels + 2D editor canvas | `src/components/{MaskPanel,DepthPanel,LayersPanel,EditorCanvas}.tsx` |
 | Pinned model registry + fetch script | `src/models/depthAnything.ts`, `scripts/fetch-model.mjs` |
 | Desktop host | `desktop/FabPoser.Desktop/` |
@@ -107,10 +111,13 @@ to enable WebView2 DevTools.
 
 - A single image + depth map is a 2.5D surface. Orbit mode cannot reveal hidden sides or the back;
   movement is bounded with warnings and amber gap diagnostics. It is not a 3D model.
-- Stereo display modes, See-through anime layer decomposition (v0.4 ships only an explicit
-  descriptor/preflight integration boundary; the current Windows 10 + RX 6700 XT environment fails
-  preflight), PSD import/export and EXR are not implemented. OpenRaster (.ora) is the layered
-  export format; PSD round-trip was not validated so it is not claimed.
+- See-through anime reconstruction foundation is implemented (pinned provenance/license gate,
+  isolated worker protocol + source-aligned normalized package importer, editable `ai-inferred`
+  semantic layers, mode 5 review UI, schema v4 derived persistence, OpenRaster export). **Real
+  See-through inference is blocked on this Windows 10 + RX 6700 XT host** (no Python 3.12/PyTorch
+  2.8/diffusers/psd-tools runtime, no verified weights, no configured private compute host);
+  no model inference or real artwork quality is claimed. PSD import/export and EXR are still not
+  implemented. OpenRaster (.ora) is the layered export format; PSD round-trip was not validated.
 - Manual mask/depth edits, layer transforms and cutouts operate on the source-size 2D canvas and
   the deterministic 2.5D compositor; moving a cutout reveals transparency and an amber gap
   diagnostic instead of inventing hidden pixels.
@@ -343,11 +350,87 @@ claimed as pixel-identical CSS layout.
 - **FigCraft:** page 07 "v0.5.1 Hierarchical Layers" added to `design/FabPoser.figcraft` with
   `v051-layer-tree-hierarchy` and `v051-layer-tree-states`; exports
   `docs/design/v051-layer-tree-hierarchy.png` and `v051-layer-tree-states.png`.
-- **v0.6 planning only (no model implementation):** roadmap/research updated for See-through
-  (`shitagaki-lab/see-through`: Marigold pseudo-depth + LayerDiff 3D + body parsing + drawing order
-  up to 23 layers), separate local Linux/CUDA worker or user-configured private local-network
-  inference machine, optional verified Windows backend; code Apache-2.0 but model weights inherit
-  their own OpenRAIL terms (`24yearsold/seethroughv0.0.1_marigold`,
-  `layerdifforg/seethroughv0.0.2_layerdiff3d`); independent depth-only specialist separate from
-  LayerDiff; no default cloud uploads; no See-through inference claimed supported.
+- **v0.6 See-through foundation implemented on branch `feat/v0.6.0-see-through`; real inference
+  blocked (see v0.6 section below):** pinned upstream/models and LICENSE/NOTICE audit, model
+  provenance registry, isolated Python worker/normalizer, worker/private-compute protocol and
+  transport contracts, normalized package importer into editable `ai-inferred` semantic layers,
+  schema v4 derived persistence, compositor/ORA export, Anime Reconstruction UI and FigCraft page
+  08. No model weights are bundled/downloaded and no inference is claimed on unsupported hardware.
 
+## v0.6.0 Anime Reconstruction foundation, licensing gate & verified blocker (2026-12-20)
+
+**Status:** foundation shipped and verified; **real See-through model inference, real artwork
+evaluation and live private-network transport are blocked/not performed** on this workstation.
+The exact blocker is recorded in `docs/evidence/v06-backend-preflight.md` and
+`docs/evidence/v06-inference-results.json` (Windows 10 19045 + AMD RX 6700 XT, no CUDA/validated
+ROCm, Python 3.15.1/3.11 with no isolated 3.12 torch 2.8/diffusers/psd-tools runtime, no
+verified weights, no paired compute host).
+
+- **Pinned upstream and model provenance:** `shitagaki-lab/see-through` @
+  `fc4440db7c076518e313f378e28b1504e9886a95` (Apache-2.0; actual paths at this revision are
+  `inference/scripts/inference_psd_quantized.py` and `common/utils/*`, not the brief's older
+  paths). All five model repositories are pinned individually with HF revisions, LFS weight
+  SHA-256/sizes, license tags and inherited restrictions in `docs/evidence/v06-model-manifest.json`;
+  verbatim LICENSE/NOTICE files are captured under `docs/third-party/see-through/`. See-through
+  authors' issue #43 clarification is documented. No weights are bundled or auto-downloaded.
+- **Model/provenance registry + explicit install flow:** `SEETHROUGH_MODEL_REGISTRY` records exact
+  components; the Anime Reconstruction panel lists all component pins/terms and only reveals
+  explicit manual upstream/weight install commands after the user checks the license-terms
+  acknowledgment. This is not a checkbox substitute for terms; the terms and restriction summary
+  are shown before acknowledgment.
+- **Isolated Python worker foundation (`worker/seethrough/`):** versioned protocol v1 with pinned
+  request validation, source hashing, weight size/SHA-256 verification, explicit argv (no shell),
+  offline/minimal environment, per-job private directory, progress stages with job IDs, timeout and
+  cancellation, source-aligned normalized package creation from actual upstream PSD contract
+  (`<stem>.psd`, `<stem>_depth.psd`, `<stem>.psd.json`; square inference frame with recorded inverse
+  alignment + exact geometry), independent Pillow validation, same-filesystem staged rename publish (never deleting existing targets) and cleanup/rollback on failure. Unit
+  tests: 12/12 (`python -m unittest worker/seethrough/test_worker.py`).
+- **Worker/private-compute contracts (`src/models/seeThroughProtocol.ts`, `seeThroughTransport.ts`):**
+  bounded versioned schemas, stale-job rejection, HTTPS-only endpoint validation, pairing token
+  (never saved in project JSON), explicit per-job transfer confirmation, fixed allowlisted API
+  paths with generated auth headers, unauthenticated/cert/cancel/size handling. Certificate pinning
+  is only accepted when a native transport enforces it; browser fetch cannot. No live private
+  endpoint/server exists here; UI clearly disables it.
+- **Normalized package importer + native scene (`src/models/seeThroughPackage.ts`):** validates
+  manifest schema/upstream/model pins/source SHA-256/alignment/frame paths/PNG decode/depth
+  grayscale/alpha/order/duplicate/reuse/unreferenced files before mutating; creates one undoable
+  `See-through Reconstruction` group with `ai-inferred` `semantic-part` layers (`derivedRgba`,
+  `layerDepth`, optional mask, full `seeThrough` provenance) above the immutable locked source.
+  Reject/tamper leaves the scene untouched. Schema remains v4 with optional additive fields
+  (`derivedRgbaBase64`, `layerDepthBase64`, `seeThrough`) verified by hashes on save/reopen;
+  old v1?v4 projects still migrate/load. Compositor and OpenRaster export render derived layers
+  with existing order/group opacity/transform/mask/depth semantics.
+- **Anime Reconstruction UI (mode 5):** honest blocked local preflight, private endpoint contract
+  validation, license/provenance details + ack-gated explicit install instructions, normalized
+  package folder selection with before/after composite previews and semantic layer list, selective
+  import/reject/undo, editable layers via existing v0.5.1 tools, camera/lock, save/reopen and ORA
+  export. Tampered package source mismatch is rejected with an actionable error.
+- **Verification after independent review fixes (observed):** `npm run format:check`,
+  `npm run typecheck`, `npm test` (**23 files / 185 tests**), `npm run build`,
+  `npm run desktop:build` (0 warnings/errors), `npm run e2e` (**152/152 checks**), real Windows
+  desktop `node scripts/desktop-v06-test.mjs` (**7/7 checks**), Python worker tests (**12/12**),
+  upstream preflight CLI exit 3 / `available:false`. Full evidence:
+  `docs/evidence/v06-e2e-evidence.json`, `v06-scene-import-validation.json`,
+  `v06-desktop-validation.json`, `v06-performance.json`, `v06-backend-preflight.md`,
+  `v06-inference-results.json`, `v06-artwork-evaluation.md`, `v06-review.md`; FigCraft page 08
+  frames exported to `docs/design/v06-anime-reconstruction.png` and
+  `docs/design/v06-reconstruction-imported.png`; design source `design/FabPoser.figcraft`.
+- **Review fixes:** independent code/security and licensing/honesty reviews were applied before
+  release: WebGL camera texture cache now keys on scene revision (derived layers render live);
+  Exact Front overlay and export share the same current scene composite; worker hashes every
+  snapshot file (weights + config/tokenizer/LICENSE/NOTICE), rejects unexpected files, dirty/untracked
+  checkouts and local execution of private-compute requests, publishes via same-filesystem rename
+  without deleting existing targets and kills process trees; importer enforces exact alignment,
+  256 MB decoded budget and UI pre-read size limits; source layer rejects derived payloads; project
+  load validates seeThrough source hash/pinned revisions; private transport streams bounded JSON,
+  requires a real native pin verifier and resets UI consent/state on endpoint edits with unpair;
+  scene history shares immutable refs under a bounded payload; `APP_VERSION`/package version are
+  0.6.0. Schema remains v4 per the v0.6 requirement: **older v0.5.3 readers will report HASH_MISMATCH
+  on v0.6-derived projects; use v0.6.0+**. Per-layer derived alpha/depth painting is not implemented
+  in v0.6 (transform/visibility/order/opacity/rename/undo/lock are editable; global mask/depth
+  editors remain source-buffer tools).
+- **Not claimed / next:** real inference (Gate 4), real artwork evaluation (Gate 7), real raw
+  upstream output inspection, VRAM/RAM inference benchmarks, live private-compute transport, and
+  native host process launch for jobs. A compatible CUDA/ROCm host or explicitly paired private
+  worker is required to complete those gates. Full integration notes:
+  `docs/SEE-THROUGH-INTEGRATION.md`.

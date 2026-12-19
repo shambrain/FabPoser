@@ -360,7 +360,11 @@ Recheck all model cards, weights, licenses and hardware matrices at the time of 
 - **Excluded models:** DA3 Mono-Large (no validated ONNX export); See-through Marigold anime depth (Diffusers/PyTorch stack, OpenRAIL++ restrictions, preflight failed: no CUDA/PyTorch, Win10 AMD); Marigold V2 (Linux/CUDA + ~17 GB GPU requirement); Apple Depth Pro 2 (non-commercial research-only weights).
 - **Limitations:** manual mask brush/depth painting, WebP lossless (Canvas encoder is lossy only), ORA/PSD layered export (no layer scene yet), EXR normals, native DirectML/WinML execution, stereo modes remain future work. Model manager installs via explicit 
 pm run fetch:model CLI (hash-verified); no automatic downloads. GLB validated with Khronos glTF Validator (0 errors); PNG/JPEG/WebP/GLB decoded/validated in browser/tests. Independent code review requested via subagent.
-- **Evidence:** docs/evidence/parity-comparison-sheet.png, parity-report.json, parity-1024.json, 03-e2e-evidence.json, 03-*.png, directml-benchmark.txt, 	ests/parity-output/live-default, live-1024. Unit tests 75/75; E2E v0.3 51/51; benchmark 60 fps avg on DA2 FP16 WebGPU 1024 with 1024 mesh. FigCraft updated (page 03, frames 03-freeze-and-model-manager, 03-export-workflow; docs/design/v03-*.png).
+- **Evidence:** docs/evidence/parity-comparison-sheet.png, parity-report.json, parity-1024.json, 
+03-e2e-evidence.json, 
+03-*.png, directml-benchmark.txt, 	ests/parity-output/live-default, live-1024. Unit tests 75/75; E2E v0.3 51/51; benchmark 60 fps avg on DA2 FP16 WebGPU 1024 with 1024 mesh. FigCraft updated (page 03, frames 
+03-freeze-and-model-manager, 
+03-export-workflow; docs/design/v03-*.png).
 
 ### See-through licensing correction (v0.4)
 See-through code is Apache-2.0. Anime Marigold weights are Apache-2.0 for the authors' contribution with inherited OpenRAIL++-M use-based restrictions; LayerDiff 3D is Apache-2.0 for the authors' contribution with inherited CreativeML Open RAIL++-M/Open RAIL-M restrictions (commercial use permitted subject to those restrictions); body-part parser l2d_sam_iter2 is Apache-2.0 at the inspected revision. FabPoser does not bundle or download these weights and claims no inference on unsupported Win10/AMD hardware.
@@ -529,7 +533,7 @@ standard reconstruction of its own layer PNGs (max channel diff 41, mean 1.25, a
 recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
 `docs/evidence/v051-ora-interoperability.md`.
 
-### v0.6 planning only — See-through (`https://github.com/shitagaki-lab/see-through`)
+### v0.6 planning note (superseded by the verified v0.6.0 section below)
 
 - Pipeline: anime pseudo-depth (Marigold), LayerDiff 3D generation, body parsing and drawing order,
   up to 23 layered parts. Code license is Apache-2.0, but **model weights/models inherit separate
@@ -540,6 +544,37 @@ recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
   local-network inference machine; Windows-compatible backend only if verified working on available
   hardware. Prefer an independent depth-only specialist model separated from LayerDiff rather than
   coupling all generation to one pipeline. Keep local-first default: no cloud upload or model download
-  without explicit user action/disclosure. Planning only — see-through inference is not implemented
-  or claimed supported until a real backend output is inspected in FabPoser.
+  without explicit user action/disclosure. This planning note is superseded by the v0.6.0 section below; real See-through inference is not implemented
+  and remains blocked on this host.
 
+## v0.6.0 See-through verified upstream audit & foundation (2026-12-20)
+
+- **Pinned source inspected at revision `fc4440db7c076518e313f378e28b1504e9886a95`**: actual files
+  are `inference/scripts/inference_psd_quantized.py`, `common/utils/inference_utils.py`,
+  `common/utils/io_utils.py`, `common/utils/cv.py`, `common/assets/bodytags_v3.json` (the earlier
+  brief's `inference/utils/` paths are not present at this revision). Apache-2.0 LICENSE captured.
+- **Pipeline reality**: quantized script runs LayerDiff 3D body+head passes, then unloads and runs
+  anime Marigold depth, then `further_extr`/`dump_parts_psd` writes `save_dir/<stem>.psd`,
+  `<stem>_depth.psd`, `<stem>.psd.json` and per-source raw files under `save_dir/<stem>/`.
+  `--save_to_psd` frame size is the square inference resolution, not source pixels; PSD layers are
+  positioned crops written bottom-to-top in depth-sorted order. FabPoser normalizes via recorded
+  inverse pad/crop alignment. Optional `l2d_sam_iter2`/annotators are separate from this script.
+- **Exact license audit**: all five checkpoint repositories/revisions pinned individually in
+  `docs/evidence/v06-model-manifest.json` with LFS weight sizes/SHA-256 and verbatim LICENSE/NOTICE
+  files under `docs/third-party/see-through/`. Marigold baseline/NF4 inherits Marigold Depth v1.1
+  OpenRAIL++-M + SD2 CreativeML OpenRAIL++-M; LayerDiff 3D baseline/NF4 inherits Animagine XL 4.0 /
+  SDXL 1.0 OpenRAIL++-M + LayerDiffuse Open RAIL-M + SDXL-VAE MIT; l2d_sam_iter2 is Apache-2.0
+  (SAM-HQ/SAM attribution/NOTICE). Upstream issue #43 states commercial use is permitted for
+  released weights but inherited OpenRAIL restrictions must be included in enforceable terms when
+  distributed/hosted. See `THIRD-PARTY-NOTICES.md` and `docs/SEE-THROUGH-INTEGRATION.md`.
+- **Hardware result unchanged/confirmed**: Windows 10 19045, Ryzen 7600X, 31.1 GB RAM, RX 6700 XT
+  12 GB; default Python 3.15.1/3.11; no torch/diffusers/transformers/bitsandbytes/psd-tools; no
+  WSL/Docker/SSH/remote host; no verified weights. Preflight exits 3 (`available:false`). No
+  unsupported drivers/runtimes or weights were installed. **Real inference/evaluation remain
+  blocked** (`v06-backend-preflight.md`, `v06-inference-results.json`).
+- **Implemented foundation**: isolated Python worker protocol v1 + PSD normalizer (unexecuted PSD
+  branch on this host), normalized package contract/importer, AI-inferred derived layer schema v4
+  persistence/compositor/ORA support, private-compute security/transport contracts, license-gated
+  explicit manual install UI and Anime Reconstruction review mode. All tests/evidence are fixture
+  or contract based unless explicitly marked real desktop/browser rendering; see
+  `docs/evidence/v06-review.md` and `v06-e2e-evidence.json`.
