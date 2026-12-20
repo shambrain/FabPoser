@@ -350,3 +350,33 @@ pm run fetch:model CLI (hash-verified); no automatic downloads. GLB validated wi
   OpenRAIL terms, install pinned environment/weights explicitly, run preflight, perform a real
   inference + artwork evaluation and record raw outputs/hashes/timing/memory; then continue the
   validator/exporter/tooling roadmap without fabricating results on unsupported hardware.
+
+## v0.6.1 Per-layer editing & deployable worker execution note (2026-12-20)
+
+- **Executed in this slice:** Gate 0 baseline; per-layer semantic layer asset ownership + alpha/depth
+  editors + coordinate inversion + previews/sampling + unified bounded tile-patch history +
+  schema v4 additive persistence/hash verification + UI mode 6 Layer Edit; deployable Linux/CUDA
+  Docker/Compose/non-Docker installer + explicit pinned model installer + full body-parser pin +
+  hardware/GPU probe preflight + profiles; paired HTTPS private transport server + TS client with
+  pairing/session/replay/bounds/cancel/verified download/purge + mock-worker TLS integration tests;
+  PSD normalizer real controlled fixture tests with groups/offsets/alpha/visibility/opacity/
+  composite/malformed rejection and TS group import; independent review + fixes.
+- **Verified:** `npm run format:check`, `typecheck`, `test` (25 files / 206 tests), `build`, `e2e`
+  (163/163), `desktop:build`, real `desktop-v06-test` (9/9), isolated Python (23/23: 12 worker,
+  9 installer, 2 controlled PSD), worker preflight exit 3, installer dry-run exit 0 (45 files /
+  6,988,103,205 bytes). Evidence `docs/evidence/v061-*`, `docs/SEE-THROUGH-INTEGRATION.md`,
+  FigCraft page 09.
+- **Blocked/unclaimed:** Linux/CUDA Docker build/run, real NVIDIA GPU preflight `available:true`,
+  real model weight download/installation, real See-through inference/PSD output, real artwork
+  evaluation and GPU RAM/VRAM performance. Pinned `psd-tools==1.14.2` was not resolvable on this
+  host's PyPI index (controlled PSD tests used psd-tools 1.28.0 temp env). Browser/WebView2 lacks a
+  native certificate-pin bridge; pin field is refused until a native verifier exists, while OS
+  TLS validation is used with empty pin. Mock worker fixtures are never claimed as inference.
+  Schema stays v4.
+
+- **Next action:** on an explicitly authorized compatible Linux/CUDA host (or paired private
+  worker), resolve/install exact pinned requirements including psd-tools 1.14.2 (or approved
+  artifact mirror), review licenses, run `install_models.py` explicitly, build/run worker, make
+  `worker.py preflight` exit 0, run real inference on authorized art and record raw PSD/asset
+  hashes/timings/peak RAM+VRAM; validate real PSD through `psd_normalizer`/importer; then wire a
+  native pinned-TLS bridge if certificate pinning is required.

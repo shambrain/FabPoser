@@ -7,7 +7,7 @@ illustration into a controllable 2.5D scene. The original source image is immuta
 depth maps, expanded depth maps and camera views are derived assets, and moving the camera
 renders from those assets instead of regenerating the character.
 
-Current implementation (v0.6.0 foundation; real See-through inference is blocked on this host):
+Current implementation (v0.6.1: per-layer alpha/local-depth editing + deployable isolated worker/private transport; real See-through GPU inference remains blocked on this host):
 
 - **Tiefling Parallax** — fast cursor-driven shader displacement over a dense textured depth
   mesh. Adapted from [Tiefling](https://github.com/combatwombat/tiefling) at revision
@@ -434,3 +434,41 @@ verified weights, no paired compute host).
   native host process launch for jobs. A compatible CUDA/ROCm host or explicitly paired private
   worker is required to complete those gates. Full integration notes:
   `docs/SEE-THROUGH-INTEGRATION.md`.
+
+## v0.6.1 Per-layer reconstruction editing & deployable See-through compute (2026-12-20)
+
+- **Layer Edit mode 6:** imported semantic layers now support independent per-layer alpha and local
+  depth painting (paint/erase/soft/hardness/opacity/flow/feather/grow/shrink/invert/edge refine/
+  restore/import/export mask; near/far/set/sample/smooth/sharpen/blur/flatten/erase edits/region
+  fill/remap/restore depth) with clear LAYER-LOCAL vs GLOBAL labels. Raw imported images, masks and
+  depth remain immutable (`rawMask`, `rawLayerDepth`, `assetRefs` stable IDs + SHA-256); edits are
+  separate assets, provenance stays `ai-inferred`; schema stays v4 additive and save/reopen verifies
+  all original/edited hashes. Coordinates invert layer transforms and zoom/pan; non-invertible
+  transforms refuse painting; local depth is independent of layer z-offset. Previews include
+  composite/alpha/depth, raw vs edited, selected-layer isolation, edge overlay, source comparison
+  and depth-value sampling. Unified history uses bounded 64px tile patches, one transaction per
+  stroke, cancel without partial mutation, deterministic undo/redo.
+- **Deployable worker package:** `worker/seethrough/deploy/` (CUDA 12.8 Ubuntu 24.04 Dockerfile,
+  loopback-only compose with NVIDIA toolkit, non-Docker install script), `install_models.py`
+  explicit pinned downloader (profiles low/balanced/quality, disk checks, resume/retry, SHA-256
+  verification, receipt, includes complete `l2d_sam_iter2` pin), expanded preflight with real GPU
+  allocation/inference probe and exact dependency snapshot checks.
+- **Paired private transport:** `worker/seethrough/server.py` + `src/models/seeThroughClient.ts`
+  implement paired HTTPS v1 (short-lived session token, TLS/identity verification, cert-pin node
+  test hook, replay rejection, bounded transfers, structured progress polling, cancellation,
+  verified result/manifest/download, cleanup/purge/TTL). Reconstruction UI connects, pairs, shows
+  preflight/hardware/model-install state, profile selection, explicit per-job consent, progress,
+  cancel/retry, result review/import and cleanup. **Mock-worker TLS tests pass 7/7; real GPU
+  inference is still not available/claimed.**
+- **PSD validation:** controlled real PSD fixtures with nested groups/offsets/opacity/visibility/
+  alpha/malformed cases pass 2/2 with psd-tools 1.28.0 in a temporary isolated target; normalizer
+  hardened (no silent drops, asset hashes, composite, groups); TS importer creates nested scene
+  groups. Pinned `psd-tools==1.14.2` was not found on the configured PyPI index and real upstream
+  PSD output validation remains blocked.
+- **Verification:** `npm run format:check`, `typecheck`, `test` (25 files / 206 tests), `build`,
+  `e2e` (163/163), `desktop:build`, `node scripts/desktop-v06-test.mjs` (9/9 real WebView2),
+  isolated Python 23/23 (12 worker + 9 installer + 2 PSD); preflight exit 3 (`available:false`).
+  Evidence: `docs/evidence/v061-*`. No weights, private artwork or test certificates committed.
+  Known limits: raw RGB pixel painting not implemented; real GPU inference/PSD/performance/artwork
+  evaluation blocked by external hardware/access; no native certificate-pin bridge in WebView2 UI
+  yet (OS TLS validation used when pin field empty).

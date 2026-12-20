@@ -1,0 +1,63 @@
+{
+  "version": "0.6.1",
+  "date": "2026-12-20",
+  "status": "real-inference-blocked",
+  "realInferencePerformed": false,
+  "modelExecutionClaimed": false,
+  "reason": "No compatible authorized Linux/CUDA compute host or paired private worker was available. This host is Windows 10 19045 with AMD Radeon RX 6700 XT 12 GB, Python 3.15.1/3.11 (no Python 3.12 isolated runtime), no torch/diffusers/transformers/bitsandbytes/psd-tools, no NVIDIA GPU, no CUDA, no Docker/WSL/SSH/remote host, and no reviewed/installed weights. Pinned psd-tools==1.14.2 also was not resolvable from the configured PyPI index.",
+  "host": {
+    "platform": "Windows-10-10.0.19045-SP0",
+    "system": "Windows",
+    "architecture": "AMD64",
+    "python": "3.15.1",
+    "systemMemoryMb": 31849.99,
+    "gpu": null,
+    "nvidiaSmi": "unavailable"
+  },
+  "preflight": {
+    "command": "python worker/seethrough/worker.py preflight --quantization nf4 --profile balanced",
+    "exitCode": 3,
+    "available": false,
+    "report": "docs/evidence/v061-preflight.json"
+  },
+  "pinnedUpstream": {
+    "repository": "https://github.com/shitagaki-lab/see-through",
+    "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "entrypoint": "inference/scripts/inference_psd_quantized.py"
+  },
+  "profilesPreparedNotExecuted": {
+    "low": { "quantization": "nf4", "resolution": 1024, "depthResolution": 768, "steps": 30, "groupOffload": true, "cpuOffload": true },
+    "balanced": { "quantization": "nf4", "resolution": 1280, "depthResolution": 768, "steps": 30, "groupOffload": true, "cpuOffload": true },
+    "quality": { "quantization": "none", "resolution": 1536, "depthResolution": 1024, "steps": 30, "groupOffload": false, "cpuOffload": false }
+  },
+  "modelsPinnedNotInstalled": [
+    { "component": "seethrough-layerdiff3d-nf4", "repo": "24yearsold/seethroughv0.0.2_layerdiff3d_nf4", "revision": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80" },
+    { "component": "seethrough-marigold-nf4", "repo": "24yearsold/seethroughv0.0.1_marigold_nf4", "revision": "e53b344b5aa5beec7c141bd5601decaaff0898c9" },
+    { "component": "seethrough-l2d-sam-iter2", "repo": "24yearsold/l2d_sam_iter2", "revision": "0b0608310fb7a89e32ecd7397147a249540cf1e7" }
+  ],
+  "installerDryRun": {
+    "profile": "low",
+    "includeParser": true,
+    "components": 3,
+    "files": 45,
+    "totalBytes": 6988103205,
+    "downloadsPerformed": false,
+    "receipt": "docs/evidence/v061-installer-dry-run.json"
+  },
+  "mockWorkerVerdict": "The v0.6.1 private-transport tests use a mock worker emitting synthetic fixture packages labelled fixture/mock. They verify protocol/TLS/auth/cancel/download/cleanup only and do not execute models or claim See-through inference.",
+  "realOutputsInspected": {
+    "psd": false,
+    "depth": false,
+    "masks": false,
+    "semanticLayers": false,
+    "artworkQuality": false
+  },
+  "blockedGates": ["Gate 2 Docker/Linux CUDA image build+run on NVIDIA host", "Gate 4 real compute preflight available:true", "Gate 5 real See-through inference", "Gate 6 real PSD -> native scene import verification", "Gate 7 real artwork quality/performance evaluation"],
+  "prerequisitesToUnblock": [
+    "Explicitly authorized Linux x86_64 host with NVIDIA GPU + CUDA 12.8-compatible driver (or approved private worker endpoint)",
+    "Python 3.12 isolated environment with exact pinned torch 2.8.0+cu128 / diffusers 0.37.0 / transformers 5.0.0 / bitsandbytes 0.49.2 / psd-tools 1.14.2 (or verified artifact mirror)",
+    "Explicit LICENSE/NOTICE review and operator-run `install_models.py` download of pinned snapshots (weights never committed)",
+    "Worker preflight exiting 0 with real GPU allocation/inference probe",
+    "One authorized artwork for real inference/evaluation with raw outputs, hashes, timing and peak RAM/VRAM recorded"
+  ]
+}

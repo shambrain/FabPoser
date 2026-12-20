@@ -583,3 +583,48 @@ compute environment.** This milestone is not reported as a completed See-through
   desktop host `desktop-v06-test` **7/7**, Python worker **12/12**, typecheck/build/format/desktop
   build pass. Schema stays v4 per requirement (older v0.5.3 readers report HASH_MISMATCH; use v0.6+).
 - Evidence: `docs/SEE-THROUGH-INTEGRATION.md`, `docs/evidence/v06-*`, FigCraft page 08 + exports.
+
+## v0.6.1 Per-layer reconstruction editing & deployable See-through compute (2026-12-20)
+
+- **Gate 0 (v0.6 baseline):** actual repo inspected; base local `main` `3440439` (includes verified
+  v0.6 feature `7cacf3c`); pre-existing untracked user briefs/image preserved; branch
+  `feat/v0.6.1-layer-editing` created; all prior tests preserved and passing.
+- **Gate 1 (per-layer alpha/depth editing):** **IMPLEMENTED, automated-test + browser E2E + real
+  desktop verified.** Layer asset ownership (raw originals immutable; edited alpha/depth assets
+  with stable ids/SHA-256/revisions), layer-local coordinate inversion incl. zoom/pan and transform,
+  alpha tools/import/export/restore, local depth tools/sampling/filters/remap/restore, previews
+  (composite/alpha/depth/raw-vs-edited/isolation/edge), unified 64px tile-patch history with
+  deterministic undo/redo and cancel, schema v4 additive persistence + hash verification. New UI
+  mode 6 Layer Edit clearly distinguishes global vs layer-local editing. E2E 163/163; desktop 9/9.
+- **Gate 2 (deployable isolated worker):** **ARTIFACTS IMPLEMENTED/UNIT-TESTED; actual Linux/CUDA
+  image build & install blocked.** Dockerfile/compose (`nvidia` runtime, Python 3.12, exact torch
+  cu128 + captured upstream requirements, clean pinned checkout, non-root, offline env), non-Docker
+  install script, explicit model installer with profiles/disk/resume/retry/SHA-256 pins/receipt,
+  full `l2d_sam_iter2` snapshot pin, expanded hardware/GPU allocation preflight. Installer dry-run
+  45 files / 6,988,103,205 bytes; installer tests 9/9. Docker/host execution unverified; pinned
+  `psd-tools==1.14.2` unavailable from configured PyPI index (recorded caveat).
+- **Gate 3 (private transport):** **IMPLEMENTED + MOCK-WORKER TLS TEST VERIFIED; NOT real
+  inference.** Paired HTTPS server (`/v1/health`, `/v1/pair`, preflight/jobs/source/start/events/
+  cancel/result/manifest/files/DELETE), short-lived session tokens, replay/timestamp rejection,
+  fixed paths, size bounds, private job dirs, cleanup/purge/retention, loopback default. TS client
+  with consent gate, verified upload, structured progress, cancellation, manifest/asset hashes,
+  selected download, purge; Node TLS cert pin + hostname verification; 7/7 integration tests pass
+  covering untrusted cert/wrong pin/wrong token/identity/replay/partial upload cleanup/oversize/
+  traversal/cancel cleanup/stream cap/revoke.
+- **Gate 4 (real compute preflight):** **BLOCKED** — worker preflight CLI exit 3 (`available:false`):
+  Windows 10 not Linux, Python 3.15.1 not 3.12, no `nvidia-smi`/NVIDIA GPU/driver, torch missing,
+  dependencies missing, no upstream/weights. No paid cloud provisioned or network scanned.
+- **Gate 5 (real See-through inference):** **BLOCKED** — not run; no output PSD/depth/masks/hashes/
+  timing/VRAM claim. `docs/evidence/v061-inference-results.json`.
+- **Gate 6 (real PSD + scene import):** **PARTIAL** — real controlled PSD fixtures with nested
+  groups/offsets/transport/opacity/visibility/alpha/malformed cases validated with psd-tools 1.28.0
+  in temp env (2/2 tests), normalizer hardened and TS group importer unit-tested; real
+  model-generated PSD/import remains blocked/unvalidated; pinned 1.14.2 wheel availability unknown.
+- **Gate 7 (end-to-end artist workflow):** **IMPLEMENTED & verified with synthetic fixture scene**
+  (import → select layer → alpha paint → local depth → undo/redo → transform → save → close/reopen
+  → verify hashes/rendered exact-front/export). Real-GPU model output workflow still blocked.
+- **Gate 8 (independent review):** see `docs/evidence/v061-review.md`.
+- **Verification summary:** npm format/typecheck/test (25 files / 206 tests)/build pass; E2E
+  163/163; desktop build pass; real desktop 9/9; isolated Python 23/23 (12 worker + 9 installer +
+  2 real controlled PSD); worker preflight exit 3. Evidence `docs/evidence/v061-*`; no weights or
+  private artwork committed.

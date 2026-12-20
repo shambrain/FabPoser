@@ -1,0 +1,4 @@
+docs/third-party/see-through/* -text
+worker/seethrough/deploy/upstream-requirements.txt -text
+worker/seethrough/deploy/upstream-requirements-inference-bnb.txt -text
+worker/seethrough/model_pins.json -text

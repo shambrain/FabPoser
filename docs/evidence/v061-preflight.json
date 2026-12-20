@@ -1,0 +1,77 @@
+{
+  "protocolVersion": 1,
+  "workerVersion": "0.6.1",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "system": "Windows",
+  "architecture": "AMD64",
+  "python": "3.15.1",
+  "profile": "balanced",
+  "quantization": "nf4",
+  "gpu": null,
+  "gpuMemoryBytes": null,
+  "systemMemoryMb": 31849.98828125,
+  "available": false,
+  "checks": [
+    {
+      "name": "Supported Linux x86_64 OS",
+      "ok": false,
+      "detail": "Windows 10 (AMD64)"
+    },
+    {
+      "name": "Python 3.12 isolated environment",
+      "ok": false,
+      "detail": "Python 3.15.1 (C:\\Python315\\python.exe)."
+    },
+    {
+      "name": "NVIDIA GPU identity",
+      "ok": false,
+      "detail": "nvidia-smi unavailable: [WinError 2] The system cannot find the file specified"
+    },
+    {
+      "name": "NVIDIA driver for CUDA 12.8",
+      "ok": false,
+      "detail": "No NVIDIA GPU/driver detected via nvidia-smi."
+    },
+    {
+      "name": "PyTorch CUDA/ROCm runtime",
+      "ok": false,
+      "detail": "torch/diffusers runtime not importable: No module named 'torch'"
+    },
+    {
+      "name": "GPU allocation/inference probe",
+      "ok": false,
+      "detail": "Skipped: torch is not importable."
+    },
+    {
+      "name": "System RAM",
+      "ok": true,
+      "detail": "31.1 GiB total (minimum 16 GiB for nf4)."
+    },
+    {
+      "name": "Free disk space",
+      "ok": true,
+      "detail": "89.1 GiB free at C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main (minimum 1 GiB for private job temp)."
+    },
+    {
+      "name": "Pinned runtime dependencies",
+      "ok": false,
+      "detail": "diffusers missing (No module named 'diffusers'); transformers missing (No module named 'transformers'); psd_tools missing (No module named 'psd_tools'); PIL 13.0.0 != 12.1.1; numpy 2.5.5 != 2.2.6; bitsandbytes missing (No module named 'bitsandbytes')"
+    },
+    {
+      "name": "pinned upstream checkout",
+      "ok": false,
+      "detail": "No upstream See-through checkout configured."
+    },
+    {
+      "name": "model weights",
+      "ok": false,
+      "detail": "No --models-dir provided; weights are never bundled/downloaded automatically."
+    }
+  ],
+  "reason": "Supported Linux x86_64 OS: Windows 10 (AMD64); Python 3.12 isolated environment: Python 3.15.1 (C:\\Python315\\python.exe).; NVIDIA GPU identity: nvidia-smi unavailable: [WinError 2] The system cannot find the file specified; NVIDIA driver for CUDA 12.8: No NVIDIA GPU/driver detected via nvidia-smi.; PyTorch CUDA/ROCm runtime: torch/diffusers runtime not importable: No module named 'torch'; GPU allocation/inference probe: Skipped: torch is not importable.; Pinned runtime dependencies: diffusers missing (No module named 'diffusers'); transformers missing (No module named 'transformers'); psd_tools missing (No module named 'psd_tools'); PIL 13.0.0 != 12.1.1; numpy 2.5.5 != 2.2.6; bitsandbytes missing (No module named 'bitsandbytes'); pinned upstream checkout: No upstream See-through checkout configured.; model weights: No --models-dir provided; weights are never bundled/downloaded automatically.",
+  "_cli": {
+    "command": "python worker/seethrough/worker.py preflight --quantization nf4 --profile balanced",
+    "exitCode": 3,
+    "capturedAt": "2026-12-20T05:11:23.064000+00:00"
+  }
+}

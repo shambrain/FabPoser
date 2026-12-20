@@ -1,6 +1,6 @@
 // v0.4 manual reconstruction data model: editable mask/depth state, unified
 // non-destructive edit commands and a real layered scene graph.
-export type EditorMode = 'camera' | 'mask' | 'depth' | 'layers' | 'reconstruct';
+export type EditorMode = 'camera' | 'mask' | 'depth' | 'layers' | 'layer' | 'reconstruct';
 
 export type Provenance = 'source-faithful' | 'masked-keyed' | 'depth-warped' | 'manually-repaired' | 'ai-inferred';
 
@@ -37,6 +37,32 @@ export function normalizeGroupOpacity(value: unknown, fallback = 1): number {
 
 export function groupOpacity(group: Pick<SceneGroup, 'opacity'> | undefined): number {
   return normalizeGroupOpacity(group?.opacity, 1);
+}
+
+/** Stable reference to one immutable or edited per-layer asset. */
+export interface LayerAssetRef {
+  /** Stable slot id, e.g. layer:<layerId>:alpha:original or layer:<layerId>:alpha:edited. */
+  id: string;
+  /** SHA-256 of the referenced decoded asset bytes when known. */
+  sha256?: string;
+}
+
+/**
+ * Per-layer asset ownership (v0.6.1). Raw imported assets stay immutable; user edits
+ * are tracked as separate edited alpha/depth slots while the original arrays remain
+ * referenced by rawMask/rawLayerDepth (or derivedRgba for the raw layer image).
+ */
+export interface LayerAssetRefs {
+  originalImage?: LayerAssetRef | null;
+  originalAlpha?: LayerAssetRef | null;
+  originalMask?: LayerAssetRef | null;
+  rawDepth?: LayerAssetRef | null;
+  editedAlpha?: LayerAssetRef | null;
+  editedDepth?: LayerAssetRef | null;
+  alphaEdited?: boolean;
+  depthEdited?: boolean;
+  alphaRevision?: number;
+  depthRevision?: number;
 }
 
 export interface SeeThroughLayerMeta {
@@ -82,6 +108,20 @@ export interface SceneLayer {
   derivedRgba?: Uint8Array | null;
   /** Optional full-canvas 0..255 layer depth map from explicit derived reconstruction. */
   layerDepth?: Uint8Array | null;
+  /**
+   * Immutable original imported mask/matte captured when the layer alpha is first
+   * edited. `null` (present) means the original imported layer had no separate mask.
+   * Absent means alpha has not been edited yet (original mask is `mask`).
+   */
+  rawMask?: Uint8Array | null;
+  /**
+   * Immutable original raw layer depth captured when local depth is first edited.
+   * `null` (present) means the layer had no imported local depth map.
+   * Absent means local depth has not been edited yet (raw depth is `layerDepth`).
+   */
+  rawLayerDepth?: Uint8Array | null;
+  /** Per-layer asset ownership, stable ids and content hashes. */
+  assetRefs?: LayerAssetRefs;
   /** Provenance metadata for See-through-imported semantic layers. */
   seeThrough?: SeeThroughLayerMeta | null;
 }
@@ -145,18 +185,104 @@ export function sanitizeTransform(t: Partial<LayerTransform> | undefined): Layer
 const PROVENANCE: Provenance[] = ['source-faithful', 'masked-keyed', 'depth-warped', 'manually-repaired', 'ai-inferred'];
 const NODE_TYPES: SceneNodeType[] = ['source', 'image-layer', 'mask', 'depth', 'group', 'manual-repair', 'generated', 'semantic-part'];
 
+const ASSET_REF_RE = /^[A-Za-z0-9:_.\-]{1,160}$/;
+const SHA256_RE = /^[0-9a-f]{64}$/;
+
+function sanitizeAssetRef(input: unknown, label: string, strict: boolean): LayerAssetRef | null {
+  if (input === null || input === undefined) return null;
+  if (typeof input !== 'object' || Array.isArray(input)) {
+    if (strict) throw new Error(`Scene layer ${label} asset reference is invalid.`);
+    return null;
+  }
+  const o = input as Record<string, unknown>;
+  if (typeof o.id !== 'string' || !ASSET_REF_RE.test(o.id)) {
+    if (strict) throw new Error(`Scene layer ${label} asset reference id is invalid.`);
+    return null;
+  }
+  let sha256: string | undefined;
+  if (o.sha256 !== undefined) {
+    if (typeof o.sha256 !== 'string' || !SHA256_RE.test(o.sha256)) {
+      if (strict) throw new Error(`Scene layer ${label} asset reference SHA-256 is invalid.`);
+    } else {
+      sha256 = o.sha256;
+    }
+  }
+  return sha256 ? { id: o.id, sha256 } : { id: o.id };
+}
+
+function sanitizeAssetRefs(input: unknown, strict: boolean): LayerAssetRefs | undefined {
+  if (input === null || input === undefined) return undefined;
+  if (typeof input !== 'object' || Array.isArray(input)) {
+    if (strict) throw new Error('Scene layer assetRefs is invalid.');
+    return undefined;
+  }
+  const o = input as Record<string, unknown>;
+  const out: LayerAssetRefs = {};
+  for (const key of ['originalImage', 'originalAlpha', 'originalMask', 'rawDepth', 'editedAlpha', 'editedDepth'] as const) {
+    if (key in o) {
+      const ref = sanitizeAssetRef(o[key], key, strict);
+      if (ref || o[key] === null) out[key] = ref;
+    }
+  }
+  if (o.alphaEdited !== undefined) {
+    if (typeof o.alphaEdited !== 'boolean') {
+      if (strict) throw new Error('Scene layer assetRefs.alphaEdited must be boolean.');
+    } else out.alphaEdited = o.alphaEdited;
+  }
+  if (o.depthEdited !== undefined) {
+    if (typeof o.depthEdited !== 'boolean') {
+      if (strict) throw new Error('Scene layer assetRefs.depthEdited must be boolean.');
+    } else out.depthEdited = o.depthEdited;
+  }
+  for (const key of ['alphaRevision', 'depthRevision'] as const) {
+    const v = o[key];
+    if (v !== undefined) {
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 2147483647) {
+        if (strict) throw new Error(`Scene layer assetRefs.${key} must be a non-negative integer.`);
+      } else out[key] = v;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function cloneScene(scene: LayerScene): LayerScene {
   return {
     version: 1,
     groups: (scene.groups ?? []).map((g) => ({ ...g })),
-    layers: scene.layers.map((l) => ({
-      ...l,
-      mask: l.mask ? new Uint8Array(l.mask) : null,
-      derivedRgba: l.derivedRgba ? new Uint8Array(l.derivedRgba) : null,
-      layerDepth: l.layerDepth ? new Uint8Array(l.layerDepth) : null,
-      transform: { ...l.transform },
-      seeThrough: l.seeThrough ? { ...l.seeThrough, modelRevisions: [...(l.seeThrough.modelRevisions ?? [])] } : (l.seeThrough ?? null),
-    })),
+    layers: scene.layers.map((l) => {
+      const out: SceneLayer = {
+        ...l,
+        // Pixel/mask/depth buffers are immutable-by-convention; share references until an explicit
+        // edit replaces the affected layer buffer. Avoids copying every layer payload on metadata edits.
+        mask: l.mask ?? null,
+        derivedRgba: l.derivedRgba ?? null,
+        layerDepth: l.layerDepth ?? null,
+        transform: { ...l.transform },
+        seeThrough: l.seeThrough ? { ...l.seeThrough, modelRevisions: [...(l.seeThrough.modelRevisions ?? [])] } : (l.seeThrough ?? null),
+      };
+      if (Object.prototype.hasOwnProperty.call(l, 'rawMask')) {
+        out.rawMask = l.rawMask ?? null;
+      } else {
+        delete out.rawMask;
+      }
+      if (Object.prototype.hasOwnProperty.call(l, 'rawLayerDepth')) {
+        out.rawLayerDepth = l.rawLayerDepth ?? null;
+      } else {
+        delete out.rawLayerDepth;
+      }
+      if (l.assetRefs) {
+        out.assetRefs = {
+          ...l.assetRefs,
+          ...(l.assetRefs.originalImage ? { originalImage: { ...l.assetRefs.originalImage } } : {}),
+          ...(l.assetRefs.originalAlpha ? { originalAlpha: { ...l.assetRefs.originalAlpha } } : {}),
+          ...(l.assetRefs.originalMask ? { originalMask: { ...l.assetRefs.originalMask } } : {}),
+          ...(l.assetRefs.rawDepth ? { rawDepth: { ...l.assetRefs.rawDepth } } : {}),
+          ...(l.assetRefs.editedAlpha ? { editedAlpha: { ...l.assetRefs.editedAlpha } } : {}),
+          ...(l.assetRefs.editedDepth ? { editedDepth: { ...l.assetRefs.editedDepth } } : {}),
+        };
+      }
+      return out;
+    }),
   };
 }
 
@@ -301,11 +427,33 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
     const derivedRgba =
       kind === 'source' ? null : decodeSceneBytes(o.derivedRgbaBase64, width * height * 4, `Scene layer derived pixels`, strict);
     const layerDepth = kind === 'source' ? null : decodeSceneBytes(o.layerDepthBase64, width * height, `Scene layer depth map`, strict);
+    const hasRawMask = Object.prototype.hasOwnProperty.call(o, 'rawMaskBase64');
+    const rawMask = hasRawMask
+      ? kind === 'source'
+        ? null
+        : decodeSceneBytes(o.rawMaskBase64, width * height, `Scene layer raw mask`, strict)
+      : undefined;
+    const hasRawLayerDepth = Object.prototype.hasOwnProperty.call(o, 'rawLayerDepthBase64');
+    const rawLayerDepth = hasRawLayerDepth
+      ? kind === 'source'
+        ? null
+        : decodeSceneBytes(o.rawLayerDepthBase64, width * height, `Scene layer raw depth`, strict)
+      : undefined;
+    const assetRefs = kind === 'source' ? undefined : sanitizeAssetRefs(o.assetRefs, strict);
     const seeThrough = kind === 'source' ? null : sanitizeSeeThroughMeta(o.seeThrough, strict);
-    if (kind === 'source' && (o.derivedRgbaBase64 || o.layerDepthBase64 || (o.seeThrough !== null && o.seeThrough !== undefined))) {
-      if (strict) throw new Error('Immutable source layer cannot carry derived pixels, layer depth or See-through provenance.');
+    if (
+      kind === 'source' &&
+      (o.derivedRgbaBase64 ||
+        o.layerDepthBase64 ||
+        (o.seeThrough !== null && o.seeThrough !== undefined) ||
+        hasRawMask ||
+        hasRawLayerDepth ||
+        o.assetRefs)
+    ) {
+      if (strict)
+        throw new Error('Immutable source layer cannot carry derived pixels, layer depth, layer assets or See-through provenance.');
     }
-    const derivedBytes = (derivedRgba?.length ?? 0) + (layerDepth?.length ?? 0);
+    const derivedBytes = (derivedRgba?.length ?? 0) + (layerDepth?.length ?? 0) + (rawMask?.length ?? 0) + (rawLayerDepth?.length ?? 0);
     const payloadBytes = derivedBytes + (mask?.length ?? 0);
     if (totalDerivedBytes + derivedBytes > MAX_DERIVED_SCENE_BYTES) {
       if (strict) throw new Error('Scene graph derived assets exceed the retained asset limit.');
@@ -337,6 +485,9 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
       editRevision: typeof o.editRevision === 'number' && Number.isFinite(o.editRevision) ? Math.max(0, Math.floor(o.editRevision)) : 0,
       ...(derivedRgba ? { derivedRgba } : {}),
       ...(layerDepth ? { layerDepth } : {}),
+      ...(hasRawMask ? { rawMask: rawMask ?? null } : {}),
+      ...(hasRawLayerDepth ? { rawLayerDepth: rawLayerDepth ?? null } : {}),
+      ...(assetRefs ? { assetRefs } : {}),
       ...(seeThrough ? { seeThrough } : {}),
     });
   }
@@ -437,6 +588,27 @@ function serializeSceneLayers(scene: LayerScene): unknown[] {
   }));
 }
 
+function serializeAssetRef(ref: LayerAssetRef | null | undefined): LayerAssetRef | null {
+  if (!ref) return null;
+  return ref.sha256 ? { id: ref.id, sha256: ref.sha256 } : { id: ref.id };
+}
+
+function serializeAssetRefs(refs: LayerAssetRefs): LayerAssetRefs {
+  const out: LayerAssetRefs = {};
+  for (const key of ['originalImage', 'originalAlpha'] as const) {
+    if (refs[key]) out[key] = serializeAssetRef(refs[key]);
+  }
+  if ('originalMask' in refs) out.originalMask = serializeAssetRef(refs.originalMask);
+  if ('rawDepth' in refs) out.rawDepth = serializeAssetRef(refs.rawDepth);
+  if ('editedAlpha' in refs) out.editedAlpha = serializeAssetRef(refs.editedAlpha);
+  if ('editedDepth' in refs) out.editedDepth = serializeAssetRef(refs.editedDepth);
+  if (refs.alphaEdited !== undefined) out.alphaEdited = refs.alphaEdited;
+  if (refs.depthEdited !== undefined) out.depthEdited = refs.depthEdited;
+  if (refs.alphaRevision !== undefined) out.alphaRevision = refs.alphaRevision;
+  if (refs.depthRevision !== undefined) out.depthRevision = refs.depthRevision;
+  return out;
+}
+
 export function serializeScene(scene: LayerScene): unknown {
   return {
     version: 1,
@@ -465,6 +637,11 @@ export function serializeScene(scene: LayerScene): unknown {
       maskBase64: l.mask ? uint8ToBase64(l.mask) : null,
       ...(l.derivedRgba ? { derivedRgbaBase64: uint8ToBase64(l.derivedRgba) } : {}),
       ...(l.layerDepth ? { layerDepthBase64: uint8ToBase64(l.layerDepth) } : {}),
+      ...(Object.prototype.hasOwnProperty.call(l, 'rawMask') ? { rawMaskBase64: l.rawMask ? uint8ToBase64(l.rawMask) : null } : {}),
+      ...(Object.prototype.hasOwnProperty.call(l, 'rawLayerDepth')
+        ? { rawLayerDepthBase64: l.rawLayerDepth ? uint8ToBase64(l.rawLayerDepth) : null }
+        : {}),
+      ...(l.assetRefs ? { assetRefs: serializeAssetRefs(l.assetRefs) } : {}),
       ...(l.seeThrough ? { seeThrough: { ...l.seeThrough, modelRevisions: [...l.seeThrough.modelRevisions] } } : {}),
       transform: l.transform,
       provenance: l.provenance,
@@ -559,9 +736,34 @@ export interface EditPatch {
   after: Uint8Array;
 }
 
+export type LayerEditTarget = 'alpha' | 'depth';
+
+export interface LayerEditCommandMeta {
+  /** Selected scene layer receiving this edit. */
+  layerId: string;
+  /** Stable asset slot id affected by this edit. */
+  assetId: string;
+  target: LayerEditTarget;
+  label: string;
+  /** Layer edit revision before/after applying this transaction. */
+  beforeRevision: number;
+  afterRevision: number;
+  /** Whether the layer had user-edited alpha/depth before/after this transaction. */
+  beforeEdited: boolean;
+  afterEdited: boolean;
+  /** Per-layer asset ownership snapshot before/after (hashes/refs). */
+  beforeRefs?: LayerAssetRefs;
+  afterRefs?: LayerAssetRefs;
+  /** True when the command's patches/buffers hold alpha matte (layer.mask) bytes; alpha depth always layerDepth. */
+  bufferWidth: number;
+  bufferHeight: number;
+}
+
 export type EditCommand =
   | { kind: 'patch'; target: 'mask' | 'depth'; label: string; patches: EditPatch[] }
   | { kind: 'buffer'; target: 'mask' | 'depth'; label: string; before: Uint8Array; after: Uint8Array }
+  | ({ kind: 'layer-patch'; patches: EditPatch[] } & LayerEditCommandMeta)
+  | ({ kind: 'layer-buffer'; before: Uint8Array; after: Uint8Array } & LayerEditCommandMeta)
   | {
       kind: 'scene';
       label: string;

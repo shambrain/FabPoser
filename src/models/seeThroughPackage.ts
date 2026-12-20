@@ -16,6 +16,7 @@ import {
   type SeeThroughLayerMeta,
 } from '../state/editing';
 import { SEETHROUGH_MODEL_REVISIONS, SEETHROUGH_UPSTREAM_REPOSITORY, SEETHROUGH_UPSTREAM_REVISION } from './seeThrough';
+import { computeLayerAssetRefs } from '../state/layerEditing';
 
 export const SEETHROUGH_PACKAGE_SCHEMA_VERSION = 1;
 export const SEETHROUGH_PACKAGE_KIND = 'fabposer-seethrough-package';
@@ -35,9 +36,22 @@ export interface SeeThroughPackageLayer {
   rgba: string;
   depth?: string;
   mask?: string;
+  rgbaSha256?: string;
+  depthSha256?: string;
+  maskSha256?: string;
+  /** Optional PSD group hierarchy membership (requires manifest.groups). */
+  groupId?: string;
   visible?: boolean;
   opacity?: number;
   depthOffset?: number;
+}
+
+export interface SeeThroughPackageGroup {
+  id: string;
+  name: string;
+  parentId?: string | null;
+  visible?: boolean;
+  opacity?: number;
 }
 
 export interface SeeThroughNormalizedManifest {
@@ -68,6 +82,8 @@ export interface SeeThroughNormalizedManifest {
     note?: string;
   };
   layers: SeeThroughPackageLayer[];
+  /** Optional validated group hierarchy (e.g. from PSD groups). */
+  groups?: SeeThroughPackageGroup[];
   composite?: string;
   stats?: Record<string, unknown>;
 }
@@ -97,6 +113,7 @@ export interface SeeThroughPackageDecoded {
     opacity: number;
     depthOffset: number;
     visible: boolean;
+    groupId: string | null;
   }>;
 }
 
@@ -273,6 +290,18 @@ function parseManifestObject(input: unknown): SeeThroughNormalizedManifest {
     }
     if (raw.depth !== undefined) layer.depth = validateSeeThroughPath(raw.depth, `layer ${tag} depth`);
     if (raw.mask !== undefined) layer.mask = validateSeeThroughPath(raw.mask, `layer ${tag} mask`);
+    for (const [key, field] of [
+      ['rgbaSha256', 'rgba'],
+      ['depthSha256', 'depth'],
+      ['maskSha256', 'mask'],
+    ] as const) {
+      if (raw[key] === undefined) continue;
+      if (typeof raw[key] !== 'string' || !/^[0-9a-f]{64}$/.test(raw[key] as string)) {
+        throw new Error(`layer ${tag} ${key} must be a lowercase 64-hex SHA-256.`);
+      }
+      if (!layer[field]) throw new Error(`layer ${tag} ${key} is set without ${field}.`);
+      layer[key] = raw[key] as string;
+    }
     if (raw.visible !== undefined) {
       if (typeof raw.visible !== 'boolean') throw new Error(`layer ${tag} visible must be boolean.`);
       layer.visible = raw.visible;
@@ -289,7 +318,70 @@ function parseManifestObject(input: unknown): SeeThroughNormalizedManifest {
       }
       layer.depthOffset = raw.depthOffset;
     }
+    if (raw.groupId !== undefined) {
+      if (typeof raw.groupId !== 'string' || !/^[A-Za-z0-9_.-]{1,80}$/.test(raw.groupId)) {
+        throw new Error(`layer ${tag} groupId is invalid.`);
+      }
+      layer.groupId = raw.groupId;
+    }
     layers.push(layer);
+  }
+  let groups: SeeThroughPackageGroup[] | undefined;
+  if (input.groups !== undefined) {
+    if (!Array.isArray(input.groups) || input.groups.length > 128)
+      throw new Error('Package groups are invalid or exceed the 128-group limit.');
+    const ids = new Set<string>();
+    groups = [];
+    for (let i = 0; i < input.groups.length; i++) {
+      const raw = input.groups[i];
+      if (!isRecord(raw)) throw new Error(`Package group ${i + 1} is invalid.`);
+      if (typeof raw.id !== 'string' || !/^[A-Za-z0-9_.-]{1,80}$/.test(raw.id) || ids.has(raw.id)) {
+        throw new Error(`Package group ${i + 1} id is invalid or duplicated.`);
+      }
+      ids.add(raw.id);
+      const name = needString(raw, 'name', `group ${raw.id}`, 80);
+      const group: SeeThroughPackageGroup = { id: raw.id, name: sanitizeSceneText(name, raw.id, 80) };
+      if (raw.parentId !== undefined && raw.parentId !== null) {
+        if (typeof raw.parentId !== 'string' || !/^[A-Za-z0-9_.-]{1,80}$/.test(raw.parentId) || raw.parentId === raw.id) {
+          throw new Error(`Package group ${raw.id} parentId is invalid.`);
+        }
+        group.parentId = raw.parentId;
+      }
+      if (raw.visible !== undefined) {
+        if (typeof raw.visible !== 'boolean') throw new Error(`Package group ${raw.id} visible must be boolean.`);
+        group.visible = raw.visible;
+      }
+      if (raw.opacity !== undefined) {
+        if (typeof raw.opacity !== 'number' || !Number.isFinite(raw.opacity) || raw.opacity < 0 || raw.opacity > 1) {
+          throw new Error(`Package group ${raw.id} opacity must be finite 0..1.`);
+        }
+        group.opacity = raw.opacity;
+      }
+      groups.push(group);
+    }
+    for (const group of groups) {
+      if (group.parentId !== undefined && group.parentId !== null && !ids.has(group.parentId)) {
+        throw new Error(`Package group ${group.id} references a missing parent group.`);
+      }
+    }
+    for (const group of groups) {
+      const seen = new Set<string>([group.id]);
+      let cur = group.parentId ?? null;
+      while (cur) {
+        if (seen.has(cur)) throw new Error(`Package group ${group.id} is part of a parent cycle.`);
+        seen.add(cur);
+        cur = groups.find((g) => g.id === cur)?.parentId ?? null;
+      }
+    }
+    for (const layer of layers) {
+      if (layer.groupId && !ids.has(layer.groupId))
+        throw new Error(`Package layer ${layer.tag} references missing group ${layer.groupId}.`);
+    }
+    if (groups.length === 0) groups = undefined;
+  } else {
+    for (const layer of layers) {
+      if (layer.groupId) throw new Error(`Package layer ${layer.tag} groupId is set without groups metadata.`);
+    }
   }
   let composite: string | undefined;
   if (input.composite !== undefined) composite = validateSeeThroughPath(input.composite, 'composite');
@@ -297,6 +389,7 @@ function parseManifestObject(input: unknown): SeeThroughNormalizedManifest {
   return {
     schemaVersion: 1,
     kind: 'fabposer-seethrough-package',
+    ...(groups ? { groups } : {}),
     source: {
       width: sourceWidth,
       height: sourceHeight,
@@ -432,7 +525,18 @@ export async function decodeSeeThroughPackage(
   }
   const decodedLayers: SeeThroughPackageDecoded['layers'] = [];
   const modelRevisions = Object.values(manifest.upstream.modelRevisions);
+  const verifyAssetHash = async (rel: string | undefined, expected: string | undefined, label: string): Promise<void> => {
+    if (!expected) return;
+    if (!rel) throw new Error(`Package layer ${label} hash is set without a file path.`);
+    const bytes = files.get(rel);
+    if (!bytes) throw new Error(`Missing package asset (${label}): ${rel}`);
+    const actual = await sha256Hex(bytes);
+    if (actual !== expected) throw new Error(`Package asset SHA-256 mismatch for ${label}: ${rel}`);
+  };
   for (const layer of manifest.layers) {
+    await verifyAssetHash(layer.rgba, layer.rgbaSha256, `layer ${layer.tag} rgba`);
+    await verifyAssetHash(layer.depth, layer.depthSha256, `layer ${layer.tag} depth`);
+    await verifyAssetHash(layer.mask, layer.maskSha256, `layer ${layer.tag} mask`);
     const { rgba, bytes } = await decodeFullCanvasPng(files, layer.rgba, source.width, source.height, `layer ${layer.tag} rgba`);
     let nonEmpty = false;
     for (let i = 3; i < rgba.length; i += 4) {
@@ -487,6 +591,7 @@ export async function decodeSeeThroughPackage(
       opacity: layer.opacity ?? 1,
       depthOffset: layer.depthOffset ?? 0,
       visible: layer.visible ?? true,
+      groupId: layer.groupId ?? null,
     });
   }
   return { manifest, layers: decodedLayers };
@@ -542,9 +647,32 @@ export async function buildSeeThroughSceneFromPackage(options: {
     opacity: 1,
   };
   next.groups = [...(next.groups ?? []), root];
+  const packageGroupMap = new Map<string, string>();
+  if (decoded.manifest.groups && decoded.manifest.groups.length > 0) {
+    for (const group of decoded.manifest.groups) {
+      const base = `seethrough-group-${group.id}`.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 48);
+      const sceneGroupId = uniqueNodeId(usedIds, base);
+      packageGroupMap.set(group.id, sceneGroupId);
+      const parent = group.parentId ? packageGroupMap.get(group.parentId) : undefined;
+      next.groups = [
+        ...(next.groups ?? []),
+        {
+          id: sceneGroupId,
+          name: sanitizeSceneText(group.name, `Group ${group.id}`, 80),
+          visible: group.visible !== false,
+          locked: false,
+          opacity: normalizeGroupOpacity(group.opacity, 1),
+          parentId: parent ?? rootId,
+        },
+      ];
+    }
+  }
   const layerIds: string[] = [];
   const importedLayers: SceneLayer[] = [];
   for (const layer of selected) {
+    if (layer.groupId && !packageGroupMap.has(layer.groupId)) {
+      throw new Error(`Package layer ${layer.meta.tag} references missing group ${layer.groupId}.`);
+    }
     const slug =
       layer.meta.tag
         .replace(/[^a-zA-Z0-9_-]+/g, '-')
@@ -564,15 +692,21 @@ export async function buildSeeThroughSceneFromPackage(options: {
       mask: layer.mask ? new Uint8Array(layer.mask) : null,
       transform: { ...IDENTITY_TRANSFORM, depthOffset: layer.depthOffset },
       provenance: 'ai-inferred',
-      groupId: rootId,
+      groupId: layer.groupId ? packageGroupMap.get(layer.groupId)! : rootId,
       inferred: false,
       derivedRgba: layer.rgba,
-      layerDepth: layer.depth,
+      layerDepth: layer.depth?.length ? layer.depth : null,
       seeThrough: {
         ...layer.meta,
         modelRevisions: [...layer.meta.modelRevisions],
       },
     };
+    outLayer.assetRefs = await computeLayerAssetRefs(outLayer, {
+      sourceRgba: source.rgba,
+      sourceSha256: source.sha256,
+      width: source.width,
+      height: source.height,
+    });
     layerIds.push(id);
     importedLayers.push(outLayer);
   }

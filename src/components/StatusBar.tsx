@@ -30,15 +30,25 @@ export function StatusBar({ state, fps, cursor }: { state: EditorState; fps: num
         ? `Depth · ${depthTool.mode} · ${depthTool.size}px`
         : editorMode === 'layers'
           ? `Layers · ${state.scene.layers.length} · selected ${state.selectedLayerId}`
-          : rendererMode === 'tiefling'
-            ? `Tiefling · focus ${parallax.cameraMovement.toFixed(2)} · ${parallax.renderQuality}`
-            : `Orbit · yaw ${state.orbit.yawDeg.toFixed(1)}° · ${theme}`;
+          : editorMode === 'layer'
+            ? `Layer edit · ${state.layerEdit.target === 'alpha' ? 'layer alpha' : 'layer local depth'} · ${state.selectedLayerId}`
+            : rendererMode === 'tiefling'
+              ? `Tiefling · focus ${parallax.cameraMovement.toFixed(2)} · ${parallax.renderQuality}`
+              : `Orbit · yaw ${state.orbit.yawDeg.toFixed(1)}° · ${theme}`;
   const activeZoom =
     editorMode === 'camera' ? (rendererMode === 'orbit' ? state.orbit.zoom : (state.parallax.viewZoom ?? 1)) : editView.zoom;
+  const layerCursor =
+    editorMode === 'layer' && cursor?.layer
+      ? cursor.layer.invertible
+        ? ` · local ${cursor.layer.inside ? `x ${cursor.layer.x.toFixed(1)} y ${cursor.layer.y.toFixed(1)}` : 'outside'}${
+            cursor.layer.inside && cursor.layer.alpha !== null ? ` · layer alpha ${cursor.layer.alpha}` : ''
+          }${cursor.layer.inside && cursor.layer.depth !== null ? ` · local depth ${cursor.layer.depth}` : ''}`
+        : ' · non-invertible layer transform'
+      : '';
   const coordLabel = cursor
     ? cursor.inside
-      ? `x ${Math.floor(cursor.x)} y ${Math.floor(cursor.y)}${cursor.depth !== null ? ` · depth ${cursor.depth}` : ''}`
-      : 'outside image'
+      ? `x ${Math.floor(cursor.x)} y ${Math.floor(cursor.y)}${cursor.depth !== null ? ` · depth ${cursor.depth}` : ''}${layerCursor}`
+      : `outside image${layerCursor}`
     : `zoom ${Math.round(activeZoom * 100)}%`;
   return (
     <footer className="statusbar" data-testid="statusbar">

@@ -12,13 +12,18 @@ import { privateComputeHeaders, validatePrivateComputeEndpoint, type PrivateComp
 export const SEETHROUGH_PRIVATE_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 export const SEETHROUGH_PRIVATE_HARD_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 export const SEETHROUGH_PRIVATE_MAX_UPLOAD_BYTES = 128 * 1024 * 1024;
+export const SEETHROUGH_PRIVATE_MAX_FILE_BYTES = 32 * 1024 * 1024;
 const PRIVATE_JOB_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$/;
 const PRIVATE_METHODS = ['GET', 'POST', 'DELETE'] as const;
+const PRIVATE_PROFILES = ['low', 'balanced', 'quality'] as const;
 const ALLOWED_PATHS = [
+  /^\/v1\/health$/,
+  /^\/v1\/pair$/,
   /^\/v1\/preflight$/,
   /^\/v1\/jobs$/,
   /^\/v1\/jobs\/([a-zA-Z0-9][a-zA-Z0-9._-]{1,79})$/,
-  /^\/v1\/jobs\/([a-zA-Z0-9][a-zA-Z0-9._-]{1,79})\/(?:source|cancel|result|events)$/,
+  /^\/v1\/jobs\/([a-zA-Z0-9][a-zA-Z0-9._-]{1,79})\/(?:source|cancel|result|events|manifest)$/,
+  /^\/v1\/jobs\/([a-zA-Z0-9][a-zA-Z0-9._-]{1,79})\/files\/([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*)$/,
 ];
 
 export type PrivateComputeErrorCode =
@@ -45,7 +50,18 @@ export class PrivateComputeTransportError extends Error {
   }
 }
 
-export type NativeCertificatePinVerifier = (pinSha256: string) => boolean | Promise<boolean>;
+export interface NativeCertificatePinContext {
+  pinSha256: string;
+  baseUrl: string;
+  endpointId: string;
+}
+
+/**
+ * Native transports must verify the leaf certificate pin on the actual connection
+ * to `context.baseUrl`; returning a detached boolean without binding it to the TLS
+ * connection is not sufficient for production pin enforcement.
+ */
+export type NativeCertificatePinVerifier = (pinSha256: string, context?: NativeCertificatePinContext) => boolean | Promise<boolean>;
 
 export interface PrivateComputeRequestOptions {
   endpoint: PrivateComputeEndpoint;
@@ -59,6 +75,10 @@ export interface PrivateComputeRequestOptions {
   /** Must actually verify the server certificate pin via a native TLS transport. */
   nativeCertificatePinVerifier?: NativeCertificatePinVerifier;
   maxResponseBytes?: number;
+  /** Optional preflight profile selection header. */
+  profile?: (typeof PRIVATE_PROFILES)[number];
+  /** Optional event cursor header for /events polling. */
+  afterEvent?: number;
 }
 
 function isCertificateError(err: unknown): boolean {
@@ -99,15 +119,28 @@ export function validatePrivateComputePath(path: unknown, jobId: string): string
   if (!PRIVATE_JOB_ID_RE.test(jobId)) {
     throw new PrivateComputeTransportError('invalid-request', 'Private compute job id is invalid.');
   }
-  const match = ALLOWED_PATHS.map((re) => re.exec(path)).find(Boolean);
+  const match = (ALLOWED_PATHS.map((re) => re.exec(path)).filter(Boolean) as RegExpExecArray[])[0];
   if (!match) throw new PrivateComputeTransportError('invalid-request', 'Private compute API path is not part of the v1 contract.');
   if (match[1] !== undefined && match[1] !== jobId) {
     throw new PrivateComputeTransportError('invalid-request', 'Private compute job id does not match the API path.');
   }
+  if (match[2] !== undefined) {
+    const rel = match[2];
+    if (
+      path.length > 240 ||
+      rel.length > 200 ||
+      !rel.split('/').every((seg) => seg.length > 0 && seg !== '.' && seg !== '..' && /^[A-Za-z0-9._-]+$/.test(seg))
+    ) {
+      throw new PrivateComputeTransportError('invalid-request', 'Private compute file path is unsafe.');
+    }
+  }
   return path;
 }
 
-export function privateComputeJobPath(jobId: string, suffix: '' | '/source' | '/cancel' | '/result' | '/events' = ''): string {
+export function privateComputeJobPath(
+  jobId: string,
+  suffix: '' | '/source' | '/cancel' | '/result' | '/events' | '/manifest' = '',
+): string {
   if (!PRIVATE_JOB_ID_RE.test(jobId)) {
     throw new PrivateComputeTransportError('invalid-request', 'Private compute job id is invalid.');
   }
@@ -202,7 +235,12 @@ export async function privateComputeRequest<T = unknown>(options: PrivateCompute
     }
     let verified = false;
     try {
-      verified = (await options.nativeCertificatePinVerifier(endpoint.certificatePinSha256)) === true;
+      verified =
+        (await options.nativeCertificatePinVerifier(endpoint.certificatePinSha256, {
+          pinSha256: endpoint.certificatePinSha256,
+          baseUrl: endpoint.baseUrl,
+          endpointId: endpoint.endpointId,
+        })) === true;
     } catch {
       verified = false;
     }
@@ -236,6 +274,18 @@ export async function privateComputeRequest<T = unknown>(options: PrivateCompute
   const headers: Record<string, string> = {
     ...privateComputeHeaders(endpoint, options.jobId),
   };
+  if (options.profile !== undefined) {
+    if (!(PRIVATE_PROFILES as readonly string[]).includes(options.profile)) {
+      throw new PrivateComputeTransportError('invalid-request', 'Private compute profile is invalid.');
+    }
+    headers['X-FabPoser-Profile'] = options.profile;
+  }
+  if (options.afterEvent !== undefined) {
+    if (!Number.isInteger(options.afterEvent) || options.afterEvent < 0) {
+      throw new PrivateComputeTransportError('invalid-request', 'Private compute event cursor is invalid.');
+    }
+    headers['X-FabPoser-After-Event'] = String(options.afterEvent);
+  }
   if (contentType) headers['Content-Type'] = contentType;
   const fetchImpl = options.fetchImpl ?? fetch;
   let response: Response;
@@ -266,4 +316,129 @@ export async function privateComputeRequest<T = unknown>(options: PrivateCompute
     throw new PrivateComputeTransportError('http-error', `Private compute request failed with HTTP ${response.status}.`, response.status);
   }
   return (await readBoundedJson(response, maxResponseBytes, options.signal)) as T | null;
+}
+
+export interface PrivateComputeBytesResult {
+  bytes: Uint8Array;
+  contentType: string;
+}
+
+/**
+ * Download one bounded binary package asset from a paired worker. The operation is
+ * fixed to the v1 contract, requires the same certificate pin / authentication checks
+ * as JSON requests and caps buffered bytes during streaming.
+ */
+export async function privateComputeBytes(
+  options: Omit<PrivateComputeRequestOptions, 'body' | 'contentType' | 'maxResponseBytes'> & { maxBytes?: number },
+): Promise<PrivateComputeBytesResult> {
+  if (options.method !== 'GET') {
+    throw new PrivateComputeTransportError('invalid-request', 'Private compute file download requires GET.');
+  }
+  let endpoint: PrivateComputeEndpoint;
+  try {
+    endpoint = validatePrivateComputeEndpoint(options.endpoint);
+  } catch (err) {
+    throw new PrivateComputeTransportError('invalid-endpoint', err instanceof Error ? err.message : 'Private compute endpoint is invalid.');
+  }
+  if (endpoint.certificatePinSha256) {
+    if (typeof options.nativeCertificatePinVerifier !== 'function') {
+      throw new PrivateComputeTransportError(
+        'certificate-pin-unsupported',
+        'This transport has no native certificate-pin verifier; refusing to pretend the configured pin is enforced.',
+      );
+    }
+    let verified = false;
+    try {
+      verified =
+        (await options.nativeCertificatePinVerifier(endpoint.certificatePinSha256, {
+          pinSha256: endpoint.certificatePinSha256,
+          baseUrl: endpoint.baseUrl,
+          endpointId: endpoint.endpointId,
+        })) === true;
+    } catch {
+      verified = false;
+    }
+    if (!verified) throw new PrivateComputeTransportError('certificate-mismatch', 'Private compute certificate pin verification failed.');
+  }
+  const path = validatePrivateComputePath(options.path, options.jobId);
+  let maxBytes = SEETHROUGH_PRIVATE_MAX_FILE_BYTES;
+  if (options.maxBytes !== undefined) {
+    if (typeof options.maxBytes !== 'number' || !Number.isFinite(options.maxBytes) || options.maxBytes <= 0) {
+      throw new PrivateComputeTransportError('invalid-request', 'Private compute file size limit is invalid.');
+    }
+    maxBytes = Math.min(Math.floor(options.maxBytes), SEETHROUGH_PRIVATE_MAX_FILE_BYTES);
+  }
+  const fetchImpl = options.fetchImpl ?? fetch;
+  let response: Response;
+  try {
+    response = await fetchImpl(`${endpoint.baseUrl}${path}`, {
+      method: 'GET',
+      headers: privateComputeHeaders(endpoint, options.jobId),
+      credentials: 'omit',
+      redirect: 'error',
+      cache: 'no-store',
+      signal: options.signal,
+    });
+  } catch (err) {
+    throw mapTransportError(err, options.signal);
+  }
+  if (response.status === 401 || response.status === 403) {
+    await cancelUnusedBody(response);
+    throw new PrivateComputeTransportError('unauthenticated', 'Private compute pairing token was rejected.', response.status);
+  }
+  if (response.status === 495 || response.status === 496 || response.status === 525 || response.status === 526) {
+    await cancelUnusedBody(response);
+    throw new PrivateComputeTransportError('certificate-mismatch', 'Private compute TLS handshake failed.', response.status);
+  }
+  if (!response.ok) {
+    await cancelUnusedBody(response);
+    throw new PrivateComputeTransportError('http-error', `Private compute request failed with HTTP ${response.status}.`, response.status);
+  }
+  const declared = Number(response.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await cancelUnusedBody(response);
+    throw new PrivateComputeTransportError('response-too-large', 'Private compute file exceeds the size limit.');
+  }
+  const contentType = response.headers.get('content-type') ?? 'application/octet-stream';
+  try {
+    if (!response.body) {
+      const raw = new Uint8Array(await response.arrayBuffer());
+      if (raw.length > maxBytes) {
+        throw new PrivateComputeTransportError('response-too-large', 'Private compute file exceeds the size limit.');
+      }
+      return { bytes: raw, contentType };
+    }
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.length === 0) continue;
+        total += value.length;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw new PrivateComputeTransportError('response-too-large', 'Private compute file exceeds the size limit.');
+        }
+        chunks.push(value);
+      }
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        // ignore
+      }
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return { bytes: merged, contentType };
+  } catch (err) {
+    if (err instanceof PrivateComputeTransportError) throw err;
+    throw mapTransportError(err, options.signal);
+  }
 }

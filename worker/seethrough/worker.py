@@ -264,51 +264,237 @@ def check_upstream_checkout(upstream_dir: Path | None) -> dict[str, Any]:
         return {"name": "pinned upstream checkout", "ok": False, "detail": f"Could not verify upstream revision: {exc}"}
 
 
+def _nvidia_smi_info() -> dict[str, Any]:
+    """Query NVIDIA GPU identity/driver/VRAM without a shell (Linux/Windows)."""
+    try:
+        result = subprocess.run(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,memory.total,driver_version",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"nvidia-smi unavailable: {exc}"}
+    if result.returncode != 0 or not result.stdout.strip():
+        return {"ok": False, "error": (result.stderr or "nvidia-smi returned no GPU rows").strip()[:240]}
+    first = result.stdout.strip().splitlines()[0]
+    parts = [p.strip() for p in first.split(",")]
+    if len(parts) < 3:
+        return {"ok": False, "error": f"Unexpected nvidia-smi row: {first[:120]}"}
+    try:
+        gpu_mb = float(parts[1])
+        driver = parts[2]
+    except Exception:  # noqa: BLE001
+        return {"ok": False, "error": f"Could not parse nvidia-smi row: {first[:120]}"}
+    return {"ok": True, "name": parts[0], "memoryTotalMb": gpu_mb, "driverVersion": driver}
+
+
+def _system_memory_mb() -> float | None:
+    """Total physical RAM in MiB using stdlib/platform facilities only."""
+    try:
+        if Path("/proc/meminfo").is_file():
+            for line in Path("/proc/meminfo").read_text(encoding="utf-8", errors="replace").splitlines():
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) / 1024.0
+        if os.name == "nt":
+            import ctypes
+
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                return stat.ullTotalPhys / (1024.0 * 1024.0)
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def _gpu_allocation_probe() -> dict[str, Any]:
+    """Minimal real CUDA allocation + matmul + synchronize probe (not just is_available)."""
+    try:
+        import torch  # type: ignore
+
+        if not torch.cuda.is_available():
+            return {"ok": False, "error": "torch.cuda.is_available() is false"}
+        start = time.monotonic()
+        device = torch.device("cuda:0")
+        a = torch.randn((512, 512), device=device, dtype=torch.float32)
+        b = torch.randn((512, 512), device=device, dtype=torch.float32)
+        c = a @ b
+        torch.cuda.synchronize(device)
+        finite = bool(torch.isfinite(c).all().item())
+        del a, b, c
+        torch.cuda.empty_cache()
+        elapsed_ms = round((time.monotonic() - start) * 1000.0, 2)
+        return {"ok": finite, "elapsedMs": elapsed_ms, "error": None if finite else "probe output was non-finite"}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"CUDA allocation/inference probe failed: {exc}"}
+
+
 def preflight_environment(
     *,
     upstream_dir: Path | None = None,
     models_dir: Path | None = None,
     quantization: str = "nf4",
     require_runtime: bool = True,
+    profile: str | None = None,
 ) -> dict[str, Any]:
+    """Hardware/runtime/model preflight. Never relies on VRAM capacity alone.
+
+    Checks OS/arch, Python 3.12, NVIDIA GPU identity + driver from nvidia-smi,
+    PyTorch 2.8.0 CUDA 12.8, real allocation+matmul+synchronize probe, VRAM/RAM,
+    free disk, pinned dependencies, clean upstream checkout and all weight hashes.
+    """
+    from install_models import PROFILES as _PROFILES
+
+    profile_name = profile if profile in _PROFILES else None
+    effective_quant = _PROFILES[profile_name]["quantization"] if profile_name else quantization
     checks: list[dict[str, Any]] = []
-    py_ok = sys.version_info[:2] == (3, 12)
-    checks.append({"name": "Python 3.12 isolated environment", "ok": py_ok, "detail": f"Python {platform.python_version()} ({sys.executable})."})
+    system = platform.system()
+    arch = platform.machine()
+    checks.append({"name": "Supported Linux x86_64 OS", "ok": system == "Linux" and arch.lower() in ("x86_64", "amd64"), "detail": f"{system} {platform.release()} ({arch})"})
+    checks.append({"name": "Python 3.12 isolated environment", "ok": sys.version_info[:2] == (3, 12), "detail": f"Python {platform.python_version()} ({sys.executable})."})
+    smi = _nvidia_smi_info()
+    if smi["ok"]:
+        checks.append({"name": "NVIDIA GPU identity", "ok": True, "detail": f"{smi['name']} · {smi['memoryTotalMb']:.0f} MiB reported · driver {smi['driverVersion']}"})
+        try:
+            driver_major = float(str(smi["driverVersion"]).split(".")[0])
+        except Exception:  # noqa: BLE001
+            driver_major = 0.0
+        checks.append({"name": "NVIDIA driver for CUDA 12.8", "ok": driver_major >= 570.0, "detail": f"driver {smi['driverVersion']} (requires >= 570 for CUDA 12.8)"})
+    else:
+        checks.append({"name": "NVIDIA GPU identity", "ok": False, "detail": smi["error"]})
+        checks.append({"name": "NVIDIA driver for CUDA 12.8", "ok": False, "detail": "No NVIDIA GPU/driver detected via nvidia-smi."})
     torch_version = None
     cuda_available = False
+    torch_cuda_version = None
+    gpu_memory_bytes = None
     try:
         import torch  # type: ignore
 
         torch_version = getattr(torch, "__version__", None)
+        torch_cuda_version = getattr(getattr(torch, "version", None), "cuda", None)
         cuda_available = bool(torch.cuda.is_available())
     except Exception as exc:  # noqa: BLE001
         checks.append({"name": "PyTorch CUDA/ROCm runtime", "ok": False, "detail": f"torch/diffusers runtime not importable: {exc}"})
+        checks.append({"name": "GPU allocation/inference probe", "ok": False, "detail": "Skipped: torch is not importable."})
     else:
-        torch_ok = isinstance(torch_version, str) and torch_version.startswith("2.8.") and cuda_available
+        torch_ok = (
+            isinstance(torch_version, str)
+            and torch_version.startswith("2.8.")
+            and cuda_available
+            and isinstance(torch_cuda_version, str)
+            and torch_cuda_version.startswith("12.8")
+        )
         checks.append(
             {
                 "name": "PyTorch CUDA/ROCm runtime",
                 "ok": torch_ok,
-                "detail": f"torch {torch_version}; accelerator available={cuda_available}.",
+                "detail": f"torch {torch_version}; torch.version.cuda={torch_cuda_version}; accelerator available={cuda_available}.",
             }
         )
-        if not torch_ok:
-            checks.append({"name": "supported accelerator", "ok": False, "detail": "Requires PyTorch 2.8 CUDA/ROCm wheel and a validated supported GPU; current host is not validated."})
-    if quantization == "nf4":
+        if cuda_available:
+            try:
+                props = torch.cuda.get_device_properties(0)
+                gpu_memory_bytes = int(props.total_memory)
+                vram_gb = gpu_memory_bytes / (1024**3)
+                min_vram_gb = 20.0 if effective_quant == "none" else 8.0
+                checks.append(
+                    {
+                        "name": "VRAM capacity",
+                        "ok": vram_gb >= min_vram_gb,
+                        "detail": f"{props.name} {vram_gb:.1f} GiB VRAM (minimum {min_vram_gb:.0f} GiB for {effective_quant} profile).",
+                    }
+                )
+            except Exception as exc:  # noqa: BLE001
+                checks.append({"name": "VRAM capacity", "ok": False, "detail": f"Could not read device properties: {exc}"})
+        else:
+            checks.append({"name": "VRAM capacity", "ok": False, "detail": "No CUDA device available."})
+        probe = _gpu_allocation_probe() if cuda_available else {"ok": False, "error": "No CUDA device available."}
+        checks.append(
+            {
+                "name": "GPU allocation/inference probe",
+                "ok": bool(probe["ok"]),
+                "detail": (
+                    f"512x512 matmul on cuda:0 succeeded and synchronized in {probe.get('elapsedMs')} ms."
+                    if probe["ok"]
+                    else str(probe.get("error"))
+                ),
+            }
+        )
+    ram_mb = _system_memory_mb()
+    min_ram_gb = 32.0 if effective_quant == "none" else 16.0
+    if ram_mb is None:
+        checks.append({"name": "System RAM", "ok": False, "detail": "Could not determine total physical RAM."})
+    else:
+        checks.append({"name": "System RAM", "ok": ram_mb / 1024.0 >= min_ram_gb, "detail": f"{ram_mb / 1024.0:.1f} GiB total (minimum {min_ram_gb:.0f} GiB for {effective_quant})."})
+    disk_anchor = models_dir if models_dir is not None and models_dir.exists() else Path.cwd()
+    try:
+        free_bytes = shutil.disk_usage(disk_anchor).free
+        checks.append({"name": "Free disk space", "ok": free_bytes >= 1024 * 1024 * 1024, "detail": f"{free_bytes / (1024**3):.1f} GiB free at {disk_anchor} (minimum 1 GiB for private job temp)."})
+    except Exception as exc:  # noqa: BLE001
+        checks.append({"name": "Free disk space", "ok": False, "detail": f"Could not read free disk space: {exc}"})
+    dep_errors: list[str] = []
+    dep_versions: list[str] = []
+    for module_name, expected in (("diffusers", "0.37.0"), ("transformers", "5.0.0"), ("psd_tools", "1.14.2"), ("PIL", "12.1.1"), ("numpy", "2.2.6")):
+        try:
+            mod = __import__(module_name)
+            ver = str(getattr(mod, "__version__", "unknown"))
+            dep_versions.append(f"{module_name}={ver}")
+            if ver != expected:
+                dep_errors.append(f"{module_name} {ver} != {expected}")
+        except Exception as exc:  # noqa: BLE001
+            dep_errors.append(f"{module_name} missing ({exc})")
+    if effective_quant == "nf4":
         try:
             import bitsandbytes  # type: ignore  # noqa: F401
 
-            checks.append({"name": "bitsandbytes NF4", "ok": True, "detail": "bitsandbytes importable."})
+            ver = str(getattr(bitsandbytes, "__version__", "unknown"))
+            dep_versions.append(f"bitsandbytes={ver}")
+            if ver != "0.49.2":
+                dep_errors.append(f"bitsandbytes {ver} != 0.49.2")
         except Exception as exc:  # noqa: BLE001
-            checks.append({"name": "bitsandbytes NF4", "ok": False, "detail": f"bitsandbytes not importable: {exc}"})
+            dep_errors.append(f"bitsandbytes missing ({exc})")
+    checks.append(
+        {
+            "name": "Pinned runtime dependencies",
+            "ok": not dep_errors,
+            "detail": "; ".join(dep_versions) if not dep_errors else "; ".join(dep_errors),
+        }
+    )
     checks.append(check_upstream_checkout(upstream_dir))
-    checks.extend(_weight_checks(models_dir, quantization))
+    checks.extend(_weight_checks(models_dir, effective_quant))
     available = all(c["ok"] for c in checks) if require_runtime else True
     reason = None if available else "; ".join(f"{c['name']}: {c['detail']}" for c in checks if not c["ok"])
     return {
         "protocolVersion": 1,
+        "workerVersion": "0.6.1",
         "platform": platform.platform(),
+        "system": system,
+        "architecture": arch,
         "python": platform.python_version(),
+        "profile": profile_name,
+        "quantization": effective_quant,
+        "gpu": smi if smi["ok"] else None,
+        "gpuMemoryBytes": gpu_memory_bytes,
+        "systemMemoryMb": ram_mb,
         "available": available,
         "checks": checks,
         "reason": reason,
@@ -560,6 +746,9 @@ def run_job(
     cancel_event: threading.Event | None = None,
     timeout_s: float = 1800,
     dry_run_preflight: bool = False,
+    allow_private_backend: bool = False,
+    retain_job_dir: bool = False,
+    profile: str | None = None,
 ) -> dict[str, Any]:
     raw_job = request_raw.get("jobId") if isinstance(request_raw, dict) else None
     job_id = raw_job if _is_safe_job_id(raw_job) else "invalid"
@@ -583,8 +772,17 @@ def run_job(
         emit(events, job_id, "preflight", "started", "Validating request and isolated runtime.")
         req = validate_request(request_raw)
         job_id = req["jobId"]
+        if profile is not None:
+            from install_models import PROFILES as _PROFILES
+
+            if profile in _PROFILES and req["options"]["quantization"] != _PROFILES[profile]["quantization"]:
+                raise WorkerError(
+                    "invalid-request",
+                    f"Request quantization {req['options']['quantization']!r} does not match worker profile {profile!r} "
+                    f"({_PROFILES[profile]['quantization']!r}); refusing to bypass pinned weight checks.",
+                )
         emit(events, job_id, "preflight", "completed", "Request validated.")
-        if req["options"]["backend"] == "private-compute":
+        if req["options"]["backend"] == "private-compute" and not allow_private_backend:
             raise WorkerError(
                 "unsupported-backend",
                 "Private compute requests require a paired native private-host transport; this local worker does not execute them.",
@@ -619,6 +817,7 @@ def run_job(
             upstream_dir=upstream_dir,
             models_dir=models_dir,
             quantization=req["options"]["quantization"],
+            profile=profile,
         )
         if dry_run_preflight:
             return {"protocolVersion": 1, "jobId": job_id, "status": "preflight", "preflight": pre}
@@ -744,7 +943,7 @@ def run_job(
         emit(events, job_id, current_stage, "failed", str(exc))
         return {"protocolVersion": 1, "jobId": job_id, "status": "failed", "error": {"code": "worker-failed", "message": str(exc)[:400]}}
     finally:
-        if own_job_dir and job_dir.exists():
+        if own_job_dir and not retain_job_dir and job_dir.exists():
             try:
                 shutil.rmtree(job_dir)
             except Exception:  # noqa: BLE001
@@ -757,6 +956,7 @@ def main(argv: list[str] | None = None) -> int:
     p_pre.add_argument("--upstream-dir", type=Path, default=None)
     p_pre.add_argument("--models-dir", type=Path, default=None)
     p_pre.add_argument("--quantization", choices=["nf4", "none"], default="nf4")
+    p_pre.add_argument("--profile", choices=["low", "balanced", "quality"], default=None)
     p_run = sub.add_parser("run", help="Run a validated See-through job (requires compatible installed runtime/weights)")
     p_run.add_argument("--request", type=Path, required=True)
     p_run.add_argument("--source", type=Path, required=True)
@@ -767,7 +967,12 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--timeout", type=float, default=1800)
     args = parser.parse_args(argv)
     if args.command == "preflight":
-        report = preflight_environment(upstream_dir=args.upstream_dir, models_dir=args.models_dir, quantization=args.quantization)
+        report = preflight_environment(
+            upstream_dir=args.upstream_dir,
+            models_dir=args.models_dir,
+            quantization=args.quantization,
+            profile=args.profile,
+        )
         print(json.dumps(report, indent=2))
         return 0 if report["available"] else 3
     if args.command == "run":

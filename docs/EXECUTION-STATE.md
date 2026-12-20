@@ -7,10 +7,10 @@
 ## Current checkpoint
 
 - **Product/research foundation:** committed (`db166d2`).
-- **FigCraft design source + handoff:** created (`design/FabPoser.figcraft`, `docs/design/DEVELOPER-HANDOFF.md`, 8 review PNGs).
-- **Current application implementation:** v0.6.0 See-through Anime Reconstruction foundation (mode 5, pinned worker/protocol/importer, AI-inferred derived layer schema v4, license gate, compositor/ORA/reopen, FigCraft page 08) built on the v0.4/v0.5/v0.5.1 scene/ORA/desktop work; **real See-through inference/evaluation remain blocked** on this host. Historical checkpoints below record earlier slices.
-- **Current release gate:** v0.6 foundation verified on browser E2E (152/152 after review fixes) and real Windows desktop host (7/7); real See-through inference (Gate 4) and artwork evaluation (Gate 7) remain blocked. Older v0.5.3 readers cannot verify schema v4 derived fields and report HASH_MISMATCH; use v0.6.0+ to open v0.6 projects.
-- **Next highest-priority action:** Gate 2/4/7 on an explicitly provisioned compatible GPU host or paired private worker (real See-through inference/evaluation remain blocked on this host; see the 2026-12-20 checkpoint at the end).
+- **FigCraft design source + handoff:** updated (`design/FabPoser.figcraft`, `docs/design/DEVELOPER-HANDOFF.md`, page 09 + exports `docs/design/v061-*.png`; historical v0.6 exports retained).
+- **Current application implementation:** **v0.6.1** (per-layer alpha/local-depth editing with mode 6 Layer Edit, unified bounded tile-patch history, schema v4 additive asset ownership/hashes; deployable Linux/CUDA worker files + explicit pinned model installer + expanded GPU preflight; paired HTTPS private transport server/client with mock TLS verification; real controlled PSD normalizer tests & group import; UI mode 6 + private worker panel; FigCraft page 09) built on v0.6.0/v0.5.1/v0.5/v0.4. **Real See-through inference/upstream PSD/artwork evaluation remain blocked** on this host.
+- **Current release gate:** v0.6.1 verification — format/typecheck/build pass, 25 files / 206 unit tests, browser E2E 163/163, real Windows desktop 9/9, isolated Python 23/23; worker preflight exit 3 (unavailable). Earlier v0.6 baseline: E2E 152/152 and desktop 7/7. Schema stays v4; v0.6.0+ required for derived fields.
+- **Next highest-priority action:** follow v0.6.1 next action (authorized Linux/CUDA host; resolve psd-tools pin; explicit weights; real inference/PSD).
 
 ## Current product decisions
 
@@ -386,3 +386,48 @@ claimed as pixel-identical CSS layout.
 - **Next task:** Gate 2/4/7 on an explicitly provisioned compatible CUDA/ROCm host or paired
   private worker: install pinned runtime/weights after license review, run real inference,
   inspect raw outputs, evaluate authorized artwork, record hashes/timing/memory in v0.6 evidence.
+
+### Checkpoint 2026-12-20 — v0.6.1 per-layer reconstruction editing & deployable See-through compute
+
+- **Branch/commit:** `feat/v0.6.1-layer-editing` from local `main` `3440439` (includes v0.6 `7cacf3c`); implementation committed on feature branch after verification/review, fast-forward merged into local `main`; not pushed.
+- **Implemented:**
+  - Layer asset ownership (`rawMask`, `rawLayerDepth`, `assetRefs`, stable ids/hashes/revisions),
+    per-layer alpha/depth buttons/filters/import/export/restore, transform/zoom/pan coordinate
+    inversion with non-invertible refusal, previews (composite/alpha/depth/raw/isolate/edges),
+    depth sampling/status readout, unified tile-patch `layer-patch`/`layer-buffer` history with
+    cancel/undo/redo, schema v4 additive persistence + tamper hash verification.
+  - Deployable Linux/CUDA worker files (`worker/seethrough/deploy/`), explicit pinned installer
+    `install_models.py` (profiles/disk/resume/retry/hash/receipt), full `l2d_sam_iter2` snapshot
+    pins, expanded hardware/GPU-probe preflight, worker server flags for paired private jobs.
+  - Paired HTTPS server `worker/seethrough/server.py` + client `src/models/seeThroughClient.ts` +
+    expanded protocol/transport; mock TLS worker integration tests; ReconstructionPanel live
+    connect/pair/preflight/profile/consent/start/cancel/progress/result/retry/cleanup UI.
+  - PSD normalizer real-fixture hardening (nested groups, canvas validation, no silent drops,
+    asset hashes, composite, manifest groups + TS nested-group scene import).
+  - Docs/evidence/design updates; independent review and fixes (`docs/evidence/v061-review.md`).
+- **Verification observed (final runs):** `npm run format:check` pass; `npm run typecheck` pass;
+  `npm test` 25 files / **206 tests** pass; `npm run build` pass; `npm run e2e` **163/163**;
+  `npm run desktop:build` pass 0 warnings/errors; `node scripts/desktop-v06-test.mjs` **9/9** on
+  real desktop executable/WebView2; isolated Python tests **23/23** (12 worker + 9 installer +
+  2 real controlled PSD with psd-tools 1.28.0 temp env); worker preflight CLI exit **3**
+  (`available:false`, full `docs/evidence/v061-preflight.json`); installer dry-run exit 0
+  (45 files / 6,988,103,205 bytes, `docs/evidence/v061-installer-dry-run.json`).
+- **Host:** Windows 10 19045, Ryzen 5 7600X, 31.1 GB RAM, RX 6700 XT 12 GB; Node 26.12.1,
+  Python 3.15.1, dotnet 11.0.100; no NVIDIA GPU/CUDA/Linux/Docker/SSH/remote host; no torch/
+  diffusers/transformers/bitsandbytes installed; no weights installed.
+- **Blocked / not claimed:** Linux/CUDA Docker image build/run or install script execution;
+  real `available:true` preflight; real model downloads/inference; real upstream PSD output
+  normalization; real-artwork quality evaluation; GPU inference timing/VRAM/RAM; native desktop
+  cert-pin bridge; live UI job against real GPU worker. Pinned `psd-tools==1.14.2` unavailable
+  from configured PyPI index (recorded caveat; controlled fixtures used 1.28.0 temp target).
+  Mock worker results are fixture/mock only and explicitly not real inference.
+- **Evidence:** `docs/evidence/v061-layer-editing.md`, `v061-worker-deployment.md`,
+  `v061-private-transport.json`, `v061-psd-validation.md`, `v061-inference-results.json`,
+  `v061-performance.json`, `v061-review.md`, `v061-e2e-evidence.json`,
+  `v061-desktop-validation.json`, `v061-preflight.json`, `v061-installer-dry-run.json`,
+  screenshots `v061-layer-editing.png`, `v061-desktop-layer-editing.png`; docs/design handoff and
+  FigCraft page 09; no weights/private art/certs committed.
+- **Next task:** Gate 2/4/5/6/7 on an authorized Linux/CUDA host or paired worker: resolve exact
+  psd-tools pin, install weights explicitly after license review, build/run worker, reach
+  preflight exit 0, run real inference on authorized art, normalize/import real PSD, and record
+  raw outputs/hashes/timing/peak RAM/VRAM.

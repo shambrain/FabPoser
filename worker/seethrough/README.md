@@ -36,8 +36,11 @@ verbatim LICENSE/NOTICE files are under `docs/third-party/see-through/`.
   inference resolution; PSD layer iteration is background-to-foreground (bottom-to-top).
   Layers are composited on the square canvas and inversely aligned to source
   dimensions via Pillow bilinear resize + centered crop; alignment metadata is
-  recorded in the normalized package. This branch requires `psd-tools==1.14.2` and
-  has not been executed on the blocked local host.
+  recorded in the normalized package. This branch requires `psd-tools==1.14.2`, which was not
+  available from the configured PyPI index on the blocked local host. Controlled real PSD
+  fixtures were executed successfully with an isolated `psd-tools 1.28.0` temporary target
+  (`test_psd.py`, see `docs/evidence/v061-psd-validation.md`); real upstream model-generated PSD
+  validation remains blocked until a compatible GPU host is available.
 - `test_worker.py` — stdlib/Pillow unit tests (12 tests) using synthetic fixtures and
   injected boundaries only.
 
@@ -134,3 +137,59 @@ See `docs/SEE-THROUGH-INTEGRATION.md` section 5 and
 and referenced `.png` assets only; max 23 layers, 32 MB per asset, 128 MB total, plus a
 256 MB decoded-memory budget in the importer. FabPoser's native importer validates everything
 before creating one undoable `See-through Reconstruction` group above the immutable source layer.
+
+## v0.6.1 deployment, installer and paired HTTPS server
+
+New artifacts:
+
+- `deploy/Dockerfile`, `deploy/docker-compose.yml`: isolated Linux/CUDA 12.8 Ubuntu 24.04
+  distribution (Python 3.12, exact torch 2.8.0+cu128 wheels, captured upstream requirements +
+  bitsandbytes 0.49.2, clean pinned upstream checkout assertion, non-root `fabposer`, weights
+  mounted read-only, no weights baked in, loopback-only host port by default).
+- `deploy/install-worker.sh`: reproducible non-Docker Linux venv installation route.
+- `deploy/upstream-requirements.txt` and `deploy/upstream-requirements-inference-bnb.txt`:
+  verbatim captured pinned upstream requirement files (hashes in `docs/evidence/v061-worker-deployment.md`).
+- `install_models.py`: explicit operator-run pinned snapshot downloader. Examples:
+  ```
+  python install_models.py --models-dir /models --profile low --dry-run
+  python install_models.py --models-dir /models --profile balanced --include-parser
+  python install_models.py --models-dir /models --profile quality
+  ```
+  Profiles: low = NF4 1024/768 group+CPU offload; balanced = NF4 1280/768 group+CPU offload;
+  quality = BF16 1536/1024 no offload (high-VRAM CUDA only). Installer verifies disk space,
+  byte sizes and SHA-256 for every pinned file (including complete `l2d_sam_iter2` snapshot when
+  `--include-parser` is used), streams/resumes `.part` files with Range, retries and writes
+  `install-receipt.json`. It refuses unexpected files and existing hash mismatches unless
+  `--repair` is explicit. It never runs automatically from the worker or FabPoser.
+- `server.py`: paired private HTTPS worker API v1:
+  - `GET /v1/health` (minimal liveness/version)
+  - `POST /v1/pair` (pairing token -> 30-minute in-memory session token), `DELETE /v1/pair`
+  - `GET /v1/preflight` (hardware/GPU probe/dependencies/weights report, profile header)
+  - `POST /v1/jobs` (validated private-compute job with explicit per-job confirmation)
+  - `POST /v1/jobs/{id}/source` (bounded 128 MB streaming upload, SHA-256 verified, atomic)
+  - `POST /v1/jobs/{id}` `{action:"start"}`, `POST /v1/jobs/{id}/cancel`,
+    `GET /v1/jobs/{id}` status, `GET /v1/jobs/{id}/events` structured stage progress,
+    `GET /v1/jobs/{id}/result`, `GET /v1/jobs/{id}/manifest`,
+    `GET /v1/jobs/{id}/files/{path}` (manifest-referenced only, 32 MB cap), `DELETE /v1/jobs/{id}` purge.
+  - Defaults: bind `127.0.0.1`; non-loopback requires explicit `--allow-non-loopback`; request
+    IDs/timestamps reject replays; per-request auth/session checks; fixed paths; private per-job
+    directories; cleanup on cancel/failure; success retention TTL plus client purge on import/
+    rejection; `--mode mock` emits explicitly labelled fixture/mock packages for protocol tests only.
+  - Example (Linux/CUDA host with TLS cert/key and pairing JSON mounted mode 0600):
+    ```
+    python server.py serve --host 127.0.0.1 --port 8443 \
+      --cert /etc/fabposer/tls/cert.pem --key /etc/fabposer/tls/key.pem \
+      --pairing-file /etc/fabposer/pairing.json \
+      --upstream-dir /opt/see-through --models-dir /models --jobs-dir /var/lib/fabposer/jobs \
+      --profile balanced
+    ```
+    Pairing JSON shape: `{"endpointId":"worker-1","workerName":"Studio GPU worker","pairingToken":"<24..256 url-safe chars>","endpointHost":"127.0.0.1:8443"}`.
+- `worker.py preflight` now adds OS/arch, NVIDIA identity/driver, torch CUDA 12.8, real GPU
+  allocation+matmul probe, VRAM/RAM/disk, pinned dependency versions, upstream and full weights;
+  `--profile low|balanced|quality` supported.
+- Tests: `python -m unittest discover -s worker/seethrough -p "test_*.py"` (23 tests when isolated
+  compatible psd-tools is available for `test_psd.py`, 21 otherwise). On this host psd-tools
+  `1.14.2` was unavailable from the configured PyPI index; controlled PSD tests used 1.28.0 in a
+  temporary target. No Linux/CUDA/Docker host was available, so actual image build/GPU run is
+  unverified; preflight CLI exits 3 here. See `docs/evidence/v061-worker-deployment.md` and
+  `docs/evidence/v061-psd-validation.md`.

@@ -12,6 +12,7 @@ import { EditorCanvas, type CursorInfo } from './components/EditorCanvas';
 import { MaskPanel } from './components/MaskPanel';
 import { DepthPanel } from './components/DepthPanel';
 import { LayersPanel } from './components/LayersPanel';
+import { LayerEditPanel } from './components/LayerEditPanel';
 import { ReconstructionPanel } from './components/ReconstructionPanel';
 import { editorReducer, initialEditorState, type EditorState } from './state/editorReducer';
 import {
@@ -899,8 +900,8 @@ export default function App() {
         return;
       }
       if (!s.source) return;
-      if (!ctrl && e.key >= '1' && e.key <= '5') {
-        const modes = ['camera', 'mask', 'depth', 'layers', 'reconstruct'] as const;
+      if (!ctrl && e.key >= '1' && e.key <= '6') {
+        const modes = ['camera', 'mask', 'depth', 'layers', 'reconstruct', 'layer'] as const;
         dispatch({ type: 'SET_EDITOR_MODE', mode: modes[Number(e.key) - 1] });
         return;
       }
@@ -1020,6 +1021,7 @@ export default function App() {
                     { mode: 'depth', label: 'Depth', testId: 'mode-depth', key: '3' },
                     { mode: 'layers', label: 'Layers', testId: 'mode-layers', key: '4' },
                     { mode: 'reconstruct', label: 'Anime Reconstruction', testId: 'mode-reconstruct', key: '5' },
+                    { mode: 'layer', label: 'Layer Edit', testId: 'mode-layer', key: '6' },
                   ] as const
                 ).map((m) => (
                   <button
@@ -1104,6 +1106,8 @@ export default function App() {
             <LayersPanel state={state} dispatch={dispatch} onToast={toast} />
           ) : state.editorMode === 'reconstruct' ? (
             <ReconstructionPanel state={state} dispatch={dispatch} onToast={toast} />
+          ) : state.editorMode === 'layer' ? (
+            <LayerEditPanel state={state} dispatch={dispatch} onToast={toast} />
           ) : (
             <Inspector
               state={state}

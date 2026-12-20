@@ -1,0 +1,59 @@
+{
+  "version": "0.6.1",
+  "date": "2026-12-20",
+  "workerInferencePerformance": {
+    "measured": false,
+    "status": "blocked-external-hardware",
+    "reason": "No compatible NVIDIA CUDA host or paired private worker inference runtime; peak VRAM/RAM, model load/unload timing and real inference duration are unmeasured. No estimated numbers are published as measured."
+  },
+  "localClientPerformanceMeasuredOnThisHost": {
+    "environment": {
+      "os": "Windows 10 10.0.19045",
+      "cpu": "AMD Ryzen 5 7600X",
+      "ramGB": 31.1,
+      "gpu": "AMD Radeon RX 6700 XT 12 GB (ANGLE Direct3D11 in Chrome headless)",
+      "browser": "Chrome 159 headless via Playwright core 1.66.0",
+      "node": "v26.12.1",
+      "dotnet": "11.0.100"
+    },
+    "interactiveViewport": {
+      "note": "Synced from actual v0.6.1 E2E run benchmark (reopened reconstructed scene with per-layer edits); same measurement method as v0.6; see docs/evidence/v061-e2e-evidence.json benchmark.",
+      "source": "docs/evidence/v061-e2e-evidence.json benchmark (same v0.6.1 E2E run)",
+      "benchmark": {
+        "frames": 358,
+        "avgFps": 143.6,
+        "p95FrameMs": 7.1,
+        "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
+        "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      "memory": {
+        "before": {
+          "usedMB": 38.4,
+          "limitMB": 4192
+        },
+        "after": {
+          "usedMB": 33.4,
+          "limitMB": 4192
+        }
+      }
+    },
+    "localEditingAutomation": {
+      "e2eTotalChecks": 163,
+      "e2ePassed": 163,
+      "e2eRunStatus": "pass",
+      "note": "Per-layer editing checks (layer alpha export/paint/undo/redo, depth paint/sample/restore/undo/redo, transform, save/reopen exact-front) run in the same browser E2E; exact per-stroke latency was not separately benchmarked beyond E2E flow completion.",
+      "performanceTargetsForCompatibleHardware": [
+        "Worker must free LayerDiff pipeline before loading Marigold (upstream script already deletes/empty_cache between stages)",
+        "Worker must report peak VRAM/RAM from upstream stats.json into result/evidence on real host",
+        "Worker must detect OOM/timeout, terminate process tree, release resources and clean job data",
+        "Client remote wait/poll does not block editing UI; phase progress updates are event-driven",
+        "Upload/download are bounded at 128 MB / 32 MB per asset with streaming checks"
+      ]
+    },
+    "unitTestWallClockSeconds": {
+      "vitest": 2.18,
+      "pythonIsolated": 2.92,
+      "note": "Observed wall times for fast unit/integration suites, not rendering or inference performance."
+    }
+  }
+}

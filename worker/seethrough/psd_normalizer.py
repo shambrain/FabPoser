@@ -31,6 +31,7 @@ from package_normalizer import (
     PACKAGE_KIND,
     PACKAGE_SCHEMA_VERSION,
     PINNED_MODEL_REVISIONS,
+    SAFE_TAG_RE,
     UPSTREAM_REPOSITORY,
     UPSTREAM_REVISION,
     NormalizerError,
@@ -88,6 +89,63 @@ def _friendly_name(tag: str, parts: dict[str, Any]) -> str:
     if isinstance(known, dict) and isinstance(known.get("displayName"), str) and known["displayName"].strip():
         return known["displayName"].strip()[:80]
     return _FRIENDLY_NAMES.get(tag, tag.replace("-", " ").replace("_", " ").title())[:80]
+
+
+def _collect_pixel_layers(container: Any, parent_group_id: str | None, groups: list[dict[str, Any]], label: str) -> list[tuple[Any, str | None]]:
+    """Recursively collect pixel layers bottom->top while validating groups/kinds.
+
+    No layer is silently dropped: unsupported kinds, empty pixel layers, empty
+    groups and duplicate/nested naming issues raise explicit NormalizerError.
+    """
+    collected: list[tuple[Any, str | None]] = []
+    for layer in container:
+        name = str(getattr(layer, "name", "")).strip()
+        kind = str(getattr(layer, "kind", "pixel"))
+        if kind == "group":
+            clean_name = "".join(ch for ch in name if ch >= " ").strip()[:80]
+            if not clean_name:
+                raise NormalizerError(f"{label} contains a group without a name.")
+            group_id = f"psd-group-{len(groups) + 1}"
+            group: dict[str, Any] = {"id": group_id, "name": clean_name, "visible": getattr(layer, "visible", True) is not False}
+            if parent_group_id is not None:
+                group["parentId"] = parent_group_id
+            opacity_raw = getattr(layer, "opacity", 255)
+            if isinstance(opacity_raw, int) and 0 <= opacity_raw <= 255 and opacity_raw != 255:
+                group["opacity"] = round(opacity_raw / 255.0, 4)
+            groups.append(group)
+            children = _collect_pixel_layers(layer, group_id, groups, label)
+            if not children:
+                raise NormalizerError(f"{label} group {clean_name!r} is empty; refusing to silently drop it.")
+            collected.extend(children)
+            continue
+        if kind != "pixel":
+            raise NormalizerError(f"{label} contains unsupported non-pixel layer kind {kind!r} named {name!r}; refusing to silently drop it.")
+        collected.append((layer, parent_group_id))
+    return collected
+
+
+def _depth_layer_map(container: Any, label: str) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+
+    def walk(node: Any) -> None:
+        for layer in node:
+            kind = str(getattr(layer, "kind", "pixel"))
+            if kind == "group":
+                walk(layer)
+                continue
+            if kind != "pixel":
+                raise NormalizerError(f"{label} contains unsupported layer kind {kind!r}; refusing to silently drop it.")
+            tag = str(getattr(layer, "name", "")).strip().lower()
+            if not tag:
+                raise NormalizerError(f"{label} contains a layer without a tag name.")
+            if not SAFE_TAG_RE.match(tag):
+                raise NormalizerError(f"{label} contains an invalid layer tag: {tag!r}")
+            if tag in out:
+                raise NormalizerError(f"{label} contains duplicate layer tag: {tag}")
+            out[tag] = layer
+
+    walk(container)
+    return out
 
 
 def _layer_canvas_image(layer: Any, canvas_size: tuple[int, int]) -> "Image.Image":
@@ -169,27 +227,28 @@ def normalize_psd_output(
         raise NormalizerError("Upstream depth PSD is missing: expected <stem>_depth.psd next to the layer PSD.")
     psd = PSDImage.open(psd_path)
     depth_psd = PSDImage.open(depth_psd_path)
-    depth_layers: dict[str, Any] = {}
-    for depth_layer in depth_psd:
-        d_tag = str(getattr(depth_layer, "name", "")).strip().lower()
-        if not d_tag:
-            raise NormalizerError("Upstream depth PSD contains a layer without a tag name.")
-        if d_tag in depth_layers:
-            raise NormalizerError(f"Upstream depth PSD contains duplicate layer tag: {d_tag}")
-        depth_layers[d_tag] = depth_layer
+    if tuple(psd.size) != (fw, fh):
+        raise NormalizerError(f"Upstream PSD canvas {tuple(psd.size)} does not match recorded frame_size ({fw}, {fh}).")
+    if tuple(depth_psd.size) != (fw, fh):
+        raise NormalizerError(f"Upstream depth PSD canvas {tuple(depth_psd.size)} does not match recorded frame_size ({fw}, {fh}).")
+    depth_layers = _depth_layer_map(depth_psd, "Upstream depth PSD")
     package_dir.mkdir(parents=True)
     try:
         (package_dir / "layers").mkdir(parents=True, exist_ok=True)
         layer_tags: set[str] = set()
         manifest_layers: list[dict[str, Any]] = []
+        psd_groups: list[dict[str, Any]] = []
+        ordered_layers = _collect_pixel_layers(psd, None, psd_groups, "Upstream PSD")
+        if not ordered_layers:
+            raise NormalizerError("Upstream PSD contains no pixel layers.")
         order_index = 0
-        for psd_layer in psd:
-            kind = str(getattr(psd_layer, "kind", "pixel"))
-            if kind != "pixel":
-                raise NormalizerError(f"Upstream PSD contains an unexpected non-pixel layer kind {kind!r}.")
+        aligned_for_composite: list[tuple["Image.Image", bool, float]] = []
+        for psd_layer, parent_group_id in ordered_layers:
             tag = str(getattr(psd_layer, "name", "")).strip().lower()
             if not tag:
                 raise NormalizerError("Upstream PSD contains a layer without a semantic tag name.")
+            if not SAFE_TAG_RE.match(tag):
+                raise NormalizerError(f"Upstream PSD contains an invalid semantic tag: {tag!r}")
             if tag in layer_tags:
                 raise NormalizerError(f"Upstream PSD contains duplicate semantic layer tag: {tag}")
             layer_tags.add(tag)
@@ -198,7 +257,7 @@ def normalize_psd_output(
             full = _layer_canvas_image(psd_layer, (fw, fh))
             aligned = _align_to_source(full, sw, sh, inference_canvas, mode="RGBA")
             if aligned.getchannel("A").getbbox() is None:
-                raise NormalizerError(f"Upstream PSD layer {tag!r} is fully transparent.")
+                raise NormalizerError(f"Upstream PSD layer {tag!r} is fully transparent/empty; refusing to silently drop it.")
             rgba_rel = f"layers/{order_index:02d}-{tag.replace(' ', '-')}.png"
             _write_png(aligned, package_dir / rgba_rel)
             entry: dict[str, Any] = {
@@ -206,12 +265,17 @@ def normalize_psd_output(
                 "displayName": _friendly_name(tag, parts),
                 "order": order_index,
                 "rgba": rgba_rel,
+                "rgbaSha256": sha256_file(package_dir / rgba_rel),
             }
+            if parent_group_id is not None:
+                entry["groupId"] = parent_group_id
             if getattr(psd_layer, "visible", True) is False:
                 entry["visible"] = False
             opacity_raw = getattr(psd_layer, "opacity", 255)
+            opacity_float = 1.0
             if isinstance(opacity_raw, int) and 0 <= opacity_raw < 255:
-                entry["opacity"] = round(opacity_raw / 255.0, 4)
+                opacity_float = round(opacity_raw / 255.0, 4)
+                entry["opacity"] = opacity_float
             if tag not in depth_layers:
                 raise NormalizerError(f"Upstream depth PSD has no matching layer for tag {tag!r}.")
             depth_full = _layer_canvas_image(depth_layers[tag], (fw, fh)).convert("L")
@@ -219,13 +283,30 @@ def normalize_psd_output(
             depth_rel = f"layers/{order_index:02d}-{tag.replace(' ', '-')}-depth.png"
             _write_png(depth_aligned, package_dir / depth_rel)
             entry["depth"] = depth_rel
+            entry["depthSha256"] = sha256_file(package_dir / depth_rel)
             manifest_layers.append(entry)
+            aligned_for_composite.append((aligned, getattr(psd_layer, "visible", True) is not False, opacity_float))
             order_index += 1
+        extra_depth = sorted(set(depth_layers) - layer_tags)
+        if extra_depth:
+            raise NormalizerError(f"Upstream depth PSD contains unmatched layer tag(s): {', '.join(extra_depth[:5])}")
         if not manifest_layers:
             raise NormalizerError("Upstream PSD contains no pixel layers.")
+        # Composite normalized visible layers bottom->top (layer opacity applied) for review/validation.
+        composite_img = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+        for aligned, visible, opacity_float in aligned_for_composite:
+            if not visible or opacity_float <= 0:
+                continue
+            img = aligned if opacity_float >= 1 else aligned.copy()
+            if opacity_float < 1:
+                a = img.getchannel("A").point(lambda v: int(round(v * opacity_float)))
+                img.putalpha(a)
+            composite_img = Image.alpha_composite(composite_img, img)
+        _write_png(composite_img, package_dir / "composite.png")
         stats = {
             "frameResolution": inference_canvas,
             "layerCount": len(manifest_layers),
+            "groupCount": len(psd_groups),
             "quantization": quantization,
             "alignmentMethod": "inverse center_square_pad_resize via Pillow bilinear; source-aligned",
             "rawOutputHashes": {
@@ -253,8 +334,11 @@ def normalize_psd_output(
             "frame": {"width": sw, "height": sh},
             "alignment": alignment,
             "layers": manifest_layers,
+            "composite": "composite.png",
             "stats": stats,
         }
+        if psd_groups:
+            manifest["groups"] = psd_groups
         (package_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
         validate_normalized_package(
             package_dir,

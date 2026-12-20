@@ -7,7 +7,20 @@ import { sampleDepth, stampDepth, strokeDepth } from '../lib/depthEditor';
 import { composeScene } from '../lib/compositor';
 import { captureTiles } from '../lib/maskEditor';
 import type { DirtyRect } from '../lib/maskEditor';
-import type { EditPatch } from '../state/editing';
+import type { EditPatch, LayerScene, SceneLayer } from '../state/editing';
+import {
+  buildLayerPatchCommand,
+  layerAlphaBaseMask,
+  layerDepthBase,
+  layerEffectiveAlpha,
+  layerEffectivelyLocked,
+  layerEffectivelyVisible,
+  layerLocalInside,
+  layerOriginalAlpha,
+  layerOriginalDepth,
+  layerPixelAlpha,
+  worldToLayerLocal,
+} from '../state/layerEditing';
 
 export interface CursorInfo {
   x: number;
@@ -15,6 +28,15 @@ export interface CursorInfo {
   inside: boolean;
   depth: number | null;
   zoom: number;
+  layer?: {
+    id: string;
+    x: number;
+    y: number;
+    inside: boolean;
+    invertible: boolean;
+    alpha: number | null;
+    depth: number | null;
+  } | null;
 }
 
 interface Props {
@@ -45,6 +67,18 @@ type DragState =
       dirtyTiles: Set<string>;
       dw: number;
       dh: number;
+    }
+  | {
+      kind: 'layer-alpha' | 'layer-depth';
+      layerId: string;
+      last: { x: number; y: number };
+      pointerId: number;
+      original: Uint8Array;
+      working: Uint8Array;
+      beforeTiles: Map<string, Uint8Array>;
+      dirtyTiles: Set<string>;
+      width: number;
+      height: number;
     };
 
 function rgbaCanvas(rgba: Uint8Array, width: number, height: number): HTMLCanvasElement {
@@ -80,6 +114,9 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
   const overlayKindRef = useRef<'mask' | 'depth' | null>(null);
   const boundaryCanvasRef = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
   const gapCanvasRef = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
+  const layerLocalRef = useRef<{ key: string; canvas: HTMLCanvasElement; image: ImageData } | null>(null);
+  const layerEdgeRef = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
+  const layerPixelAlphaRef = useRef<{ layerId: string; revision: number | undefined; data: Uint8Array } | null>(null);
 
   const source = state.source;
   const width = source?.width ?? 1;
@@ -98,6 +135,25 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
       revisionKey: `canvas${state.editRevision}`,
     });
   }, [source, state.scene, state.editRevision]);
+
+  const selectedSceneLayer = useMemo(
+    () => state.scene.layers.find((l) => l.id === state.selectedLayerId) ?? null,
+    [state.scene, state.selectedLayerId],
+  );
+
+  const isolatedComposite = useMemo(() => {
+    if (!source || !selectedSceneLayer) return null;
+    const isolatedScene: LayerScene = { version: 1, groups: [], layers: [selectedSceneLayer] };
+    return composeScene({
+      scene: isolatedScene,
+      sourceRgba: source.rgba,
+      width: source.width,
+      height: source.height,
+      rawDepth: null,
+      workingDepth: null,
+      revisionKey: `isolate${state.editRevision}:${selectedSceneLayer.id}`,
+    });
+  }, [source, selectedSceneLayer, state.editRevision]);
 
   // Resize observer for the canvas host.
   useEffect(() => {
@@ -209,6 +265,110 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
     [ensureOverlay, width, height],
   );
 
+  const ensureLayerLocal = useCallback((key: string, w: number, h: number) => {
+    if (
+      !layerLocalRef.current ||
+      layerLocalRef.current.key !== key ||
+      layerLocalRef.current.canvas.width !== w ||
+      layerLocalRef.current.canvas.height !== h
+    ) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d')!;
+      layerLocalRef.current = { key, canvas: c, image: ctx.createImageData(w, h) };
+    }
+    return layerLocalRef.current;
+  }, []);
+
+  const writeLayerLocalPixels = useCallback(
+    (kind: 'alpha' | 'depth', data: Uint8Array, rect: DirtyRect, mode: 'depth' | 'nearfar' | 'edges', pixelAlpha?: Uint8Array) => {
+      const ref = layerLocalRef.current;
+      if (!ref) return;
+      const w = ref.canvas.width;
+      const h = ref.canvas.height;
+      const x0 = Math.max(0, Math.floor(rect.x));
+      const y0 = Math.max(0, Math.floor(rect.y));
+      const x1 = Math.min(w, Math.ceil(rect.x + rect.w));
+      const y1 = Math.min(h, Math.ceil(rect.y + rect.h));
+      if (x1 <= x0 || y1 <= y0) return;
+      const px = ref.image.data;
+      const at = (x: number, y: number) => data[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = y * w + x;
+          const o = i * 4;
+          const raw = at(x, y);
+          if (kind === 'alpha') {
+            const val = pixelAlpha ? Math.round((pixelAlpha[i] * raw) / 255) : raw;
+            px[o] = val;
+            px[o + 1] = val;
+            px[o + 2] = val;
+          } else if (mode === 'nearfar') {
+            const d = raw / 255;
+            px[o] = 40 + d * 215;
+            px[o + 1] = 180 - Math.abs(d - 0.5) * 220;
+            px[o + 2] = 230 - d * 210;
+          } else if (mode === 'edges') {
+            const right = at(x + 1, y);
+            const down = at(x, y + 1);
+            const edge = Math.min(1, (Math.abs(raw - right) + Math.abs(raw - down)) / 48);
+            px[o] = 30 + edge * 225;
+            px[o + 1] = 40 + (raw / 255) * 80 + edge * 120;
+            px[o + 2] = 50 + (raw / 255) * 140;
+          } else {
+            px[o] = raw;
+            px[o + 1] = raw;
+            px[o + 2] = raw;
+          }
+          px[o + 3] = 255;
+        }
+      }
+      const ctx = ref.canvas.getContext('2d')!;
+      ctx.putImageData(ref.image, 0, 0, x0, y0, x1 - x0, y1 - y0);
+    },
+    [],
+  );
+
+  const writeLayerLocalFull = useCallback(
+    (kind: 'alpha' | 'depth', data: Uint8Array, key: string) => {
+      const w = width;
+      const h = height;
+      const ref = ensureLayerLocal(key, w, h);
+      // Clear stale pixels when switching buffers.
+      ref.image.data.fill(0);
+      writeLayerLocalPixels(kind, data, { x: 0, y: 0, w, h }, stateRef.current.editOverlays.depthView);
+    },
+    [ensureLayerLocal, writeLayerLocalPixels, width, height],
+  );
+
+  const drawLayerTransformed = (
+    ctx: CanvasRenderingContext2D,
+    canvas: HTMLCanvasElement,
+    layer: Pick<SceneLayer, 'transform'>,
+    v: { offsetX: number; offsetY: number; scale: number },
+    w: number,
+    h: number,
+  ) => {
+    const t = layer.transform;
+    if (!Number.isFinite(t.scale) || Math.abs(t.scale) < 1e-4) return;
+    const theta = (t.rotation * Math.PI) / 180;
+    const cos = Math.cos(theta);
+    const sin = Math.sin(theta);
+    const cx = w / 2;
+    const cy = h / 2;
+    const A = v.scale * t.scale * cos;
+    const B = -v.scale * t.scale * sin;
+    const C = v.scale * t.scale * sin;
+    const D = v.scale * t.scale * cos;
+    const e = v.offsetX + v.scale * (cx + t.x) - A * cx - B * cy;
+    const f = v.offsetY + v.scale * (cy + t.y) - C * cx - D * cy;
+    ctx.save();
+    ctx.transform(A, C, B, D, e, f);
+    ctx.drawImage(canvas, 0, 0, w, h);
+    ctx.restore();
+  };
+
   const draw = useCallback(() => {
     rafRef.current = 0;
     const canvas = canvasRef.current;
@@ -242,13 +402,21 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
       ctx.fillRect(v.offsetX, v.offsetY, v.dispW, v.dispH);
     }
 
-    // Base image. Default scene uses original source bytes; layer mode uses composite.
+    // Base image. Default scene uses original source bytes; layer modes use composite.
     const isMask = s.editorMode === 'mask';
     const isDepth = s.editorMode === 'depth';
     const isLayers = s.editorMode === 'layers';
+    const isLayer = s.editorMode === 'layer';
     let baseRgba = src.rgba;
-    if (isLayers && composite) baseRgba = composite.rgba;
-    const baseKey = isLayers ? `composite:${s.editRevision}:${s.scene.layers.length}` : `source:${src.sha256}`;
+    if (isLayer) {
+      const isolated = s.layerEdit.preview === 'composite' && s.layerEdit.isolate;
+      baseRgba = (isolated ? isolatedComposite?.rgba : composite?.rgba) ?? src.rgba;
+    } else if (isLayers && composite) baseRgba = composite.rgba;
+    const baseKey = isLayer
+      ? `layerbase:${s.layerEdit.preview}:${s.layerEdit.isolate}:${s.editRevision}:${s.scene.layers.length}:${s.selectedLayerId}`
+      : isLayers
+        ? `composite:${s.editRevision}:${s.scene.layers.length}:${s.selectedLayerId}`
+        : `source:${src.sha256}`;
     if (!sourceCanvasRef.current || sourceCanvasRef.current.key !== baseKey || sourceCanvasRef.current.canvas.width !== src.width) {
       sourceCanvasRef.current = { key: baseKey, canvas: rgbaCanvas(baseRgba, src.width, src.height) };
     }
@@ -314,7 +482,81 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
       }
     }
 
-    // Layer mode: selected layer boundary + disocclusion/gap diagnostics.
+    // Layer-local editing preview (alpha matte / local depth) transformed by the selected layer.
+    if (isLayer && selectedSceneLayer) {
+      const targetPreview = s.layerEdit.preview;
+      const drag = dragRef.current;
+      if (targetPreview === 'alpha' || targetPreview === 'depth') {
+        const kind = targetPreview;
+        const activeLayerDrag =
+          drag !== null &&
+          (drag.kind === 'layer-alpha' || drag.kind === 'layer-depth') &&
+          drag.kind === `layer-${kind}` &&
+          drag.layerId === selectedSceneLayer.id;
+        const readingRaw = s.layerEdit.showRaw && !activeLayerDrag;
+        const localKey = `ll:${selectedSceneLayer.id}:${kind}:${readingRaw ? 'raw' : 'edited'}:${s.editRevision}:${kind === 'depth' ? s.editOverlays.depthView : ''}`;
+        if (!activeLayerDrag) {
+          let buffer: Uint8Array;
+          if (kind === 'alpha') {
+            buffer = readingRaw
+              ? layerOriginalAlpha(selectedSceneLayer, src.rgba, src.width, src.height)
+              : layerEffectiveAlpha(selectedSceneLayer, src.rgba, src.width, src.height);
+          } else if (readingRaw) {
+            const rawDepth = layerOriginalDepth(selectedSceneLayer);
+            buffer = rawDepth ?? new Uint8Array(src.width * src.height).fill(128);
+          } else {
+            buffer = layerDepthBase(selectedSceneLayer, src.width, src.height);
+          }
+          if (!layerLocalRef.current || layerLocalRef.current.key !== localKey) {
+            writeLayerLocalFull(kind, buffer, localKey);
+          }
+        }
+        if (layerLocalRef.current) {
+          // Dim the underlying composite so alpha/depth values are unambiguous.
+          ctx.save();
+          ctx.fillStyle = 'rgba(8,11,16,0.72)';
+          ctx.fillRect(v.offsetX, v.offsetY, v.dispW, v.dispH);
+          ctx.restore();
+          drawLayerTransformed(ctx, layerLocalRef.current.canvas, selectedSceneLayer, v, src.width, src.height);
+        }
+      }
+      if (s.layerEdit.showEdges) {
+        const edgeKey = `le:${selectedSceneLayer.id}:${s.editRevision}:${s.layerEdit.showRaw ? 'r' : 'e'}:${s.selectedLayerId}`;
+        if (!layerEdgeRef.current || layerEdgeRef.current.key !== edgeKey) {
+          const alpha = s.layerEdit.showRaw
+            ? layerOriginalAlpha(selectedSceneLayer, src.rgba, src.width, src.height)
+            : layerEffectiveAlpha(selectedSceneLayer, src.rgba, src.width, src.height);
+          const c = document.createElement('canvas');
+          c.width = src.width;
+          c.height = src.height;
+          const ectx = c.getContext('2d')!;
+          const eimg = ectx.createImageData(src.width, src.height);
+          for (let y = 0; y < src.height; y++) {
+            for (let x = 0; x < src.width; x++) {
+              const i = y * src.width + x;
+              const active = alpha[i] > 16;
+              if (!active) continue;
+              const edge =
+                (x > 0 && alpha[i - 1] > 16 !== active) ||
+                (x < src.width - 1 && alpha[i + 1] > 16 !== active) ||
+                (y > 0 && alpha[i - src.width] > 16 !== active) ||
+                (y < src.height - 1 && alpha[i + src.width] > 16 !== active);
+              if (!edge) continue;
+              const o = i * 4;
+              eimg.data[o] = 89;
+              eimg.data[o + 1] = 212;
+              eimg.data[o + 2] = 255;
+              eimg.data[o + 3] = 235;
+            }
+          }
+          ectx.putImageData(eimg, 0, 0);
+          layerEdgeRef.current = { key: edgeKey, canvas: c };
+        }
+        drawLayerTransformed(ctx, layerEdgeRef.current.canvas, selectedSceneLayer, v, src.width, src.height);
+      }
+    }
+
+    // Layers mode: selected layer boundary + disocclusion/gap diagnostics.
     if (isLayers && s.editOverlays.showSelectedBoundary) {
       const selected = s.scene.layers.find((l) => l.id === s.selectedLayerId);
       if (selected && selected.mask) {
@@ -380,18 +622,41 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
 
     // Brush cursor ring.
     const cur = cursorRef.current;
-    if (cur && cur.inside && (isMask || (isDepth && s.depthTool.mode !== 'sample'))) {
-      const toolSize = isMask ? s.maskTool.size : s.depthTool.size;
-      const radius = Math.max(1.5, (toolSize / 2) * v.scale);
+    if (
+      cur &&
+      cur.inside &&
+      (isMask ||
+        (isDepth && s.depthTool.mode !== 'sample') ||
+        (isLayer && !(s.layerEdit.target === 'depth' && s.depthTool.mode === 'sample')))
+    ) {
+      const layerTool = isLayer ? (s.layerEdit.target === 'alpha' ? s.maskTool : s.depthTool) : null;
+      const toolSize = isLayer ? layerTool!.size : isMask ? s.maskTool.size : s.depthTool.size;
+      const layerScale = isLayer && selectedSceneLayer ? Math.abs(selectedSceneLayer.transform.scale) : 1;
+      const radius = Math.max(1.5, (toolSize / 2) * layerScale * v.scale);
       ctx.save();
-      ctx.strokeStyle = isMask ? s.maskTool.overlayColor : '#ffffff';
+      ctx.strokeStyle = isLayer
+        ? s.layerEdit.target === 'alpha'
+          ? s.maskTool.overlayColor
+          : '#59d4ff'
+        : isMask
+          ? s.maskTool.overlayColor
+          : '#ffffff';
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.arc(v.offsetX + cur.x * v.scale, v.offsetY + cur.y * v.scale, radius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
-  }, [composite, ensureOverlay, writeMaskOverlayRect, writeDepthOverlayRect]);
+  }, [
+    composite,
+    isolatedComposite,
+    selectedSceneLayer,
+    ensureOverlay,
+    writeMaskOverlayRect,
+    writeDepthOverlayRect,
+    writeLayerLocalFull,
+    ensureLayerLocal,
+  ]);
 
   const scheduleDraw = useCallback(() => {
     if (rafRef.current) return;
@@ -413,10 +678,12 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
     state.maskTool.size,
     state.depthTool.size,
     state.depthTool.mode,
+    state.layerEdit,
     state.selectedLayerId,
     state.scene,
     size,
     composite,
+    isolatedComposite,
     scheduleDraw,
   ]);
 
@@ -457,7 +724,30 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
         const dy = Math.floor(img.y * (dh / Math.max(1, s.source?.height ?? 1)));
         depth = sampleDepth(s.workingDepth ?? s.depthRaw.data, dw, dh, dx, dy);
       }
-      onCursor({ x: img.x, y: img.y, inside: img.inside, depth, zoom: s.editView.zoom });
+      let layerInfo: CursorInfo['layer'] = null;
+      if (s.editorMode === 'layer' && s.source) {
+        const layer = s.scene.layers.find((l) => l.id === s.selectedLayerId);
+        if (layer) {
+          const local = worldToLayerLocal(layer, s.source.width, s.source.height, img);
+          const invertible = local !== null;
+          const inside = layerLocalInside(local, s.source.width, s.source.height);
+          let alpha: number | null = null;
+          let localDepth: number | null = null;
+          if (local && inside) {
+            const xi = Math.floor(local.x);
+            const yi = Math.floor(local.y);
+            const i = yi * s.source.width + xi;
+            const pixels =
+              layer.derivedRgba && layer.derivedRgba.length === s.source.width * s.source.height * 4 ? layer.derivedRgba : s.source.rgba;
+            const pixelAlpha = pixels[i * 4 + 3];
+            const maskValue = layer.mask ? layer.mask[i] : 255;
+            alpha = Math.round((pixelAlpha * maskValue) / 255);
+            localDepth = layer.layerDepth ? layer.layerDepth[i] : null;
+          }
+          layerInfo = { id: layer.id, x: local?.x ?? img.x, y: local?.y ?? img.y, inside, invertible, alpha, depth: localDepth };
+        }
+      }
+      onCursor({ x: img.x, y: img.y, inside: img.inside, depth, zoom: s.editView.zoom, layer: layerInfo });
     },
     [onCursor],
   );
@@ -578,15 +868,128 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
       scheduleDraw();
       return;
     }
+    if (s.editorMode === 'layer') {
+      const layer = s.scene.layers.find((l) => l.id === s.selectedLayerId);
+      if (!layer) return;
+      if (layer.kind === 'source' || layer.id === 'source') {
+        onToast('info', 'Original composite is immutable. Select an imported or cutout layer to edit its alpha/depth.');
+        return;
+      }
+      if (layerEffectivelyLocked(s.scene, layer)) {
+        onToast('warning', `Layer “${layer.name}” or its parent group is locked. Unlock it before painting.`);
+        return;
+      }
+      if (!layerEffectivelyVisible(s.scene, layer)) {
+        onToast('warning', `Layer “${layer.name}” is hidden (directly or by a parent group). Show it before painting.`);
+        return;
+      }
+      const local = worldToLayerLocal(layer, src.width, src.height, img);
+      if (!local || !layerLocalInside(local, src.width, src.height)) return;
+      const target = s.layerEdit.target;
+      if (target === 'alpha') {
+        const original = layerAlphaBaseMask(layer, src.width, src.height);
+        const working = new Uint8Array(original);
+        const rect = stampMask(working, src.width, src.height, local.x, local.y, s.maskTool);
+        const beforeTiles = new Map<string, Uint8Array>();
+        const dirtyTiles = new Set<string>();
+        if (rect) {
+          const keys = tilesForRect(rect);
+          const keySet = new Set(keys.map((k) => `${k.tx},${k.ty}`));
+          for (const [k, v] of captureTiles(original, src.width, src.height, keySet)) beforeTiles.set(k, v);
+          for (const k of keySet) dirtyTiles.add(k);
+        }
+        dragRef.current = {
+          kind: 'layer-alpha',
+          layerId: layer.id,
+          last: { x: local.x, y: local.y },
+          pointerId: e.pointerId,
+          original,
+          working,
+          beforeTiles,
+          dirtyTiles,
+          width: src.width,
+          height: src.height,
+        };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        cursorRef.current = img;
+        updateCursor(img);
+        const pixelAlpha = layerPixelAlpha(layer, src.rgba, src.width, src.height);
+        layerPixelAlphaRef.current = { layerId: layer.id, revision: layer.editRevision, data: pixelAlpha };
+        ensureLayerLocal(`drag:${layer.id}:alpha`, src.width, src.height);
+        layerLocalRef.current!.image.data.fill(0);
+        writeLayerLocalPixels('alpha', working, { x: 0, y: 0, w: src.width, h: src.height }, s.editOverlays.depthView, pixelAlpha);
+        scheduleDraw();
+        return;
+      }
+      const original = layerDepthBase(layer, src.width, src.height);
+      if (s.depthTool.mode === 'sample') {
+        const val = sampleDepth(original, src.width, src.height, local.x, local.y);
+        if (val !== null) {
+          dispatch({ type: 'SET_DEPTH_TOOL', patch: { value: val } });
+          onToast(
+            'info',
+            `Sampled layer-local depth ${val} at local (${local.x.toFixed(1)}, ${local.y.toFixed(1)}). Bright = near. Set/Fill now use ${val}; layer z-offset stays independent.`,
+          );
+        }
+        return;
+      }
+      const working = new Uint8Array(original);
+      const protectMask = layerEffectiveAlpha(layer, src.rgba, src.width, src.height);
+      const rect = stampDepth(
+        working,
+        layerOriginalDepth(layer),
+        src.rgba,
+        protectMask,
+        src.width,
+        src.height,
+        local.x,
+        local.y,
+        s.depthTool,
+      );
+      const beforeTiles = new Map<string, Uint8Array>();
+      const dirtyTiles = new Set<string>();
+      if (rect) {
+        const keys = tilesForRect(rect);
+        const keySet = new Set(keys.map((k) => `${k.tx},${k.ty}`));
+        for (const [k, v] of captureTiles(original, src.width, src.height, keySet)) beforeTiles.set(k, v);
+        for (const k of keySet) dirtyTiles.add(k);
+      }
+      dragRef.current = {
+        kind: 'layer-depth',
+        layerId: layer.id,
+        last: { x: local.x, y: local.y },
+        pointerId: e.pointerId,
+        original,
+        working,
+        beforeTiles,
+        dirtyTiles,
+        width: src.width,
+        height: src.height,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      cursorRef.current = img;
+      updateCursor(img);
+      ensureLayerLocal(`drag:${layer.id}:depth`, src.width, src.height);
+      layerLocalRef.current!.image.data.fill(0);
+      writeLayerLocalPixels('depth', working, { x: 0, y: 0, w: src.width, h: src.height }, s.editOverlays.depthView);
+      scheduleDraw();
+      return;
+    }
     if (s.editorMode === 'layers') {
-      // Select topmost layer whose mask covers the clicked pixel.
-      const xi = Math.floor(img.x),
-        yi = Math.floor(img.y);
+      // Select topmost effectively visible layer whose transformed local alpha covers the click.
       if (img.inside) {
         for (let i = s.scene.layers.length - 1; i >= 0; i--) {
           const layer = s.scene.layers[i];
-          if (!layer.visible) continue;
-          if (!layer.mask || layer.mask[yi * src.width + xi] > 16) {
+          if (!layerEffectivelyVisible(s.scene, layer)) continue;
+          const local = worldToLayerLocal(layer, src.width, src.height, img);
+          if (!local || !layerLocalInside(local, src.width, src.height)) continue;
+          const xi = Math.floor(local.x);
+          const yi = Math.floor(local.y);
+          const pi = yi * src.width + xi;
+          const maskValue = layer.mask ? layer.mask[pi] : 255;
+          const pixels = layer.kind === 'source' || layer.id === 'source' ? src.rgba : (layer.derivedRgba ?? src.rgba);
+          const effectiveAlpha = (pixels[pi * 4 + 3] * maskValue) / 255;
+          if (effectiveAlpha > 16) {
             dispatch({ type: 'SELECT_LAYER', id: layer.id });
             break;
           }
@@ -608,6 +1011,70 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
         view: { panX: drag.originPanX + (lp.x - drag.startX), panY: drag.originPanY + (lp.y - drag.startY) },
       });
       updateCursor(img);
+      return;
+    }
+    if (drag?.kind === 'layer-alpha' || drag?.kind === 'layer-depth') {
+      const layer = s.scene.layers.find((l) => l.id === drag.layerId);
+      const local = layer ? worldToLayerLocal(layer, src.width, src.height, img) : null;
+      if (layer && local) {
+        const cur = {
+          x: Math.max(0, Math.min(src.width, local.x)),
+          y: Math.max(0, Math.min(src.height, local.y)),
+        };
+        if (Math.hypot(cur.x - drag.last.x, cur.y - drag.last.y) > 0.01) {
+          let rect: DirtyRect | null = null;
+          let pixelAlpha: Uint8Array | undefined;
+          if (drag.kind === 'layer-alpha') {
+            rect = strokeMask(drag.working, src.width, src.height, drag.last, cur, s.maskTool);
+            if (
+              !layerPixelAlphaRef.current ||
+              layerPixelAlphaRef.current.layerId !== layer.id ||
+              layerPixelAlphaRef.current.revision !== layer.editRevision
+            ) {
+              layerPixelAlphaRef.current = {
+                layerId: layer.id,
+                revision: layer.editRevision,
+                data: layerPixelAlpha(layer, src.rgba, src.width, src.height),
+              };
+            }
+            pixelAlpha = layerPixelAlphaRef.current.data;
+          } else {
+            rect = strokeDepth(
+              drag.working,
+              layerOriginalDepth(layer),
+              src.rgba,
+              layerEffectiveAlpha(layer, src.rgba, src.width, src.height),
+              src.width,
+              src.height,
+              drag.last,
+              cur,
+              s.depthTool,
+            );
+          }
+          if (rect) {
+            const keys = tilesForRect(rect);
+            const missing = keys.filter((k) => !drag.beforeTiles.has(`${k.tx},${k.ty}`));
+            if (missing.length > 0) {
+              const before = captureTiles(drag.original, drag.width, drag.height, new Set(missing.map((k) => `${k.tx},${k.ty}`)));
+              for (const [k, v] of before) drag.beforeTiles.set(k, v);
+            }
+            for (const k of keys) drag.dirtyTiles.add(`${k.tx},${k.ty}`);
+            if (layerLocalRef.current) {
+              writeLayerLocalPixels(
+                drag.kind === 'layer-alpha' ? 'alpha' : 'depth',
+                drag.working,
+                rect,
+                s.editOverlays.depthView,
+                pixelAlpha,
+              );
+            }
+          }
+          drag.last = cur;
+        }
+      }
+      cursorRef.current = img;
+      updateCursor(img);
+      scheduleDraw();
       return;
     }
     if (drag?.kind === 'mask') {
@@ -662,14 +1129,73 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
     scheduleDraw();
   };
 
-  const finishStroke = (cancelled: boolean) => {
+  const finishStroke = async (cancelled: boolean) => {
     const drag = dragRef.current;
     dragRef.current = null;
-    if (!drag || (drag.kind !== 'mask' && drag.kind !== 'depth')) {
+    if (!drag || (drag.kind !== 'mask' && drag.kind !== 'depth' && drag.kind !== 'layer-alpha' && drag.kind !== 'layer-depth')) {
       scheduleDraw();
       return;
     }
     const s = stateRef.current;
+    if (drag.kind === 'layer-alpha' || drag.kind === 'layer-depth') {
+      layerLocalRef.current && (layerLocalRef.current.key = '');
+      if (cancelled) {
+        onToast('info', 'Layer stroke cancelled. No edits were applied.');
+        scheduleDraw();
+        return;
+      }
+      const patches: EditPatch[] = [];
+      for (const key of drag.dirtyTiles) {
+        const [tx, ty] = key.split(',').map(Number);
+        const bounds = tileBounds(tx, ty, drag.width, drag.height);
+        if (bounds.w <= 0 || bounds.h <= 0) continue;
+        const before = drag.beforeTiles.get(key);
+        if (!before) continue;
+        const after = new Uint8Array(bounds.w * bounds.h);
+        for (let row = 0; row < bounds.h; row++) {
+          const start = (bounds.y + row) * drag.width + bounds.x;
+          after.set(drag.working.subarray(start, start + bounds.w), row * bounds.w);
+        }
+        let changed = false;
+        for (let i = 0; i < after.length; i++) {
+          if (after[i] !== before[i]) {
+            changed = true;
+            break;
+          }
+        }
+        if (changed) patches.push({ x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h, before, after });
+      }
+      if (patches.length === 0) {
+        scheduleDraw();
+        return;
+      }
+      const src = s.source;
+      const layer = s.scene.layers.find((l) => l.id === drag.layerId);
+      if (!src || !layer) {
+        scheduleDraw();
+        return;
+      }
+      const target = drag.kind === 'layer-alpha' ? 'alpha' : 'depth';
+      try {
+        const command = await buildLayerPatchCommand({
+          layer,
+          buffers: { sourceRgba: src.rgba, sourceSha256: src.sha256, width: src.width, height: src.height },
+          target,
+          label:
+            target === 'alpha'
+              ? `Layer alpha ${s.maskTool.mode} stroke · ${layer.name}`
+              : `Layer local depth ${s.depthTool.mode} stroke · ${layer.name}`,
+          patches,
+          afterBuffer: drag.working,
+        });
+        if (!stateRef.current.scene.layers.some((l) => l.id === drag.layerId)) return;
+        dispatch({ type: 'APPLY_EDIT', command });
+      } catch (err) {
+        onToast('error', `Layer edit failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      scheduleDraw();
+      return;
+    }
     if (cancelled) {
       // Force overlay rebuild from committed state on next draw.
       if (overlayCanvasRef.current) (overlayCanvasRef.current as unknown as { _key?: string })._key = 'cancelled';
@@ -678,8 +1204,8 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
       return;
     }
     const patches: EditPatch[] = [];
-    const bufW = drag.kind === 'mask' ? (s.source?.width ?? 0) : drag.dw;
-    const bufH = drag.kind === 'mask' ? (s.source?.height ?? 0) : drag.dh;
+    const bufW = drag.kind === 'mask' ? (s.source?.width ?? 0) : drag.kind === 'depth' ? drag.dw : drag.width;
+    const bufH = drag.kind === 'mask' ? (s.source?.height ?? 0) : drag.kind === 'depth' ? drag.dh : drag.height;
     for (const key of drag.dirtyTiles) {
       const [tx, ty] = key.split(',').map(Number);
       const bounds = tileBounds(tx, ty, bufW, bufH);
@@ -718,7 +1244,7 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (dragRef.current && dragRef.current.kind !== 'pan') {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-      finishStroke(false);
+      void finishStroke(false);
     } else {
       dragRef.current = null;
       scheduleDraw();
@@ -739,7 +1265,7 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
       if (e.key === 'Escape' && dragRef.current && dragRef.current.kind !== 'pan') {
         e.preventDefault();
         e.stopPropagation();
-        finishStroke(true);
+        void finishStroke(true);
       }
       if (e.code === 'Space' && canvasRef.current) {
         canvasRef.current.dataset.space = e.type === 'keydown' ? '1' : '0';
@@ -791,7 +1317,7 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => finishStroke(true)}
+          onPointerCancel={() => void finishStroke(true)}
           onPointerLeave={onPointerLeave}
           onDoubleClick={() => dispatch({ type: 'SET_EDIT_VIEW', view: { zoom: 1, panX: 0, panY: 0 } })}
           onContextMenu={(e) => e.preventDefault()}
@@ -799,8 +1325,21 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
         />
       </div>
       <div className="viewport-top-left edit-canvas-chip">
-        <span className={`status-dot ${mode === 'mask' ? 'green' : mode === 'depth' ? 'blue' : 'amber'}`} aria-hidden="true" />
-        <span className="chip-strong">{mode === 'mask' ? 'Mask Editor' : mode === 'depth' ? 'Depth Editor' : 'Layers'}</span>
+        <span
+          className={`status-dot ${mode === 'mask' ? 'green' : mode === 'depth' ? 'blue' : mode === 'layer' ? 'amber' : 'muted'}`}
+          aria-hidden="true"
+        />
+        <span className="chip-strong">
+          {mode === 'mask'
+            ? 'Mask Editor · GLOBAL source mask'
+            : mode === 'depth'
+              ? 'Depth Editor · GLOBAL depth'
+              : mode === 'layer'
+                ? `Layer Editor · ${state.layerEdit.target === 'alpha' ? 'LAYER ALPHA' : 'LAYER LOCAL DEPTH'} · ${
+                    state.scene.layers.find((l) => l.id === state.selectedLayerId)?.name ?? state.selectedLayerId
+                  }`
+                : 'Layers'}
+        </span>
         <span className="chip-meta">
           {source.width} × {source.height} · {Math.round(state.editView.zoom * 100)}%
         </span>
@@ -833,10 +1372,16 @@ export function EditorCanvas({ state, dispatch, onCursor, onToast }: Props) {
       </div>
       <div className="viewport-bottom-left edit-canvas-chip edit-canvas-hint">
         {mode === 'mask'
-          ? 'Left-drag paints mask · Alt/middle/right-drag pans · wheel zooms · Esc cancels stroke'
+          ? 'GLOBAL source mask · Left-drag paints · Alt/middle/right-drag pans · wheel zooms · Esc cancels stroke'
           : mode === 'depth'
-            ? 'Left-drag edits depth · Alt/middle/right-drag pans · wheel zooms · Esc cancels stroke'
-            : 'Click a layer to select · Layer transforms in the right inspector · Alt/middle/right-drag pans'}
+            ? 'GLOBAL depth map · Left-drag edits · Alt/middle/right-drag pans · wheel zooms · Esc cancels stroke'
+            : mode === 'layer'
+              ? `SELECTED LAYER LOCAL ${state.layerEdit.target === 'alpha' ? 'ALPHA' : 'DEPTH'} · ${
+                  state.layerEdit.target === 'depth' && state.depthTool.mode === 'sample'
+                    ? 'Click to sample depth'
+                    : 'Left-drag paints through layer transform'
+                } · Alt/middle/right-drag pans · wheel zooms · Esc cancels stroke`
+              : 'Click a layer to select · Use Layer Edit mode to paint layer alpha/depth · Layer transforms in Layers inspector'}
       </div>
     </div>
   );

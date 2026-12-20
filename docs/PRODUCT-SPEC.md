@@ -714,3 +714,41 @@ claimed. Full technical contract: `docs/SEE-THROUGH-INTEGRATION.md`.
 - **Honesty:** synthetic fixtures used in tests are labeled fixture-only; hidden/back content is
   never described as recovered truth; local/private runtime stays blocked without a compatible
   environment. Exact evidence and limitations: `docs/evidence/v06-*`.
+
+## v0.6.1 Per-layer editing and real compute integration requirements (2026-12-20)
+
+- **Mode 6 Layer Edit (implemented):** selection of a semantic layer opens a dedicated editor whose
+  inspector clearly states it is editing **that layer's local alpha** or **that layer's local depth
+  surface**, never silently the global/source mask or depth. Raw imported layer image/alpha/mask/
+  raw depth stay immutable; edits are separate assets with stable ids/hashes/revisions, restore-
+  original commands restore raw state, and provenance remains `ai-inferred` after manual correction.
+  Tools: alpha paint/erase/soft brush/hardness/opacity/flow/size/feather/grow/shrink/invert/edge
+  refine/restore/import/export mask; depth near/far/set/sample/smooth/sharpen/blur/flatten/erase
+  edits/region fill/remap/restore, alpha-protect, bright=near. Layer z-offset remains independent of
+  local depth. Previews: composite/alpha/depth, raw vs edited, isolated selected layer, edge overlay,
+  source comparison reference, row cursor/status local coords + alpha/depth sample values. Brush
+  coordinates invert layer transform and editor zoom/pan; non-invertible transforms refuse painting.
+  Strokes are bounded tile-patch undo transactions; Escape cancels without partial edits; save/
+  reopen verifies original/edited hashes; schema remains v4 additive per v0.6 compatibility.
+- **Worker deployment & model install (implemented artifacts; external environment blocked):**
+  reproducible Linux/CUDA 12.8 Docker/Compose + non-Docker install route, Python 3.12, pinned
+  upstream requirements, operator-run model installer (used only after the UI acknowledgment gate;
+  the CLI itself does not prompt) with profiles (low NF4 1024/768,
+  balanced NF4 1280/768, quality BF16 1536/1024 high-VRAM only), pinned snapshot SHA-256 manifests
+  incl. `l2d_sam_iter2`, disk-space/resume/retry checks. No weights in Git or automatic downloads.
+  Hardware preflight reports exact OS/arch/Python/NVIDIA GPU/driver/CUDA/VRAM/RAM/disk/dependency/
+  weights checks plus real GPU allocation+inference probe; worker must not report ready otherwise.
+- **Private compute UX & protocol (implemented/tested with mock worker):** user explicitly enters
+  endpoint/identity/token, confirms trust to pair, sees worker identity/version/capabilities/
+  hardware report/model install state, selects profile, sees exact source file/dimensions/hash and
+  target worker in per-job transfer summary, explicitly confirms per job, then starts/cancels and
+  sees structured stage progress; result manifest/assets are hash-verified, failure/retry states
+  preserve original scene/project, default cleanup deletes temporary worker data after import/
+  cancellation (plus TTL). No LAN scan, public bind by default, cloud relay, shell, arbitrary
+  filesystem access, or artwork telemetry. Certificate pin requires a native TLS verifier; browser/
+  WebView uses OS TLS validation when pin is empty. Mock worker output labelled fixture/mock is
+  never presented as real inference.
+- **PSD normalization:** actual PSD parsing validates canvas/dimensions, nested groups hierarchy,
+  offsets, alpha, visibility, opacity, names/tags, depth matching; rejects unsupported/empty/
+  malformed layers without silent drops; publishes groups + asset hashes + composite for importer.
+  Real model-generated PSD validation remains a gate blocked on compatible compute.

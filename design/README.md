@@ -84,3 +84,7 @@ fixture-only E2E and real desktop host checks; real See-through inference and ar
 remain blocked on this host (`docs/evidence/v06-backend-preflight.md`, `v06-artwork-evaluation.md`).
 
 Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented; existing global mask/depth editors remain source-buffer tools while imported layers support transform/visibility/locking/opacity/order/rename/undo.
+
+## v0.6.1 per-layer editing & private compute (2026-12-20)
+
+Page 09 adds `v061-layer-alpha-editor`, `v061-layer-depth-editor` and `v061-private-worker-paired` frames (exports under `docs/design/v061-*.png`; handoff in `docs/design/DEVELOPER-HANDOFF.md`). Per-layer alpha/local-depth editing and private worker pairing/preflight/job/review states are implemented as real React controls, not screenshots; real GPU inference remains blocked on this host.

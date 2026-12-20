@@ -2608,6 +2608,263 @@ async function main() {
   await page.click('[data-testid=exact-front-toggle]');
   await page.waitForTimeout(100);
 
+  console.log('\n[8g2] v0.6.1 per-layer alpha/depth editing, history, transform, save/reopen');
+  // Compare global source mask before/after layer edits to prove the global buffer is untouched.
+  await page.click('[data-testid=mode-mask]');
+  await page.waitForSelector('[data-testid=mask-panel]');
+  const globalMaskBeforeDl = await download(page, () => page.click('[data-testid=mask-export-btn]'));
+  const globalMaskBefore = sha(globalMaskBeforeDl[0].bytes);
+  await page.click('[data-testid=mode-layer]');
+  await page.waitForSelector('[data-testid=layer-panel]');
+  await page.selectOption('[data-testid=layer-select]', 'seethrough-face');
+  await page.waitForTimeout(150);
+  const layerScopeAlpha = await lineOf(page, 'layer-editing-scope-note');
+  const layerRawRefs = await lineOf(page, 'layer-inspector');
+  check(
+    'v0.6.1 Layer Edit clearly targets selected layer alpha (not global mask), shows provenance/raw hashes and original source reference',
+    layerScopeAlpha.includes('LAYER-LOCAL ALPHA') &&
+      layerScopeAlpha.includes('NOT the global/source mask') &&
+      layerRawRefs.includes('Original image') &&
+      layerRawRefs.includes('Original imported mask') &&
+      layerRawRefs.includes('Raw imported layer depth') &&
+      (await page.locator('[data-testid=layer-source-reference] img').count()) === 1 &&
+      (await lineOf(page, 'edit-canvas')).includes('Layer Editor'),
+  );
+  await page.click('[data-testid=layer-target-alpha]');
+  await page.click('[data-testid=layer-alpha-tool-erase]');
+  await setInputValue(page, 'layer-alpha-size', 32);
+  await setInputValue(page, 'layer-alpha-hardness', 1);
+  // Baseline selected-layer alpha export before painting.
+  const alphaBeforeDl = await download(page, () => page.click('[data-testid=layer-alpha-export]'));
+  const decodeAlphaRegion = (bytes) => {
+    const d = decodePngBasic(bytes);
+    let sum = 0,
+      n = 0;
+    for (let y = 250; y <= 262; y++) {
+      for (let x = 245; x <= 257; x++) {
+        sum += d.rgba[(y * 512 + x) * 4];
+        n++;
+      }
+    }
+    return sum / n;
+  };
+  const alphaBeforeMean = decodeAlphaRegion(alphaBeforeDl[0].bytes);
+  const layerCanvasBox = await page.locator('[data-testid=edit-canvas-el]').boundingBox();
+  await page.mouse.move(layerCanvasBox.x + layerCanvasBox.width * 0.5, layerCanvasBox.y + layerCanvasBox.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(layerCanvasBox.x + layerCanvasBox.width * 0.5, layerCanvasBox.y + layerCanvasBox.height * 0.56, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForFunction(() =>
+    (document.querySelector('[data-testid="layer-asset-edited-alpha"]')?.textContent || '').includes('alpha:edited'),
+  );
+  await page.waitForTimeout(180);
+  const alphaAfterDl = await download(page, () => page.click('[data-testid=layer-alpha-export]'));
+  const alphaAfterMean = decodeAlphaRegion(alphaAfterDl[0].bytes);
+  const alphaEditedText1 = await lineOf(page, 'layer-asset-edited-alpha');
+  const layerInspectorText1 = await lineOf(page, 'layer-inspector');
+  check(
+    'Per-layer alpha erase stroke paints only selected layer alpha through its transform, updates edited asset hash and is one undoable edit',
+    alphaBeforeMean > 250 &&
+      alphaAfterMean < alphaBeforeMean - 20 &&
+      alphaEditedText1.includes('layer:seethrough-face:alpha:edited') &&
+      layerInspectorText1.includes('rev 1') &&
+      !(await page.locator('[data-testid=mode-undo-btn]').isDisabled()),
+    `alpha mean ${alphaBeforeMean.toFixed(1)} -> ${alphaAfterMean.toFixed(1)} · ${alphaEditedText1}`,
+  );
+  // Escape cancels an in-progress layer stroke without changing the committed edited asset hash.
+  await page.mouse.move(layerCanvasBox.x + layerCanvasBox.width * 0.42, layerCanvasBox.y + layerCanvasBox.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(layerCanvasBox.x + layerCanvasBox.width * 0.46, layerCanvasBox.y + layerCanvasBox.height * 0.52, { steps: 4 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await page.waitForTimeout(180);
+  const cancelToast = await lineOf(page, 'toast');
+  const editedAlphaTextAfterCancel = await lineOf(page, 'layer-asset-edited-alpha');
+  check(
+    'Escape cancels an in-progress per-layer stroke (transaction discarded, committed hash unchanged)',
+    cancelToast.includes('cancelled') && editedAlphaTextAfterCancel === alphaEditedText1,
+    cancelToast.slice(0, 90),
+  );
+  // Restore original alpha (buffer command) then undo to keep the painted edit; covers raw retention + import/export.
+  await page.click('[data-testid=layer-alpha-restore]');
+  await page.waitForFunction(() =>
+    (document.querySelector('[data-testid="layer-asset-edited-alpha"]')?.textContent || '').includes('not edited'),
+  );
+  await page.click('[data-testid=mode-undo-btn]');
+  await page.waitForFunction(() =>
+    (document.querySelector('[data-testid="layer-asset-edited-alpha"]')?.textContent || '').includes('alpha:edited'),
+  );
+  const editedAlphaTextRestored = await lineOf(page, 'layer-asset-edited-alpha');
+  const layerAlphaPng = pngInfo(alphaAfterDl[0].bytes);
+  check(
+    'Layer alpha filter/restore buffer commands preserve raw original and undo back to edited alpha; per-layer PNG export is 512x512 RGBA',
+    editedAlphaTextRestored === alphaEditedText1 && layerAlphaPng.w === 512 && layerAlphaPng.h === 512 && layerAlphaPng.colorType === 6,
+    editedAlphaTextRestored,
+  );
+  // Preview modes + isolation/edges/raw/edited.
+  await page.click('[data-testid=layer-preview-alpha]');
+  await page.click('[data-testid=layer-preview-isolated]');
+  await page.click('[data-testid=layer-preview-edges]');
+  await page.click('[data-testid=layer-preview-raw]');
+  check(
+    'Layer preview offers alpha/depth/composite, raw-vs-edited, selected-layer isolation and edge overlay',
+    (await page.locator('[data-testid=layer-preview-alpha]').getAttribute('aria-checked')) === 'true' &&
+      (await page.locator('[data-testid=layer-preview-isolated]').getAttribute('aria-checked')) === 'true' &&
+      (await page.locator('[data-testid=layer-preview-edges]').getAttribute('aria-checked')) === 'true' &&
+      (await page.locator('[data-testid=layer-preview-raw]').getAttribute('aria-checked')) === 'true',
+  );
+  await page.click('[data-testid=layer-preview-raw]');
+  await page.click('[data-testid=layer-preview-isolated]');
+  await page.click('[data-testid=layer-preview-edges]');
+  // Per-layer local depth editing, sampling, restore/undo.
+  await page.click('[data-testid=layer-target-depth]');
+  await page.click('[data-testid=layer-preview-depth]');
+  await page.click('[data-testid=layer-depth-alpha-protect]');
+  await page.click('[data-testid=layer-depth-tool-set]');
+  await setInputValue(page, 'layer-depth-size', 30);
+  await setInputValue(page, 'layer-depth-hardness', 1);
+  await setInputValue(page, 'layer-depth-value', 230);
+  await page.waitForTimeout(100);
+  await page.mouse.move(layerCanvasBox.x + layerCanvasBox.width * 0.5, layerCanvasBox.y + layerCanvasBox.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(layerCanvasBox.x + layerCanvasBox.width * 0.5, layerCanvasBox.y + layerCanvasBox.height * 0.52, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForFunction(() =>
+    (document.querySelector('[data-testid="layer-asset-edited-depth"]')?.textContent || '').includes('depth:edited'),
+  );
+  await page.waitForTimeout(150);
+  const editedDepthText1 = await lineOf(page, 'layer-asset-edited-depth');
+  const depthRawText = await lineOf(page, 'layer-asset-raw-depth');
+  const transformNoteDepth = await lineOf(page, 'layer-transform-note');
+  const depthScopeNote = await lineOf(page, 'layer-editing-scope-note');
+  await page.click('[data-testid=layer-depth-tool-sample]');
+  await page.mouse.click(layerCanvasBox.x + layerCanvasBox.width * 0.5, layerCanvasBox.y + layerCanvasBox.height * 0.5);
+  await page.waitForTimeout(180);
+  const sampleToast = await lineOf(page, 'toast');
+  check(
+    'Per-layer local depth paint and sampling work independently of raw depth and z-offset; raw depth/provenance retained',
+    editedDepthText1.includes('layer:seethrough-face:depth:edited') &&
+      depthRawText.includes('depth:raw') &&
+      depthScopeNote.includes('depthOffset (0.00)') &&
+      depthScopeNote.includes('LAYER-LOCAL DEPTH SURFACE') &&
+      transformNoteDepth.includes('ai-inferred') &&
+      sampleToast.includes('Sampled layer-local depth 230'),
+    `depth=${editedDepthText1.slice(0, 46)} sample=${sampleToast.slice(0, 70)}`,
+  );
+  await page.click('[data-testid=layer-depth-restore]');
+  await page.waitForFunction(() =>
+    (document.querySelector('[data-testid="layer-asset-edited-depth"]')?.textContent || '').includes('not edited'),
+  );
+  await page.click('[data-testid=mode-undo-btn]');
+  await page.waitForFunction(() =>
+    (document.querySelector('[data-testid="layer-asset-edited-depth"]')?.textContent || '').includes('depth:edited'),
+  );
+  const editedDepthTextRestored = await lineOf(page, 'layer-asset-edited-depth');
+  check(
+    'Restore raw layer depth and undo restore preserve raw/edited asset roles and hashes',
+    editedDepthTextRestored === editedDepthText1,
+    editedDepthTextRestored,
+  );
+  // Undo/redo both alpha and depth edits in unified history.
+  await page.click('[data-testid=mode-undo-btn]'); // undo depth paint (restore was already undone)
+  await page.waitForTimeout(120);
+  await page.click('[data-testid=mode-undo-btn]'); // undo alpha paint
+  await page.waitForTimeout(120);
+  const afterUndoAlphaText = await lineOf(page, 'layer-asset-edited-alpha');
+  const afterUndoDepthText = await lineOf(page, 'layer-asset-edited-depth');
+  await page.click('[data-testid=mode-redo-btn]');
+  await page.click('[data-testid=mode-redo-btn]');
+  await page.waitForTimeout(150);
+  const afterRedoAlphaText = await lineOf(page, 'layer-asset-edited-alpha');
+  const afterRedoDepthText = await lineOf(page, 'layer-asset-edited-depth');
+  check(
+    'Unified history undo/redo deterministically restores both per-layer alpha and local depth edits with identical asset hashes',
+    afterUndoAlphaText.includes('not edited') &&
+      afterUndoDepthText.includes('not edited') &&
+      afterRedoAlphaText === alphaEditedText1 &&
+      afterRedoDepthText === editedDepthText1,
+    `${afterRedoAlphaText.slice(0, 34)} | ${afterRedoDepthText.slice(0, 34)}`,
+  );
+  // Change layer transform after painting; edits stay in layer-local space.
+  await page.click('[data-testid=mode-layers]');
+  await page.waitForSelector('[data-testid=layers-panel]');
+  await page.click('[data-testid=layer-select-seethrough-face]');
+  await page.fill('[data-testid=layer-x]', '18');
+  await page.fill('[data-testid=layer-y]', '-3');
+  await page.waitForTimeout(150);
+  await page.click('[data-testid=mode-layer]');
+  await page.waitForSelector('[data-testid=layer-panel]');
+  await page.click('[data-testid=layer-preview-composite]');
+  await page.click('[data-testid=layer-target-alpha]');
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: join(evDir, 'v061-layer-editing.png') });
+  // Global mask must still be identical to before layer editing.
+  await page.click('[data-testid=mode-mask]');
+  await page.waitForSelector('[data-testid=mask-panel]');
+  const globalMaskAfterDl = await download(page, () => page.click('[data-testid=mask-export-btn]'));
+  const globalMaskAfter = sha(globalMaskAfterDl[0].bytes);
+  check(
+    'Per-layer edits never mutate the global/source mask buffer (global mask export SHA unchanged)',
+    globalMaskAfter === globalMaskBefore,
+    `${globalMaskBefore.slice(0, 12)} -> ${globalMaskAfter.slice(0, 12)}`,
+  );
+  // Export exact-front render before save for reopen render comparison.
+  await page.click('[data-testid=mode-layer]');
+  await page.waitForSelector('[data-testid=layer-panel]');
+  const preSaveFront = await runExport(page, 'export-format-png', { scope: 'front', bg: 'transparent' }, 1);
+  const preSaveFrontSha = sha(preSaveFront[0].bytes);
+  const layerSavedDl = await download(page, () => page.click('[data-testid=save-btn]'));
+  const layerSaved = JSON.parse(layerSavedDl[0].bytes.toString('utf8'));
+  writeFileSync(join(outDir, 'v061-layer-edits-saved.fposer'), layerSavedDl[0].bytes);
+  const savedFace = layerSaved.editing.scene.layers.find((l) => l.id === 'seethrough-face');
+  check(
+    'v0.6.1 schema v4 save persists layer-local rawMask/rawLayerDepth, edited asset IDs/hashes, transform and selected layer mode',
+    layerSaved.schemaVersion === 4 &&
+      layerSaved.source.sha256 === srcSha &&
+      layerSaved.editing.editorMode === 'layer' &&
+      savedFace &&
+      Object.prototype.hasOwnProperty.call(savedFace, 'rawMaskBase64') &&
+      (savedFace.rawMaskBase64 === null || typeof savedFace.rawMaskBase64 === 'string') &&
+      typeof savedFace.rawLayerDepthBase64 === 'string' &&
+      savedFace.assetRefs.alphaEdited === true &&
+      savedFace.assetRefs.depthEdited === true &&
+      /^[0-9a-f]{64}$/.test(savedFace.assetRefs.originalAlpha.sha256) &&
+      /^[0-9a-f]{64}$/.test(savedFace.assetRefs.editedAlpha.sha256) &&
+      /^[0-9a-f]{64}$/.test(savedFace.assetRefs.editedDepth.sha256) &&
+      savedFace.assetRefs.originalAlpha.sha256 !== savedFace.assetRefs.editedAlpha.sha256 &&
+      savedFace.assetRefs.rawDepth.sha256 !== savedFace.assetRefs.editedDepth.sha256 &&
+      savedFace.assetRefs.originalMask === null &&
+      savedFace.transform.x === 18 &&
+      savedFace.transform.y === -3 &&
+      savedFace.provenance === 'ai-inferred' &&
+      savedFace.seeThrough.tag === 'face',
+    `rawMask=${savedFace?.rawMaskBase64?.length || 0} rawDepth=${savedFace?.rawLayerDepthBase64?.length || 0} edit=${savedFace?.assetRefs?.editedAlpha?.sha256?.slice(0, 10)}`,
+  );
+  // Close/reopen via new project and verify edits, hashes and rendered exact-front result.
+  await page.click('[data-testid=new-project-btn]');
+  await page.waitForSelector('[data-testid=empty-dropzone]');
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v061-layer-edits-saved.fposer'));
+  await page.waitForSelector('[data-testid=layer-panel]');
+  await page.selectOption('[data-testid=layer-select]', 'seethrough-face');
+  await page.waitForTimeout(180);
+  const reopenedAlpha = await lineOf(page, 'layer-asset-edited-alpha');
+  const reopenedDepth = await lineOf(page, 'layer-asset-edited-depth');
+  const reopenedTransform = await lineOf(page, 'layer-transform-note');
+  const reopenedFront = await runExport(page, 'export-format-png', { scope: 'front', bg: 'transparent' }, 1);
+  const reopenedFrontSha = sha(reopenedFront[0].bytes);
+  check(
+    'Reopened project restores per-layer alpha/depth edits, hashes, transform and identical exact-front rendered output',
+    reopenedAlpha === alphaEditedText1 &&
+      reopenedDepth === editedDepthText1 &&
+      reopenedTransform.includes('scale 1.00') &&
+      reopenedTransform.includes('translate (18.0, -3.0)') &&
+      reopenedFrontSha === preSaveFrontSha &&
+      (await lineOf(page, 'status-coords')) !== undefined,
+    `front ${preSaveFrontSha.slice(0, 12)} -> ${reopenedFrontSha.slice(0, 12)} · ${reopenedAlpha.slice(0, 36)}`,
+  );
+  await page.click('[data-testid=mode-camera]');
+  await page.waitForTimeout(200);
+
   // Reconstruction workflow remains usable at 100/125/150% scaling.
   await page.click('[data-testid=mode-reconstruct]');
   await page.waitForSelector('[data-testid=reconstruction-panel]');

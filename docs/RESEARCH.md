@@ -578,3 +578,35 @@ recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
   explicit manual install UI and Anime Reconstruction review mode. All tests/evidence are fixture
   or contract based unless explicitly marked real desktop/browser rendering; see
   `docs/evidence/v06-review.md` and `v06-e2e-evidence.json`.
+
+## v0.6.1 Per-layer editing, deployable worker & paired transport research update (2026-12-20)
+
+- **Per-layer representation decision:** keep raw imported layer pixels/masks/depth immutable and
+  store user alpha/depth edits as separate content-hashed assets (`rawMask`, `rawLayerDepth`,
+  `assetRefs`) while preserving schema v4 compatibility with additive fields. Effective layer alpha
+  is `pixelAlpha × mask/255`, preserving transparency; alpha painting reveals/hides existing
+  imported pixels and never fabricates opaque RGB where the raw image alpha is zero. Local pixel
+  space is pre-transform source-sized; painting inverts layer transform then editor viewport
+  transform; non-invertible transforms refuse edits. Layer local depth is independent of scene
+  z-offset. History uses 64px tile patches, not per-stroke full documents.
+- **Deployment research/actual upstream requirements:** captured `requirements.txt` (SHA-256
+  `587cccf76bea860cbfd843d2256c3f16298b482267a59bd5f95f8001c3fec915`) and
+  `requirements-inference-bnb.txt` (`ce8735f1b23b20c342ea758b69fc0df3bf0ada0f9e6071ea890300c083c9098a`)
+  from pinned `fc4440db`. Exact Python 3.12 + torch 2.8.0+cu128/vision 0.23/audio 2.8 cu128 wheels,
+  diffusers 0.37.0, transformers 5.0.0, accelerate 1.13.0, safetensors 0.7.0, numpy 2.2.6,
+  pillow 12.1.1, psd-tools 1.14.2, bitsandbytes 0.49.2, etc. No packages/weights installed on main
+  Windows env. **PyPI availability finding:** `psd-tools[composite]==1.14.2` returned no matching
+  distribution from the configured index (available through 1.28.0). Controlled PSD tests therefore
+  ran with psd-tools 1.28.0 in an isolated temp target; exact 1.14.2 wheel resolution remains an
+  external deployment prerequisite. `l2d_sam_iter2` full snapshot pins now recorded
+  (checkpoint + LICENSE/NOTICE/README/.gitattributes).
+- **Private transport security research/design:** pre-shared pairing token mounted only as a secret
+  file, exchanged at `/v1/pair` for a 30-minute in-memory session token; fixed endpoint API, no
+  shell/arbitrary paths, TLS 1.2+ with Node test pin+hostname verification, request id/timestamp
+  replay rejection, bounded upload/download/JSON bodies, per-job private directories, atomic upload,
+  cancellation via process-tree kill in worker, cleanup on cancel/failure, client DELETE purge and
+  TTL fallback, loopback-only bind unless explicitly overridden for container internal networking.
+  Mock TLS worker tests verify protocol behavior; no real model/inference is claimed.
+- **Hardware status unchanged:** Windows 10 19045 + RX 6700 XT 12 GB; preflight exit 3, no NVIDIA
+  GPU/CUDA/Docker/Linux/Python3.12/weights; real inference, real PSD generation, actual GPU
+  performance and real-artwork evaluation remain blocked.

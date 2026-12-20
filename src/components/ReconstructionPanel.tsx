@@ -4,8 +4,16 @@ import { Badge, PanelHeader, SectionTitle } from './ui';
 import { composeScene } from '../lib/compositor';
 import { CURRENT_ENVIRONMENT, SEETHROUGH_BACKEND, SEETHROUGH_MODEL_PROVENANCE, preflightSeeThrough } from '../models/seeThrough';
 import { SEETHROUGH_MODEL_REGISTRY } from '../models/registry';
-import { assertPrivateTransferConfirmed, validatePrivateComputeEndpoint, type PrivateComputeEndpoint } from '../models/seeThroughProtocol';
 import {
+  assertPrivateTransferConfirmed,
+  validatePrivateComputeEndpoint,
+  type PrivateComputeEndpoint,
+  type SeeThroughWorkerRequest,
+  type SeeThroughWorkerProgress,
+} from '../models/seeThroughProtocol';
+import { PrivateComputeClient, type WorkerPairing, type WorkerPreflight } from '../models/seeThroughClient';
+import {
+  SEETHROUGH_MAX_LAYERS,
   SEETHROUGH_MAX_LAYER_FILE_BYTES,
   SEETHROUGH_MAX_TOTAL_PACKAGE_BYTES,
   buildSeeThroughSceneFromPackage,
@@ -110,6 +118,22 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
   const [consent, setConsent] = useState(false);
   const [consentSnapshot, setConsentSnapshot] = useState<string | null>(null);
   const [endpointState, setEndpointState] = useState<{ ok: boolean; message: string; endpoint?: PrivateComputeEndpoint } | null>(null);
+  const [pairing, setPairing] = useState<WorkerPairing | null>(null);
+  const [pairConsent, setPairConsent] = useState(false);
+  const [profile, setProfile] = useState<'low' | 'balanced' | 'quality'>('balanced');
+  const [remotePreflight, setRemotePreflight] = useState<WorkerPreflight | null>(null);
+  const [remoteBusy, setRemoteBusy] = useState(false);
+  const [remoteBusyLabel, setRemoteBusyLabel] = useState('');
+  const [remoteJob, setRemoteJob] = useState<{
+    jobId: string;
+    status: string;
+    events: SeeThroughWorkerProgress[];
+    error: string | null;
+    manifestHint?: { sha256: string; layers: number };
+  } | null>(null);
+  const remoteClientRef = useRef<PrivateComputeClient | null>(null);
+  const remoteJobAbortRef = useRef<AbortController | null>(null);
+  const pendingCleanupRef = useRef<{ client: PrivateComputeClient; jobId: string } | null>(null);
   const [packageBusy, setPackageBusy] = useState(false);
   const [packageError, setPackageError] = useState<string | null>(null);
   const [candidate, setCandidate] = useState<CandidateReview | null>(null);
@@ -119,12 +143,56 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     () => JSON.stringify([endpointUrl.trim(), endpointId.trim(), hostLabel.trim(), pairingToken.trim(), certPin.trim()]),
     [endpointUrl, endpointId, hostLabel, pairingToken, certPin],
   );
+  const sourceIdentityKey = useMemo(() => (source ? `${source.sha256}:${source.width}x${source.height}` : 'no-source'), [source]);
+  const consentKey = `${endpointFieldsKey}|${sourceIdentityKey}`;
   useEffect(() => {
-    // Any edit to target/host/token/pin invalidates prior consent and validation.
+    // Any edit to target/host/token/pin invalidates pairing/validation and cancels/cleans pending work.
+    const old = remoteClientRef.current;
+    remoteClientRef.current = null;
+    remoteJobAbortRef.current?.abort();
+    remoteJobAbortRef.current = null;
+    const pending = pendingCleanupRef.current;
+    pendingCleanupRef.current = null;
+    if (pending) {
+      void pending.client
+        .cancelJob(pending.jobId)
+        .catch(() => undefined)
+        .then(() => pending.client.deleteJob(pending.jobId))
+        .catch(() => undefined);
+    }
+    if (old) void old.unpair().catch(() => undefined);
     setConsent(false);
     setConsentSnapshot(null);
     setEndpointState(null);
+    setPairing(null);
+    setPairConsent(false);
+    setRemotePreflight(null);
+    setRemoteJob((prev) => (prev && ['running', 'created', 'ready', 'cancelling'].includes(prev.status) ? prev : null));
   }, [endpointFieldsKey]);
+  useEffect(() => {
+    // Consent is bound to the exact source hash/dimensions as well as the endpoint; a new
+    // artwork requires fresh per-job confirmation.
+    setConsent(false);
+    setConsentSnapshot(null);
+  }, [sourceIdentityKey]);
+  useEffect(
+    () => () => {
+      remoteJobAbortRef.current?.abort();
+      const pending = pendingCleanupRef.current;
+      pendingCleanupRef.current = null;
+      if (pending) {
+        void pending.client
+          .cancelJob(pending.jobId)
+          .catch(() => undefined)
+          .then(() => pending.client.deleteJob(pending.jobId))
+          .catch(() => undefined);
+      }
+      const client = remoteClientRef.current;
+      remoteClientRef.current = null;
+      if (client) void client.unpair().catch(() => undefined);
+    },
+    [],
+  );
   const sourcePreviewUrl = useMemo(() => (source ? rgbaToDataUrl(source.rgba, source.width, source.height) : null), [source]);
 
   const validateEndpoint = (): void => {
@@ -137,8 +205,8 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
         ...(certPin.trim() ? { certificatePinSha256: certPin.trim() } : {}),
       });
       if (!source) throw new Error('Import a source image first.');
-      if (!consent || consentSnapshot !== endpointFieldsKey) {
-        throw new Error('Explicit confirmation is required for these exact endpoint fields before validating remote transfer.');
+      if (!consent || consentSnapshot !== consentKey) {
+        throw new Error('Explicit confirmation is required for this exact source and endpoint before validating remote transfer.');
       }
       assertPrivateTransferConfirmed(
         endpoint,
@@ -163,7 +231,111 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     }
   };
 
-  const clearEndpointUnpair = (): void => {
+  const buildPrivateEndpoint = (): PrivateComputeEndpoint => {
+    if (!source) throw new Error('Import a source image first.');
+    return validatePrivateComputeEndpoint({
+      baseUrl: endpointUrl,
+      endpointId,
+      hostLabel,
+      pairingToken,
+      ...(certPin.trim() ? { certificatePinSha256: certPin.trim() } : {}),
+    });
+  };
+
+  const handleConnectPrivate = async () => {
+    await cleanupPrivateJob();
+    setRemoteBusy(true);
+    setRemoteBusyLabel('Checking worker identity and pairing…');
+    setEndpointState(null);
+    setRemotePreflight(null);
+    setRemoteJob(null);
+    try {
+      if (!pairConsent) throw new Error('Confirm that you trust this exact endpoint before pairing.');
+      if (certPin.trim()) {
+        throw new Error(
+          'Certificate pin enforcement requires a native TLS pin-verifier bridge; browser/WebView fetch cannot enforce it. This build has no native pin hook, so remove the pin field to use OS/WebView certificate validation for this session.',
+        );
+      }
+      const endpoint = buildPrivateEndpoint();
+      const client = new PrivateComputeClient(endpoint);
+      remoteClientRef.current = client;
+      const health = await client.health();
+      if (health.protocolVersion !== 1) throw new Error(`Unsupported worker protocol version ${health.protocolVersion}.`);
+      const paired = await client.pair('FabPoser desktop reconstruction panel');
+      setPairing(paired);
+      setEndpointState({
+        ok: true,
+        message: `Paired with ${paired.workerName} (endpoint ${paired.endpointId}, worker ${paired.workerVersion}) using a short-lived session. ${
+          paired.mockMode ? 'MOCK protocol worker: no real inference is performed.' : 'Live private compute worker.'
+        } Session token is memory-only and not written to project files.`,
+        endpoint,
+      });
+      setRemoteBusyLabel('Running worker hardware/model preflight…');
+      const report = await client.preflight(profile);
+      setRemotePreflight(report);
+      onToast(
+        report.available ? 'success' : 'warning',
+        report.available
+          ? paired.mockMode
+            ? 'Connected to MOCK protocol worker (fixture only, not real inference).'
+            : `Worker preflight passed for ${paired.workerName}.`
+          : `Worker preflight blocked: ${report.reason ?? 'see report'}`,
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      remoteClientRef.current = null;
+      setPairing(null);
+      setEndpointState({ ok: false, message });
+      onToast('error', `Private worker connection failed: ${message}`);
+    } finally {
+      setRemoteBusy(false);
+      setRemoteBusyLabel('');
+    }
+  };
+
+  const refreshPrivatePreflight = async (nextProfile = profile) => {
+    const client = remoteClientRef.current;
+    if (!client || !client.isPaired()) {
+      onToast('warning', 'Connect and pair a private worker before preflight.');
+      return;
+    }
+    setRemoteBusy(true);
+    setRemoteBusyLabel('Running worker hardware/model preflight…');
+    try {
+      const report = await client.preflight(nextProfile);
+      setRemotePreflight(report);
+      onToast(
+        report.available ? 'success' : 'warning',
+        report.available ? 'Worker preflight passed.' : (report.reason ?? 'Worker preflight blocked.'),
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setRemotePreflight(null);
+      onToast('error', `Worker preflight failed: ${message}`);
+    } finally {
+      setRemoteBusy(false);
+      setRemoteBusyLabel('');
+    }
+  };
+
+  const clearEndpointUnpair = async () => {
+    const client = remoteClientRef.current;
+    remoteClientRef.current = null;
+    remoteJobAbortRef.current?.abort();
+    remoteJobAbortRef.current = null;
+    const pending = pendingCleanupRef.current;
+    pendingCleanupRef.current = null;
+    if (pending) {
+      await pending.client.cancelJob(pending.jobId).catch(() => undefined);
+      await pending.client.deleteJob(pending.jobId).catch(() => undefined);
+    }
+    if (client) {
+      try {
+        await client.unpair();
+      } catch {
+        // unpair still clears local session state even if the host is unreachable
+      }
+    }
     setEndpointUrl('');
     setEndpointId('');
     setHostLabel('');
@@ -171,9 +343,214 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     setCertPin('');
     setConsent(false);
     setConsentSnapshot(null);
+    setPairConsent(false);
     setEndpointState(null);
-    onToast('info', 'Private endpoint fields and pairing token cleared for this session.');
+    setPairing(null);
+    setRemotePreflight(null);
+    setRemoteJob(null);
+    onToast('info', 'Private endpoint session revoked/cleared. Pairing secrets were never stored in project files.');
   };
+
+  const profileOptions = (p: 'low' | 'balanced' | 'quality') => {
+    if (p === 'low')
+      return { quantization: 'nf4' as const, resolution: 1024, depthResolution: 768, steps: 30, groupOffload: true, cpuOffload: true };
+    if (p === 'balanced')
+      return { quantization: 'nf4' as const, resolution: 1280, depthResolution: 768, steps: 30, groupOffload: true, cpuOffload: true };
+    return { quantization: 'none' as const, resolution: 1536, depthResolution: 1024, steps: 30, groupOffload: false, cpuOffload: false };
+  };
+
+  const startPrivateJob = async () => {
+    const client = remoteClientRef.current;
+    if (!source) {
+      onToast('warning', 'Import a source artwork first.');
+      return;
+    }
+    if (!client || !client.isPaired() || !pairing) {
+      onToast('warning', 'Connect and pair the trusted private worker first.');
+      return;
+    }
+    if (!termsAcknowledged) {
+      onToast('warning', 'Acknowledge the See-through LICENSE/NOTICE terms before sending a job.');
+      return;
+    }
+    if (!remotePreflight?.available) {
+      onToast('warning', 'Worker preflight is not ready; resolve the compatibility report before sending artwork.');
+      return;
+    }
+    if (!consent || consentSnapshot !== consentKey) {
+      onToast('warning', 'Explicit per-job transfer confirmation is required for this exact source and endpoint.');
+      return;
+    }
+    await cleanupPrivateJob();
+    const endpoint = buildPrivateEndpoint();
+    const confirmation = {
+      explicitRemoteTransferConsent: true as const,
+      endpointHost: new URL(endpoint.baseUrl).host,
+      endpointId: endpoint.endpointId,
+    };
+    assertPrivateTransferConfirmed(endpoint, confirmation, { width: source.width, height: source.height, sha256: source.sha256 });
+    const jobId = `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`.slice(0, 79);
+    const options = profileOptions(profile);
+    const request: SeeThroughWorkerRequest = {
+      protocolVersion: 1,
+      jobId,
+      source: { name: source.name, width: source.width, height: source.height, sha256: source.sha256 },
+      options: {
+        backend: 'private-compute',
+        upstreamRepository: SEETHROUGH_BACKEND.repository,
+        upstreamRevision: SEETHROUGH_BACKEND.revision,
+        ...options,
+        seed: 42,
+        maxLayers: SEETHROUGH_MAX_LAYERS,
+        outputFormat: 'fabposer-seethrough-package',
+        outputSchemaVersion: 1,
+      },
+      confirmation,
+    };
+    const abort = new AbortController();
+    remoteJobAbortRef.current = abort;
+    setRemoteBusy(true);
+    setPackageError(null);
+    setRemoteJob({ jobId, status: 'created', events: [], error: null });
+    pendingCleanupRef.current = { client, jobId };
+    try {
+      setRemoteBusyLabel('Creating isolated private job…');
+      await client.createJob(request);
+      setRemoteJob((prev) => (prev ? { ...prev, status: 'uploading' } : prev));
+      setRemoteBusyLabel('Transferring verified source bytes…');
+      await client.uploadSource(
+        jobId,
+        source.bytes,
+        source.mime === 'image/jpeg' ? 'image/jpeg' : source.mime === 'image/webp' ? 'image/webp' : 'image/png',
+      );
+      setRemoteJob((prev) => (prev ? { ...prev, status: 'ready' } : prev));
+      await client.startJob(jobId);
+      // Per-job consent is consumed once the confirmed job starts; retries/next jobs require re-confirmation.
+      setConsent(false);
+      setConsentSnapshot(null);
+      setRemoteJob((prev) => (prev ? { ...prev, status: 'running' } : prev));
+      setRemoteBusyLabel('Worker is reconstructing (structured progress streaming)…');
+      const result = await client.waitForResult(jobId, {
+        signal: abort.signal,
+        pollIntervalMs: 150,
+        timeoutMs: 30 * 60 * 1000,
+        onEvent: (event) => {
+          setRemoteJob((prev) => {
+            if (!prev || prev.jobId !== jobId) return prev;
+            const events = [...prev.events, event].slice(-120);
+            const status = event.status === 'cancelled' ? 'cancelled' : event.status === 'failed' ? 'failed' : prev.status;
+            return { ...prev, events, status };
+          });
+        },
+      });
+      setRemoteJob((prev) => (prev ? { ...prev, status: result.status, error: result.error?.message ?? null } : prev));
+      if (result.status !== 'succeeded') {
+        if (result.error?.code === 'cancelled')
+          onToast('info', 'Private reconstruction job cancelled; temporary worker data is cleaned up.');
+        else onToast('error', `Private worker failed: ${result.error?.message ?? result.status}`);
+        await cleanupPrivateJob();
+        return;
+      }
+      setRemoteBusyLabel('Verifying result manifest and downloading selected layer assets…');
+      const downloaded = await client.downloadResults(jobId, result);
+      const importSource = { width: source.width, height: source.height, sha256: source.sha256, rgba: source.rgba };
+      const full = await buildSeeThroughSceneFromPackage({
+        scene: state.scene,
+        source: importSource,
+        manifest: downloaded.manifest,
+        files: downloaded.files,
+      });
+      const before = composeScene({
+        scene: state.scene,
+        sourceRgba: source.rgba,
+        width: source.width,
+        height: source.height,
+        rawDepth: null,
+        workingDepth: null,
+        revisionKey: `st-before:${state.editRevision}`,
+      });
+      const after = composeScene({
+        scene: full.scene,
+        sourceRgba: source.rgba,
+        width: source.width,
+        height: source.height,
+        rawDepth: null,
+        workingDepth: null,
+        revisionKey: `st-remote-after:${jobId}`,
+      });
+      const fixtureOnly = downloaded.manifest.stats?.fixtureOnly === true || /fixture|mock/i.test(downloaded.manifest.upstream.backend);
+      setCandidate({
+        manifest: downloaded.manifest,
+        files: downloaded.files,
+        beforeUrl: rgbaToDataUrl(before.rgba, source.width, source.height),
+        afterUrl: rgbaToDataUrl(after.rgba, source.width, source.height),
+        fixtureOnly,
+      });
+      setSelectedTags(new Set(downloaded.manifest.layers.map((l) => l.tag)));
+      setRemoteJob((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'succeeded',
+              events: [
+                ...prev.events,
+                {
+                  protocolVersion: 1,
+                  jobId,
+                  stage: 'ready-for-import',
+                  status: 'completed',
+                  fraction: null,
+                  message: `Downloaded ${downloaded.files.size} verified files (${downloaded.downloadedBytes} bytes).`,
+                } satisfies SeeThroughWorkerProgress,
+              ].slice(-120),
+              manifestHint: { sha256: downloaded.manifestSha256, layers: downloaded.manifest.layers.length },
+            }
+          : prev,
+      );
+      onToast(
+        'success',
+        `Private worker result verified (${downloaded.manifest.layers.length} layers, ${downloaded.downloadedBytes} bytes). Review before importing; temporary worker data is deleted after import or rejection.`,
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setRemoteJob((prev) => (prev ? { ...prev, status: abort.signal.aborted ? 'cancelled' : 'failed', error: message } : prev));
+      onToast(
+        abort.signal.aborted ? 'info' : 'error',
+        abort.signal.aborted ? 'Private job wait cancelled; worker cleanup requested.' : `Private reconstruction failed: ${message}`,
+      );
+      if (abort.signal.aborted) {
+        await client.cancelJob(jobId).catch(() => undefined);
+      }
+      await cleanupPrivateJob();
+    } finally {
+      remoteJobAbortRef.current = null;
+      setRemoteBusy(false);
+      setRemoteBusyLabel('');
+    }
+  };
+
+  const cancelPrivateJob = () => {
+    remoteJobAbortRef.current?.abort();
+    const client = remoteClientRef.current;
+    const jobId = remoteJob?.jobId;
+    if (client && jobId) {
+      void client.cancelJob(jobId).catch(() => undefined);
+    }
+  };
+
+  const cleanupPrivateJob = async () => {
+    const pending = pendingCleanupRef.current;
+    if (!pending) return;
+    try {
+      await pending.client.deleteJob(pending.jobId);
+      if (pendingCleanupRef.current === pending) pendingCleanupRef.current = null;
+    } catch {
+      // Active jobs return 409; keep the captured client/job id for retry on next cleanup/unmount.
+    }
+  };
+
+  const jobLocked =
+    remoteBusy || Boolean(remoteJob && ['created', 'uploading', 'ready', 'running', 'cancelling'].includes(remoteJob.status));
 
   const openPackagePicker = () => inputRef.current?.click();
 
@@ -299,6 +676,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
           tag: importTag,
         },
       });
+      await cleanupPrivateJob();
       onToast(
         'success',
         `Imported ${result.layerCount} AI-inferred semantic layer${result.layerCount === 1 ? '' : 's'} into “${group?.name ?? 'See-through Reconstruction'}”. Original composite retained and immutable.`,
@@ -316,6 +694,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     setCandidate(null);
     setSelectedTags(new Set());
     setPackageError(null);
+    void cleanupPrivateJob();
     onToast('info', 'See-through review rejected. The scene and original source were not changed.');
   };
 
@@ -439,6 +818,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
               className="text-input"
               data-testid="reconstruct-endpoint-url"
               placeholder="https://10.0.0.5:8443"
+              disabled={jobLocked}
               value={endpointUrl}
               onChange={(e) => setEndpointUrl(e.target.value)}
             />
@@ -450,6 +830,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
                 className="text-input"
                 data-testid="reconstruct-endpoint-id"
                 placeholder="worker-1"
+                disabled={jobLocked}
                 value={endpointId}
                 onChange={(e) => setEndpointId(e.target.value)}
               />
@@ -460,6 +841,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
                 className="text-input"
                 data-testid="reconstruct-host-label"
                 placeholder="Studio GPU worker"
+                disabled={jobLocked}
                 value={hostLabel}
                 onChange={(e) => setHostLabel(e.target.value)}
               />
@@ -472,14 +854,131 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
               type="password"
               data-testid="reconstruct-pairing-token"
               autoComplete="off"
+              disabled={jobLocked}
               value={pairingToken}
               onChange={(e) => setPairingToken(e.target.value)}
             />
           </label>
           <label className="field-label">
             Optional certificate pin SHA-256 (64 lowercase hex)
-            <input className="text-input" data-testid="reconstruct-cert-pin" value={certPin} onChange={(e) => setCertPin(e.target.value)} />
+            <input
+              className="text-input"
+              data-testid="reconstruct-cert-pin"
+              disabled={jobLocked}
+              value={certPin}
+              onChange={(e) => setCertPin(e.target.value)}
+            />
           </label>
+          <div className="hint-box">
+            Live pairing is explicit: FabPoser performs a liveness check, exchanges the session-only pairing token for a 30-minute in-memory
+            session and then retrieves the worker capability/hardware/model preflight report. No artwork is transferred until you confirm
+            the exact source hash, target endpoint and per-job consent below.
+          </div>
+          <label className="reconstruct-consent">
+            <input
+              type="checkbox"
+              data-testid="reconstruct-pair-consent"
+              disabled={jobLocked}
+              checked={pairConsent}
+              onChange={(e) => setPairConsent(e.target.checked)}
+            />
+            I explicitly confirm that this exact endpoint ({endpointUrl.trim() || 'unset'} / {endpointId.trim() || 'unset'}) is a trusted
+            worker I intend to pair with.
+          </label>
+          <div className="btn-grid">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              data-testid="reconstruct-connect-btn"
+              disabled={
+                !source ||
+                remoteBusy ||
+                !pairConsent ||
+                !endpointUrl.trim() ||
+                !endpointId.trim() ||
+                !hostLabel.trim() ||
+                !pairingToken.trim()
+              }
+              onClick={() => void handleConnectPrivate()}
+            >
+              {remoteBusy && !remoteJob ? remoteBusyLabel || 'Connecting…' : pairing ? 'Re-pair worker' : 'Connect & pair trusted worker'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              data-testid="reconstruct-preflight-refresh"
+              disabled={!pairing || remoteBusy}
+              onClick={() => void refreshPrivatePreflight(profile)}
+            >
+              Refresh hardware preflight
+            </button>
+          </div>
+          <label className="field-label">
+            Inference profile (recorded with result; no silent quality downgrade)
+            <select
+              className="text-input"
+              data-testid="reconstruct-profile"
+              value={profile}
+              disabled={remoteBusy || remoteJob?.status === 'running'}
+              onChange={(e) => {
+                const next = e.target.value as 'low' | 'balanced' | 'quality';
+                setProfile(next);
+                if (pairing) void refreshPrivatePreflight(next);
+              }}
+            >
+              <option value="low">Low memory — NF4, 1024 px LayerDiff / 768 px depth, group+CPU offload, sequential loading</option>
+              <option value="balanced">Balanced — NF4, 1280 px / 768 px, group+CPU offload</option>
+              <option value="quality">Quality — BF16, 1536 px / 1024 px, requires validated high-VRAM CUDA hardware</option>
+            </select>
+          </label>
+          {pairing && (
+            <div className="hint-box success-box" data-testid="reconstruct-connection-state">
+              <strong>
+                {pairing.mockMode ? 'MOCK protocol worker paired (no real inference)' : 'Private worker paired'}: {pairing.workerName}
+              </strong>
+              <div>
+                Endpoint <code>{pairing.endpointId}</code> · worker <code>{pairing.workerVersion}</code> · session expires{' '}
+                {new Date(pairing.expiresAt).toLocaleTimeString()} (short-lived, memory-only).
+              </div>
+              {pairing.mockMode && (
+                <div>
+                  This host is a synthetic protocol-test worker. Its output is explicitly labelled fixture/mock and is not See-through
+                  inference.
+                </div>
+              )}
+            </div>
+          )}
+          {remotePreflight && (
+            <div className="reconstruct-card" data-testid="reconstruct-preflight-report">
+              <div className="reconstruct-status-line">
+                <Badge tone={remotePreflight.available ? 'green' : 'red'}>{remotePreflight.available ? 'worker ready' : 'blocked'}</Badge>
+                <span>
+                  Its {remotePreflight.workerVersion ? `worker ${String(remotePreflight.workerVersion)}` : 'worker'} compatibility report
+                </span>
+              </div>
+              <ul className="reconstruct-checks">
+                {remotePreflight.checks.map((check) => (
+                  <li key={check.name} data-ok={check.ok ? 'true' : 'false'}>
+                    <strong>{check.ok ? 'OK' : 'BLOCKED'}</strong> {check.name}: {check.detail}
+                  </li>
+                ))}
+              </ul>
+              {remotePreflight.reason && <div className="hint-box warning-box">{remotePreflight.reason}</div>}
+              {typeof remotePreflight.profiles === 'object' && remotePreflight.profiles !== null && (
+                <div className="hint-box">
+                  Model installation/cache state is reported by the pinned snapshot checks above. Model profiles available:{' '}
+                  {Object.entries(remotePreflight.profiles as Record<string, { quantization?: string; description?: string }>).map(
+                    ([name, def]) => (
+                      <code key={name}>
+                        {name}:{def.quantization}
+                      </code>
+                    ),
+                  )}
+                  . Install weights explicitly with <code>install_models.py --profile &lt;low|balanced|quality&gt;</code>.
+                </div>
+              )}
+            </div>
+          )}
           {source && (
             <div className="hint-box" data-testid="reconstruct-transfer-summary">
               <strong>Per-job transfer summary (no image sent yet)</strong>
@@ -491,8 +990,11 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
                 {hostLabel.trim() || '(not set)'}
               </div>
               <div>
-                Models: upstream fc4440db ? NF4 LayerDiff3D 96f9311f + Marigold e53b344b; assets transferred: source PNG bytes +
-                filename/dimensions/hash only (no project JSON/tokens).
+                Models: upstream {SEETHROUGH_BACKEND.revision.slice(0, 8)} ? profile {profile} (
+                {profileOptions(profile).quantization === 'nf4'
+                  ? `NF4 LayerDiff3D 96f9311f + Marigold e53b344b ? ${profileOptions(profile).resolution} px / ${profileOptions(profile).depthResolution} px`
+                  : `BF16 LayerDiff3D 4477e6ce + Marigold 4f4ffc46 ? ${profileOptions(profile).resolution} px / ${profileOptions(profile).depthResolution} px`}
+                ); assets transferred: source image bytes + filename/dimensions/hash only (no project JSON/tokens).
               </div>
               <div>
                 Stages: preflight -&gt; validate-source -&gt; load-layerdiff -&gt; layerdiff -&gt; write-semantic-layers -&gt;
@@ -506,20 +1008,33 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
             <input
               type="checkbox"
               data-testid="reconstruct-remote-consent"
+              disabled={jobLocked}
               checked={consent}
               onChange={(e) => {
                 const checked = e.target.checked;
                 setConsent(checked);
-                setConsentSnapshot(checked ? endpointFieldsKey : null);
+                setConsentSnapshot(checked ? consentKey : null);
               }}
             />
             I explicitly confirm sending this source artwork (filename, dimensions, SHA-256) to this specific private host for one
             reconstruction job.
           </label>
-          <button type="button" className="btn btn-secondary btn-sm" data-testid="reconstruct-remote-validate" onClick={validateEndpoint}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="reconstruct-remote-validate"
+            disabled={jobLocked}
+            onClick={validateEndpoint}
+          >
             Validate private endpoint contract
           </button>
-          <button type="button" className="btn btn-ghost btn-xs" data-testid="reconstruct-unpair" onClick={clearEndpointUnpair}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            data-testid="reconstruct-unpair"
+            disabled={jobLocked}
+            onClick={clearEndpointUnpair}
+          >
             Clear / unpair session fields
           </button>
           {endpointState && (
@@ -527,15 +1042,103 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
               {endpointState.message}
             </div>
           )}
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            data-testid="reconstruct-remote-start"
-            disabled
-            title="No paired private compute host is configured for this session."
-          >
-            Run on private worker (pairing transport not connected)
-          </button>
+          <div className="btn-grid">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              data-testid="reconstruct-remote-start"
+              disabled={
+                !pairing ||
+                !remotePreflight?.available ||
+                remoteBusy ||
+                !termsAcknowledged ||
+                !consent ||
+                consentSnapshot !== consentKey ||
+                remoteJob?.status === 'running'
+              }
+              onClick={() => void startPrivateJob()}
+              title={
+                !pairing
+                  ? 'Connect and pair the trusted private worker first.'
+                  : !remotePreflight?.available
+                    ? 'Worker preflight is blocked or not refreshed.'
+                    : !consent
+                      ? 'Explicit per-job confirmation is required.'
+                      : 'Create an isolated job, transfer the source, run inference and review results'
+              }
+            >
+              {remoteBusy
+                ? remoteBusyLabel || 'Working…'
+                : remoteJob?.status === 'failed'
+                  ? 'Retry private job (new job id)'
+                  : 'Start private reconstruction job'}
+            </button>
+            {remoteJob && ['created', 'uploading', 'ready', 'running', 'cancelling'].includes(remoteJob.status) && (
+              <button type="button" className="btn btn-danger btn-sm" data-testid="reconstruct-job-cancel" onClick={cancelPrivateJob}>
+                Cancel job
+              </button>
+            )}
+          </div>
+          {remoteJob && (
+            <div className="reconstruct-card" data-testid="reconstruct-job-status">
+              <div className="reconstruct-status-line">
+                <Badge
+                  tone={
+                    remoteJob.status === 'succeeded'
+                      ? 'green'
+                      : remoteJob.status === 'failed' || remoteJob.status === 'cancelled'
+                        ? 'red'
+                        : 'amber'
+                  }
+                >
+                  {remoteJob.status}
+                </Badge>
+                <span>
+                  Job <code>{remoteJob.jobId}</code> · {remoteJob.events.length} progress event{remoteJob.events.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              {remoteJob.manifestHint && (
+                <div className="hint-box success-box" data-testid="reconstruct-job-result-summary">
+                  Manifest SHA-256 <code>{remoteJob.manifestHint.sha256}</code> · {remoteJob.manifestHint.layers} verified semantic layers
+                  downloaded. Review below before importing; rejection or import purges worker job data.
+                </div>
+              )}
+              {remoteJob.error && (
+                <div className="hint-box warning-box" data-testid="reconstruct-job-error">
+                  {remoteJob.error}
+                </div>
+              )}
+              {remoteJob.status === 'running' && (
+                <div className="hint-box" data-testid="reconstruct-job-progress">
+                  {remoteJob.events.length > 0
+                    ? `${remoteJob.events[remoteJob.events.length - 1].stage} · ${remoteJob.events[remoteJob.events.length - 1].status} · ${
+                        remoteJob.events[remoteJob.events.length - 1].message ?? 'working'
+                      }`
+                    : 'Waiting for structured worker stage progress…'}
+                </div>
+              )}
+              {remoteJob.events.length > 0 && (
+                <details data-testid="reconstruct-job-events">
+                  <summary>Structured stage progress</summary>
+                  <ul className="reconstruct-checks">
+                    {remoteJob.events.slice(-30).map((event, idx) => (
+                      <li key={`${event.stage}-${event.status}-${idx}`} data-ok={event.status === 'completed' ? 'true' : 'false'}>
+                        <strong>{event.status}</strong> {event.stage}
+                        {event.message ? `: ${event.message}` : ''}
+                        {event.elapsedMs !== undefined ? ` (${event.elapsedMs} ms)` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {remoteJob.status === 'failed' && (
+                <div className="hint-box">
+                  Failed inference left the original source, existing scene and project data unchanged. Fix the reported issue or switch
+                  worker profile, then retry to create a new isolated job id. Temporary worker data is deleted on failure/cancel.
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -691,8 +1294,9 @@ python worker/seethrough/worker.py run --request request.json --source <source.p
             Source-aligned package from job <code>{candidate.manifest.job.id}</code> ? backend{' '}
             <code>{candidate.manifest.upstream.backend}</code> ? upstream <code>{candidate.manifest.upstream.revision.slice(0, 8)}</code> ?{' '}
             {candidate.manifest.upstream.quantization} ? {candidate.manifest.frame.width}?{candidate.manifest.frame.height}. Layers are
-            AI-inferred; generated/hidden content is not recovered truth. The immutable original source remains in the scene; per-layer
-            derived alpha/depth painting is not implemented in v0.6.
+            AI-inferred; generated/hidden content is not recovered truth. The immutable original source remains in the scene. After import,
+            select a semantic layer and open <strong>Layer Edit</strong> to paint its own alpha and local depth without changing the global
+            mask/depth or original source.
           </div>
           {!candidate.imported ? (
             <>
@@ -756,7 +1360,8 @@ python worker/seethrough/worker.py run --request request.json --source <source.p
               <div className="hint-box success-box" data-testid="reconstruct-imported">
                 Imported {candidate.imported.layerIds.length} layer{candidate.imported.layerIds.length === 1 ? '' : 's'} into{' '}
                 <code>{candidate.imported.groupName}</code> as one undoable scene command. Rename/reorder/visibility/lock/opacity and
-                depth-transform corrections are available in Layers.
+                depth-transform corrections are available in Layers; per-layer alpha/local-depth painting is available in the Layer Edit
+                mode.
               </div>
               <div className="btn-grid">
                 <button

@@ -95,6 +95,39 @@ try {
     `${editedX} -> ${undoneX}`,
   );
 
+  // v0.6.1 per-layer editing persistence + actual desktop pointer stroke/undo.
+  await openProject(page, 'v061-layer-edits-saved.fposer');
+  await page.waitForSelector('[data-testid=layer-panel]', { timeout: 10000 });
+  const savedLayerText = await page.locator('[data-testid=layer-panel]').textContent();
+  const preStrokeAlpha = (await page.locator('[data-testid=layer-asset-edited-alpha]').textContent()) || '';
+  check(
+    'desktop reopens v0.6.1 layer-local alpha/depth edits, asset hashes and transform (not global mask)',
+    savedLayerText.includes('LAYER-LOCAL ALPHA') &&
+      savedLayerText.includes('NOT the global/source mask') &&
+      preStrokeAlpha.includes('alpha:edited') &&
+      savedLayerText.includes('depth:edited') &&
+      savedLayerText.includes('translate (18.0, -3.0)') &&
+      savedLayerText.includes('ai-inferred'),
+    preStrokeAlpha.slice(0, 70),
+  );
+  await page.click('[data-testid=layer-alpha-tool-erase]');
+  const dCanvas = await page.locator('[data-testid=edit-canvas-el]').boundingBox();
+  await page.mouse.move(dCanvas.x + dCanvas.width * 0.5, dCanvas.y + dCanvas.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(dCanvas.x + dCanvas.width * 0.5, dCanvas.y + dCanvas.height * 0.54, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const postStrokeAlpha = (await page.locator('[data-testid=layer-asset-edited-alpha]').textContent()) || '';
+  await page.screenshot({ path: join(ev, 'v061-desktop-layer-editing.png') });
+  await page.click('[data-testid=mode-undo-btn]');
+  await page.waitForTimeout(250);
+  const undoneStrokeAlpha = (await page.locator('[data-testid=layer-asset-edited-alpha]').textContent()) || '';
+  check(
+    'desktop pointer stroke edits only selected layer alpha, updates hash, and undo restores prior edited asset hash',
+    postStrokeAlpha !== preStrokeAlpha && undoneStrokeAlpha === preStrokeAlpha && postStrokeAlpha.includes('alpha:edited'),
+    `${preStrokeAlpha.slice(-18)} -> ${postStrokeAlpha.slice(-18)} -> ${undoneStrokeAlpha.slice(-18)}`,
+  );
+
   // Camera lock round-trip on the reconstructed scene.
   await page.click('[data-testid=mode-camera]');
   await page.waitForTimeout(200);

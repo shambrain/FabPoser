@@ -272,6 +272,7 @@ def normalize_raw_capture(
                 "displayName": str(part.get("displayName") or part.get("name") or tag.replace("-", " ").title())[:80],
                 "order": order_index,
                 "rgba": rgba_rel,
+                "rgbaSha256": sha256_file(package_dir / rgba_rel),
             }
             if part.get("visible") is False:
                 entry["visible"] = False
@@ -288,6 +289,7 @@ def normalize_raw_capture(
                 depth_rel = f"layers/{order_index:02d}-{tag.replace(' ', '-')}-depth.png"
                 _write_png(depth_aligned, package_dir / depth_rel)
                 entry["depth"] = depth_rel
+                entry["depthSha256"] = sha256_file(package_dir / depth_rel)
             manifest_layers.append(entry)
         manifest: dict[str, Any] = {
             "schemaVersion": PACKAGE_SCHEMA_VERSION,
@@ -429,6 +431,43 @@ def validate_normalized_package(
         raise NormalizerError("Package exceeds the 128 MB total asset limit.")
     tags: set[str] = set()
     orders: set[int] = set()
+    manifest_groups = manifest.get("groups", [])
+    if manifest_groups is not None:
+        if not isinstance(manifest_groups, list) or len(manifest_groups) > 128:
+            raise NormalizerError("Package groups list is invalid or exceeds limits.")
+        group_ids: set[str] = set()
+        for group in manifest_groups:
+            if not isinstance(group, dict) or not isinstance(group.get("id"), str) or not group["id"] or group["id"] in group_ids:
+                raise NormalizerError("Package group entry is invalid or duplicated.")
+            group_ids.add(group["id"])
+            parent = group.get("parentId")
+            if parent is not None and (not isinstance(parent, str) or parent not in group_ids):
+                # Parent may appear later in the list; check fully after collecting ids below.
+                pass
+            if group.get("visible") is not None and not isinstance(group["visible"], bool):
+                raise NormalizerError("Package group visible must be boolean.")
+            gopacity = group.get("opacity")
+            if gopacity is not None and (
+                not isinstance(gopacity, (int, float)) or isinstance(gopacity, bool) or not (0 <= float(gopacity) <= 1)
+            ):
+                raise NormalizerError("Package group opacity is invalid.")
+        for group in manifest_groups:
+            parent = group.get("parentId")
+            if parent is not None and (not isinstance(parent, str) or parent not in group_ids or parent == group["id"]):
+                raise NormalizerError("Package group parentId is invalid.")
+            if not isinstance(group.get("name"), str) or not group["name"].strip():
+                raise NormalizerError("Package group name is invalid.")
+        by_id = {g["id"]: g for g in manifest_groups}
+        for group in manifest_groups:
+            seen = {group["id"]}
+            cur = group.get("parentId")
+            while cur is not None:
+                if cur in seen:
+                    raise NormalizerError("Package group parent cycle is invalid.")
+                seen.add(cur)
+                cur = by_id.get(cur, {}).get("parentId")
+    else:
+        group_ids = set()
     for layer in layers:
         if not isinstance(layer, dict):
             raise NormalizerError("Package layer entry is invalid.")
@@ -447,6 +486,10 @@ def validate_normalized_package(
         referenced.add(rgba_rel)
         if not rgba_path.is_file():
             raise NormalizerError(f"Package layer file is missing: {rgba_rel}")
+        if layer.get("rgbaSha256") is not None:
+            expected_hash = layer.get("rgbaSha256")
+            if not isinstance(expected_hash, str) or sha256_file(rgba_path) != expected_hash:
+                raise NormalizerError(f"Package layer {tag} rgba has no valid matching SHA-256.")
         with Image.open(rgba_path) as im:
             if im.format != "PNG":
                 raise NormalizerError(f"Package layer {tag} must be a PNG file.")
@@ -464,12 +507,20 @@ def validate_normalized_package(
             referenced.add(rel)
             if not asset_path.is_file():
                 raise NormalizerError(f"Package {field} file is missing: {rel}")
+            hash_key = f"{field}Sha256"
+            if layer.get(hash_key) is not None:
+                expected_hash = layer.get(hash_key)
+                if not isinstance(expected_hash, str) or sha256_file(asset_path) != expected_hash:
+                    raise NormalizerError(f"Package layer {tag} {field} has no valid matching SHA-256.")
             with Image.open(asset_path) as asset:
                 if asset.format != "PNG" or asset.size != (sw, sh) or asset.mode != mode:
                     raise NormalizerError(f"Package {field} {tag} must be a source-aligned grayscale PNG.")
         visible = layer.get("visible")
         if visible is not None and not isinstance(visible, bool):
             raise NormalizerError(f"Package layer {tag} visible must be boolean.")
+        layer_group = layer.get("groupId")
+        if layer_group is not None and (not isinstance(layer_group, str) or layer_group not in group_ids):
+            raise NormalizerError(f"Package layer {tag} groupId is invalid.")
         opacity = layer.get("opacity")
         if opacity is not None and (
             not isinstance(opacity, (int, float)) or isinstance(opacity, bool) or not math.isfinite(float(opacity)) or not 0 <= float(opacity) <= 1

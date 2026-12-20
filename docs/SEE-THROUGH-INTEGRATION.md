@@ -309,3 +309,74 @@ live private-compute server/transport, per-layer derived alpha/depth painting, a
 process spawning/cancel. No weights or private artwork are committed. The definition of done in the
 v0.6 task remains incomplete until a compatible compute host runs the pinned pipeline and a real
 artwork corpus is evaluated.
+
+---
+
+## v0.6.1 — Per-layer reconstruction editing & deployable See-through compute (2026-12-20)
+
+- **Per-layer editing (implemented, browser E2E + real Windows desktop verified):**
+  - `SceneLayer` keeps schema v4 and adds immutable ownership fields `rawMask`, `rawLayerDepth`,
+    and `assetRefs` (stable slot ids + SHA-256 for original image/alpha/mask/raw depth and edited
+    alpha/depth assets, edited flags/revisions). Raw imported images/depth are never overwritten;
+    restore-original drops edited refs; `ai-inferred` provenance is retained after manual edits.
+  - New mode 6 **Layer Edit** (`LayerEditPanel.tsx`, `EditorCanvas` layer mode) edits the selected
+    layer's own alpha matte and local depth surface. Explicit labels distinguish it from global
+    Mask/Depth modes. Coordinate chain: local pre-transform pixels → selected layer transform →
+    source/world pixels → zoom/pan viewport; `worldToLayerLocal` refuses non-invertible transforms.
+  - Alpha tools: paint/erase, soft preset, size/hardness/opacity/flow, feather/grow/shrink/invert/
+    edge refine/restore original/import/export layer mask. Depth tools: near/far/set/sample/smooth/
+    sharpen/blur/flatten/erase edits, filters, region fill, remap, alpha protect, restore raw
+    depth. Layer z-offset `depthOffset` stays independent of local depth.
+  - Visual inspection: composite/alpha/depth previews transformed with the layer, raw-vs-edited
+    toggle, selected-layer isolation, edge overlay, source comparison thumbnail/hash, local
+    coordinate/alpha/depth sampling readout and asset inspector.
+  - Unified history adds `layer-patch` (bounded 64px tile patches with layerId/assetId/region/
+    before/after revision/refs) and `layer-buffer` commands; strokes are one undoable transaction,
+    Escape cancels with no partial mutation, undo/redo restores exact hashes. Save/reopen verifies
+    original and edited layer hashes (tamper -> HASH_MISMATCH).
+- **Deployable isolated Linux/CUDA worker (artifacts + unit tests; image/GPU run NOT executed):**
+  - `worker/seethrough/deploy/` adds Dockerfile (CUDA 12.8 Ubuntu 24.04, Python 3.12 venv, exact
+    torch cu128 + captured upstream requirements, clean pinned checkout assertion, non-root user,
+    offline env, no weights), loopback-published docker-compose with NVIDIA Container Toolkit,
+    and `install-worker.sh` non-Docker route. `install_models.py` explicitly downloads pinned
+    snapshots per profile with disk-space check, resume/retry, byte+SHA-256 verification,
+    unexpected-file rejection and receipt; `model_pins.json` now includes pinned `l2d_sam_iter2`.
+  - Profiles: low (NF4 1024/768 offload), balanced (NF4 1280/768 offload), quality (BF16 1536/1024
+    high-VRAM only); selectable in UI and recorded with job/package. Worker preflight checks
+    Linux x86_64, Python 3.12, `nvidia-smi` GPU/driver, torch 2.8 CUDA 12.8, real allocation+matmul
+    probe, VRAM/RAM/disk thresholds, pinned dependency versions, upstream and every weight snapshot.
+  - **Observed host blocker:** preflight exits 3 (`available:false`); no NVIDIA GPU/CUDA/Docker/
+    Linux/Python3.12/weights. Pinned `psd-tools[composite]==1.14.2` was not resolvable on the
+    configured PyPI index; controlled PSD tests used psd-tools 1.28.0 in a temporary target.
+- **Private compute transport (implemented, mock-worker TLS test verified; NOT real inference):**
+  - `worker/seethrough/server.py` serves paired HTTPS v1: `/v1/health`, `/v1/pair` (explicit
+    pairing token exchanged for 30-minute in-memory session), `/v1/preflight`, `/v1/jobs`,
+    source upload/start/cancel/events/result/manifest/files, and `DELETE /v1/jobs/{id}` purge.
+    Loopback bind by default; non-loopback requires explicit `--allow-non-loopback`. Request IDs +
+    timestamps reject replays; sizes bounded (JSON 4 MB, source 128 MB, files 32 MB, response 2 MB);
+    private job directories cleaned on cancel/failure and after client DELETE/TTL.
+  - `seeThroughClient.ts` implements health, pair/revoke, preflight, consent-gated job creation,
+    bounded verified upload, start, structured event polling, AbortSignal cancellation, result/
+    manifest/asset SHA-256 verification, selected-layer download and post-import purge. Node test
+    adapter verifies a real TLS socket leaf pin + hostname identity. 7/7 integration tests pass
+    against a local mock TLS worker: untrusted cert, wrong pin, wrong token/identity, replay,
+    partial upload cleanup, oversize upload rejection, traversal, cancel cleanup, stream cap,
+    revoke.
+  - UI private-compute panel now supports pairing consent, live connect/pair/preflight, profile
+    selection, per-job consent/transfer summary, start/cancel, structured progress, failure/retry
+    state, verified result review/import and cleanup. UI refuses a certificate pin unless a native
+    TLS verifier bridge exists (browser/WebView fetch alone cannot enforce pins); OS/WebView TLS
+    validation is used when pin field is empty.
+- **PSD normalizer validation:** `psd_normalizer.py` now validates canvas/dimensions, recursively
+  extracts nested groups into manifest `groups`/layer `groupId`, preserves visibility/opacity/
+  names/tags/offsets/alpha, rejects unsupported/empty/duplicate/missing/extra layers without
+  silent drops, writes asset hashes + composite, and the TS importer creates nested scene groups.
+  Actual controlled PSD fixtures pass (2/2 with psd-tools 1.28.0 in temp env). Real upstream PSD
+  output validation remains blocked (no GPU run) and pinned 1.14.2 availability is an external
+  prerequisite.
+- **Verification after v0.6.1 changes:** `npm run format:check`, `npm run typecheck`, `npm test`
+  (25 files / 206 tests), `npm run build`, `npm run e2e` (163/163), `npm run desktop:build`,
+  `node scripts/desktop-v06-test.mjs` (9/9) all pass; isolated Python tests 23/23 pass; worker
+  preflight CLI exits 3. Evidence: `docs/evidence/v061-*`. No weights, private artwork or test certs
+  are committed. Real inference, real PSD, real GPU performance and live UI-to-real-worker
+  verification remain blocked/unclaimed.

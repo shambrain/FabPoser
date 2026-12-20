@@ -303,3 +303,28 @@ counsel.
   compatible host; none are installed by FabPoser or committed here.
 - Pillow is present locally only for evaluation/worker normalization tests and is not bundled in
   the desktop application.
+
+## v0.6.1 See-through deployment, transport and PSD normalizer notes (2026-12-20)
+
+- No new third-party code or model weights are bundled/committed. `worker/seethrough/server.py`,
+  `install_models.py`, deploy Dockerfile/compose/install script and test helpers use Python stdlib
+  plus the existing pinned upstream/Python dependencies listed above; test-only TLS certificate
+  generation uses the host's `cryptography` package in a temporary directory and writes no certs
+  into git.
+- Captured upstream requirement files from pinned `fc4440db7c076518e313f378e28b1504e9886a95` are
+  committed under `worker/seethrough/deploy/` for reproducibility:
+  - `upstream-requirements.txt` SHA-256 `587cccf76bea860cbfd843d2256c3f16298b482267a59bd5f95f8001c3fec915`
+  - `upstream-requirements-inference-bnb.txt` SHA-256 `ce8735f1b23b20c342ea758b69fc0df3bf0ada0f9e6071ea890300c083c9098a`
+  Exact pins include torch 2.8.0+cu128/torchvision 0.23.0+cu128/torchaudio 2.8.0+cu128,
+  diffusers 0.37.0, transformers 5.0.0, accelerate 1.13.0, safetensors 0.7.0, numpy 2.2.6,
+  pillow 12.1.1, psd-tools[composite] 1.14.2, bitsandbytes 0.49.2, and pinned timm git revision.
+  **Observed external caveat:** `psd-tools[composite]==1.14.2` was not available from this host's
+  configured PyPI index; controlled PSD fixture tests used psd-tools 1.28.0 in a temporary target.
+  Deployment must resolve the exact pinned version or provide an approved artifact mirror.
+- `model_pins.json` now also records the complete pinned `24yearsold/l2d_sam_iter2` snapshot at
+  revision `0b0608310fb7a89e32ecd7397147a249540cf1e7` (Apache-2.0 LICENSE/NOTICE retained and pinned;
+  `checkpoint-18000.pt` 1,294,766,917 B / SHA-256
+  `dda82b916f6c340bc5a6c3a077ff1214f9906906abe3707b1076d55b508f253f`). Weights are never bundled;
+  `install_models.py` downloads only after explicit operator action.
+- Inherited OpenRAIL++-M / Open RAIL-M use restrictions still apply to Marigold/LayerDiff weights;
+  see the v0.6.0 sections above and captured LICENSE/NOTICE texts. No legal advice is provided.

@@ -327,6 +327,8 @@ export interface PrivateComputeEndpoint {
   endpointId: string;
   hostLabel: string;
   pairingToken: string;
+  /** Short-lived session token obtained from authenticated /v1/pair; kept in memory only. */
+  sessionToken?: string;
   certificatePinSha256?: string;
 }
 
@@ -352,6 +354,13 @@ export function validatePrivateComputeEndpoint(input: unknown): PrivateComputeEn
   }
   const pairingToken = typeof input.pairingToken === 'string' ? input.pairingToken.trim() : '';
   if (!/^[A-Za-z0-9._~+/=-]{24,256}$/.test(pairingToken)) throw new Error('Pairing token must be 24..256 URL-safe characters.');
+  let sessionToken: string | undefined;
+  if (input.sessionToken !== undefined) {
+    if (typeof input.sessionToken !== 'string' || !/^[A-Za-z0-9._~+/=-]{24,256}$/.test(input.sessionToken.trim())) {
+      throw new Error('Session token must be 24..256 URL-safe characters.');
+    }
+    sessionToken = input.sessionToken.trim();
+  }
   let certificatePinSha256: string | undefined;
   if (input.certificatePinSha256 !== undefined) {
     if (typeof input.certificatePinSha256 !== 'string' || !SHA256_RE.test(input.certificatePinSha256)) {
@@ -364,6 +373,7 @@ export function validatePrivateComputeEndpoint(input: unknown): PrivateComputeEn
     endpointId,
     hostLabel,
     pairingToken,
+    ...(sessionToken ? { sessionToken } : {}),
     ...(certificatePinSha256 ? { certificatePinSha256 } : {}),
   };
 }
@@ -383,11 +393,32 @@ export function assertPrivateTransferConfirmed(
   if (!/^[0-9a-f]{64}$/.test(source.sha256)) throw new Error('Source hash is required before remote transfer.');
 }
 
-export function privateComputeHeaders(endpoint: PrivateComputeEndpoint, jobId: string): Record<string, string> {
+function randomRequestId(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (c && typeof (c as { getRandomValues?: (arr: Uint8Array) => Uint8Array }).getRandomValues === 'function') {
+    (c as { getRandomValues: (arr: Uint8Array) => Uint8Array }).getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function privateComputeHeaders(
+  endpoint: PrivateComputeEndpoint,
+  jobId: string,
+  meta?: { requestId?: string; timestampMs?: number },
+): Record<string, string> {
+  const authToken = endpoint.sessionToken ?? endpoint.pairingToken;
+  const requestId = meta?.requestId && /^[A-Za-z0-9-]{8,80}$/.test(meta.requestId) ? meta.requestId : randomRequestId();
+  const timestamp = typeof meta?.timestampMs === 'number' && Number.isFinite(meta.timestampMs) ? Math.floor(meta.timestampMs) : Date.now();
   return {
-    Authorization: `Bearer ${endpoint.pairingToken}`,
+    Authorization: `Bearer ${authToken}`,
     'X-FabPoser-Endpoint-Id': endpoint.endpointId,
     'X-FabPoser-Job-Id': jobId,
+    'X-FabPoser-Request-Id': requestId,
+    'X-FabPoser-Timestamp': String(timestamp),
     Accept: 'application/json',
   };
 }

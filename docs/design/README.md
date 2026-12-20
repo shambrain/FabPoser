@@ -57,3 +57,11 @@ fixture-only E2E and real desktop host checks; real See-through inference and ar
 remain blocked on this host (`docs/evidence/v06-backend-preflight.md`, `v06-artwork-evaluation.md`).
 
 Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented; existing global mask/depth editors remain source-buffer tools while imported layers support transform/visibility/locking/opacity/order/rename/undo.
+
+## v0.6.1 per-layer editing & private compute (2026-12-20)
+
+Page 09 "09 · v0.6.1 Per-layer Editing & Private Compute" added to `design/FabPoser.figcraft`:
+- `v061-layer-alpha-editor` exported to `docs/design/v061-layer-alpha-editor.png`: mode 6 Layer Edit alpha target with explicit LAYER-LOCAL ALPHA scope, tools, previews, raw/edited asset hashes and source comparison reference.
+- `v061-layer-depth-editor` exported to `docs/design/v061-layer-depth-editor.png`: local depth target with depth tool grid, sampling readout, z-offset independence, remap/restore and raw vs edited hash inspector.
+- `v061-private-worker-paired` exported to `docs/design/v061-private-worker-paired.png`: worker pairing/consent, transfer summary, paired session, hardware/model preflight report, install state, job progress/cancel, failed/retry state, review/acceptance and imported layer provenance inspector.
+Functional controls are implemented in React (`LayerEditPanel.tsx`, `EditorCanvas.tsx`, `ReconstructionPanel.tsx`), verified by browser E2E 163/163 and real desktop 9/9; real GPU inference remains blocked/unclaimed.

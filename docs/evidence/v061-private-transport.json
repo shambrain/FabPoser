@@ -1,0 +1,56 @@
+{
+  "version": "0.6.1",
+  "date": "2026-12-20",
+  "status": "mock-worker verified (NOT real inference)",
+  "realInferencePerformed": false,
+  "mockOnly": true,
+  "implementation": [
+    "src/models/seeThroughProtocol.ts",
+    "src/models/seeThroughTransport.ts",
+    "src/models/seeThroughClient.ts",
+    "worker/seethrough/server.py",
+    "scripts/lib/node-pinned-fetch.mjs",
+    "scripts/make-test-cert.py"
+  ],
+  "testFile": "src/models/seeThroughClient.test.ts",
+  "command": "npx vitest run src/models/seeThroughClient.test.ts",
+  "result": {
+    "tests": 7,
+    "passed": 7,
+    "failed": 0,
+    "note": "7 integration tests pass against local Python mock TLS worker."
+  },
+  "harness": {
+    "server": "worker/seethrough/server.py serve --mode mock --host 127.0.0.1 --port 0",
+    "tls": "test-only self-signed RSA 2048 certificate with SAN localhost + 127.0.0.1 generated per run by scripts/make-test-cert.py",
+    "pinning": "Node https adapter verifies leaf DER SHA-256 pin + tls.checkServerIdentity on real TLS socket (probe and request)",
+    "mockDeliverable": "synthetic normalized package labelled fixtureOnly/mockWorker, backend fixture-mock-protocol-worker; no model executed"
+  },
+  "verifiedBehaviors": [
+    "untrusted/no-pin certificate fails TLS validation (certificate-mismatch)",
+    "wrong SHA-256 certificate pin fails native verification before request",
+    "wrong pairing token rejected 401 without echoing body",
+    "wrong endpoint identity rejected 401",
+    "explicit trust + pairing returns short-lived in-memory session token and worker identity/version/mockMode",
+    "preflight requires session and returns worker capability/profile report (mock marked not real inference)",
+    "fixed request id/timestamp replay is rejected with replayed-request",
+    "per-job consent and confirmation endpoint mismatch rejected locally",
+    "create isolated job / bounded upload / start / structured stage events / result validation / manifest hash verification / selected asset download with SHA-256 verification / delete job purge",
+    "upload hash mismatch discarded atomically, job remains uploadable",
+    "partial upload disconnect leaves no .uploading/source file and retry succeeds",
+    "declared upload >128 MB rejected 413 before reading body",
+    "filesystem traversal path rejected by client path validator and server direct request",
+    "AbortSignal cancels running job, server cleans job directory, cancelled result reported",
+    "session revocation (DELETE /v1/pair) prevents future authenticated requests",
+    "oversized streamed file response rejected at byte cap",
+    "manifest asset SHA-256 missing or manifest hash mismatch rejected before any import mutation"
+  ],
+  "notImplementedOrNotVerified": [
+    "Mutual TLS client-certificate pinning is rejected if configured (clientCertificateSha256 unsupported); implemented method is paired token + short-lived session + TLS server auth/client leaf pin",
+    "Production browser/WebView2 native certificate-pin bridge is not implemented; UI refuses a configured pin unless a native TLS verifier hook exists and otherwise uses OS/WebView TLS validation with empty pin field",
+    "Live paired worker UI flow was contract/unit-tested with mock server via TS client, not executed through WinUI WebView2 against a real GPU worker",
+    "Real model inference over private transport is blocked (no host); mock fixture results must never be interpreted as inference",
+    "Client upload retry after mid-transfer network failure is manual re-call (server cleanup tested); resumable HTTP upload is not implemented"
+  ],
+  "artifactHashesNote": "Tests generate temporary TLS certs and job dirs at runtime; no secrets/private artwork/test outputs committed."
+}

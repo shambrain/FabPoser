@@ -1,0 +1,6 @@
+# Pinned from upstream shitagaki-lab/see-through@fc4440db7c076518e313f378e28b1504e9886a95
+# requirements.txt comment (Linux/CUDA route). Install BEFORE upstream-requirements.txt.
+--index-url https://download.pytorch.org/whl/cu128
+torch==2.8.0+cu128
+torchvision==0.23.0+cu128
+torchaudio==2.8.0+cu128

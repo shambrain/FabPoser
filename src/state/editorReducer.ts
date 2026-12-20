@@ -26,11 +26,13 @@ import {
   type EditorViewPrefs,
   type DepthToolSettings,
   type LayerScene,
+  type LayerEditTarget,
   type MaskToolSettings,
   DEFAULT_MASK_TOOL,
   DEFAULT_DEPTH_TOOL,
   DEFAULT_EDIT_VIEW,
 } from './editing';
+import { applyLayerEditToScene } from './layerEditing';
 
 export type ModelPreset = 'fast' | 'balanced';
 const CAMERA_PARALLAX_KEYS: (keyof ParallaxSettings)[] = [
@@ -87,6 +89,27 @@ export interface EditOverlayPrefs {
   depthView: 'depth' | 'nearfar' | 'edges';
 }
 
+export interface LayerEditPrefs {
+  /** Which independently editable selected-layer buffer strokes affect. */
+  target: LayerEditTarget;
+  /** Main visual inspection mode for the layer editor canvas. */
+  preview: 'composite' | 'alpha' | 'depth';
+  /** Show raw imported layer assets instead of edited buffers in previews. */
+  showRaw: boolean;
+  /** Isolate only the selected layer (transparent background) in composite preview. */
+  isolate: boolean;
+  /** Draw selected layer alpha boundary/edge overlay. */
+  showEdges: boolean;
+}
+
+export const DEFAULT_LAYER_EDIT: LayerEditPrefs = {
+  target: 'alpha',
+  preview: 'composite',
+  showRaw: false,
+  isolate: false,
+  showEdges: false,
+};
+
 export interface ToastMessage {
   tone: 'info' | 'success' | 'warning' | 'error';
   message: string;
@@ -120,6 +143,7 @@ export interface EditorState extends EditorSnapshot {
   selectedNodeIds: string[];
   maskTool: MaskToolSettings;
   depthTool: DepthToolSettings;
+  layerEdit: LayerEditPrefs;
   editView: EditorViewPrefs;
   editOverlays: EditOverlayPrefs;
   editRevision: number;
@@ -199,6 +223,7 @@ export type EditorAction =
   | { type: 'SET_EDITOR_MODE'; mode: EditorMode }
   | { type: 'SET_MASK_TOOL'; patch: Partial<MaskToolSettings> }
   | { type: 'SET_DEPTH_TOOL'; patch: Partial<DepthToolSettings> }
+  | { type: 'SET_LAYER_EDIT'; patch: Partial<LayerEditPrefs> }
   | { type: 'SET_EDIT_VIEW'; view: Partial<EditorViewPrefs> }
   | { type: 'SET_EDIT_OVERLAYS'; patch: Partial<EditOverlayPrefs> }
   | {
@@ -234,12 +259,22 @@ export function editCommandBytes(cmd: EditCommand | undefined): number {
     for (const p of cmd.patches) n += p.before.length + p.after.length;
     return n;
   }
+  if (cmd.kind === 'layer-patch') {
+    let n = 0;
+    for (const p of cmd.patches) n += p.before.length + p.after.length;
+    return n;
+  }
+  if (cmd.kind === 'layer-buffer') {
+    return cmd.before.length + cmd.after.length;
+  }
   const sceneBytes = (scene: typeof cmd.before): number => {
     let n = 64;
     for (const l of scene.layers) {
       if (l.mask) n += l.mask.length;
       if (l.derivedRgba) n += l.derivedRgba.length;
       if (l.layerDepth) n += l.layerDepth.length;
+      if (l.rawMask) n += l.rawMask.length;
+      if (l.rawLayerDepth) n += l.rawLayerDepth.length;
     }
     return n;
   };
@@ -296,6 +331,7 @@ export function initialEditorState(theme: ThemeMode = DEFAULT_THEME): EditorStat
     selectedNodeIds: ['source'],
     maskTool: { ...DEFAULT_MASK_TOOL },
     depthTool: { ...DEFAULT_DEPTH_TOOL },
+    layerEdit: { ...DEFAULT_LAYER_EDIT },
     editView: { ...DEFAULT_EDIT_VIEW },
     editOverlays: {
       showMask: true,
@@ -378,6 +414,11 @@ function applyEditCommand(state: EditorState, cmd: EditCommand, side: 'before' |
       wanted,
     );
     return { ...state, scene, selectedLayerId, selectedNodeIds, dirty: true, editRevision: state.editRevision + 1 };
+  }
+  if (cmd.kind === 'layer-patch' || cmd.kind === 'layer-buffer') {
+    const scene = applyLayerEditToScene(state.scene, cmd, side);
+    if (!scene) return state;
+    return { ...state, scene, dirty: true, editRevision: state.editRevision + 1 };
   }
   const target = cmd.target;
   const current = target === 'mask' ? state.maskEdited : (state.workingDepth ?? state.depthRaw?.data ?? null);
@@ -477,6 +518,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         action.editing?.editorMode === 'mask' ||
         action.editing?.editorMode === 'depth' ||
         action.editing?.editorMode === 'layers' ||
+        action.editing?.editorMode === 'layer' ||
         action.editing?.editorMode === 'reconstruct'
           ? action.editing.editorMode
           : 'camera';
@@ -698,7 +740,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       if (h.past.length === 0) return state;
       const entry = h.past[h.past.length - 1];
       if (state.viewLocked && !entry.edit) return state;
-      const current: HistoryEntry = { snapshot: snapshotOf(state), tag: entry.tag, time: Date.now(), edit: entry.edit };
+      const current: HistoryEntry = {
+        snapshot: snapshotOf(state),
+        tag: entry.tag,
+        time: Date.now(),
+        edit: entry.edit,
+        bytes: entry.bytes,
+      };
       let restored = entry.edit ? applyEditCommand(state, entry.edit, 'before') : applySnapshot(state, entry.snapshot);
       restored = applySnapshot(restored, entry.snapshot);
       return {
@@ -718,7 +766,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       if (h.future.length === 0) return state;
       const entry = h.future[0];
       if (state.viewLocked && !entry.edit) return state;
-      const current: HistoryEntry = { snapshot: snapshotOf(state), tag: entry.tag, time: Date.now(), edit: entry.edit };
+      const current: HistoryEntry = {
+        snapshot: snapshotOf(state),
+        tag: entry.tag,
+        time: Date.now(),
+        edit: entry.edit,
+        bytes: entry.bytes,
+      };
       let restored = entry.edit ? applyEditCommand(state, entry.edit, 'after') : applySnapshot(state, entry.snapshot);
       restored = applySnapshot(restored, entry.snapshot);
       return {
@@ -741,6 +795,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'SET_DEPTH_TOOL':
       return { ...state, depthTool: { ...state.depthTool, ...action.patch } };
+
+    case 'SET_LAYER_EDIT':
+      return { ...state, layerEdit: { ...DEFAULT_LAYER_EDIT, ...state.layerEdit, ...action.patch } };
 
     case 'SET_EDIT_VIEW':
       return {
@@ -818,6 +875,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         );
         selectedLayerId = normalized.selectedLayerId;
         selectedNodeIds = normalized.selectedNodeIds;
+      } else if (cmd.kind === 'layer-patch' || cmd.kind === 'layer-buffer') {
+        const nextScene = applyLayerEditToScene(scene, cmd, 'after');
+        if (!nextScene) return state;
+        scene = nextScene;
       } else if (cmd.target === 'mask' && cmd.kind === 'patch') {
         if (!maskEdited) return state;
         maskEdited = new Uint8Array(maskEdited);

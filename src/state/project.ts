@@ -9,6 +9,7 @@ import { sanitizeParallaxSettings, type ParallaxMathSettings, CAMERA_MOVEMENT_DE
 import { DEFAULT_ORBIT, sanitizeOrbit, type OrbitSettings } from '../renderer/orbitCamera';
 import { RENDER_QUALITY_RESOLUTION, type RenderQuality } from '../renderer/depthMesh';
 import { createDefaultScene, sanitizeScene, serializeScene, serializeSceneLegacyV3, type LayerScene } from './editing';
+import { layerEffectiveAlpha, layerHasOwnedFlag, layerOriginalAlpha, layerOriginalDepth, layerOriginalMask } from './layerEditing';
 import { sanitizeTheme, type ThemeId } from '../theme/themes';
 import { STEREO_LIMITS, sanitizeStereoDisplayMode, sanitizeStereoStrength, type StereoDisplayMode } from '../renderer/stereo';
 import {
@@ -18,7 +19,7 @@ import {
   type SeeThroughQuantizationMode,
 } from '../models/seeThrough';
 
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 export const PROJECT_FORMAT = 'fabposer-project';
 export const PROJECT_SCHEMA_VERSION = 4;
 export type ShaderMode = 'tiefling-compat' | 'enhanced';
@@ -669,6 +670,57 @@ export async function parseProject(text: string): Promise<ParsedProject> {
         );
       }
     }
+    // Verify per-layer asset ownership hashes (v0.6.1): raw imports and edited assets.
+    for (const layer of scene.layers) {
+      const refs = layer.assetRefs;
+      if (!refs) continue;
+      const check = async (label: string, expected: string | undefined, actualBytes: Uint8Array | null | undefined) => {
+        if (!expected) return;
+        if (!actualBytes) throw new ProjectFormatError('HASH_MISMATCH', `Layer “${layer.name}” ${label} asset is missing.`);
+        const actual = await sha256Hex(actualBytes);
+        if (actual !== expected) throw new ProjectFormatError('HASH_MISMATCH', `Layer “${layer.name}” ${label} asset hash does not match.`);
+      };
+      if (refs.originalImage?.sha256) {
+        if (layer.derivedRgba) await check('original image', refs.originalImage.sha256, layer.derivedRgba);
+        else if (refs.originalImage.id === 'source') await check('original source image', refs.originalImage.sha256, bytes);
+      }
+      // Derived RGBA layers verify effective alpha (image alpha × mask). Manual cutouts own their
+      // matte mask; the immutable source asset hash covers source alpha.
+      const usesDerivedImage = Boolean(layer.derivedRgba);
+      if (refs.originalAlpha?.sha256) {
+        await check(
+          'original alpha',
+          refs.originalAlpha.sha256,
+          usesDerivedImage ? layerOriginalAlpha(layer, new Uint8Array(0), width, height) : layerOriginalMask(layer),
+        );
+      }
+      if (refs.originalMask?.sha256) await check('original mask', refs.originalMask.sha256, layerOriginalMask(layer));
+      if (refs.originalMask === null && layerOriginalMask(layer) !== null) {
+        throw new ProjectFormatError('INVALID_MANIFEST', `Layer “${layer.name}” originalMask ref is null but raw mask data exists.`);
+      }
+      if (refs.rawDepth?.sha256) await check('raw layer depth', refs.rawDepth.sha256, layerOriginalDepth(layer));
+      if (refs.rawDepth === null && layerOriginalDepth(layer) !== null) {
+        throw new ProjectFormatError('INVALID_MANIFEST', `Layer “${layer.name}” rawDepth ref is null but raw depth data exists.`);
+      }
+      if (refs.alphaEdited === true) {
+        const expected = refs.editedAlpha?.sha256;
+        if (!expected || !layerHasOwnedFlag(layer, 'rawMask')) {
+          throw new ProjectFormatError('INVALID_MANIFEST', `Layer “${layer.name}” edited alpha metadata is incomplete.`);
+        }
+        await check('edited alpha', expected, usesDerivedImage ? layerEffectiveAlpha(layer, new Uint8Array(0), width, height) : layer.mask);
+      } else if (refs.editedAlpha?.sha256) {
+        throw new ProjectFormatError('INVALID_MANIFEST', `Layer “${layer.name}” carries edited alpha refs while alphaEdited is false.`);
+      }
+      if (refs.depthEdited === true) {
+        const expected = refs.editedDepth?.sha256;
+        if (!expected || !layerHasOwnedFlag(layer, 'rawLayerDepth') || !layer.layerDepth) {
+          throw new ProjectFormatError('INVALID_MANIFEST', `Layer “${layer.name}” edited depth metadata is incomplete.`);
+        }
+        await check('edited depth', expected, layer.layerDepth);
+      } else if (refs.editedDepth?.sha256) {
+        throw new ProjectFormatError('INVALID_MANIFEST', `Layer “${layer.name}” carries edited depth refs while depthEdited is false.`);
+      }
+    }
     const sceneHash = e.sceneSha256;
     const sceneHashValid = typeof sceneHash === 'string' && /^[0-9a-f]{64}$/.test(sceneHash);
     if (projectVersion >= 3 && !sceneHashValid) {
@@ -696,6 +748,7 @@ export async function parseProject(text: string): Promise<ParsedProject> {
         e.editorMode === 'mask' ||
         e.editorMode === 'depth' ||
         e.editorMode === 'layers' ||
+        e.editorMode === 'layer' ||
         e.editorMode === 'reconstruct'
           ? e.editorMode
           : undefined,

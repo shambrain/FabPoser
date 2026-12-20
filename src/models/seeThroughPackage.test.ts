@@ -130,6 +130,47 @@ describe('See-through normalized package importer', () => {
     expect(resanitized.layers.find((l) => l.id === 'seethrough-face')!.seeThrough!.tag).toBe('face');
   });
 
+  it('imports PSD group hierarchy and rejects manifest asset hashes that do not match downloaded bytes', async () => {
+    const faceFiles = {
+      'manifest.json': new TextEncoder().encode('{}'),
+      'layers/face.png': layerPng([255, 0, 0, 255]),
+    };
+    const m = manifest([{ tag: 'face', order: 0, rgba: 'layers/face.png', groupId: 'head' }]);
+    m.groups = [
+      { id: 'body', name: 'Body Group' },
+      { id: 'head', name: 'Head Group', parentId: 'body', opacity: 0.8, visible: true },
+    ];
+    const parsed = parseSeeThroughPackageManifestJson(JSON.stringify(m));
+    expect(parsed.groups).toHaveLength(2);
+    const result = await buildSeeThroughSceneFromPackage({
+      scene: createDefaultScene(),
+      source: source(),
+      manifest: parsed,
+      files: filesMap(faceFiles),
+    });
+    const face = result.scene.layers.find((l) => l.id === 'seethrough-face')!;
+    const root = result.scene.groups!.find((g) => g.id === result.groupId)!;
+    const head = result.scene.groups!.find((g) => g.id === face.groupId)!;
+    const body = result.scene.groups!.find((g) => g.id === head.parentId)!;
+    expect(head.name).toBe('Head Group');
+    expect(head.opacity).toBe(0.8);
+    expect(body.name).toBe('Body Group');
+    expect(body.parentId).toBe(root.id);
+    const badCycle = {
+      ...m,
+      groups: [
+        { id: 'a', name: 'A', parentId: 'b' },
+        { id: 'b', name: 'B', parentId: 'a' },
+      ],
+      layers: [{ tag: 'face', order: 0, rgba: 'layers/face.png', groupId: 'a' }],
+    };
+    expect(() => parseSeeThroughPackageManifestJson(JSON.stringify(badCycle))).toThrow(/cycle/);
+    const badHash = manifest([{ tag: 'face', order: 0, rgba: 'layers/face.png', rgbaSha256: 'f'.repeat(64) }]);
+    await expect(
+      buildSeeThroughSceneFromPackage({ scene: createDefaultScene(), source: source(), manifest: badHash, files: filesMap(faceFiles) }),
+    ).rejects.toThrow(/SHA-256 mismatch/);
+  });
+
   it('imports only selected tags and preserves relative order', async () => {
     const files = filesMap({
       'a.png': layerPng([1, 2, 3, 255]),

@@ -1019,6 +1019,18 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
             >
               Opacity {Math.round(selectedLayer.opacity * 100)}%
             </button>
+            {selectedLayer.kind !== 'source' && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                data-testid="layer-open-editor"
+                disabled={selectedLayerEffectiveLocked}
+                onClick={() => dispatch({ type: 'SET_EDITOR_MODE', mode: 'layer' })}
+                title="Open the dedicated per-layer alpha and local depth editor"
+              >
+                Edit layer alpha/depth…
+              </button>
+            )}
           </div>
         </>
       )}
