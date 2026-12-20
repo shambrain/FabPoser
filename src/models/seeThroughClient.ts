@@ -450,7 +450,7 @@ export class PrivateComputeClient {
   ): Promise<SeeThroughWorkerResult> {
     assertJobId(jobId);
     const poll = options.pollIntervalMs ?? this.options.pollIntervalMs ?? 150;
-    const deadline = Date.now() + (options.timeoutMs ?? this.options.resultTimeoutMs ?? 30 * 60 * 1000);
+    const deadline = Date.now() + (options.timeoutMs ?? this.options.resultTimeoutMs ?? 120 * 60 * 1000);
     let after = 0;
     let status: WorkerJobStatus = 'running';
     try {

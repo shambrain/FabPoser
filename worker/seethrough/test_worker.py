@@ -135,7 +135,9 @@ class WorkerProtocolTests(unittest.TestCase):
             request=worker.validate_request(self.request()),
         )
         self.assertEqual(argv[0], sys.executable)
-        self.assertEqual(argv[1], str((upstream / "inference" / "scripts" / "inference_psd_quantized.py").resolve()))
+        self.assertEqual(argv[1], str((HERE / "run_upstream_quantized.py").resolve()))
+        self.assertIn("--upstream-dir", argv)
+        self.assertEqual(argv[argv.index("--upstream-dir") + 1], str(upstream.resolve()))
         self.assertIn("--save_to_psd", argv)
         self.assertIn("nf4", argv)
         self.assertIn("--repo_id_layerdiff", argv)
@@ -158,6 +160,29 @@ class WorkerProtocolTests(unittest.TestCase):
         self.assertIn("pinned upstream checkout", names)
         self.assertTrue(any("torch" in c["detail"].lower() or "weight" in c["detail"].lower() for c in report["checks"]))
         self.assertIsNotNone(report["reason"])
+
+    def test_rocm_vendor_listing_is_conservative_until_capability_probe(self):
+        # gfx1031 (RX 6700 XT) is not in AMD's published ROCm 10.2 official matrices;
+        # execution is allowed only through a passing capability probe.
+        self.assertFalse(worker._rocm_vendor_listing("Linux", "gfx1031"))
+        self.assertFalse(worker._rocm_vendor_listing("Windows", "gfx1031"))
+        self.assertTrue(worker._rocm_vendor_listing("Linux", "gfx1030"))
+        self.assertTrue(worker._rocm_vendor_listing("Linux", "gfx1100"))
+        self.assertFalse(worker._rocm_vendor_listing("Darwin", "gfx1100"))
+
+    def test_upstream_compat_patch_clamps_head_crop_for_pinned_revision(self):
+        spec = importlib.util.spec_from_file_location("st_compat", HERE / "run_upstream_quantized.py")
+        compat = importlib.util.module_from_spec(spec)
+        assert spec and spec.loader
+        spec.loader.exec_module(compat)
+        sample = "        x1 = x\n        y1 = y\n        x2 = x + w\n        y2 = y + h\n        if w < iw // 2:\n"
+        patched = compat._patch_upstream_source(sample)
+        self.assertIn("x1 = max(0, x)", patched)
+        self.assertIn("x2 = min(iw, x + w)", patched)
+        self.assertIn("y2 = min(ih, y + h)", patched)
+        with self.assertRaises(RuntimeError):
+            compat._patch_upstream_source("unexpected upstream source")
+        self.assertEqual(compat.os.environ.get("PYTORCH_HIP_ALLOC_CONF"), "expandable_segments:True")
 
     def test_normalize_raw_capture_aligns_resizes_and_validates_hashes(self):
         source_path, capture = make_capture(self.root, source_size=(3, 2), canvas=64)
@@ -321,9 +346,16 @@ class WorkerProtocolTests(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"psd_normalizer": fake_mod}), mock.patch.object(
             worker,
             "preflight_environment",
-            return_value={"available": True, "reason": None, "checks": []},
+            return_value={
+                "available": True,
+                "reason": None,
+                "checks": [],
+                "deviceEnv": {"HIP_VISIBLE_DEVICES": "1", "NOT_ALLOWED": "x"},
+            },
         ), mock.patch.object(worker, "run_isolated_process") as proc:
             def fake_proc(argv, **kwargs):
+                self.assertEqual(kwargs["env"]["HIP_VISIBLE_DEVICES"], "1")
+                self.assertNotIn("NOT_ALLOWED", kwargs["env"])
                 save_dir = Path(argv[argv.index("--save_dir") + 1])
                 save_dir.mkdir(parents=True, exist_ok=True)
                 (save_dir / "source.psd").write_bytes(b"fixture-psd")
@@ -398,30 +430,34 @@ class WorkerProtocolTests(unittest.TestCase):
             cancel.set()
 
         threading.Thread(target=terminator, daemon=True).start()
+        # Child sleeps far longer than the assertion budget so a slow host process
+        # spawn (observed multi-second Python/git startup here) cannot make a real
+        # cancel/timeout look like a natural completion.
         start = time.monotonic()
         code, status = worker.run_isolated_process(
-            [sys.executable, "-c", "import time; time.sleep(10)"],
+            [sys.executable, "-c", "import time; time.sleep(120)"],
             cwd=self.root,
             env=worker.isolated_env(self.root),
             cancel_event=cancel,
-            timeout_s=5,
+            timeout_s=30,
         )
         self.assertEqual(status, "cancelled")
-        self.assertLess(time.monotonic() - start, 4)
+        self.assertLess(time.monotonic() - start, 45)
+        start2 = time.monotonic()
         code, status = worker.run_isolated_process(
-            [sys.executable, "-c", "import time; time.sleep(10)"],
+            [sys.executable, "-c", "import time; time.sleep(120)"],
             cwd=self.root,
             env=worker.isolated_env(self.root),
             timeout_s=0.4,
         )
         self.assertEqual(status, "timeout")
-        self.assertLess(time.monotonic() - start, 6)
+        self.assertLess(time.monotonic() - start2, 45)
         code, status = worker.run_isolated_process(
             [sys.executable, "-c", "print('hello')"],
             cwd=self.root,
             env=worker.isolated_env(self.root),
             on_line=hits.append,
-            timeout_s=5,
+            timeout_s=30,
         )
         self.assertEqual(status, "completed")
         self.assertEqual(code, 0)

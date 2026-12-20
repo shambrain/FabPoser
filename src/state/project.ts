@@ -240,8 +240,10 @@ export const PARALLAX_LIMITS = {
 } as const;
 
 // Must accommodate a legal 32 MP source/project: source base64 + 8-bit depth
-// + float32 raw depth + confidence map can exceed 300M base64 characters.
-const MAX_PROJECT_CHARS = 400 * 1024 * 1024;
+// + float32 raw depth + confidence map can exceed 300M base64 characters, and
+// real full-resolution reconstructed scenes can reach ~392M JSON characters.
+// Keep below Chromium/V8's ~512 MB single-string limit so saved files stay parseable.
+const MAX_PROJECT_CHARS = 480 * 1024 * 1024;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -409,7 +411,14 @@ export async function serializeProject(state: Parameters<typeof buildManifest>[0
       manifest.editing.workingDepthSha256 = await sha256Hex(base64ToBytes(manifest.editing.workingDepthBase64));
     manifest.editing.sceneSha256 = await sha256Hex(new TextEncoder().encode(JSON.stringify(manifest.editing.scene)));
   }
-  return JSON.stringify(manifest);
+  const text = JSON.stringify(manifest);
+  if (text.length > MAX_PROJECT_CHARS) {
+    throw new ProjectFormatError(
+      'TOO_LARGE',
+      'Project file would exceed the supported size and could not be reopened; reduce layers or artwork resolution.',
+    );
+  }
+  return text;
 }
 
 export interface ParsedProject {

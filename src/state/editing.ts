@@ -288,10 +288,14 @@ export function cloneScene(scene: LayerScene): LayerScene {
 
 export const MAX_SCENE_LAYERS = 256;
 export const MAX_SCENE_GROUPS = 128;
-/** Total derived RGBA + layer-depth payload bound enforced on strict project load. */
-export const MAX_DERIVED_SCENE_BYTES = 256 * 1024 * 1024;
+/**
+ * Total derived RGBA + layer-depth payload bound enforced on strict project load.
+ * 768 MiB fits real full-resolution multi-layer See-through scenes (for example
+ * 1570x2400 with 14 edited semantic layers ~= 271 MiB) while bounding memory.
+ */
+export const MAX_DERIVED_SCENE_BYTES = 768 * 1024 * 1024;
 /** Total per-layer payload bound (masks + derived pixels + layer depth) enforced on strict load. */
-export const MAX_SCENE_PAYLOAD_BYTES = 256 * 1024 * 1024;
+export const MAX_SCENE_PAYLOAD_BYTES = 768 * 1024 * 1024;
 
 function decodeSceneBytes(value: unknown, expectedLength: number, label: string, strict: boolean): Uint8Array | null {
   if (value === null || value === undefined || value === '') return null;

@@ -1,0 +1,24 @@
+# Validated Windows x64 AMD ROCm 10.2 NF4 worker route (community capability validation).
+# Hardware/runtime validated locally: Windows 10 19045, AMD RX 6700 XT (gfx1031, 12 GB),
+# Adrenalin 25.10.45.35, Python 3.12.10, torch 2.14.0+rocm10.2.0 / torchvision 0.29.0+rocm10.2.0,
+# HIP 7.17, ROCm 10.2.0. RX 6700 XT/Windows 10 are NOT listed in AMD's published official
+# ROCm support matrix; the worker allows this route only after a passing real capability probe.
+#
+# Install into an isolated Python 3.12 venv with the AMD ROCm preview wheel index:
+#   python -m pip install --index-url https://stable.repo.amd.com/rocm/whl-next/ ^
+#       --extra-index-url https://pypi.org/simple -r deploy/requirements-rocm102-win.txt
+# Then install the pinned upstream requirements (NOT upstream-requirements-inference-bnb.txt,
+# which pins bitsandbytes 0.49.2 without a ROCm Windows binary):
+#   python -m pip install -r deploy/upstream-requirements.txt
+#
+# Note: bitsandbytes 0.51.0 logs that it loads its ROCm 7.15 prebuilt binary on HIP 7.17
+# ("No prebuilt binary for ROCm 7.17, loading ROCm 7.15 instead"); NF4 probes and real
+# 30-step inference were verified with that pairing.
+torch==2.14.0+rocm10.2.0
+torchvision==0.29.0+rocm10.2.0
+rocm==10.2.0
+rocm-sdk-core==10.2.0
+rocm-sdk-libraries==10.2.0
+rocm-sdk-device-gfx1031==10.2.0
+amd-torch-device-gfx1031==2.14.0+rocm10.2.0
+bitsandbytes==0.51.0

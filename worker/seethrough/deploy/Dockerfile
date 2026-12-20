@@ -66,7 +66,7 @@ PY
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin fabposer \
  && mkdir -p /opt/fabposer/worker /models /jobs /cache \
  && chown -R fabposer:fabposer /opt/fabposer /models /jobs /cache
-COPY --chown=fabposer:fabposer worker.py package_normalizer.py psd_normalizer.py model_pins.json install_models.py server.py /opt/fabposer/worker/
+COPY --chown=fabposer:fabposer worker.py run_upstream_quantized.py package_normalizer.py psd_normalizer.py model_pins.json install_models.py server.py /opt/fabposer/worker/
 
 USER fabposer
 WORKDIR /opt/fabposer/worker

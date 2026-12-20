@@ -414,10 +414,14 @@ export const SEETHROUGH_BACKEND: SeeThroughBackendDescriptor = {
   pipeline:
     'LayerDiff 3D transparent layer generation (body + head crops) + anime Marigold pseudo-depth + PSD extraction; optional SAM body-part annotators are separate from the quantized PSD script',
   pythonRequested: 'Python 3.12 + PyTorch/Diffusers in an isolated environment',
-  osSupport: ['Linux (CUDA/ROCm as validated upstream)', 'Windows 11 with AMD ROCm only where the official matrix lists the GPU'],
+  osSupport: [
+    'Linux x86_64 (pinned CUDA 12.8 route; ROCm on Linux not validated on this project host)',
+    'Windows x64 capability-probed AMD ROCm 10.2 worker route (validated locally on Windows 10 19045 + RX 6700 XT gfx1031; AMD published matrix lists Windows 11 and other architectures, not this pair)',
+  ],
   gpuSupport:
-    'NVIDIA CUDA (default ~12–16 GB VRAM at 1280) or group-offload (~10 GB); AMD ROCm matrix currently lists Windows 11 only and does not list RX 6700 XT',
-  vramNote: 'RX 6700 XT 12 GB is not a validated ROCm target on Windows 10; no support is claimed here',
+    'NVIDIA CUDA 12.8 pinned route (unverified on this host) or AMD ROCm 10.2 capability-probed route (torch 2.14.0+rocm10.2.0, bitsandbytes 0.51.0, chunked SDPA; RX 6700 XT 12 GB is community capability-validated rather than AMD-listed)',
+  vramNote:
+    'Capability-probed worker preflight is mandatory; RX 6700 XT 12 GB completed real 512 px NF4 inference at ~4.5 GB peak VRAM on Windows 10 ROCm 10.2. Browser-only static preflight remains blocked until an isolated worker is provisioned.',
   layersMax: 23,
   components: [
     {

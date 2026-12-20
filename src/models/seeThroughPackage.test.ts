@@ -373,28 +373,36 @@ describe('See-through normalized package importer', () => {
     expect(() => parseSeeThroughPackageManifestJson(JSON.stringify({ ...m, alignment: { ...m.alignment, inferenceCanvas: 512 } }))).toThrow(
       /upstream\.resolution/,
     );
-    const large = {
+    const scaled = (size: number, layerCount: number, withComposite = true): SeeThroughNormalizedManifest => ({
       ...m,
-      source: { width: 2048, height: 2048, sha256: SHA },
-      frame: { width: 2048, height: 2048 },
+      source: { width: size, height: size, sha256: SHA },
+      frame: { width: size, height: size },
       alignment: {
         mode: 'source-aligned' as const,
-        sourceWidth: 2048,
-        sourceHeight: 2048,
-        inferenceCanvas: 2048,
+        sourceWidth: size,
+        sourceHeight: size,
+        inferenceCanvas: size,
         padX: 0,
         padY: 0,
         scale: 1,
       },
-      upstream: { ...m.upstream, resolution: 2048 },
-      layers: Array.from({ length: 23 }, (_, i) => ({
+      upstream: { ...m.upstream, resolution: size },
+      composite: withComposite ? 'composite.png' : undefined,
+      layers: Array.from({ length: layerCount }, (_, i) => ({
         tag: `part-${i}`,
         order: i,
         rgba: `part-${i}.png`,
         depth: `part-${i}-depth.png`,
       })),
-    };
-    expect(estimateSeeThroughDecodedBytes(large)).toBeGreaterThan(SEETHROUGH_MAX_DECODED_BYTES);
+    });
+    // Real full-resolution artwork scale (3203x2212, 15 layers) fits the bound;
+    // deliberately oversized 4096x4096 x 23 layers is rejected before allocation.
+    const realScale = scaled(3203, 15);
+    realScale.source.height = 2212;
+    realScale.frame.height = 2212;
+    realScale.alignment.sourceHeight = 2212;
+    expect(estimateSeeThroughDecodedBytes(realScale)).toBeLessThan(SEETHROUGH_MAX_DECODED_BYTES);
+    expect(estimateSeeThroughDecodedBytes(scaled(4096, 23))).toBeGreaterThan(SEETHROUGH_MAX_DECODED_BYTES);
     expect(estimateSeeThroughDecodedBytes(m)).toBeLessThan(SEETHROUGH_MAX_DECODED_BYTES);
   });
 });

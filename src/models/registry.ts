@@ -209,13 +209,13 @@ export const DEPTH_MODELS: DepthModelDescriptor[] = [
     approxMemoryMB: 8000,
     files: [],
     limitations: [
-      'Diffusers/PyTorch pipeline, not ONNX; needs separate isolated Python 3.12 + PyTorch 2.8 CUDA/ROCm environment (upstream pins torch 2.8.0+cu128).',
+      'Diffusers/PyTorch pipeline, not ONNX; requires a separately provisioned isolated Python 3.12 worker (upstream pins torch 2.8.0+cu128; validated local Windows route uses torch 2.14.0+rocm10.2.0 on AMD ROCm 10.2).',
       'NF4 variant: 24yearsold/seethroughv0.0.1_marigold_nf4 @ e53b344b5aa5beec7c141bd5601decaaff0898c9 (upstream REPO_MAP alias 24yearsold/seethroughv0.0.1_marigold @ 4f4ffc... shares the non-NF4 revision).',
       'Weights inherit OpenRAIL++-M / Attachment A use restrictions; never bundled or auto-downloaded. Full LICENSE/NOTICE are captured under docs/third-party/see-through.',
     ],
     evaluationStatus: 'excluded',
     evaluationReason:
-      'Preflight on this Windows 10 19045 AMD RX 6700 XT host (no CUDA/validated ROCm, Python 3.15.1, no torch/diffusers runtime or verified weights) cannot run the See-through pipeline; requires an explicitly provisioned compatible environment and license acknowledgement. Not advertised as supported.',
+      'Excluded from the in-browser ONNX model-manager benchmark: this is a Diffusers/PyTorch specialist pipeline that runs only in a separately provisioned isolated worker. The local worker capability path is validated on this Windows 10 + RX 6700 XT host via ROCm 10.2 (community capability validation, not an AMD-listed pair); explicit license acknowledgement and verified weights remain required.',
   },
   {
     id: 'marigold-v2',

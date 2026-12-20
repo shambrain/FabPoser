@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly string? _screenshotPath;
     private readonly bool _exitAfterScreenshot;
     private readonly string? _smokeSavePath;
+    private readonly string? _remoteDebuggingPort;
     private string? _webRoot;
     private bool _allowNavigationToDevUrl;
     private string? _devUrl;
@@ -33,6 +34,10 @@ public partial class MainWindow : Window
         _screenshotPath = GetArg(args, "--screenshot=");
         _exitAfterScreenshot = args.Any(a => string.Equals(a, "--exit-after-screenshot", StringComparison.OrdinalIgnoreCase));
         _smokeSavePath = GetArg(args, "--smoke-save-path=");
+        var remotePort = GetArg(args, "--remote-debugging-port=");
+        _remoteDebuggingPort = int.TryParse(remotePort, out var parsedPort) && parsedPort >= 1024 && parsedPort <= 65535
+            ? parsedPort.ToString()
+            : null;
         _webRoot = GetArg(args, "--web-root=");
         _devUrl = GetArg(args, "--url=");
         _allowNavigationToDevUrl = !string.IsNullOrWhiteSpace(_devUrl);
@@ -105,7 +110,15 @@ public partial class MainWindow : Window
             Log($"window=${Width}x${Height} workarea={SystemParameters.WorkArea.Width}x{SystemParameters.WorkArea.Height}");
             var userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FabPoser", "WebView2");
             Directory.CreateDirectory(userData);
-            var env = await CoreWebView2Environment.CreateAsync(null, userData);
+            // Explicit diagnostics flag (used by automated desktop validation); the
+            // WebView2 runtime does not reliably inherit additional browser args from
+            // the environment on this machine. Binds loopback only like Chromium CDP.
+            var options = string.IsNullOrWhiteSpace(_remoteDebuggingPort)
+                ? null
+                : new CoreWebView2EnvironmentOptions(
+                    $"--remote-debugging-port={_remoteDebuggingPort} --remote-allow-origins=*");
+            if (options != null) Log($"remote-debugging-port={_remoteDebuggingPort}");
+            var env = await CoreWebView2Environment.CreateAsync(null, userData, options);
             var runtimeVersion = CoreWebView2Environment.GetAvailableBrowserVersionString();
             Log($"webview2-runtime={runtimeVersion}");
             await WebView.EnsureCoreWebView2Async(env);
@@ -123,26 +136,6 @@ public partial class MainWindow : Window
             core.WebMessageReceived += OnWebMessageReceived;
             core.NavigationStarting += OnNavigationStarting;
             core.NewWindowRequested += (_, args) => { args.Handled = true; };
-
-            if (_allowNavigationToDevUrl && !string.IsNullOrWhiteSpace(_devUrl))
-            {
-                Log($"navigate dev url={_devUrl}");
-                core.Navigate(_devUrl);
-            }
-            else
-            {
-                _webRoot = ResolveWebRoot();
-                if (_webRoot == null)
-                {
-                    ShowError("FabPoser web build not found",
-                        "Build the frontend with `npm run build` (dist/) or pass --web-root=<dir> to the desktop host.");
-                    return;
-                }
-                core.SetVirtualHostNameToFolderMapping(LocalHostName, _webRoot, CoreWebView2HostResourceAccessKind.DenyCors);
-                var url = $"https://{LocalHostName}/index.html";
-                Log($"web-root={_webRoot} navigate={url}");
-                core.Navigate(url);
-            }
 
             WebView.NavigationCompleted += async (_, args) =>
             {
@@ -199,6 +192,27 @@ public partial class MainWindow : Window
                     ShowError("Could not load the editor", $"Navigation failed: {args.WebErrorStatus}");
                 }
             };
+
+            if (_allowNavigationToDevUrl && !string.IsNullOrWhiteSpace(_devUrl))
+            {
+                Log($"navigate dev url={_devUrl}");
+                core.Navigate(_devUrl);
+            }
+            else
+            {
+                _webRoot = ResolveWebRoot();
+                if (_webRoot == null)
+                {
+                    ShowError("FabPoser web build not found",
+                        "Build the frontend with `npm run build` (dist/) or pass --web-root=<dir> to the desktop host.");
+                    return;
+                }
+                core.SetVirtualHostNameToFolderMapping(LocalHostName, _webRoot, CoreWebView2HostResourceAccessKind.DenyCors);
+                var url = $"https://{LocalHostName}/index.html";
+                Log($"web-root={_webRoot} navigate={url}");
+                core.Navigate(url);
+            }
+
         }
         catch (WebView2RuntimeNotFoundException)
         {

@@ -23,8 +23,13 @@ export const SEETHROUGH_PACKAGE_KIND = 'fabposer-seethrough-package';
 export const SEETHROUGH_MAX_LAYERS = 23;
 export const SEETHROUGH_MAX_LAYER_FILE_BYTES = 32 * 1024 * 1024;
 export const SEETHROUGH_MAX_TOTAL_PACKAGE_BYTES = 128 * 1024 * 1024;
-/** Upper bound for full-canvas decoded RGBA + grayscale depth/mask arrays held during validation. */
-export const SEETHROUGH_MAX_DECODED_BYTES = 256 * 1024 * 1024;
+/**
+ * Upper bound for full-canvas decoded RGBA + grayscale depth/mask arrays held
+ * during validation. 768 MiB fits real full-resolution anime artworks (for
+ * example 3203x2212 with 15 semantic layers ~= 534 MiB) while still bounding
+ * deliberately oversized packages before any allocation.
+ */
+export const SEETHROUGH_MAX_DECODED_BYTES = 768 * 1024 * 1024;
 
 export interface SeeThroughPackageLayer {
   /** Original upstream semantic tag, e.g. "front hair" or "eyelash-l". */
@@ -497,7 +502,7 @@ export async function decodeSeeThroughPackage(
   if (source.rgba.length !== source.width * source.height * 4) throw new Error('Current source RGBA buffer is invalid.');
   const estimatedDecodedBytes = estimateSeeThroughDecodedBytes(manifest);
   if (estimatedDecodedBytes > SEETHROUGH_MAX_DECODED_BYTES) {
-    throw new Error('See-through package decoded assets exceed the 256 MB memory limit.');
+    throw new Error('See-through package decoded assets exceed the 768 MB memory limit.');
   }
   let totalBytes = 0;
   validateSeeThroughPackageFileNames([...files.keys()]);

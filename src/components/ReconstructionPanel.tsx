@@ -433,7 +433,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
       const result = await client.waitForResult(jobId, {
         signal: abort.signal,
         pollIntervalMs: 150,
-        timeoutMs: 30 * 60 * 1000,
+        timeoutMs: 120 * 60 * 1000,
         onEvent: (event) => {
           setRemoteJob((prev) => {
             if (!prev || prev.jobId !== jobId) return prev;
@@ -928,7 +928,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
             >
               <option value="low">Low memory — NF4, 1024 px LayerDiff / 768 px depth, group+CPU offload, sequential loading</option>
               <option value="balanced">Balanced — NF4, 1280 px / 768 px, group+CPU offload</option>
-              <option value="quality">Quality — BF16, 1536 px / 1024 px, requires validated high-VRAM CUDA hardware</option>
+              <option value="quality">Quality - BF16, 1536 px / 1024 px, requires validated high-VRAM CUDA/ROCm hardware</option>
             </select>
           </label>
           {pairing && (

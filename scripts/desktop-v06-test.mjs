@@ -15,10 +15,13 @@ const ev = join(root, 'docs', 'evidence');
 const outDir = join(root, 'tests', 'e2e-output');
 mkdirSync(ev, { recursive: true });
 const port = 9234;
-const proc = spawn(exe, [`--web-root=${join(root, 'dist')}`, `--log=${join(ev, 'v06-desktop-log.txt')}`], {
-  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
-  stdio: 'ignore',
-});
+const proc = spawn(
+  exe,
+  [`--web-root=${join(root, 'dist')}`, `--log=${join(ev, 'v06-desktop-log.txt')}`, `--remote-debugging-port=${port}`],
+  {
+    stdio: 'ignore',
+  },
+);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let browser;
 const summary = { startedAt: new Date().toISOString(), checks: [] };
@@ -32,22 +35,25 @@ async function openProject(page, file) {
   await page.waitForTimeout(350);
 }
 try {
-  for (let i = 0; i < 60; i++) {
+  // WebView2 cold start on this host was observed taking up to ~45 s under load;
+  // allow generous startup/navigation budgets while still failing on a real hang.
+  for (let i = 0; i < 240; i++) {
     try {
       const r = await fetch(`http://127.0.0.1:${port}/json/version`);
       if (r.ok) break;
     } catch {}
     await wait(500);
   }
-  browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 180000 });
   const ctx = browser.contexts()[0];
   let page = null;
-  for (let i = 0; i < 30 && !page; i++) {
+  for (let i = 0; i < 240 && !page; i++) {
     page = ctx.pages().find((p) => p.url().includes('fabposer.local'));
     if (!page) await wait(500);
   }
   if (!page) throw new Error('FabPoser WebView2 page not found');
-  await page.waitForSelector('[data-testid=empty-dropzone]', { timeout: 20000 });
+  page.setDefaultTimeout(120000);
+  await page.waitForSelector('[data-testid=empty-dropzone]', { timeout: 120000 });
   const bridge = await page.evaluate(() => typeof window.chrome?.webview?.postMessage === 'function');
   check('actual desktop WebView2 loads FabPoser v0.6 build with native host bridge', bridge, `url ${page.url()}`);
 

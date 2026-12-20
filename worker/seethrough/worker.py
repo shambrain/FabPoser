@@ -242,7 +242,7 @@ def check_upstream_checkout(upstream_dir: Path | None) -> dict[str, Any]:
     if not (upstream_dir / "LICENSE").is_file() or not (upstream_dir / "inference" / "scripts" / "inference_psd_quantized.py").is_file():
         return {"name": "pinned upstream checkout", "ok": False, "detail": "Upstream checkout is incomplete or not the pinned See-through tree."}
     try:
-        result = subprocess.run(["git", "-C", str(upstream_dir), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=False)
+        result = subprocess.run(["git", "-C", str(upstream_dir), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=60, check=False)
         rev = result.stdout.strip()
         if result.returncode != 0 or rev != UPSTREAM_REVISION:
             return {"name": "pinned upstream checkout", "ok": False, "detail": f"Expected {UPSTREAM_REVISION}, got {rev or 'unknown'}."}
@@ -250,7 +250,7 @@ def check_upstream_checkout(upstream_dir: Path | None) -> dict[str, Any]:
             ["git", "-C", str(upstream_dir), "status", "--porcelain", "--untracked-files=all"],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=60,
             check=False,
         )
         if status.returncode != 0 or status.stdout.strip():
@@ -326,26 +326,396 @@ def _system_memory_mb() -> float | None:
     return None
 
 
-def _gpu_allocation_probe() -> dict[str, Any]:
-    """Minimal real CUDA allocation + matmul + synchronize probe (not just is_available)."""
+def _enum_accelerator_devices(torch_mod: Any) -> list[dict[str, Any]]:
+    devices: list[dict[str, Any]] = []
+    try:
+        count = int(torch_mod.cuda.device_count())
+    except Exception:  # noqa: BLE001
+        return devices
+    for index in range(count):
+        try:
+            props = torch_mod.cuda.get_device_properties(index)
+            devices.append(
+                {
+                    "index": index,
+                    "name": str(getattr(props, "name", "unknown")),
+                    "gcnArchName": str(getattr(props, "gcnArchName", "") or ""),
+                    "memoryBytes": int(getattr(props, "total_memory", 0) or 0),
+                    "multiProcessorCount": int(getattr(props, "multi_processor_count", 0) or 0),
+                }
+            )
+        except Exception as exc:  # noqa: BLE001
+            devices.append({"index": index, "name": "unknown", "gcnArchName": "", "memoryBytes": 0, "error": str(exc)[:180]})
+    return devices
+
+
+def _gpu_allocation_probe(device_index: int = 0) -> dict[str, Any]:
+    """Real accelerator allocation + precision/conv/attention probe (not just is_available)."""
     try:
         import torch  # type: ignore
 
         if not torch.cuda.is_available():
             return {"ok": False, "error": "torch.cuda.is_available() is false"}
         start = time.monotonic()
-        device = torch.device("cuda:0")
+        device = torch.device(f"cuda:{int(device_index)}")
         a = torch.randn((512, 512), device=device, dtype=torch.float32)
-        b = torch.randn((512, 512), device=device, dtype=torch.float32)
-        c = a @ b
+        c32 = a @ a
+        b16 = torch.randn((256, 256), device=device, dtype=torch.bfloat16)
+        c16 = b16 @ b16
+        conv = torch.nn.Conv2d(4, 4, 3, padding=1).to(device=device, dtype=torch.bfloat16)
+        x = torch.randn((1, 4, 32, 32), device=device, dtype=torch.bfloat16)
+        y = conv(x)
+        q = torch.randn((1, 2, 64, 32), device=device, dtype=torch.bfloat16)
+        att = torch.nn.functional.scaled_dot_product_attention(q, q, q)
         torch.cuda.synchronize(device)
-        finite = bool(torch.isfinite(c).all().item())
-        del a, b, c
+        finite = all(bool(torch.isfinite(t).all().item()) for t in (c32, c16, y, att))
+        del a, c32, b16, c16, conv, x, y, q, att
         torch.cuda.empty_cache()
         elapsed_ms = round((time.monotonic() - start) * 1000.0, 2)
-        return {"ok": finite, "elapsedMs": elapsed_ms, "error": None if finite else "probe output was non-finite"}
+        return {
+            "ok": finite,
+            "elapsedMs": elapsed_ms,
+            "ops": ["fp32-matmul", "bf16-matmul", "bf16-conv2d", "bf16-sdpa"],
+            "error": None if finite else "probe output was non-finite",
+        }
     except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "error": f"CUDA allocation/inference probe failed: {exc}"}
+        return {"ok": False, "error": f"Accelerator allocation/inference probe failed: {exc}"}
+
+
+def _nf4_quantization_probe(device_index: int = 0) -> dict[str, Any]:
+    """Real 4-bit NF4 quantization/dequantization forward probe on the selected device."""
+    try:
+        import torch  # type: ignore
+        import bitsandbytes as bnb  # type: ignore
+
+        start = time.monotonic()
+        device = torch.device(f"cuda:{int(device_index)}")
+        layer = bnb.nn.Linear4bit(
+            256,
+            256,
+            bias=False,
+            quant_type="nf4",
+            compute_dtype=torch.bfloat16,
+            compress_statistics=True,
+        ).to(device)
+        x = torch.randn((2, 256), device=device, dtype=torch.bfloat16)
+        out = layer(x)
+        torch.cuda.synchronize(device)
+        finite = bool(torch.isfinite(out).all().item())
+        del layer, x, out
+        torch.cuda.empty_cache()
+        return {
+            "ok": finite,
+            "elapsedMs": round((time.monotonic() - start) * 1000.0, 2),
+            "bitsandbytesVersion": str(getattr(bnb, "__version__", "unknown")),
+            "error": None if finite else "NF4 probe output was non-finite",
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"NF4 quantization/dequantization probe failed: {exc}"}
+
+
+def _rocm_vendor_listing(system: str, gcn_arch: str) -> bool:
+    """Conservative AMD ROCm 10.2 documented support check (fetched 2026-12-20).
+
+    Anything outside this list may still work through the real capability probe,
+    but is reported as capability-validated rather than vendor-listed.
+    """
+    arch = (gcn_arch or "").lower()
+    if system == "Windows":
+        try:
+            build = int(getattr(sys, "getwindowsversion", lambda: None)().build)  # type: ignore[union-attr]
+        except Exception:  # noqa: BLE001
+            build = 0
+        return build >= 22000 and arch in {
+            "gfx1030",  # Radeon PRO W6000 series
+            "gfx1100",
+            "gfx1101",
+            "gfx1102",
+            "gfx1150",
+            "gfx1151",
+            "gfx1200",
+            "gfx1201",
+        }
+    if system == "Linux":
+        return arch in {
+            "gfx1030",
+            "gfx1100",
+            "gfx1101",
+            "gfx1102",
+            "gfx1103",
+            "gfx1150",
+            "gfx1151",
+            "gfx1152",
+            "gfx1153",
+            "gfx1200",
+            "gfx1201",
+            "gfx1250",
+            "gfx90a",
+            "gfx908",
+            "gfx942",
+            "gfx950",
+        }
+    return False
+
+
+def _preflight_rocm_environment(
+    *,
+    upstream_dir: Path | None,
+    models_dir: Path | None,
+    effective_quant: str,
+    profile_name: str | None,
+    torch_mod: Any,
+) -> dict[str, Any]:
+    """Capability-based AMD ROCm preflight (validated on Windows/ROCm 10.2/gfx1031)."""
+    from install_models import PROFILES as _PROFILES
+
+    system = platform.system()
+    arch = platform.machine()
+    torch_version = str(getattr(torch_mod, "__version__", "unknown"))
+    hip_version = str(getattr(getattr(torch_mod, "version", None), "hip", None) or "")
+    rocm_version = str(getattr(getattr(torch_mod, "version", None), "rocm", None) or "")
+    try:
+        import torchvision  # type: ignore
+
+        torchvision_version = str(getattr(torchvision, "__version__", "unknown"))
+    except Exception as exc:  # noqa: BLE001
+        torchvision_version = f"missing ({exc})"
+
+    checks: list[dict[str, Any]] = []
+    checks.append(
+        {
+            "name": "Python 3.12 isolated environment",
+            "ok": sys.version_info[:2] == (3, 12),
+            "detail": f"Python {platform.python_version()} ({sys.executable}).",
+        }
+    )
+    if system == "Windows":
+        try:
+            build = int(sys.getwindowsversion().build)
+        except Exception:  # noqa: BLE001
+            build = 0
+        os_ok = arch in ("AMD64", "x86_64")
+        checks.append(
+            {
+                "name": "AMD ROCm host platform",
+                "ok": os_ok,
+                "detail": (
+                    f"Windows {platform.release()} build {build} ({arch}); AMD's official ROCm Windows "
+                    "matrix lists Windows 11 25H2 (not Windows 10), so support here is determined only by "
+                    "the real capability probe below."
+                ),
+            }
+        )
+    else:
+        os_ok = system == "Linux" and arch.lower() in ("x86_64", "amd64")
+        checks.append(
+            {
+                "name": "AMD ROCm host platform",
+                "ok": os_ok,
+                "detail": f"{system} {platform.release()} ({arch}); requires Linux x86_64 or validated Windows x64 ROCm runtime.",
+            }
+        )
+    runtime_ok = (
+        torch_version.startswith("2.14.")
+        and torchvision_version.startswith("0.29.")
+        and hip_version != ""
+        and rocm_version.startswith("10.2.")
+    )
+    checks.append(
+        {
+            "name": "PyTorch ROCm runtime",
+            "ok": runtime_ok,
+            "detail": (
+                f"torch {torch_version}; torchvision {torchvision_version}; HIP {hip_version}; ROCm {rocm_version}. "
+                "Validated route: torch 2.14.0+rocm10.2.0 / torchvision 0.29.0+rocm10.2.0."
+            ),
+        }
+    )
+
+    devices = _enum_accelerator_devices(torch_mod)
+    gpu: dict[str, Any] | None = None
+    gpu_memory_bytes: int | None = None
+    device_env: dict[str, str] = {}
+    accelerator: dict[str, Any] | None = None
+    if not devices:
+        checks.append({"name": "AMD GPU identity", "ok": False, "detail": "torch.cuda.device_count() returned no devices."})
+        checks.append({"name": "GPU allocation/inference probe", "ok": False, "detail": "Skipped: no accelerator device."})
+        checks.append({"name": "VRAM capacity", "ok": False, "detail": "No accelerator device available."})
+    else:
+        selected: dict[str, Any] | None = None
+        selected_probe: dict[str, Any] | None = None
+        probe_errors: list[str] = []
+        for device in devices:
+            probe = _gpu_allocation_probe(device["index"])
+            if probe["ok"]:
+                selected = device
+                selected_probe = probe
+                break
+            probe_errors.append(f"device {device['index']} ({device.get('name', '?')} / {device.get('gcnArchName', '?')}): {probe.get('error')}")
+        if selected is None:
+            details = "; ".join(probe_errors)[:900]
+            checks.append(
+                {
+                    "name": "AMD GPU identity",
+                    "ok": False,
+                    "detail": ", ".join(f"device {d['index']}: {d.get('name')} ({d.get('gcnArchName')})" for d in devices),
+                }
+            )
+            checks.append({"name": "GPU allocation/inference probe", "ok": False, "detail": details or "No device passed the probe."})
+            checks.append({"name": "VRAM capacity", "ok": False, "detail": "No capability-probed accelerator device."})
+        else:
+            gpu_memory_bytes = int(selected["memoryBytes"])
+            vram_gb = gpu_memory_bytes / (1024**3)
+            vendor_listed = bool(os_ok and _rocm_vendor_listing(system, selected["gcnArchName"]))
+            support_level = "vendor-listed" if vendor_listed else "capability-validated-community"
+            support_note = (
+                "AMD's published ROCm matrix lists this OS/architecture."
+                if vendor_listed
+                else "Not listed in AMD's published ROCm 10.2 OS/GPU support matrix; execution is allowed only because real probes passed."
+            )
+            gpu = {
+                "ok": True,
+                "name": selected["name"],
+                "vendor": "AMD",
+                "architecture": selected["gcnArchName"],
+                "memoryTotalMb": gpu_memory_bytes / (1024 * 1024),
+                "deviceIndex": selected["index"],
+                "multiProcessorCount": selected.get("multiProcessorCount", 0),
+                "vendorListed": vendor_listed,
+                "supportLevel": support_level,
+                "supportNote": support_note,
+            }
+            accelerator = {
+                "backend": "rocm",
+                "deviceIndex": selected["index"],
+                "deviceName": selected["name"],
+                "gcnArchName": selected["gcnArchName"],
+                "torchVersion": torch_version,
+                "torchvisionVersion": torchvision_version,
+                "hipVersion": hip_version,
+                "rocmVersion": rocm_version,
+                "supportLevel": support_level,
+                "vendorListed": vendor_listed,
+            }
+            existing_visible = os.environ.get("HIP_VISIBLE_DEVICES")
+            if existing_visible is not None and existing_visible.strip() != "":
+                device_env = {"HIP_VISIBLE_DEVICES": existing_visible.strip()}
+            else:
+                device_env = {"HIP_VISIBLE_DEVICES": str(selected["index"])}
+            checks.append(
+                {
+                    "name": "AMD GPU identity",
+                    "ok": True,
+                    "detail": (
+                        f"{selected['name']} ({selected['gcnArchName']}) {vram_gb:.1f} GiB VRAM, device index "
+                        f"{selected['index']}; {support_note}"
+                    ),
+                }
+            )
+            min_vram_gb = 20.0 if effective_quant == "none" else 8.0
+            checks.append(
+                {
+                    "name": "VRAM capacity",
+                    "ok": vram_gb >= min_vram_gb,
+                    "detail": f"{selected['name']} {vram_gb:.1f} GiB VRAM (minimum {min_vram_gb:.0f} GiB for {effective_quant} profile).",
+                }
+            )
+            checks.append(
+                {
+                    "name": "GPU allocation/inference probe",
+                    "ok": bool(selected_probe and selected_probe["ok"]),
+                    "detail": (
+                        f"{', '.join(selected_probe.get('ops', []))} on cuda:{selected['index']} succeeded and synchronized in "
+                        f"{selected_probe.get('elapsedMs')} ms."
+                        if selected_probe and selected_probe["ok"]
+                        else str((selected_probe or {}).get("error") or "Probe failed.")
+                    ),
+                }
+            )
+            if effective_quant == "nf4":
+                nf4_probe = _nf4_quantization_probe(selected["index"])
+                checks.append(
+                    {
+                        "name": "NF4 quantization probe",
+                        "ok": bool(nf4_probe["ok"]),
+                        "detail": (
+                            f"bitsandbytes {nf4_probe.get('bitsandbytesVersion', '?')} Linear4bit nf4 forward succeeded "
+                            f"and synchronized in {nf4_probe.get('elapsedMs')} ms."
+                            if nf4_probe["ok"]
+                            else str(nf4_probe.get("error") or "NF4 probe failed.")
+                        ),
+                    }
+                )
+
+    ram_mb = _system_memory_mb()
+    min_ram_gb = 32.0 if effective_quant == "none" else 16.0
+    if ram_mb is None:
+        checks.append({"name": "System RAM", "ok": False, "detail": "Could not determine total physical RAM."})
+    else:
+        checks.append({"name": "System RAM", "ok": ram_mb / 1024.0 >= min_ram_gb, "detail": f"{ram_mb / 1024.0:.1f} GiB total (minimum {min_ram_gb:.0f} GiB for {effective_quant})."})
+    disk_anchor = models_dir if models_dir is not None and models_dir.exists() else Path.cwd()
+    try:
+        free_bytes = shutil.disk_usage(disk_anchor).free
+        checks.append({"name": "Free disk space", "ok": free_bytes >= 1024 * 1024 * 1024, "detail": f"{free_bytes / (1024**3):.1f} GiB free at {disk_anchor} (minimum 1 GiB for private job temp)."})
+    except Exception as exc:  # noqa: BLE001
+        checks.append({"name": "Free disk space", "ok": False, "detail": f"Could not read free disk space: {exc}"})
+    dep_errors: list[str] = []
+    dep_versions: list[str] = []
+    for module_name, expected in (("diffusers", "0.37.0"), ("transformers", "5.0.0"), ("psd_tools", "1.14.2"), ("PIL", "12.1.1"), ("numpy", "2.2.6")):
+        try:
+            mod = __import__(module_name)
+            ver = str(getattr(mod, "__version__", "unknown"))
+            dep_versions.append(f"{module_name}={ver}")
+            if ver != expected:
+                dep_errors.append(f"{module_name} {ver} != {expected}")
+        except Exception as exc:  # noqa: BLE001
+            dep_errors.append(f"{module_name} missing ({exc})")
+    if effective_quant == "nf4":
+        try:
+            import bitsandbytes  # type: ignore  # noqa: F401
+
+            ver = str(getattr(bitsandbytes, "__version__", "unknown"))
+            dep_versions.append(f"bitsandbytes={ver}")
+            if ver != "0.51.0":
+                dep_errors.append(f"bitsandbytes {ver} != 0.51.0 (validated Windows/ROCm Windows wheel; 0.49.2 has no ROCm Windows binary)")
+        except Exception as exc:  # noqa: BLE001
+            dep_errors.append(f"bitsandbytes missing ({exc})")
+    checks.append(
+        {
+            "name": "Pinned runtime dependencies",
+            "ok": not dep_errors,
+            "detail": "; ".join(dep_versions) if not dep_errors else "; ".join(dep_errors),
+        }
+    )
+    checks.append(check_upstream_checkout(upstream_dir))
+    checks.extend(_weight_checks(models_dir, effective_quant))
+    available = all(c["ok"] for c in checks)
+    reason = None if available else "; ".join(f"{c['name']}: {c['detail']}" for c in checks if not c["ok"])
+    return {
+        "protocolVersion": 1,
+        "workerVersion": "0.6.1",
+        "platform": platform.platform(),
+        "system": system,
+        "architecture": arch,
+        "python": platform.python_version(),
+        "profile": profile_name,
+        "quantization": effective_quant,
+        "backend": "rocm",
+        "profileSettings": _PROFILES[profile_name] if profile_name in _PROFILES else None,
+        "gpu": gpu,
+        "gpuMemoryBytes": gpu_memory_bytes,
+        "accelerator": accelerator,
+        "deviceEnv": device_env,
+        "compatibilityShims": [
+            "diffusers 0.37 group/CPU offload replaced by resident GPU + chunked SDPA attention for quantized ROCm",
+            "pinned upstream head-crop bounds clamped to source image edges in the compatibility launcher",
+            "PYTORCH_HIP_ALLOC_CONF=expandable_segments:True default for long diffusion loops",
+        ],
+        "systemMemoryMb": ram_mb,
+        "available": available,
+        "checks": checks,
+        "reason": reason,
+    }
 
 
 def preflight_environment(
@@ -358,14 +728,37 @@ def preflight_environment(
 ) -> dict[str, Any]:
     """Hardware/runtime/model preflight. Never relies on VRAM capacity alone.
 
-    Checks OS/arch, Python 3.12, NVIDIA GPU identity + driver from nvidia-smi,
-    PyTorch 2.8.0 CUDA 12.8, real allocation+matmul+synchronize probe, VRAM/RAM,
-    free disk, pinned dependencies, clean upstream checkout and all weight hashes.
+    Checks OS/arch, Python 3.12, accelerator identity + driver, supported
+    PyTorch runtime, real allocation+operation+NF4 probes, VRAM/RAM, free disk,
+    pinned dependencies, clean upstream checkout and all weight hashes.
+
+    The NVIDIA CUDA route retains the strict upstream 2.8.0+cu128 checks; the AMD
+    ROCm route is capability-driven and validated on Windows/ROCm 10.2/gfx1031.
     """
     from install_models import PROFILES as _PROFILES
 
     profile_name = profile if profile in _PROFILES else None
     effective_quant = _PROFILES[profile_name]["quantization"] if profile_name else quantization
+    try:
+        import torch as _torch_probe  # type: ignore
+    except Exception:
+        _torch_probe = None
+    if _torch_probe is not None:
+        try:
+            _avail = bool(_torch_probe.cuda.is_available())
+            _hip = getattr(getattr(_torch_probe, "version", None), "hip", None)
+        except Exception:  # noqa: BLE001
+            _avail = False
+            _hip = None
+        if _avail and _hip is not None:
+            return _preflight_rocm_environment(
+                upstream_dir=upstream_dir,
+                models_dir=models_dir,
+                effective_quant=effective_quant,
+                profile_name=profile_name,
+                torch_mod=_torch_probe,
+            )
+
     checks: list[dict[str, Any]] = []
     system = platform.system()
     arch = platform.machine()
@@ -527,9 +920,12 @@ def isolated_argv(
     suffix = "-nf4" if o["quantization"] == "nf4" else ""
     layerdiff_dir = models_dir.resolve() / f"seethrough-layerdiff3d{suffix}"
     marigold_dir = models_dir.resolve() / f"seethrough-marigold{suffix}"
+    wrapper = Path(__file__).resolve().with_name("run_upstream_quantized.py")
     return [
         python_exe,
-        str(upstream_dir.resolve() / "inference" / "scripts" / "inference_psd_quantized.py"),
+        str(wrapper),
+        "--upstream-dir",
+        str(upstream_dir.resolve()),
         "--srcp",
         str(source_path.resolve()),
         "--save_dir",
@@ -624,7 +1020,7 @@ def run_isolated_process(
     cwd: Path,
     env: dict[str, str],
     cancel_event: threading.Event | None = None,
-    timeout_s: float = 1800,
+    timeout_s: float = 7200,
     on_line: Callable[[str], None] | None = None,
 ) -> tuple[int | None, str]:
     """Run a bounded child process without a shell. Returns (returncode, status)."""
@@ -744,7 +1140,7 @@ def run_job(
     job_dir: Path | None = None,
     events: list[dict[str, Any]] | Callable[[dict[str, Any]], None] | None = None,
     cancel_event: threading.Event | None = None,
-    timeout_s: float = 1800,
+    timeout_s: float = 7200,
     dry_run_preflight: bool = False,
     allow_private_backend: bool = False,
     retain_job_dir: bool = False,
@@ -847,6 +1243,9 @@ def run_job(
             request=req,
         )
         env = isolated_env(job_dir)
+        for key, value in (pre.get("deviceEnv") or {}).items():
+            if key == "HIP_VISIBLE_DEVICES" and isinstance(value, str) and re.fullmatch(r"[0-9A-Za-z,._-]{1,64}", value):
+                env[key] = value
         for sub in ("tmp", "hf-home", "cache", "torch-home", "pycache"):
             (job_dir / sub).mkdir(parents=True, exist_ok=True)
 
@@ -964,7 +1363,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--upstream-dir", type=Path, default=None)
     p_run.add_argument("--models-dir", type=Path, default=None)
     p_run.add_argument("--job-dir", type=Path, default=None)
-    p_run.add_argument("--timeout", type=float, default=1800)
+    p_run.add_argument("--timeout", type=float, default=7200)
     args = parser.parse_args(argv)
     if args.command == "preflight":
         report = preflight_environment(

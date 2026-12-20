@@ -1144,7 +1144,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=["real", "mock"], default="real", help="mock = protocol/TLS tests only (no inference)")
     p.add_argument("--profile", choices=["low", "balanced", "quality"], default="balanced")
     p.add_argument("--retention-seconds", type=int, default=900, help="Retention for successful job data before automatic deletion (client DELETE purges immediately)")
-    p.add_argument("--timeout-seconds", type=float, default=1800)
+    p.add_argument("--timeout-seconds", type=float, default=7200)
     p.add_argument("--max-concurrent-jobs", type=int, default=1)
     p.add_argument("--max-connections", type=int, default=16)
     p.add_argument("--abandon-seconds", type=int, default=900, help="Cleanup abandoned created/ready jobs after this idle age")

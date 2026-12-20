@@ -13,7 +13,7 @@ UPSTREAM_DIR="$PREFIX/see-through"
 VENV_DIR="$PREFIX/venv"
 
 if [[ "$(uname -s)" != "Linux" ]]; then
-  echo "This installer targets Linux (NVIDIA CUDA 12.8). On Windows use the client only." >&2
+  echo "This installer targets Linux (NVIDIA CUDA 12.8). On Windows use the client or the separately documented capability-probed AMD ROCm 10.2 worker route (deploy/requirements-rocm102-win.txt)." >&2
   exit 2
 fi
 

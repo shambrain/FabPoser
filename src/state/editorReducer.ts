@@ -26,6 +26,7 @@ import {
   type EditorViewPrefs,
   type DepthToolSettings,
   type LayerScene,
+  MAX_SCENE_PAYLOAD_BYTES,
   type LayerEditTarget,
   type MaskToolSettings,
   DEFAULT_MASK_TOOL,
@@ -249,7 +250,7 @@ const MAX_HISTORY = 60;
 const COALESCE_MS = 700;
 /** Bounded undo payload budget so whole-image 4K edits cannot grow history without limit. */
 /** Bounded undo payload budget. Two strict-max scenes fit (2 * 256 MB + overhead); scene commands share immutable refs. */
-export const MAX_HISTORY_BYTES = 544 * 1024 * 1024;
+export const MAX_HISTORY_BYTES = 2 * MAX_SCENE_PAYLOAD_BYTES + 64 * 1024 * 1024;
 
 export function editCommandBytes(cmd: EditCommand | undefined): number {
   if (!cmd) return 0;
