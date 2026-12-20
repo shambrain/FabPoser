@@ -3,6 +3,8 @@
 **Date:** 2026-12-20  
 **Status:** controlled real PSD fixtures implemented and verified with an isolated compatible parser; **real upstream model-generated PSD output remains unvalidated/blocked** (no compatible GPU/Python 3.12/torch/weights and no generated upstream PSD available).
 
+> **2026-12-21 superseding update:** real upstream model-generated PSDs from genuine 30-step pinned runs on two CC0 artworks were normalized and validated with `psd-tools 1.14.2` installed from public PyPI in the isolated Python 3.12 environment (14-layer and 15-layer packages, real built-app import/save/reopen/export). The blocked/1.28.0-only statements below are historical; see `v061-real-backend-validation.md` and `v061-real-artwork-evaluation.md`.
+
 ## Parser environment actually used
 
 - Upstream requirement pins `psd-tools[composite]==1.14.2`, but this host's configured PyPI index returned no distribution for 1.14.2 (available versions up to 1.28.0). The pinned dependency caveat is also recorded in `v061-worker-deployment.md`.

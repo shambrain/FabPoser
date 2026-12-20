@@ -3,6 +3,8 @@
 **Date:** 2026-12-20  
 **Status:** deployable package artifacts implemented and unit-tested; **Docker image build, Linux GPU run and model download were NOT executed** on this Windows 10 / AMD RX 6700 XT host (no NVIDIA GPU, Docker, WSL distro, Linux/CUDA host, or verified weights). No real inference is claimed.
 
+> **2026-12-21 superseding update:** the pinned Windows/AMD ROCm 10.2 NF4 route is now capability-validated and executed on this host: isolated Python 3.12 venv, `deploy/requirements-rocm102-win.txt`, `psd-tools 1.14.2` resolved from public PyPI, real pinned weights installed/verified, preflight exit 0, real 1/4/30-step inference + real PSD normalization + `worker.py run` exit 0. Docker/compose and Linux/CUDA install scripts remain unexecuted. See `v061-real-backend-validation.md`; the blocked-host statements below are historical.
+
 ## Pinned upstream & requirements
 
 - Upstream: `https://github.com/shitagaki-lab/see-through` @ `fc4440db7c076518e313f378e28b1504e9886a95`.

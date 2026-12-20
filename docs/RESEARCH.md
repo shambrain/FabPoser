@@ -610,3 +610,33 @@ recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
 - **Hardware status unchanged:** Windows 10 19045 + RX 6700 XT 12 GB; preflight exit 3, no NVIDIA
   GPU/CUDA/Docker/Linux/Python3.12/weights; real inference, real PSD generation, actual GPU
   performance and real-artwork evaluation remain blocked.
+
+## v0.6.1 real-backend validation research update (2026-12-20/21)
+
+- **AMD Windows ROCm research result:** the host's RX 6700 XT (`gfx1031`) is not in AMD's official
+  ROCm Windows 11 matrix, but a capability-probed isolated Python 3.12 route with
+  `torch 2.14.0+rocm10.2.0` / `torchvision 0.29.0+rocm10.2.0` / ROCm 10.2.0 (AMD ROCm wheel index
+  `https://stable.repo.amd.com/rocm/whl-next/` + PyPI) and `bitsandbytes 0.51.0` passed real
+  GPU op and NF4 probes, then produced real 1/4/30-step pinned See-through outputs. Official vendor
+  support is still not claimed (`capability-validated-community`, `vendorListed:false`).
+- **Observed runtime interactions:** diffusers 0.37 group offload corrupted quantized Linear4bit
+  weights (NaN UNet), CPU offload mixed CLIP token device contexts, stock attention slicing "max"
+  intermittently exhausted rocBLAS workspace during 30-step runs, and upstream `_crop_head()`
+  produced empty head crops on non-square images. The worker's compatibility launcher resolves
+  these without editing the pinned checkout (resident GPU + custom chunked SDPA attention bounded
+  to 160M score elements per call + in-memory crop clamp + `PYTORCH_HIP_ALLOC_CONF=expandable_segments:True`).
+- **Dependency finding resolved:** `psd-tools[composite]==1.14.2` installs cleanly from public PyPI
+  on Python 3.12; the earlier host-index mismatch was environment-specific. Real upstream PSDs were
+  extracted/normalized with 1.14.2.
+- **Artwork evaluation result:** transparent CC0 anime art yielded useful 14-layer semantic
+  decomposition (alpha IoU 0.883, RGB MAE 37.32/255) with color/edge defects; opaque speed-line
+  CC0 art yielded character layers but misclassified background lines as `wings` and removed most
+  background (alpha IoU 0.446, RGB MAE 124.76/255). Upstream is not general background matting.
+- **Memory/product limits measured:** 30-step 512 px NF4 peak VRAM ~4.52 GB, wall ~707-723 s, peak
+  process-tree RSS ~2.6-3.0 GB. Real packages exposed 256 MiB decoded/project-payload limits and a
+  256 MB package cap that rejected real 14/15-layer full-resolution art; bounded importer/persistence
+  limits raised to 768 MiB, project JSON char cap to 480 MiB below V8's ~512 MB string limit.
+- **Still blocked/unverified:** Linux/CUDA/Docker/clean-machine execution, BF16 quality profile,
+  live native certificate-pin private transport, and full-resolution very-large (e.g. 3203x2212
+  15-layer, ~737 MB JSON) single-file project persistence. Details:
+  `docs/evidence/v061-real-backend-validation.md`, `v061-real-artwork-evaluation.md`.

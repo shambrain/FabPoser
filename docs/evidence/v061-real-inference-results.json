@@ -1,0 +1,1251 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-20",
+  "kind": "fabposer-v061-real-backend-validation-evidence",
+  "note": "Genuine pinned upstream weights + local AMD ROCm execution. CC0 artwork originals are not committed; large outputs/grids/logs live under git-ignored tests/e2e-output/real-inference/. No private artwork uploaded; telemetry/offline env enabled.",
+  "hardware": {
+    "os": "Windows 10 Pro 19045 (AMD64)",
+    "cpu": "AMD Ryzen 5 7600X",
+    "systemRamGb": 31.1,
+    "gpu": "AMD Radeon RX 6700 XT",
+    "gpuArch": "gfx1031",
+    "gpuVramMb": 12272,
+    "igpuAlsoPresent": "AMD Raphael gfx1036 device 0 (failed HIP kernel probe; HIP_VISIBLE_DEVICES=1 selects RX 6700 XT)",
+    "driver": "Adrenalin 25.10.45.35",
+    "vendorRocmMatrixStatus": "Windows 11 25H2 officially listed; Windows 10 + RX 6700 XT/gfx1031 NOT listed. Worker reports supportLevel capability-validated-community, vendorListed false."
+  },
+  "runtime": {
+    "python": "3.12.10 (isolated venv)",
+    "torch": "2.14.0+rocm10.2.0",
+    "torchvision": "0.29.0+rocm10.2.0",
+    "rocm": "10.2.0",
+    "hip": "7.17.26434",
+    "rocmSdkCore": "10.2.0",
+    "rocmSdkLibraries": "10.2.0",
+    "rocmSdkDeviceGfx1031": "10.2.0",
+    "amdTorchDeviceGfx1031": "2.14.0+rocm10.2.0",
+    "bitsandbytes": "0.51.0 (loads ROCm 7.15 prebuilt binary on HIP 7.17)",
+    "diffusers": "0.37.0",
+    "transformers": "5.0.0",
+    "psd-tools": "1.14.2",
+    "Pillow": "12.1.1",
+    "numpy": "2.2.6",
+    "psdToolsNote": "psd-tools[composite]==1.14.2 resolved and installed successfully from public PyPI on Python 3.12 in this isolated environment; earlier v0.6.1 host-index failure was environment-specific."
+  },
+  "pinnedModels": {
+    "upstreamRepository": "https://github.com/shitagaki-lab/see-through",
+    "upstreamRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "quantizationProfile": "low (NF4)",
+    "modelPinsSha256": "1c4da778c643a044b1a423ac70b32bc089235e313ef36ed22d02863e30a49395",
+    "installReceipt": {
+      "profile": "low",
+      "components": [
+        {
+          "component": "seethrough-layerdiff3d-nf4",
+          "repo": "24yearsold/seethroughv0.0.2_layerdiff3d_nf4",
+          "revision": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "fileCount": 24,
+          "totalBytes": 3764506934
+        },
+        {
+          "component": "seethrough-marigold-nf4",
+          "repo": "24yearsold/seethroughv0.0.1_marigold_nf4",
+          "revision": "e53b344b5aa5beec7c141bd5601decaaff0898c9",
+          "fileCount": 16,
+          "totalBytes": 1928813115
+        },
+        {
+          "component": "seethrough-l2d-sam-iter2",
+          "repo": "24yearsold/l2d_sam_iter2",
+          "revision": "0b0608310fb7a89e32ecd7397147a249540cf1e7",
+          "fileCount": 5,
+          "totalBytes": 1294783156
+        }
+      ],
+      "fileCount": 45,
+      "totalBytes": 6988103205,
+      "note": "receipt copied from local temp verification directory; hashes match worker/seethrough/model_pins.json unchanged"
+    }
+  },
+  "compatibilityShims": [
+    "diffusers 0.37 group/CPU offload replaced by resident GPU + chunked SDPA attention for quantized ROCm",
+    "pinned upstream head-crop bounds clamped to source image edges in the compatibility launcher",
+    "PYTORCH_HIP_ALLOC_CONF=expandable_segments:True default for long diffusion loops"
+  ],
+  "preflight": {
+    "file": "docs/evidence/v061-real-preflight.json",
+    "exitCode": 0,
+    "available": true,
+    "supportLevel": "capability-validated-community",
+    "vendorListed": false
+  },
+  "runs": [
+    {
+      "id": "smoke-512-square-1step",
+      "jobId": "smoke-512-square-1step",
+      "category": "REAL_PIPELINE_SMOKE_1STEP",
+      "steps": 1,
+      "exitCode": 0,
+      "wallSeconds": 278.11,
+      "sampledPeakProcessTreeRssMb": 2768.5,
+      "upstreamStats": null,
+      "package": {
+        "manifestSha256": "3d36176f761ca5e01f962f1ccfe3f5af2ad03399c9a3b24c0907073ea6ce358f",
+        "compositeSha256": "81a36d44ca63a85ba2a9288594f3b9e8972ffa89385e80ea6775174975c39f55",
+        "layerCount": 23,
+        "observedTags": [
+          "neckwear",
+          "headwear",
+          "wings",
+          "ears",
+          "face",
+          "neck",
+          "bottomwear",
+          "legwear",
+          "footwear",
+          "objects",
+          "mouth",
+          "eyewear",
+          "handwear",
+          "tail",
+          "eyebrow",
+          "earwear",
+          "nose",
+          "topwear",
+          "irides",
+          "eyewhite",
+          "front hair",
+          "back hair",
+          "eyelash"
+        ],
+        "upstream": {
+          "backend": "local",
+          "depthResolution": 512,
+          "modelRevisions": {
+            "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+            "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+          },
+          "quantization": "nf4",
+          "repository": "https://github.com/shitagaki-lab/see-through",
+          "resolution": 512,
+          "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+          "seed": 42,
+          "steps": 1
+        },
+        "sourceAlignedFrame": {
+          "height": 1024,
+          "width": 1024
+        },
+        "alignment": {
+          "inferenceCanvas": 512,
+          "mode": "source-aligned",
+          "padX": 0,
+          "padY": 0,
+          "scale": 2.0,
+          "sourceHeight": 1024,
+          "sourceWidth": 1024
+        },
+        "stats": {
+          "alignmentMethod": "inverse center_square_pad_resize via Pillow bilinear; source-aligned",
+          "frameResolution": 512,
+          "groupCount": 0,
+          "layerCount": 23,
+          "quantization": "nf4",
+          "rawOutputHashes": {
+            "depthPsd": "d66a33f933010c32e192b7c5fab1cb0203b4f1ff6cbd67d694558b6c4d5a481c",
+            "psd": "edbd52fde1fb20453c314652a021e702582a48dfbce7ff50e6912e913c0c3f88",
+            "psdJson": "3196027d4369361fe373187b4a952a1ba934aff0967285221d15e050c508830c"
+          }
+        }
+      },
+      "source": null,
+      "evaluation": {
+        "allChecksPassed": true,
+        "layerCount": 23,
+        "observedTags": [
+          "neckwear",
+          "headwear",
+          "wings",
+          "ears",
+          "face",
+          "neck",
+          "bottomwear",
+          "legwear",
+          "footwear",
+          "objects",
+          "mouth",
+          "eyewear",
+          "handwear",
+          "tail",
+          "eyebrow",
+          "earwear",
+          "nose",
+          "topwear",
+          "irides",
+          "eyewhite",
+          "front hair",
+          "back hair",
+          "eyelash"
+        ],
+        "compositeMetrics": {
+          "sourceCoveredFraction": 0.741722,
+          "compositeCoveredFraction": 0.74972,
+          "alphaMaskIoUAtThreshold10": 0.989191,
+          "alphaMeanAbsoluteError": 0.016573,
+          "rgbMeanAbsoluteErrorOnUnion0To255": 65.85,
+          "rgbMeanAbsoluteErrorAll0To255": 49.714,
+          "sourcePixelsUnchangedNote": "Source file is never resampled in place; comparison here is AI reconstruction composite vs original source."
+        },
+        "layerDepthRange": {
+          "neckwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 232.0
+          },
+          "headwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 231.0
+          },
+          "wings": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 230.0
+          },
+          "ears": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 227.0
+          },
+          "face": {
+            "min": 225,
+            "max": 255,
+            "medianOverAlpha": 229.0
+          },
+          "neck": {
+            "min": 225,
+            "max": 255,
+            "medianOverAlpha": 229.0
+          },
+          "bottomwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 229.0
+          },
+          "legwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 229.0
+          },
+          "footwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 229.0
+          },
+          "objects": {
+            "min": 226,
+            "max": 255,
+            "medianOverAlpha": 229.0
+          },
+          "mouth": {
+            "min": 217,
+            "max": 255,
+            "medianOverAlpha": 231.0
+          },
+          "eyewear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 228.0
+          },
+          "handwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 228.0
+          },
+          "tail": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 228.0
+          },
+          "eyebrow": {
+            "min": 221,
+            "max": 255,
+            "medianOverAlpha": 227.0
+          },
+          "earwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 227.0
+          },
+          "nose": {
+            "min": 220,
+            "max": 255,
+            "medianOverAlpha": 227.0
+          },
+          "topwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 227.0
+          },
+          "irides": {
+            "min": 222,
+            "max": 255,
+            "medianOverAlpha": 226.0
+          },
+          "eyewhite": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 226.0
+          },
+          "front hair": {
+            "min": 220,
+            "max": 255,
+            "medianOverAlpha": 225.0
+          },
+          "back hair": {
+            "min": 220,
+            "max": 255,
+            "medianOverAlpha": 225.0
+          },
+          "eyelash": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 225.0
+          }
+        }
+      },
+      "notes": "Early 1-step real pipeline run on synthetic square fixture; output noisy as expected at 1 step.",
+      "rawPsdFiles": [
+        {
+          "name": "smoke_square.psd",
+          "bytes": 26596158,
+          "sha256": "edbd52fde1fb20453c314652a021e702582a48dfbce7ff50e6912e913c0c3f88"
+        },
+        {
+          "name": "smoke_square_depth.psd",
+          "bytes": 1717066,
+          "sha256": "d66a33f933010c32e192b7c5fab1cb0203b4f1ff6cbd67d694558b6c4d5a481c"
+        }
+      ]
+    },
+    {
+      "id": "anime-girl-512-s4",
+      "jobId": "anime-girl-512-s4",
+      "category": "REAL_ARTWORK_LOW_STEP",
+      "steps": 4,
+      "exitCode": 0,
+      "wallSeconds": 326.01,
+      "sampledPeakProcessTreeRssMb": 4721.6,
+      "upstreamStats": {
+        "quant_mode": "nf4",
+        "peak_vram_gb": 4.455749034881592,
+        "layerdiff_time_s": 167.8148853778839,
+        "marigold_time_s": 105.89208793640137,
+        "psd_time_s": 0.6899979114532471,
+        "total_time_s": 282.92894196510315
+      },
+      "package": {
+        "manifestSha256": "160de5934a59f902de5f42b620b36ca2e4d30946af40f2c66243f7528bb9e362",
+        "compositeSha256": "8cc23cb7a6992753cdb7172b894756a555ef79910e14689b1dff840669ce8395",
+        "layerCount": 12,
+        "observedTags": [
+          "handwear",
+          "legwear",
+          "footwear",
+          "tail",
+          "bottomwear",
+          "objects",
+          "topwear",
+          "back hair",
+          "neckwear",
+          "wings",
+          "neck",
+          "front hair"
+        ],
+        "upstream": {
+          "backend": "local",
+          "depthResolution": 512,
+          "modelRevisions": {
+            "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+            "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+          },
+          "quantization": "nf4",
+          "repository": "https://github.com/shitagaki-lab/see-through",
+          "resolution": 512,
+          "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+          "seed": 42,
+          "steps": 4
+        },
+        "sourceAlignedFrame": {
+          "height": 2400,
+          "width": 1570
+        },
+        "alignment": {
+          "inferenceCanvas": 512,
+          "mode": "source-aligned",
+          "padX": 415,
+          "padY": 0,
+          "scale": 4.6875,
+          "sourceHeight": 2400,
+          "sourceWidth": 1570
+        },
+        "stats": {
+          "alignmentMethod": "inverse center_square_pad_resize via Pillow bilinear; source-aligned",
+          "frameResolution": 512,
+          "groupCount": 0,
+          "layerCount": 12,
+          "quantization": "nf4",
+          "rawOutputHashes": {
+            "depthPsd": "73f09f9af31729b2d057c3aa6931748a49be5509709c970cdcca0d3f81c39117",
+            "psd": "46bb40945c2065bcc489438823f53582514821197f19a59f6081579838bdb3c6",
+            "psdJson": "17ba51d4e8f30694cde701c3fa933907942812d43064c0a2ae81cd5104fe71f8"
+          }
+        }
+      },
+      "source": null,
+      "evaluation": {
+        "allChecksPassed": true,
+        "layerCount": 12,
+        "observedTags": [
+          "handwear",
+          "legwear",
+          "footwear",
+          "tail",
+          "bottomwear",
+          "objects",
+          "topwear",
+          "back hair",
+          "neckwear",
+          "wings",
+          "neck",
+          "front hair"
+        ],
+        "compositeMetrics": {
+          "sourceCoveredFraction": 0.649293,
+          "compositeCoveredFraction": 0.648619,
+          "alphaMaskIoUAtThreshold10": 0.97135,
+          "alphaMeanAbsoluteError": 0.134172,
+          "rgbMeanAbsoluteErrorOnUnion0To255": 60.48,
+          "rgbMeanAbsoluteErrorAll0To255": 40.252,
+          "sourcePixelsUnchangedNote": "Source file is never resampled in place; comparison here is AI reconstruction composite vs original source."
+        },
+        "layerDepthRange": {
+          "handwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 255.0
+          },
+          "legwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 253.0
+          },
+          "footwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 253.0
+          },
+          "tail": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 249.0
+          },
+          "bottomwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 245.0
+          },
+          "objects": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 245.0
+          },
+          "topwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 244.0
+          },
+          "back hair": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 243.0
+          },
+          "neckwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 243.0
+          },
+          "wings": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 243.0
+          },
+          "neck": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 161.0
+          },
+          "front hair": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 27.0
+          }
+        }
+      },
+      "notes": "Pre-crop-fix 4-step run on CC0 artwork; head-only layers were empty because upstream head crop was empty before the compatibility launcher clamp fix.",
+      "rawPsdFiles": [
+        {
+          "name": "Anime_girl_publicdomainq.psd",
+          "bytes": 8548910,
+          "sha256": "46bb40945c2065bcc489438823f53582514821197f19a59f6081579838bdb3c6"
+        },
+        {
+          "name": "Anime_girl_publicdomainq_depth.psd",
+          "bytes": 802298,
+          "sha256": "73f09f9af31729b2d057c3aa6931748a49be5509709c970cdcca0d3f81c39117"
+        }
+      ]
+    },
+    {
+      "id": "anime-girl-512-s30c",
+      "jobId": "anime-girl-512-s30c",
+      "category": "REAL_ARTWORK_30STEP",
+      "steps": 30,
+      "exitCode": 0,
+      "wallSeconds": 723.43,
+      "sampledPeakProcessTreeRssMb": 2617.8,
+      "upstreamStats": {
+        "quant_mode": "nf4",
+        "peak_vram_gb": 4.524589538574219,
+        "layerdiff_time_s": 554.3259365558624,
+        "marigold_time_s": 93.50489401817322,
+        "psd_time_s": 0.5739989280700684,
+        "total_time_s": 660.8457973003387
+      },
+      "package": {
+        "manifestSha256": "cf7c61f70207631e50b5f42089d9a2bcb1743e1b47d124ccabe2beaee43fdc0e",
+        "compositeSha256": "bb089d62bd9bc142be71f3eccbfbfd65a4f9fa95f03d0e127a9193d7f049cf19",
+        "layerCount": 14,
+        "observedTags": [
+          "back hair",
+          "headwear",
+          "earwear",
+          "neck",
+          "topwear",
+          "ears",
+          "face",
+          "mouth",
+          "handwear",
+          "eyewhite",
+          "irides",
+          "eyebrow",
+          "eyelash",
+          "front hair"
+        ],
+        "upstream": {
+          "backend": "local",
+          "depthResolution": 512,
+          "modelRevisions": {
+            "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+            "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+          },
+          "quantization": "nf4",
+          "repository": "https://github.com/shitagaki-lab/see-through",
+          "resolution": 512,
+          "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+          "seed": 42,
+          "steps": 30
+        },
+        "sourceAlignedFrame": {
+          "height": 2400,
+          "width": 1570
+        },
+        "alignment": {
+          "inferenceCanvas": 512,
+          "mode": "source-aligned",
+          "padX": 415,
+          "padY": 0,
+          "scale": 4.6875,
+          "sourceHeight": 2400,
+          "sourceWidth": 1570
+        },
+        "stats": {
+          "alignmentMethod": "inverse center_square_pad_resize via Pillow bilinear; source-aligned",
+          "frameResolution": 512,
+          "groupCount": 0,
+          "layerCount": 14,
+          "quantization": "nf4",
+          "rawOutputHashes": {
+            "depthPsd": "8b142858317b88b24cfbc36c36a678c539920430b204ce5339de4b2eebd1e8a4",
+            "psd": "c5b39317cb862bada0a910547f8f82d8f1c02a18ba3c1733e4076df4c348bbc1",
+            "psdJson": "f9c891e78a44e4c6a9249fa9e3608f05c83e5871ee00c56a65692a287aea6dac"
+          }
+        }
+      },
+      "source": {
+        "id": "publicdomainq-girl",
+        "filename": "Anime_girl_publicdomainq.png",
+        "title": "File:Anime girl publicdomainq.png",
+        "description": "Public-domain-style anime girl with yellow hair bow, pointing hand and transparent background",
+        "license": "CC0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "oksmith / publicdomainq.net (via Openclipart)",
+        "sourcePage": "https://commons.wikimedia.org/wiki/File:Anime_girl_publicdomainq.png",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Anime_girl_publicdomainq.png",
+        "sha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+        "bytes": 220260,
+        "width": 1570,
+        "height": 2400,
+        "mode": "RGBA",
+        "alphaExtrema": [
+          0,
+          255
+        ],
+        "alphaBoundingBox": [
+          0,
+          0,
+          1570,
+          2400
+        ],
+        "traits": "transparent-background; hair-bow; pointing-hand; clothing; complex-hair",
+        "localPath": "%TEMP%\\opencode\\artwork\\Anime_girl_publicdomainq.png"
+      },
+      "evaluation": {
+        "allChecksPassed": true,
+        "layerCount": 14,
+        "observedTags": [
+          "back hair",
+          "headwear",
+          "earwear",
+          "neck",
+          "topwear",
+          "ears",
+          "face",
+          "mouth",
+          "handwear",
+          "eyewhite",
+          "irides",
+          "eyebrow",
+          "eyelash",
+          "front hair"
+        ],
+        "compositeMetrics": {
+          "sourceCoveredFraction": 0.649293,
+          "compositeCoveredFraction": 0.584827,
+          "alphaMaskIoUAtThreshold10": 0.883168,
+          "alphaMeanAbsoluteError": 0.081113,
+          "rgbMeanAbsoluteErrorOnUnion0To255": 37.32,
+          "rgbMeanAbsoluteErrorAll0To255": 24.735,
+          "sourcePixelsUnchangedNote": "Source file is never resampled in place; comparison here is AI reconstruction composite vs original source."
+        },
+        "layerDepthRange": {
+          "back hair": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 240.0
+          },
+          "headwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 225.0
+          },
+          "earwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 220.0
+          },
+          "neck": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 201.0
+          },
+          "topwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 194.0
+          },
+          "ears": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 153.0
+          },
+          "face": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 148.0
+          },
+          "mouth": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 204.0
+          },
+          "handwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 134.0
+          },
+          "eyewhite": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 93.0
+          },
+          "irides": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 85.0
+          },
+          "eyebrow": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 111.0
+          },
+          "eyelash": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 69.0
+          },
+          "front hair": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 30.0
+          }
+        }
+      },
+      "notes": "Production 30-step run on CC0 transparent anime artwork after chunked-SDPA + head-crop clamp compatibility launcher.",
+      "rawPsdFiles": [
+        {
+          "name": "Anime_girl_publicdomainq.psd",
+          "bytes": 1861742,
+          "sha256": "c5b39317cb862bada0a910547f8f82d8f1c02a18ba3c1733e4076df4c348bbc1"
+        },
+        {
+          "name": "Anime_girl_publicdomainq_depth.psd",
+          "bytes": 386486,
+          "sha256": "8b142858317b88b24cfbc36c36a678c539920430b204ce5339de4b2eebd1e8a4"
+        }
+      ]
+    },
+    {
+      "id": "red-suit-512-s30",
+      "jobId": "red-suit-512-s30",
+      "category": "REAL_ARTWORK_30STEP",
+      "steps": 30,
+      "exitCode": 0,
+      "wallSeconds": 707.45,
+      "sampledPeakProcessTreeRssMb": 3038.9,
+      "upstreamStats": {
+        "quant_mode": "nf4",
+        "peak_vram_gb": 4.524589538574219,
+        "layerdiff_time_s": 562.1167552471161,
+        "marigold_time_s": 93.80009722709656,
+        "psd_time_s": 0.519559383392334,
+        "total_time_s": 665.010707616806
+      },
+      "package": {
+        "manifestSha256": "93f440f2cc4d1bda867d54cc91bdd23296808035678d54465acfac90eacb42e7",
+        "compositeSha256": "9604944e4eae21a45829a4fc37ea43a1f6230b57471c6b223e803b16b6a748f6",
+        "layerCount": 15,
+        "observedTags": [
+          "wings",
+          "handwear",
+          "topwear",
+          "neck",
+          "back hair",
+          "ears",
+          "face",
+          "nose",
+          "mouth",
+          "eyewhite",
+          "irides",
+          "eyebrow",
+          "eyelash",
+          "headwear",
+          "front hair"
+        ],
+        "upstream": {
+          "backend": "local",
+          "depthResolution": 512,
+          "modelRevisions": {
+            "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+            "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+          },
+          "quantization": "nf4",
+          "repository": "https://github.com/shitagaki-lab/see-through",
+          "resolution": 512,
+          "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+          "seed": 42,
+          "steps": 30
+        },
+        "sourceAlignedFrame": {
+          "height": 2212,
+          "width": 3203
+        },
+        "alignment": {
+          "inferenceCanvas": 512,
+          "mode": "source-aligned",
+          "padX": 0,
+          "padY": 495,
+          "scale": 6.255859375,
+          "sourceHeight": 2212,
+          "sourceWidth": 3203
+        },
+        "stats": {
+          "alignmentMethod": "inverse center_square_pad_resize via Pillow bilinear; source-aligned",
+          "frameResolution": 512,
+          "groupCount": 0,
+          "layerCount": 15,
+          "quantization": "nf4",
+          "rawOutputHashes": {
+            "depthPsd": "62bba4e880328b56916768e21ba72b92f300f814c2c8a5e0b921afea58f7ce03",
+            "psd": "db79fcbfb2e2d4c9b81d0655dc3a408918ac6b9fd6180bae35b16297ce743023",
+            "psdJson": "08de4bfd4466a4dfd8974a92634af1a241006279706aa33d93a0b119dac571cb"
+          }
+        }
+      },
+      "source": {
+        "id": "red-suit",
+        "filename": "Red_suit_anime_girl.png",
+        "title": "File:Red suit anime girl.png",
+        "description": "Flat-style anime girl in red suit pointing forward on an opaque radial speed-line background",
+        "license": "CC0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "jsks (Pixabay)",
+        "sourcePage": "https://commons.wikimedia.org/wiki/File:Red_suit_anime_girl.png",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/58/Red_suit_anime_girl.png",
+        "sha256": "0a0264ce745f8a8004fcddb84dd408c6e8549d64c29e526a2536058bf4387fb3",
+        "bytes": 1379351,
+        "width": 3203,
+        "height": 2212,
+        "mode": "RGB",
+        "alphaExtrema": [
+          255,
+          255
+        ],
+        "alphaBoundingBox": [
+          0,
+          0,
+          3203,
+          2212
+        ],
+        "traits": "opaque-background; pointing-arm; suit; hairclips; flat-shading",
+        "localPath": "%TEMP%\\opencode\\artwork\\Red_suit_anime_girl.png"
+      },
+      "evaluation": {
+        "allChecksPassed": true,
+        "layerCount": 15,
+        "observedTags": [
+          "wings",
+          "handwear",
+          "topwear",
+          "neck",
+          "back hair",
+          "ears",
+          "face",
+          "nose",
+          "mouth",
+          "eyewhite",
+          "irides",
+          "eyebrow",
+          "eyelash",
+          "headwear",
+          "front hair"
+        ],
+        "compositeMetrics": {
+          "sourceCoveredFraction": 1.0,
+          "compositeCoveredFraction": 0.446307,
+          "alphaMaskIoUAtThreshold10": 0.446307,
+          "alphaMeanAbsoluteError": 0.65248,
+          "rgbMeanAbsoluteErrorOnUnion0To255": 124.755,
+          "rgbMeanAbsoluteErrorAll0To255": 124.755,
+          "sourcePixelsUnchangedNote": "Source file is never resampled in place; comparison here is AI reconstruction composite vs original source."
+        },
+        "layerDepthRange": {
+          "wings": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 241.0
+          },
+          "handwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 235.0
+          },
+          "topwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 191.0
+          },
+          "neck": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 179.0
+          },
+          "back hair": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 173.0
+          },
+          "ears": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 182.0
+          },
+          "face": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 154.0
+          },
+          "nose": {
+            "min": 0,
+            "max": 254,
+            "medianOverAlpha": 130.0
+          },
+          "mouth": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 138.0
+          },
+          "eyewhite": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 99.0
+          },
+          "irides": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 84.0
+          },
+          "eyebrow": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 115.0
+          },
+          "eyelash": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 110.0
+          },
+          "headwear": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 81.0
+          },
+          "front hair": {
+            "min": 0,
+            "max": 255,
+            "medianOverAlpha": 21.0
+          }
+        }
+      },
+      "notes": "Production 30-step run on second CC0 opaque-background artwork; background rapid lines were classified as wings layer (honest defect).",
+      "rawPsdFiles": [
+        {
+          "name": "Red_suit_anime_girl.psd",
+          "bytes": 1848258,
+          "sha256": "db79fcbfb2e2d4c9b81d0655dc3a408918ac6b9fd6180bae35b16297ce743023"
+        },
+        {
+          "name": "Red_suit_anime_girl_depth.psd",
+          "bytes": 403010,
+          "sha256": "62bba4e880328b56916768e21ba72b92f300f814c2c8a5e0b921afea58f7ce03"
+        }
+      ]
+    },
+    {
+      "id": "worker-e2e-smoke-001",
+      "jobId": "worker-e2e-smoke-001",
+      "category": "REAL_WORKER_RUN_SMOKE_1STEP",
+      "steps": 1,
+      "exitCode": 0,
+      "wallSeconds": null,
+      "sampledPeakProcessTreeRssMb": null,
+      "upstreamStats": null,
+      "rawPsd": null,
+      "package": {
+        "manifestSha256": "533a8d17bb1ab1d382c37093b1996eca7f46cd744f97d35a28123b8838999ce1",
+        "compositeSha256": "a50b1fe24a7275d0045f517f6d5a8d72f679f4431fef48088754251249917c91",
+        "layerCount": 23,
+        "observedTags": [
+          "neckwear",
+          "bottomwear",
+          "tail",
+          "eyewear",
+          "handwear",
+          "objects",
+          "ears",
+          "front hair",
+          "face",
+          "nose",
+          "mouth",
+          "legwear",
+          "footwear",
+          "wings",
+          "back hair",
+          "eyebrow",
+          "irides",
+          "eyewhite",
+          "earwear",
+          "neck",
+          "topwear",
+          "headwear",
+          "eyelash"
+        ],
+        "upstream": {
+          "backend": "local",
+          "depthResolution": 512,
+          "modelRevisions": {
+            "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+            "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+          },
+          "quantization": "nf4",
+          "repository": "https://github.com/shitagaki-lab/see-through",
+          "resolution": 512,
+          "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+          "seed": 42,
+          "steps": 1
+        },
+        "sourceAlignedFrame": {
+          "height": 2400,
+          "width": 1570
+        }
+      },
+      "source": {
+        "filename": "Anime_girl_publicdomainq.png",
+        "sha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+        "width": 1570,
+        "height": 2400,
+        "license": "CC0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sourcePage": "https://commons.wikimedia.org/wiki/File:Anime_girl_publicdomainq.png"
+      },
+      "evaluation": {
+        "allChecksPassed": true,
+        "layerCount": 23,
+        "observedTags": [
+          "neckwear",
+          "bottomwear",
+          "tail",
+          "eyewear",
+          "handwear",
+          "objects",
+          "ears",
+          "front hair",
+          "face",
+          "nose",
+          "mouth",
+          "legwear",
+          "footwear",
+          "wings",
+          "back hair",
+          "eyebrow",
+          "irides",
+          "eyewhite",
+          "earwear",
+          "neck",
+          "topwear",
+          "headwear",
+          "eyelash"
+        ],
+        "compositeMetrics": {
+          "sourceCoveredFraction": 0.649293,
+          "compositeCoveredFraction": 0.665495,
+          "alphaMaskIoUAtThreshold10": 0.973037,
+          "alphaMeanAbsoluteError": 0.030482,
+          "rgbMeanAbsoluteErrorOnUnion0To255": 71.694,
+          "rgbMeanAbsoluteErrorAll0To255": 48.012,
+          "sourcePixelsUnchangedNote": "Source file is never resampled in place; comparison here is AI reconstruction composite vs original source."
+        }
+      },
+      "notes": "worker.py run CLI end-to-end (preflight, isolated launch, PSD normalization/validation, atomic publish). 1-step smoke output noisy; quality gate uses 30-step runs. Worker CLI output recorded stdout/stderr without per-stage timestamps; wall time was not instrumented for this smoke (no invented timing).",
+      "workerResult": {
+        "status": "succeeded",
+        "packageManifest": "manifest.json",
+        "manifestSha256": "533a8d17bb1ab1d382c37093b1996eca7f46cd744f97d35a28123b8838999ce1",
+        "layerCount": 23
+      }
+    }
+  ],
+  "failedHistoricalAttempts": [
+    {
+      "run": "anime-girl-512-s30",
+      "description": "first 30-step attempt",
+      "status": "failed",
+      "observed": "HIPBLAS_STATUS_ALLOC_FAILED in SlicedAttnProcessor.get_attention_scores torch.baddbmm; no PSD output",
+      "logPresent": true,
+      "psdExists": false,
+      "note": "Superseded by chunked SDPA compatibility launcher; failure retained honestly in history. Run logs are local ignored artifacts and not committed."
+    },
+    {
+      "run": "anime-girl-512-s30b",
+      "description": "second 30-step attempt",
+      "status": "failed",
+      "observed": "HIPBLAS_STATUS_ALLOC_FAILED in SlicedAttnProcessor.get_attention_scores torch.baddbmm; no PSD output",
+      "logPresent": true,
+      "psdExists": false,
+      "note": "Superseded by chunked SDPA compatibility launcher; failure retained honestly in history. Run logs are local ignored artifacts and not committed."
+    }
+  ],
+  "workerSmoke": {
+    "id": "worker-e2e-smoke-001",
+    "jobId": "worker-e2e-smoke-001",
+    "category": "REAL_WORKER_RUN_SMOKE_1STEP",
+    "steps": 1,
+    "exitCode": 0,
+    "wallSeconds": null,
+    "sampledPeakProcessTreeRssMb": null,
+    "upstreamStats": null,
+    "rawPsd": null,
+    "package": {
+      "manifestSha256": "533a8d17bb1ab1d382c37093b1996eca7f46cd744f97d35a28123b8838999ce1",
+      "compositeSha256": "a50b1fe24a7275d0045f517f6d5a8d72f679f4431fef48088754251249917c91",
+      "layerCount": 23,
+      "observedTags": [
+        "neckwear",
+        "bottomwear",
+        "tail",
+        "eyewear",
+        "handwear",
+        "objects",
+        "ears",
+        "front hair",
+        "face",
+        "nose",
+        "mouth",
+        "legwear",
+        "footwear",
+        "wings",
+        "back hair",
+        "eyebrow",
+        "irides",
+        "eyewhite",
+        "earwear",
+        "neck",
+        "topwear",
+        "headwear",
+        "eyelash"
+      ],
+      "upstream": {
+        "backend": "local",
+        "depthResolution": 512,
+        "modelRevisions": {
+          "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        },
+        "quantization": "nf4",
+        "repository": "https://github.com/shitagaki-lab/see-through",
+        "resolution": 512,
+        "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "seed": 42,
+        "steps": 1
+      },
+      "sourceAlignedFrame": {
+        "height": 2400,
+        "width": 1570
+      }
+    },
+    "source": {
+      "filename": "Anime_girl_publicdomainq.png",
+      "sha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+      "width": 1570,
+      "height": 2400,
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Anime_girl_publicdomainq.png"
+    },
+    "evaluation": {
+      "allChecksPassed": true,
+      "layerCount": 23,
+      "observedTags": [
+        "neckwear",
+        "bottomwear",
+        "tail",
+        "eyewear",
+        "handwear",
+        "objects",
+        "ears",
+        "front hair",
+        "face",
+        "nose",
+        "mouth",
+        "legwear",
+        "footwear",
+        "wings",
+        "back hair",
+        "eyebrow",
+        "irides",
+        "eyewhite",
+        "earwear",
+        "neck",
+        "topwear",
+        "headwear",
+        "eyelash"
+      ],
+      "compositeMetrics": {
+        "sourceCoveredFraction": 0.649293,
+        "compositeCoveredFraction": 0.665495,
+        "alphaMaskIoUAtThreshold10": 0.973037,
+        "alphaMeanAbsoluteError": 0.030482,
+        "rgbMeanAbsoluteErrorOnUnion0To255": 71.694,
+        "rgbMeanAbsoluteErrorAll0To255": 48.012,
+        "sourcePixelsUnchangedNote": "Source file is never resampled in place; comparison here is AI reconstruction composite vs original source."
+      }
+    },
+    "notes": "worker.py run CLI end-to-end (preflight, isolated launch, PSD normalization/validation, atomic publish). 1-step smoke output noisy; quality gate uses 30-step runs. Worker CLI output recorded stdout/stderr without per-stage timestamps; wall time was not instrumented for this smoke (no invented timing).",
+    "workerResult": {
+      "status": "succeeded",
+      "packageManifest": "manifest.json",
+      "manifestSha256": "533a8d17bb1ab1d382c37093b1996eca7f46cd744f97d35a28123b8838999ce1",
+      "layerCount": 23
+    }
+  },
+  "uiValidation": {
+    "file": "docs/evidence/v061-real-ui-validation.json",
+    "allChecksPassed": true,
+    "checks": 16,
+    "source": {
+      "name": "Anime_girl_publicdomainq.png",
+      "sha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+      "width": 1570,
+      "height": 2400,
+      "bytes": 220260
+    },
+    "package": {
+      "dir": "tests\\e2e-output\\real-inference\\anime-girl-512-s30c\\package",
+      "manifestSha256": "cf7c61f70207631e50b5f42089d9a2bcb1743e1b47d124ccabe2beaee43fdc0e",
+      "jobId": "anime-girl-512-s30c",
+      "upstreamRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+      "quantization": "nf4",
+      "layerCount": 14,
+      "tags": [
+        "back hair",
+        "headwear",
+        "earwear",
+        "neck",
+        "topwear",
+        "ears",
+        "face",
+        "mouth",
+        "handwear",
+        "eyewhite",
+        "irides",
+        "eyebrow",
+        "eyelash",
+        "front hair"
+      ]
+    }
+  },
+  "blockedExternal": [
+    "NVIDIA CUDA real inference: no NVIDIA GPU/CUDA host on this machine (route kept intact, not empirically verified here).",
+    "AMD Linux native ROCm: no Linux host/SSH; unverified.",
+    "Docker image build/run and install-worker.sh execution: no Docker/WSL distro/Linux host; unverified.",
+    "Clean-machine installer and Windows 11 vendor-listed test: not performed.",
+    "BF16 quality profile on ROCm/CUDA: baseline weight download remained partial; BF16 inference not run (RX 6700 XT 12 GB below the 20 GiB BF16 preflight threshold).",
+    "Private-compute native certificate-pin/mTLS transport: disclosed app limitation; mock TLS verified only."
+  ],
+  "knownRealFindings": [
+    "Importer 256 MB decoded budget rejected a genuine 1570x2400 14-layer package (~266 MB); raised bounded budget to 768 MiB with tests.",
+    "Schema v4 project reopen retained-payload caps (256 MB) rejected the genuine 392 MB saved project; raised bounded scene limits to 768 MiB, project char cap to 480 MiB below V8 single-string limit, and added explicit save guard for oversized projects. Very large 3203x2212 15-layer projects (~737 MB JSON) remain above the single-string project cap and now fail save with actionable error.",
+    "diffusers 0.37 group/CPU offload broke quantized ROCm execution (group-offload bnb Linear4bit NaNs; CPU-offload device mismatch; stock max slicing loops exhausted rocBLAS workspace on 30-step runs); compatibility launcher uses resident GPU + custom chunked SDPA attention (max 160M score elements per call) and clamps upstream _crop_head bounds.",
+    "Opaque-background artwork (red-suit) had rapid speed lines classified as a wings layer and lost original background in normalized composite; transparent-background anime-girl produced cleaner semantic alignment (14 layers) with some semantic/color defects (e.g., back hair layer color)."
+  ]
+}

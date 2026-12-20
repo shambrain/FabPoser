@@ -7,7 +7,7 @@ illustration into a controllable 2.5D scene. The original source image is immuta
 depth maps, expanded depth maps and camera views are derived assets, and moving the camera
 renders from those assets instead of regenerating the character.
 
-Current implementation (v0.6.1: per-layer alpha/local-depth editing + deployable isolated worker/private transport; real See-through GPU inference remains blocked on this host):
+Current implementation (v0.6.1 + real-backend validation: per-layer alpha/local-depth editing, deployable isolated worker/private transport, and **real pinned See-through inference verified locally on this Windows 10 + AMD RX 6700 XT host through a capability-probed ROCm 10.2 worker route** - 30-step 512 px CC0 runs produced genuine 14/15-layer packages, `worker.py preflight` exits 0, real `worker.py run` succeeded, and the built app imported/edited/saved/reopened/exported a real 14-layer package; see `docs/evidence/v061-real-backend-validation.md`):
 
 - **Tiefling Parallax** — fast cursor-driven shader displacement over a dense textured depth
   mesh. Adapted from [Tiefling](https://github.com/combatwombat/tiefling) at revision
@@ -52,14 +52,22 @@ URL and verifies SHA-256 `df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcd
 
 ```powershell
 npm run typecheck           # strict TypeScript, no emit
-npm run test                # Vitest unit suite (185 tests)
+npm run test                # Vitest unit suite (25 files / 206 tests)
 npm run build               # tsc + Vite production build (dist/)
 npm run fixtures            # regenerate synthetic test images (git-ignored)
 npm run preview             # serve dist/ at http://localhost:4173 (needed for e2e)
-npm run e2e                 # Playwright-core against built app (152 checks incl. v0.6 fixture-only workflow)
+npm run e2e                 # Playwright-core against built app (163 checks incl. v0.6/v0.6.1 workflows)
 npm run format:check        # Prettier check
 npm run desktop:build       # dotnet build -c Release
 ```
+
+Real-backend evidence: `docs/evidence/v061-real-backend-validation.md`, `v061-real-preflight.json`,
+`v061-real-inference-results.json`, `v061-real-artwork-evaluation.md`, `v061-real-ui-validation.json`
+and `v061-real-desktop-validation.json` (real 392 MB project reopened on the WebView2 desktop host).
+The real-package built-app check can be rerun against an existing source + normalized package with
+`node scripts/real-package-e2e.mjs --source <CC0 image> --package <package dir>` (preview server required;
+outputs default to ignored `tests/e2e-output/real-inference/ui-validation`). Original CC0 artwork bytes
+and large real outputs are not committed.
 
 E2E writes screenshots and JSON results to `docs/evidence/v06-*` (latest) and `benchmark.json`. The script expects
 `http://localhost:4173/` and Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe`
@@ -76,8 +84,9 @@ See [docs/adr/0002-desktop-host-dotnet-webview2.md](docs/adr/0002-desktop-host-d
 for the measured Tauri vs .NET host comparison (Rust toolchain absent in the recorded environment).
 
 Diagnostics flags: `--log=<file>`, `--screenshot=<png> --exit-after-screenshot`,
-`--smoke-save-path=<png>`, `--web-root=<dir>`, `--url=<dev server>`. Set `FABPOSER_DEVTOOLS=1`
-to enable WebView2 DevTools.
+`--smoke-save-path=<png>`, `--web-root=<dir>`, `--url=<dev server>`, and test-only
+`--remote-debugging-port=<1024-65535>` (explicit loopback CDP for automated desktop validation;
+not set by default). Set `FABPOSER_DEVTOOLS=1` to enable WebView2 DevTools.
 
 ## Architecture (short)
 
@@ -111,13 +120,21 @@ to enable WebView2 DevTools.
 
 - A single image + depth map is a 2.5D surface. Orbit mode cannot reveal hidden sides or the back;
   movement is bounded with warnings and amber gap diagnostics. It is not a 3D model.
-- See-through anime reconstruction foundation is implemented (pinned provenance/license gate,
-  isolated worker protocol + source-aligned normalized package importer, editable `ai-inferred`
-  semantic layers, mode 5 review UI, schema v4 derived persistence, OpenRaster export). **Real
-  See-through inference is blocked on this Windows 10 + RX 6700 XT host** (no Python 3.12/PyTorch
-  2.8/diffusers/psd-tools runtime, no verified weights, no configured private compute host);
-  no model inference or real artwork quality is claimed. PSD import/export and EXR are still not
-  implemented. OpenRaster (.ora) is the layered export format; PSD round-trip was not validated.
+- See-through anime reconstruction is implemented (pinned provenance/license gate, isolated worker
+  protocol + compatibility launcher + source-aligned normalized package importer, editable
+  `ai-inferred` semantic layers, mode 5 review UI, schema v4 derived persistence, OpenRaster
+  export) and **real local pinned inference is verified on this host through the capability-probed
+  Windows AMD ROCm 10.2 NF4 route** (`worker/seethrough/deploy/requirements-rocm102-win.txt`).
+  Linux x86_64 NVIDIA CUDA 12.8 artifacts remain implemented but unverified here; Docker/compose/
+  install script and clean-machine/Windows 11 vendor-listed tests were not executed. BF16 quality
+  profile was not run (weight download partial; needs 20 GiB VRAM). Real 30-step evaluation shows
+  usable semantic decomposition on transparent CC0 anime art with defects and failed background
+  separation on an opaque speed-line artwork (classified as a `wings` layer) - see
+  `docs/evidence/v061-real-artwork-evaluation.md`; this is not lossless ground-truth layer
+  recovery. Decoded package budget is 768 MiB; project JSON is capped at 480 MiB (very large
+  3203x2212 15-layer saves exceed the browser single-string project cap and fail clearly).
+  PSD import/export and EXR are still not implemented. OpenRaster (.ora) is the layered export
+  format; PSD round-trip was not validated.
 - Manual mask/depth edits, layer transforms and cutouts operate on the source-size 2D canvas and
   the deterministic 2.5D compositor; moving a cutout reveals transparency and an amber gap
   diagnostic instead of inventing hidden pixels.
@@ -458,17 +475,37 @@ verified weights, no paired compute host).
   test hook, replay rejection, bounded transfers, structured progress polling, cancellation,
   verified result/manifest/download, cleanup/purge/TTL). Reconstruction UI connects, pairs, shows
   preflight/hardware/model-install state, profile selection, explicit per-job consent, progress,
-  cancel/retry, result review/import and cleanup. **Mock-worker TLS tests pass 7/7; real GPU
-  inference is still not available/claimed.**
+  cancel/retry, result review/import and cleanup. **Mock-worker TLS tests pass 7/7**; the real
+  local backend is now verified separately through the capability-probed ROCm worker route below
+  (live native certificate-pin transport is still not implemented; OS TLS validation is used when
+  the pin field is empty).
 - **PSD validation:** controlled real PSD fixtures with nested groups/offsets/opacity/visibility/
-  alpha/malformed cases pass 2/2 with psd-tools 1.28.0 in a temporary isolated target; normalizer
-  hardened (no silent drops, asset hashes, composite, groups); TS importer creates nested scene
-  groups. Pinned `psd-tools==1.14.2` was not found on the configured PyPI index and real upstream
-  PSD output validation remains blocked.
+  alpha/malformed cases pass 2/2; normalizer hardened (no silent drops, asset hashes, composite,
+  groups); TS importer creates nested scene groups. Pinned `psd-tools[composite]==1.14.2` was
+  resolved/installed from public PyPI in the isolated Python 3.12 env, and genuine 30-step
+  upstream PSDs were normalized and validated into real 14/15-layer packages.
 - **Verification:** `npm run format:check`, `typecheck`, `test` (25 files / 206 tests), `build`,
   `e2e` (163/163), `desktop:build`, `node scripts/desktop-v06-test.mjs` (9/9 real WebView2),
-  isolated Python 23/23 (12 worker + 9 installer + 2 PSD); preflight exit 3 (`available:false`).
-  Evidence: `docs/evidence/v061-*`. No weights, private artwork or test certificates committed.
-  Known limits: raw RGB pixel painting not implemented; real GPU inference/PSD/performance/artwork
-  evaluation blocked by external hardware/access; no native certificate-pin bridge in WebView2 UI
-  yet (OS TLS validation used when pin field empty).
+  isolated Python 23/23 before real validation, then **25/25** with `psd-tools 1.14.2`; worker
+  preflight now exits 0 (`available:true`) in the provisioned ROCm env. Evidence:
+  `docs/evidence/v061-*`. No weights, private artwork or test certificates committed.
+  Known limits: raw RGB pixel painting not implemented; Linux/CUDA/Docker/clean-machine/BF16 and
+  native certificate-pin transport remain unverified; very large single-file projects are capped
+  below the browser string limit; upstream opaque-background art quality is limited.
+
+### Real-backend validation summary (2026-12-20/21)
+
+- Capability-probed Windows 10 + AMD RX 6700 XT (`gfx1031`) ROCm 10.2 NF4 route in an isolated
+  Python 3.12 venv (`deploy/requirements-rocm102-win.txt`); not vendor-listed, reported honestly
+  as `capability-validated-community`. Real GPU/NF4 probes + preflight exit 0; real 1/4/30-step
+  runs, real PSDs/normalized packages, `worker.py run` real smoke exit 0.
+- 30-step 512 px: `anime-girl-512-s30c` 723.4 s wall / 4.52 GB VRAM / 14 layers; `red-suit-512-s30`
+  707.5 s / 4.52 GB / 15 layers. Real evaluation: transparent anime art usable with color/edge
+  defects; opaque speed-line art misclassified background as `wings` (not general matting).
+- Real defects fixed after genuine packages surfaced 256 MiB limits: decoded package and schema v4
+  derived/payload caps raised to bounded 768 MiB; project JSON cap 480 MiB with clear oversize-save
+  error; long-job timeout 7200 s; compatibility launcher (resident GPU + chunked SDPA + head-crop
+  clamp) and Docker copy fixed.
+- Built-app real 14-layer package workflow 16/16; real 392 MB saved project on WebView2 desktop
+  7/7 (load 9.0 s); full evidence `docs/evidence/v061-real-backend-validation.md` and
+  `v061-real-artwork-evaluation.md`.

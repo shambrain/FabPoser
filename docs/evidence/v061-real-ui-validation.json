@@ -1,0 +1,165 @@
+{
+  "startedAt": "2026-12-20T19:54:17.719Z",
+  "kind": "real-cc0-artwork-normalized-package-ui-validation",
+  "note": "Genuine pinned See-through output package imported through the built FabPoser UI. Original CC0 artwork bytes remain outside Git.",
+  "source": {
+    "name": "Anime_girl_publicdomainq.png",
+    "sha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+    "width": 1570,
+    "height": 2400,
+    "bytes": 220260
+  },
+  "package": {
+    "dir": "tests\\e2e-output\\real-inference\\anime-girl-512-s30c\\package",
+    "manifestSha256": "cf7c61f70207631e50b5f42089d9a2bcb1743e1b47d124ccabe2beaee43fdc0e",
+    "jobId": "anime-girl-512-s30c",
+    "upstreamRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "quantization": "nf4",
+    "layerCount": 14,
+    "tags": [
+      "back hair",
+      "headwear",
+      "earwear",
+      "neck",
+      "topwear",
+      "ears",
+      "face",
+      "mouth",
+      "handwear",
+      "eyewhite",
+      "irides",
+      "eyebrow",
+      "eyelash",
+      "front hair"
+    ]
+  },
+  "checks": [
+    {
+      "name": "real CC0 artwork imports and auto-depth completes on WebGPU",
+      "pass": true,
+      "detail": "Unsaved changesAnime_girl_publicdomainq.png · 1570 × 2400SHA-256 d51f…65e2 (unchanged)No source upload · local onlyDepth"
+    },
+    {
+      "name": "unmodified real-artwork exact-front export is pixel-identical RGBA to source",
+      "pass": true,
+      "detail": "1570x2400 mismatchedBytes=0"
+    },
+    {
+      "name": "real package decodes into before/after previews with all real semantic layers and NO fixture warning",
+      "pass": true,
+      "detail": "layers=14 fixtureWarning=false sourceHash=d51fea3bef4c"
+    },
+    {
+      "name": "review raw manifest provenance matches normalized real package hashes",
+      "pass": true,
+      "detail": "job=anime-girl-512-s30c sha=cf7c61f70207"
+    },
+    {
+      "name": "real package import creates one undoable AI-inferred reconstruction group with all layers",
+      "pass": true,
+      "detail": "Imported 14 layers into See-through Reconstruction as one undoable scene command. Rename/reorder/visibility/lock/opacity and depth-transform corrections are ava"
+    },
+    {
+      "name": "undo removes real reconstruction as one scene command and redo restores all editable layers above immutable source",
+      "pass": true,
+      "detail": "{\"group\":1,\"semanticRows\":14,\"source\":1,\"hasFace\":true,\"total\":14}"
+    },
+    {
+      "name": "real semantic layer transform edit participates in unified history",
+      "pass": true,
+      "detail": "5 -> 0 -> 5"
+    },
+    {
+      "name": "Layer Edit targets layer-local alpha/depth, retains ai-inferred provenance and raw asset hashes",
+      "pass": true,
+      "detail": "Editing LAYER-LOCAL ALPHA of “Face”. This is NOT the global/source mas | local pixel → world: rotate 0.0°, scale 1.00, translate (5.0, 0.0) · p"
+    },
+    {
+      "name": "real layer-local alpha erase stroke changes only that layer alpha and records edited asset",
+      "pass": true,
+      "detail": "alpha region mean 239.3 -> 191.2 | layer:seethrough-face:alpha:edited · 5242b745…485f42"
+    },
+    {
+      "name": "real layer-local depth paint + sampling works and keeps raw imported depth immutable",
+      "pass": true,
+      "detail": "layer:seethrough-face:depth:edited · c2b33bf7…25f022 | Sampled layer-local depth 230 at local (644.8, 1080.0). Bright ="
+    },
+    {
+      "name": "schema v4 save persists real source hash, 14 AI-inferred layers, provenance, raw/edited hashes and group",
+      "pass": true,
+      "detail": "layers=14 job=anime-girl-512-s30c alphaEdited=true"
+    },
+    {
+      "name": "reopened real project restores edited alpha/depth, transform, provenance and identical exact-front output",
+      "pass": true,
+      "detail": "alpha=layer:seethrough-face:alpha:edited transform=local pixel → world: rotate 0.0°, scale 1.00, translate (5 front=bb0c34bfa051"
+    },
+    {
+      "name": "camera WebGL viewport renders real AI-derived layers, refreshes on visibility and changes with orbit yaw",
+      "pass": true,
+      "detail": "derived-vs-source=4.104 restored=0.000 yaw=17.828"
+    },
+    {
+      "name": "real reconstructed scene camera-view PNG export has expected source dimensions and alpha",
+      "pass": true,
+      "detail": "1570x2400 colorType=6 bytes=2080366"
+    },
+    {
+      "name": "real reconstructed scene exports OpenRaster with semantic layers/group and passes independent validator",
+      "pass": true,
+      "detail": "layers=15 validator=0 "
+    },
+    {
+      "name": "no uncaught page errors during real-package UI validation",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "exports": [
+    {
+      "scope": "real-source-front-exact",
+      "name": "Anime_girl_publicdomainq_front_exact.png",
+      "sha256": "9add48aa8785bc964ac9e9f1e7acb86e938e813b2b3c0c67944a7836ad4c9f22",
+      "bytes": 15075618,
+      "pixelIdentical": true
+    },
+    {
+      "scope": "saved-project",
+      "path": "tests\\e2e-output\\real-inference\\ui-validation\\real-reconstruction-saved.fposer",
+      "sha256": "afebfb386d064c70265b014ded34bbcd4326d1b84732c80c3e13113803fb4d06",
+      "bytes": 392191530
+    },
+    {
+      "scope": "real-reconstruction-front-exact",
+      "sha256": "bb0c34bfa0513bea9c52328e1106ca8d859da0718b5f0c86d003d71d7f0c99e9",
+      "bytes": 15075618,
+      "reopenedSha256": "bb0c34bfa0513bea9c52328e1106ca8d859da0718b5f0c86d003d71d7f0c99e9"
+    },
+    {
+      "scope": "real-camera-view",
+      "name": "Anime_girl_publicdomainq_orbit_view.png",
+      "sha256": "ebe77041d252be366762ecc9b0a34962fdfb4e59f13d6957f5c1117c92bed44b",
+      "bytes": 2080366,
+      "w": 1570,
+      "h": 2400
+    },
+    {
+      "scope": "real-openraster",
+      "sha256": "7e553ebba585e5dc863868effe90825da0bc3b70815e4c3aa620505081d5ce4c",
+      "bytes": 241385532,
+      "layerPngEntries": 15,
+      "validatorExitCode": 0
+    }
+  ],
+  "timingsMs": {
+    "packageValidateDecodeReview": 7618,
+    "importSelected": 7327
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpuAdapter": true
+  },
+  "finishedAt": "2026-12-20T19:57:04.574Z",
+  "allChecksPassed": true
+}

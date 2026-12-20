@@ -1,8 +1,8 @@
 # FabPoser v0.6.0 - See-through Anime Reconstruction Integration
 
-**Status (2026-12-20, post independent review): integration foundation implemented and verified; real See-through inference, real artwork evaluation and live private-compute transport remain BLOCKED on this host.**
+**Status (2026-12-20, real-backend validation update): integration foundation implemented and verified; real local pinned See-through inference, real PSD extraction, real normalized packages, real `worker.py run` CLI execution and built-app real-package UI import/edit/save/reopen/camera/export are now VERIFIED on this Windows 10 19045 + AMD RX 6700 XT host through a capability-probed AMD ROCm 10.2 route.** Linux/CUDA/Docker/clean-machine execution, BF16 quality inference and live native certificate-pin private-compute transport remain unverified and are not claimed. See `docs/evidence/v061-real-backend-validation.md`, `v061-real-artwork-evaluation.md`, `v061-real-inference-results.json`, `v061-real-preflight.json` and `v061-real-ui-validation.json`. The earlier v0.6.0/v0.6.1 blocked-host sections below are retained as historical records and are superseded by this update.
 
-FabPoser v0.6 adds the pinned See-through contract, an isolated Python worker foundation with a source-aligned normalized package format, a native importer that turns validated semantic layers/depth into editable FabPoser scene layers, an Anime Reconstruction review workflow (mode 5), independent review fixes and honest preflight/license/compute-status UI. It does **not** claim that a real See-through model ran on this machine. The definition-of-done inference gates (a compatible compute host, actual model run, real artwork evaluation) remain open and are reported in `docs/evidence/v06-backend-preflight.md`, `v06-inference-results.json`, `v06-artwork-evaluation.md` and `v06-review.md`.
+FabPoser v0.6 adds the pinned See-through contract, an isolated Python worker foundation with a source-aligned normalized package format, a native importer that turns validated semantic layers/depth into editable FabPoser scene layers, an Anime Reconstruction review workflow (mode 5), independent review fixes and honest preflight/license/compute-status UI. The real 30-step 512 px runs on this host produced genuine PSDs/normalized packages (14 layers on transparent CC0 artwork, 15 layers on opaque-background CC0 artwork); the app's real 14-layer package workflow passed 16/16 built-app UI checks. Vendor ROCm matrix caveat: Windows 10 + RX 6700 XT/gfx1031 is not vendor-listed; the worker reports `capability-validated-community` and requires real GPU/NF4 probes. Linux x86_64 NVIDIA CUDA 12.8 remains implemented-but-unverified here; Docker/compose/install script were not executed.
 
 The product invariant is unchanged: the imported source artwork is immutable; camera moves are deterministic scene transforms; derived AI semantic layers are clearly marked `ai-inferred` and never presented as recovered truth.
 
@@ -205,21 +205,25 @@ and live private transport. `Start local inference` is disabled on this host; no
   cancellation/TLS error mapping during fetch and body reads, 401/403 rejection without reading the
   body, and an injected native certificate-pin verifier requirement when a pin is configured (no
   boolean bypass). No live private server/transport exists here.
-- Normalized package decoding enforces a **256 MB decoded memory budget** (RGBA+depth+mask+
-  composite) before PNG allocation; the UI validates names/counts and compressed file sizes (2 MB
-  JSON, 32 MB/asset, 128 MB total) before reading Files; importer validates exact alignment geometry,
+- Normalized package decoding enforces a bounded **768 MiB decoded memory budget** (RGBA+depth+mask+
+  composite) before PNG allocation (raised from 256 MiB after a genuine 1570x2400 14-layer package
+  exceeded it); the UI validates names/counts and compressed file sizes (2 MB JSON, 32 MB/asset,
+  128 MB total) before reading Files; importer validates exact alignment geometry,
   duplicate/reused/unexpected paths, PNG/depth/alpha, source hash/dims and pins before mutation.
   The immutable source layer can never carry derived pixels/depth/provenance (strict load rejects;
   non-strict drops; compositor and ORA always use source RGBA for the source layer).
 - Project persistence keeps `PROJECT_SCHEMA_VERSION = 4` per the v0.6 requirement, with optional
   additive fields (`derivedRgbaBase64`, `layerDepthBase64`, `seeThrough`). Strict load validates
-  lengths/base64, 256 MB derived/per-layer payload caps, source-layer rules, pinned
+  lengths/base64, 768 MiB derived/per-layer payload caps (raised from 256 MiB after a genuine
+  392 MB real reconstructed project failed reopen), source-layer rules, pinned
   provenance/source hash/model revisions and hash verification; unreferenced/tampered data fails.
+  Project JSON is capped at 480 MiB (below V8's ~512 MB single-string limit) and over-limit saves
+  fail with an actionable error instead of writing an unopenable file.
   **Compatibility caveat:** an older v0.5.3 reader accepts schema 4 but cannot verify the new
   derived fields and reports HASH_MISMATCH instead of UNSUPPORTED_VERSION; open v0.6-derived
   projects with v0.6.0+. `APP_VERSION` and `package.json` are `0.6.0`. Scene history shares
-  immutable scene references (no duplicate derived buffers per snapshot) under a 544 MB payload
-  budget sized to one strict-max scene command.
+  immutable scene references (no duplicate derived buffers per snapshot) under a history payload
+  budget sized to `2 * MAX_SCENE_PAYLOAD_BYTES + 64 MiB` (1600 MiB with the 768 MiB cap).
 - Camera WebGL texture caching keys on source SHA-256 + edit revision so derived/edited scenes
   render in Tiefling/Orbit modes; Exact Front overlay and exact-front PNG export share the same
   current scene composite buffer (source bytes only when scene is untouched).
@@ -229,7 +233,7 @@ and live private transport. `Start local inference` is disabled on this host; no
 
 ## 5. Normalized package contract (`fabposer-seethrough-package` schema 1)
 
-Limits: <=23 layers, 32 MB per asset, 128 MB total compressed package, 256 MB decoded budget,
+Limits: <=23 layers, 32 MB per asset, 128 MB total compressed package, 768 MiB decoded budget,
 source <=8192 px / 32 MP. Safe relative `.png`/`.json` paths only; traversal/absolute/backslashes/
 schemes/executables/unreferenced/duplicate assets rejected; Python validator also rejects symlinks.
 
@@ -371,12 +375,20 @@ artwork corpus is evaluated.
   extracts nested groups into manifest `groups`/layer `groupId`, preserves visibility/opacity/
   names/tags/offsets/alpha, rejects unsupported/empty/duplicate/missing/extra layers without
   silent drops, writes asset hashes + composite, and the TS importer creates nested scene groups.
-  Actual controlled PSD fixtures pass (2/2 with psd-tools 1.28.0 in temp env). Real upstream PSD
-  output validation remains blocked (no GPU run) and pinned 1.14.2 availability is an external
-  prerequisite.
+  Actual controlled PSD fixtures pass (2/2). **2026-12-20 real update:** pinned
+  `psd-tools[composite]==1.14.2` resolved and installed from public PyPI in the isolated Python
+  3.12 environment; genuine upstream model-generated PSDs from 1/4/30-step runs were normalized
+  and validated into real packages (14/15-layer 30-step packages on CC0 artwork), and the real
+  14-layer package passed built-app import/edit/save/reopen/camera/export validation. The earlier
+  "blocked/no GPU run" and local-index availability statements are historical and superseded.
 - **Verification after v0.6.1 changes:** `npm run format:check`, `npm run typecheck`, `npm test`
   (25 files / 206 tests), `npm run build`, `npm run e2e` (163/163), `npm run desktop:build`,
   `node scripts/desktop-v06-test.mjs` (9/9) all pass; isolated Python tests 23/23 pass; worker
-  preflight CLI exits 3. Evidence: `docs/evidence/v061-*`. No weights, private artwork or test certs
-  are committed. Real inference, real PSD, real GPU performance and live UI-to-real-worker
-  verification remain blocked/unclaimed.
+  preflight CLI previously exited 3 on the unprovisioned base host. **2026-12-20 real-backend
+  validation update:** with the isolated Python 3.12 ROCm venv + verified NF4 weights, preflight
+  exits 0 (`available:true`, capability-validated RX 6700 XT), real 1/4/30-step inference and
+  `worker.py run` succeed, real packages are produced (30-step 14/15 layers), and the built-app
+  real-package script `scripts/real-package-e2e.mjs` passed 16/16 checks. Isolated Python tests
+  are 25/25; Vitest 25 files / 206 tests; browser E2E 163/163 (rerun after changes). Evidence:
+  `docs/evidence/v061-real-*`. No weights, private artwork or test certs are committed. Linux/
+  CUDA/Docker/clean-machine/BF16 and native-pin private transport remain unverified/unclaimed.

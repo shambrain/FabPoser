@@ -1,0 +1,127 @@
+{
+  "protocolVersion": 1,
+  "workerVersion": "0.6.1",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "system": "Windows",
+  "architecture": "AMD64",
+  "python": "3.12.10",
+  "profile": "low",
+  "quantization": "nf4",
+  "backend": "rocm",
+  "profileSettings": {
+    "quantization": "nf4",
+    "components": [
+      "seethrough-layerdiff3d-nf4",
+      "seethrough-marigold-nf4"
+    ],
+    "resolution": 1024,
+    "depthResolution": 768,
+    "steps": 30,
+    "groupOffload": true,
+    "cpuOffload": true,
+    "description": "NF4, group + CPU offload, 1024 px LayerDiff / 768 px depth, sequential loading."
+  },
+  "gpu": {
+    "ok": true,
+    "name": "AMD Radeon RX 6700 XT",
+    "vendor": "AMD",
+    "architecture": "gfx1031",
+    "memoryTotalMb": 12272.0,
+    "deviceIndex": 1,
+    "multiProcessorCount": 20,
+    "vendorListed": false,
+    "supportLevel": "capability-validated-community",
+    "supportNote": "Not listed in AMD's published ROCm 10.2 OS/GPU support matrix; execution is allowed only because real probes passed."
+  },
+  "gpuMemoryBytes": 12868124672,
+  "accelerator": {
+    "backend": "rocm",
+    "deviceIndex": 1,
+    "deviceName": "AMD Radeon RX 6700 XT",
+    "gcnArchName": "gfx1031",
+    "torchVersion": "2.14.0+rocm10.2.0",
+    "torchvisionVersion": "0.29.0+rocm10.2.0",
+    "hipVersion": "7.17.26434",
+    "rocmVersion": "10.2.0",
+    "supportLevel": "capability-validated-community",
+    "vendorListed": false
+  },
+  "deviceEnv": {
+    "HIP_VISIBLE_DEVICES": "1"
+  },
+  "compatibilityShims": [
+    "diffusers 0.37 group/CPU offload replaced by resident GPU + chunked SDPA attention for quantized ROCm",
+    "pinned upstream head-crop bounds clamped to source image edges in the compatibility launcher",
+    "PYTORCH_HIP_ALLOC_CONF=expandable_segments:True default for long diffusion loops"
+  ],
+  "systemMemoryMb": 31849.98828125,
+  "available": true,
+  "checks": [
+    {
+      "name": "Python 3.12 isolated environment",
+      "ok": true,
+      "detail": "Python 3.12.10 (%TEMP%\\opencode\\rocm-test-venv\\Scripts\\python.exe)."
+    },
+    {
+      "name": "AMD ROCm host platform",
+      "ok": true,
+      "detail": "Windows 10 build 19045 (AMD64); AMD's official ROCm Windows matrix lists Windows 11 25H2 (not Windows 10), so support here is determined only by the real capability probe below."
+    },
+    {
+      "name": "PyTorch ROCm runtime",
+      "ok": true,
+      "detail": "torch 2.14.0+rocm10.2.0; torchvision 0.29.0+rocm10.2.0; HIP 7.17.26434; ROCm 10.2.0. Validated route: torch 2.14.0+rocm10.2.0 / torchvision 0.29.0+rocm10.2.0."
+    },
+    {
+      "name": "AMD GPU identity",
+      "ok": true,
+      "detail": "AMD Radeon RX 6700 XT (gfx1031) 12.0 GiB VRAM, device index 1; Not listed in AMD's published ROCm 10.2 OS/GPU support matrix; execution is allowed only because real probes passed."
+    },
+    {
+      "name": "VRAM capacity",
+      "ok": true,
+      "detail": "AMD Radeon RX 6700 XT 12.0 GiB VRAM (minimum 8 GiB for nf4 profile)."
+    },
+    {
+      "name": "GPU allocation/inference probe",
+      "ok": true,
+      "detail": "fp32-matmul, bf16-matmul, bf16-conv2d, bf16-sdpa on cuda:1 succeeded and synchronized in 1422.0 ms."
+    },
+    {
+      "name": "NF4 quantization probe",
+      "ok": true,
+      "detail": "bitsandbytes 0.51.0 Linear4bit nf4 forward succeeded and synchronized in 47.0 ms."
+    },
+    {
+      "name": "System RAM",
+      "ok": true,
+      "detail": "31.1 GiB total (minimum 16 GiB for nf4)."
+    },
+    {
+      "name": "Free disk space",
+      "ok": true,
+      "detail": "71.3 GiB free at %TEMP%\\opencode\\seethrough-models (minimum 1 GiB for private job temp)."
+    },
+    {
+      "name": "Pinned runtime dependencies",
+      "ok": true,
+      "detail": "diffusers=0.37.0; transformers=5.0.0; psd_tools=1.14.2; PIL=12.1.1; numpy=2.2.6; bitsandbytes=0.51.0"
+    },
+    {
+      "name": "pinned upstream checkout",
+      "ok": true,
+      "detail": "Upstream checkout at pinned fc4440db7c076518e313f378e28b1504e9886a95 (clean)."
+    },
+    {
+      "name": "seethrough-layerdiff3d-nf4",
+      "ok": true,
+      "detail": "24 pinned snapshot files verified by byte size + SHA-256; no unexpected files."
+    },
+    {
+      "name": "seethrough-marigold-nf4",
+      "ok": true,
+      "detail": "16 pinned snapshot files verified by byte size + SHA-256; no unexpected files."
+    }
+  ],
+  "reason": null
+}

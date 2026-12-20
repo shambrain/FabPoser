@@ -328,3 +328,24 @@ counsel.
   `install_models.py` downloads only after explicit operator action.
 - Inherited OpenRAIL++-M / Open RAIL-M use restrictions still apply to Marigold/LayerDiff weights;
   see the v0.6.0 sections above and captured LICENSE/NOTICE texts. No legal advice is provided.
+
+### v0.6.1 real-backend validation additions (2026-12-20/21)
+
+- No additional weights, artwork, binaries or packaged third-party runtime libraries are added to
+  Git by the validation work. The validated Windows ROCm environment (`torch 2.14.0+rocm10.2.0`,
+  `torchvision 0.29.0+rocm10.2.0`, ROCm 10.2.0 runtime components, `bitsandbytes 0.51.0`, AMD
+  device wheels, diffusers/transformers/psd-tools etc.) was installed outside the repository into
+  a temporary isolated venv from public indexes; `worker/seethrough/deploy/requirements-rocm102-win.txt`
+  records only pins and index URLs, not redistributed code. Operators remain responsible for
+  those packages' licenses and notices.
+- The compatibility launcher `worker/seethrough/run_upstream_quantized.py` executes the pinned
+  Apache-2.0 upstream script with an in-memory bounds clamp and ROCm-only diffusers attention/offload
+  shims; the chunked SDPA processor follows diffusers 0.37.0 (`Apache-2.0`) `AttnProcessor2_0`
+  structure. Upstream See-through and diffusers attribution remains as recorded in the v0.6.0
+  sections above.
+- Evaluation artwork used locally was limited to CC0 1.0 public-domain files (`Anime_girl_publicdomainq.png`
+  by oksmith/publicdomainq.net via Wikimedia Commons/Openclipart; `Red_suit_anime_girl.png` by jsks/
+  Pixabay via Wikimedia Commons). Original bytes and large evaluation outputs are not committed or
+  redistributed in this repository; hashes, license metadata and observed quality notes are in
+  `docs/evidence/v061-real-artwork-evaluation.md`. Model outputs remain subject to the inherited
+  weights terms above; no recovered-truth claim is made.

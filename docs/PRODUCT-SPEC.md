@@ -752,3 +752,36 @@ claimed. Full technical contract: `docs/SEE-THROUGH-INTEGRATION.md`.
   offsets, alpha, visibility, opacity, names/tags, depth matching; rejects unsupported/empty/
   malformed layers without silent drops; publishes groups + asset hashes + composite for importer.
   Real model-generated PSD validation remains a gate blocked on compatible compute.
+
+## v0.6.1 real-backend validation product update (2026-12-20/21)
+
+**Status: the real pinned See-through NF4 pipeline, PSD normalization and built-app real-package
+workflow are now verified on this Windows 10 + RX 6700 XT host through a capability-probed AMD
+ROCm 10.2 route; Linux/CUDA/Docker/clean-machine/BF16 and native-pin private transport remain
+unverified.** Evidence: `docs/evidence/v061-real-backend-validation.md`,
+`v061-real-artwork-evaluation.md`, `v061-real-preflight.json`, `v061-real-inference-results.json`,
+`v061-real-ui-validation.json`.
+
+- **Runtime/deployment:** isolated Python 3.12.10 venv; pinned `requirements-rocm102-win.txt`
+  (`torch 2.14.0+rocm10.2.0`, `torchvision 0.29.0+rocm10.2.0`, ROCm 10.2.0, bitsandbytes 0.51.0),
+  upstream requirements, `psd-tools[composite] 1.14.2` resolved; explicit verified pinned weights
+  installed after license review (not bundled); preflight exit 0 with real GPU/NF4 probes and
+  `capability-validated-community`/`vendorListed:false` reporting. RX 6700 XT/Windows 10 are not
+  vendor-listed; no support claim beyond passing probes on this host.
+- **Actual inference/output:** 30-step 512 px NF4 `anime-girl-512-s30c` wall 723.4 s, peak VRAM
+  4.52 GB -> 14-layer normalized package; `red-suit-512-s30` wall 707.5 s -> 15-layer package;
+  real `worker.py run` smoke succeeded end-to-end. Exact Front on unmodified real artwork remains
+  pixel-identical (0 mismatched bytes) and the imported real package is labelled `ai-inferred`.
+- **Quality honesty:** transparent CC0 artwork gives usable semantic layers with color/edge
+  defects; opaque speed-line artwork preserves character parts but misclassifies background as
+  `wings` and drops the background. Not ground-truth recovery or general background matting.
+- **Bounded persistence update:** decoded package budget and schema v4 derived/payload caps raised
+  to 768 MiB after genuine real packages/projects exceeded 256 MiB; project JSON char cap 480 MiB
+  below the browser single-string limit, with explicit oversize-save error. Very large
+  3203x2212 15-layer projects (~737 MB JSON) remain above the single-string cap and fail clearly.
+- **UX behavior preserved:** source immutable, exact front view pixel-identical where unedited,
+  raw/edited layer assets separated and hashed, undo/redo deterministic, transparent export alpha
+  correct, no automatic upload/download/telemetry, and editing/export remain usable without AI/GPU.
+- **Still open:** Linux/CUDA/Docker/clean-machine execution, BF16 quality profile, native
+  WebView2 certificate-pin/mTLS transport, compressed/binary project container for very large
+  full-resolution multi-layer scenes, and broader artwork/background quality evaluation.

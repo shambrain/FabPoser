@@ -628,3 +628,51 @@ compute environment.** This milestone is not reported as a completed See-through
   163/163; desktop build pass; real desktop 9/9; isolated Python 23/23 (12 worker + 9 installer +
   2 real controlled PSD); worker preflight exit 3. Evidence `docs/evidence/v061-*`; no weights or
   private artwork committed.
+
+## v0.6.1 real-backend validation update (2026-12-20/21)
+
+**Status: real local pinned See-through inference, real PSD extraction, normalized packages,
+worker CLI run and real-package app workflow are VERIFIED on this host via a capability-probed
+AMD ROCm 10.2 NF4 route. Linux/CUDA/Docker/clean-machine/BF16/native-pin private transport remain
+unverified and are not claimed.** Evidence: `docs/evidence/v061-real-backend-validation.md`,
+`v061-real-artwork-evaluation.md`, `v061-real-preflight.json`, `v061-real-inference-results.json`,
+`v061-real-ui-validation.json`, and regression records `v061-real-regression-*.json`.
+
+- **Gate 2 (compute feasibility) - UPDATE:** isolated Python 3.12.10 venv with
+  `torch 2.14.0+rocm10.2.0` / `torchvision 0.29.0+rocm10.2.0` / ROCm 10.2.0 / bitsandbytes 0.51.0
+  provisioned outside the repo (`deploy/requirements-rocm102-win.txt`); RX 6700 XT (gfx1031,
+  12 GB) selected by device probe (`HIP_VISIBLE_DEVICES=1`); Windows 10 19045/RX 6700 XT are not
+  in AMD's published vendor matrix, so preflight reports `capability-validated-community`,
+  `vendorListed:false`. Real GPU/NF4 probes + all Version pins passed; preflight exit 0.
+- **Gate 4 (actual inference) - UPDATE:** 30-step 512 px NF4 runs on two CC0 artworks exit 0:
+  `anime-girl-512-s30c` wall 723.4 s, LayerDiff 554.3 s, Marigold 93.5 s, peak VRAM 4.52 GB, peak
+  tree RSS 2617.8 MB -> real PSD/depth PSD/JSON -> 14-layer normalized package; `red-suit-512-s30`
+  wall 707.5 s, LayerDiff 562.1 s, Marigold 93.8 s, peak VRAM 4.52 GB, peak RSS 3038.9 MB ->
+  15-layer normalized package. Earlier 1-step smoke and 4-step run also produced real PSDs.
+  `worker.py run` real smoke succeeded end-to-end (23 layers, atomic publish). Historical failed
+  30-step attempts (`HIPBLAS_STATUS_ALLOC_FAILED`) are retained; fixed via chunked-SDPA launcher.
+- **Gate 5/6 (real PSD normalization + import) - UPDATE VERIFIED:** real PSDs extracted using
+  `psd-tools 1.14.2` (resolved from public PyPI, superseding earlier host-index blocker), normalized
+  and validated; built app imported real 14-layer package, edited layer alpha/depth/transform
+  (alpha erase 239.3 -> 191.2 mean; sampled depth 230; raw assets/provenance retained), undo/redo,
+  saved schema v4 (392 MB JSON) -> close/reopen with identical hashes and exact-front export,
+  camera/orbit rendering, PNG and OpenRaster (15 layer PNG entries; independent validator exit 0).
+  16/16 real-package UI checks passed.
+- **Gate 7 (real artwork evaluation) - UPDATE:** honest review in `v061-real-artwork-evaluation.md`:
+  transparent CC0 anime art gives usable aligned semantic decomposition with color/edge defects;
+  opaque speed-line art preserves character parts but misclassifies background lines as `wings`
+  and loses the background (alpha IoU 0.446). Not lossless recovery/ground truth.
+- **Real defects fixed:** 256 MiB decoded package budget rejected genuine 266 MB 14-layer package
+  -> raised to bounded 768 MiB; 256 MiB project scene payload caps rejected genuine 392 MB saved
+  project -> raised to bounded 768 MiB with history budget dynamic and project JSON char cap raised
+  to 480 MiB (below V8 string limit; oversize save throws actionable error); long-job defaults
+  raised 1800 -> 7200 s; Docker image now includes the compatibility launcher; compatibility
+  shims report in preflight; upstream head-crop clamp bounds tested.
+- **Known remaining limits:** full 3203x2212 15-layer project JSON (~737 MB) exceeds the
+  single-string project cap and fails clearly (needs compressed/binary container); BF16 quality
+  profile unrun (weight download partial; 20 GiB VRAM preflight threshold); Docker/compose,
+  Linux/CUDA, clean-machine and native certificate-pin private-compute bridge remain unverified;
+  upstream output on opaque backgrounds is not general matting.
+- **Final verification observed:** format/typecheck/build pass; Vitest 25 files / 206 tests; browser
+  E2E 163/163; WebView2 desktop 9/9; isolated Python 25/25; worker preflight exit 0; real UI 16/16;
+  real desktop package check recorded in `v061-real-desktop-validation.json` (if present).

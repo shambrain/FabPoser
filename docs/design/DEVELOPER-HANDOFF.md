@@ -155,8 +155,10 @@ Page 08 "08 ? v0.6 See-through Anime Reconstruction" added to `design/FabPoser.f
   layer provenance/transform inspector, schema v4 save/reopen and ORA export notes, undoable history,
   and explicit fixture-only/real-inference-blocked honesty banner.
 App alignment: implemented in `src/components/ReconstructionPanel.tsx` (mode 5), validated by
-fixture-only E2E and real desktop host checks; real See-through inference and artwork evaluation
-remain blocked on this host (`docs/evidence/v06-backend-preflight.md`, `v06-artwork-evaluation.md`).
+fixture-only E2E and real desktop host checks. (2026-12-21 update: real pinned See-through NF4
+inference/evaluation is now verified through a capability-probed ROCm worker route; the blocked
+statements above describe the earlier v0.6 foundation checkpoint. See
+`docs/evidence/v061-real-backend-validation.md`.)
 
 Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented; existing global mask/depth editors remain source-buffer tools while imported layers support transform/visibility/locking/opacity/order/rename/undo.
 
@@ -164,4 +166,4 @@ Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented
 
 - FigCraft page 09 "09 - v0.6.1 Per-layer editing & private compute" added to `design/FabPoser.figcraft` with frames `v061-layer-alpha-editor`, `v061-layer-depth-editor`, and `v061-private-worker-paired` (source preview/hash, explicit LAYER-LOCAL ALPHA/DEPTH vs global labels, alpha/depth tool sets, preview modes, asset hashes, worker pairing consent/connect, preflight hardware report, profile selector, job progress/result/cleanup states), exported to `docs/design/v061-*.png`.
 - Implemented React UI aligned with design tokens/workspace: mode 6 **Layer Edit** (`LayerEditPanel.tsx`) + `EditorCanvas` layer mode; Layers inspector `Edit layer alpha/depth...`; ReconstructionPanel live pairing/connection/preflight/profile/per-job consent/start/cancel/progress/result review/retry/cleanup controls. No screenshots substituted for controls; design files are handoff reference only.
-- Known v0.6.1 limits: raw RGB pixel painting not implemented; per-layer alpha uses imported pixel alpha multiplied by layer matte; WebView2/browser UI refuses certificate pin unless native TLS verifier exists (OS TLS validation used when pin empty); real GPU inference/preflight remain blocked/unverified on this host; mock worker fixtures explicitly labelled.
+- Known v0.6.1 limits: raw RGB pixel painting not implemented; per-layer alpha uses imported pixel alpha multiplied by layer matte; WebView2/browser UI refuses certificate pin unless native TLS verifier exists (OS TLS validation used when pin empty); mock worker fixtures explicitly labelled. **2026-12-21 update:** real GPU inference/preflight, real PSD normalization, built-app real-package workflow (16/16) and real desktop WebView2 project reopen (7/7) are now verified on this host via capability-probed AMD ROCm; Linux/CUDA/Docker/BF16/native-pin transport remain unverified. No new visual design frames were needed for this backend validation beyond the updated option/status copy; real-package checks used the existing FigCraft-aligned controls.
