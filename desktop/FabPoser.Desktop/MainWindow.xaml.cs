@@ -27,6 +27,11 @@ public partial class MainWindow : Window
     private readonly string? _tlsTestRootPath;
     private string? _webRoot;
     private readonly Dictionary<string, PendingNativeTls> _pendingTls = new(StringComparer.Ordinal);
+    private readonly object _pendingTlsLock = new();
+    private const int MaxPendingTlsRequests = 32;
+    private const long MaxPendingTlsBufferedBytes = 256L * 1024 * 1024;
+    private const int MaxTlsBodyChunkBase64Chars = ((512 * 1024 + 2) / 3) * 4;
+    private long _pendingTlsBufferedBytes;
     private bool _allowNavigationToDevUrl;
     private string? _devUrl;
 
@@ -270,6 +275,9 @@ public partial class MainWindow : Window
         public required NativeTlsRequest Request { get; init; }
         public required MemoryStream Body { get; init; }
         public required CancellationTokenSource Cts { get; init; }
+        public bool BodyComplete { get; set; }
+        public bool Sent { get; set; }
+        public long ReservedBytes { get; set; }
     }
 
     private sealed class HostResponse
@@ -315,6 +323,7 @@ public partial class MainWindow : Window
             // Bounded payload (project files with embedded PNG + depth can reach tens of MB).
             const int maxBytes = 256 * 1024 * 1024;
             if (string.IsNullOrEmpty(request.Base64)) throw new InvalidOperationException("Empty payload.");
+            if (request.Base64.Length > ((maxBytes + 2L) / 3) * 4) throw new InvalidOperationException("Payload size is out of bounds.");
             var bytes = Convert.FromBase64String(request.Base64);
             if (bytes.Length == 0 || bytes.Length > maxBytes) throw new InvalidOperationException("Payload size is out of bounds.");
 
@@ -402,6 +411,10 @@ public partial class MainWindow : Window
             var query = ParseQuery(uri.Query);
             query.TryGetValue("name", out var requestedName);
             query.TryGetValue("mime", out var requestedMime);
+            query.TryGetValue("size", out var requestedSize);
+            long declaredSize = -1;
+            if (!long.TryParse(requestedSize, out declaredSize) || declaredSize <= 0 || declaredSize > ProjectFileWriter.MaxBytes)
+                throw new InvalidOperationException("Streaming save requires a valid declared size.");
             var suggested = SanitizeFileName(requestedName);
             var mime = string.IsNullOrWhiteSpace(requestedMime) ? "application/octet-stream" : requestedMime!;
             string path;
@@ -442,11 +455,11 @@ public partial class MainWindow : Window
             using var content = e.Request.Content ?? throw new InvalidOperationException("Empty save payload.");
             // Read/copy on a background task so the WebView2 UI thread stays free to
             // deliver the remaining request stream bytes while the deferral is open.
-            var written = await ProjectFileWriter.WriteAtomicAsync(content, path, CancellationToken.None);
-            if (expectedLength > 0 && written != expectedLength)
-                throw new IOException($"Save stream ended early ({written} of {expectedLength} bytes); previous file was preserved.");
-            if (expectedLength == 0)
-                throw new IOException("Empty save payload.");
+            var written = await ProjectFileWriter.WriteAtomicAsync(content, path, CancellationToken.None, declaredSize);
+            if (expectedLength > 0 && expectedLength != declaredSize)
+                throw new IOException("Declared save size does not match Content-Length; previous file was preserved.");
+            if (written != declaredSize)
+                throw new IOException($"Save stream ended early ({written} of {declaredSize} bytes); previous file was preserved.");
             RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = path });
             Log($"stream-save-ok bytes={written} path={path}");
         }
@@ -497,48 +510,81 @@ public partial class MainWindow : Window
         {
             if (request.Command == "nativeTlsRequest")
             {
-                if (_pendingTls.ContainsKey(id)) throw new InvalidOperationException("Duplicate native TLS request id.");
-                var req = new NativeTlsRequest
+                lock (_pendingTlsLock)
                 {
-                    Method = request.Method ?? "GET",
-                    Url = request.Url ?? string.Empty,
-                    Headers = request.Headers ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
-                    PinSha256 = request.PinSha256,
-                    TimeoutMs = request.TimeoutMs <= 0 ? 30000 : request.TimeoutMs,
-                    MaxResponseBytes = request.MaxResponseBytes <= 0 ? 2 * 1024 * 1024 : request.MaxResponseBytes,
-                };
-                _pendingTls[id] = new PendingNativeTls { Request = req, Body = new MemoryStream(), Cts = new CancellationTokenSource() };
+                    if (_pendingTls.ContainsKey(id)) throw new InvalidOperationException("Duplicate native TLS request id.");
+                    if (_pendingTls.Count >= MaxPendingTlsRequests || _pendingTlsBufferedBytes >= MaxPendingTlsBufferedBytes)
+                        throw new InvalidOperationException("Too many pending native TLS requests.");
+                    var req = new NativeTlsRequest
+                    {
+                        Method = request.Method ?? "GET",
+                        Url = request.Url ?? string.Empty,
+                        Headers = request.Headers ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                        PinSha256 = request.PinSha256,
+                        TimeoutMs = request.TimeoutMs <= 0 ? 30000 : request.TimeoutMs,
+                        MaxResponseBytes = request.MaxResponseBytes <= 0 ? 2 * 1024 * 1024 : request.MaxResponseBytes,
+                    };
+                    _pendingTls[id] = new PendingNativeTls { Request = req, Body = new MemoryStream(), Cts = new CancellationTokenSource() };
+                }
                 return;
             }
-            if (!_pendingTls.TryGetValue(id, out var pending))
+            PendingNativeTls? pending;
+            lock (_pendingTlsLock) _pendingTls.TryGetValue(id, out pending);
+            if (pending is null)
             {
                 ReplyTlsEvent(id, new { id, @event = "error", code = "invalid-request", error = "Unknown or completed native TLS request id." });
                 return;
             }
             if (request.Command == "nativeTlsBodyChunk")
             {
-                if (string.IsNullOrEmpty(request.ChunkBase64)) return;
-                var chunk = Convert.FromBase64String(request.ChunkBase64);
-                if (chunk.Length > 512 * 1024 || pending.Body.Length + chunk.Length > NativeTlsTransport.MaxRequestBytes)
-                    throw new InvalidOperationException("Native TLS request body exceeds the upload limit.");
-                pending.Body.Write(chunk, 0, chunk.Length);
+                lock (_pendingTlsLock)
+                {
+                    if (pending.BodyComplete || pending.Sent) throw new InvalidOperationException("Native TLS request body is already complete.");
+                    if (string.IsNullOrEmpty(request.ChunkBase64)) return;
+                    if (request.ChunkBase64.Length > MaxTlsBodyChunkBase64Chars)
+                        throw new InvalidOperationException("Native TLS request chunk exceeds the upload limit.");
+                    var chunk = Convert.FromBase64String(request.ChunkBase64);
+                    if (chunk.Length > 512 * 1024 || pending.Body.Length + chunk.Length > NativeTlsTransport.MaxRequestBytes ||
+                        _pendingTlsBufferedBytes + chunk.Length > MaxPendingTlsBufferedBytes)
+                        throw new InvalidOperationException("Native TLS request body exceeds the upload limit.");
+                    pending.Body.Write(chunk, 0, chunk.Length);
+                    pending.ReservedBytes += chunk.Length;
+                    _pendingTlsBufferedBytes += chunk.Length;
+                }
                 return;
             }
             if (request.Command == "nativeTlsCancel")
             {
-                try { pending.Cts.Cancel(); } catch (ObjectDisposedException) { }
+                lock (_pendingTlsLock)
+                {
+                    try { pending.Cts.Cancel(); } catch (ObjectDisposedException) { }
+                    if (!pending.Sent)
+                    {
+                        RemovePendingLocked(id, pending);
+                        pending.Cts.Dispose();
+                        pending.Body.Dispose();
+                    }
+                }
                 return;
             }
             if (request.Command == "nativeTlsBodyEnd")
             {
-                pending.Request.Body = pending.Body.Length > 0 ? pending.Body.ToArray() : null;
-                pending.Body.Dispose();
-                var cts = pending.Cts;
+                CancellationTokenSource cts;
+                lock (_pendingTlsLock)
+                {
+                    if (pending.BodyComplete || pending.Sent) throw new InvalidOperationException("Native TLS request body was already completed.");
+                    pending.BodyComplete = true;
+                    pending.Sent = true;
+                    pending.Request.Body = pending.Body.Length > 0 ? pending.Body.ToArray() : null;
+                    pending.Body.Dispose();
+                    cts = pending.Cts;
+                }
+                var req = pending.Request;
                 _ = Task.Run(async () =>
                 {
                     try
                     {
-                        var response = await NativeTlsTransport.SendAsync(pending.Request, LoadTlsTestRoots(), cts.Token);
+                        var response = await NativeTlsTransport.SendAsync(req, LoadTlsTestRoots(req.Url), cts.Token);
                         const int chunkSize = 192 * 1024;
                         for (var offset = 0; offset < response.Body.Length; offset += chunkSize)
                         {
@@ -561,7 +607,7 @@ public partial class MainWindow : Window
                     }
                     finally
                     {
-                        _pendingTls.Remove(id);
+                        lock (_pendingTlsLock) RemovePendingLocked(id, pending);
                         cts.Dispose();
                     }
                 });
@@ -569,14 +615,35 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            _pendingTls.Remove(id);
+            lock (_pendingTlsLock)
+            {
+                if (_pendingTls.TryGetValue(id, out var current) && !current.Sent)
+                {
+                    RemovePendingLocked(id, current);
+                    try { current.Cts.Dispose(); } catch { }
+                    try { current.Body.Dispose(); } catch { }
+                }
+            }
             ReplyTlsEvent(id, new { id, @event = "error", code = "invalid-request", error = ex.Message });
         }
     }
 
-    private System.Security.Cryptography.X509Certificates.X509Certificate2Collection? LoadTlsTestRoots()
+    private void RemovePendingLocked(string id, PendingNativeTls pending)
+    {
+        if (_pendingTls.TryGetValue(id, out var current) && ReferenceEquals(current, pending))
+        {
+            _pendingTls.Remove(id);
+            _pendingTlsBufferedBytes = Math.Max(0, _pendingTlsBufferedBytes - pending.ReservedBytes);
+            pending.ReservedBytes = 0;
+        }
+    }
+
+    private System.Security.Cryptography.X509Certificates.X509Certificate2Collection? LoadTlsTestRoots(string url)
     {
         if (string.IsNullOrWhiteSpace(_tlsTestRootPath) || !File.Exists(_tlsTestRootPath)) return null;
+        // Diagnostic trust roots are restricted to loopback test servers; remote compute
+        // endpoints always use OS trust even if launch arguments are influenced.
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !uri.IsLoopback) return null;
         var roots = new System.Security.Cryptography.X509Certificates.X509Certificate2Collection();
         roots.ImportFromPem(File.ReadAllText(_tlsTestRootPath));
         return roots;

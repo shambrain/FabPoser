@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-21T04:40:23.3290475Z",
-  "passed": 14,
+  "generatedAt": "2026-12-21T04:53:58.1507330Z",
+  "passed": 15,
   "failed": 0,
   "checks": [
     {
       "name": "native TLS accepts matching leaf pin and controlled chain",
       "pass": true,
-      "detail": "status=200 pin=44f01b072654"
+      "detail": "status=200 pin=1cfd78e277c4"
     },
     {
       "name": "native TLS streams request body and allowlisted headers",
@@ -72,6 +72,11 @@
       "name": "atomic writer replaces destination only after complete stream",
       "pass": true,
       "detail": "written=17"
+    },
+    {
+      "name": "atomic writer rejects truncated stream before replacing previous project",
+      "pass": true,
+      "detail": "temp=0"
     }
   ]
 }

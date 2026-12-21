@@ -292,7 +292,18 @@ describe('binary project container v5', () => {
         ),
       ),
     ).rejects.toMatchObject({
-      code: 'HASH_MISMATCH',
+      code: 'INVALID_ASSET',
+    });
+
+    // Unreferenced payloads are rejected before asset bytes are read into memory.
+    const unreferencedManifest = structuredClone(manifest);
+    unreferencedManifest.assets.push({ sha256: 'a'.repeat(64), bytes: 1 });
+    await expect(
+      parseBinaryProject(
+        sourceFromBytes(rebuildContainer(unreferencedManifest, [...built.assets.map((a) => a.bytes), new Uint8Array([0])])),
+      ),
+    ).rejects.toMatchObject({
+      code: 'INVALID_MANIFEST',
     });
 
     const oversizedHeader = bytes.slice();
@@ -301,5 +312,17 @@ describe('binary project container v5', () => {
 
     const emptyBlob = await parseProjectBlob(new Blob([])).catch((e) => e);
     expect(emptyBlob).toMatchObject({ code: 'INVALID_JSON' });
+
+    // Legacy JSON inputs are bounded by declared size before any text decode.
+    const oversizedLegacy = {
+      size: 600 * 1024 * 1024,
+      slice: () => ({
+        arrayBuffer: async () => new TextEncoder().encode('{"format":"not-a-binary-header"}').buffer,
+      }),
+      text: async () => {
+        throw new Error('text() must not be called for oversized legacy JSON');
+      },
+    } as unknown as Blob;
+    await expect(parseProjectBlob(oversizedLegacy)).rejects.toMatchObject({ code: 'TOO_LARGE' });
   });
 });

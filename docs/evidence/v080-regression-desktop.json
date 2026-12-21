@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-21T04:39:52.067Z",
+  "startedAt": "2026-12-21T04:54:40.478Z",
   "checks": [
     {
       "name": "actual desktop WebView2 loads FabPoser v0.6 build with native host bridge",
@@ -47,7 +47,7 @@
       "detail": "{\"g1\":\"▾▣Group 1group-180%◉🔓\",\"g2\":\"▾▣Lighting FXgroup-250%◉🔓\",\"l3\":\"Face cutout copy copygroup-2◉🔓\",\"g1Depth\":\"0\",\"g2Depth\":\"1\",\"l3Depth\":\"2\"}"
     }
   ],
-  "finishedAt": "2026-12-21T04:40:00.916Z",
+  "finishedAt": "2026-12-21T04:54:49.331Z",
   "summary": {
     "total": 9,
     "passed": 9

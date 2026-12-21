@@ -50,6 +50,8 @@ export const PROJECT_CONTAINER_MAX_ASSETS = 512;
 export const PROJECT_CONTAINER_MAX_ASSET_BYTES = 128 * 1024 * 1024;
 export const PROJECT_CONTAINER_MAX_TOTAL_ASSET_BYTES = 1024 * 1024 * 1024;
 export const PROJECT_CONTAINER_MAX_JSON_DEPTH = 32;
+/** Legacy JSON v1-v4 projects remain readable up to this bound (real 392 MB v4 project included). */
+export const PROJECT_LEGACY_JSON_MAX_BYTES = 512 * 1024 * 1024;
 
 export interface BinaryProjectAssetDescriptor {
   sha256: string;
@@ -561,6 +563,41 @@ export async function parseBinaryProject(
         : 'Project container has unexpected trailing data.',
     );
   }
+  // Reject missing or unreferenced payloads before reading any asset bytes into memory.
+  const referencedAssets = new Set<string>();
+  const addRef = (value: unknown, label: string) => {
+    if (value === null || value === undefined) return;
+    if (typeof value !== 'string' || !/^[0-9a-f]{64}$/.test(value)) {
+      throw new ProjectFormatError('INVALID_MANIFEST', `Project ${label} asset reference is invalid.`);
+    }
+    referencedAssets.add(value);
+  };
+  if (isRecord(rawManifest.source)) addRef(rawManifest.source.asset, 'source');
+  if (isRecord(rawManifest.depth)) {
+    addRef(rawManifest.depth.dataAsset, 'depth');
+    addRef(rawManifest.depth.rawFloatAsset, 'raw float depth');
+    addRef(rawManifest.depth.confidenceAsset, 'confidence');
+  }
+  if (isRecord(rawManifest.editing)) {
+    addRef(rawManifest.editing.maskAsset, 'mask');
+    addRef(rawManifest.editing.workingDepthAsset, 'working depth');
+    const scene = rawManifest.editing.scene;
+    if (isRecord(scene) && Array.isArray(scene.layers)) {
+      for (const layer of scene.layers) {
+        if (!isRecord(layer)) continue;
+        for (const key of ['maskAsset', 'derivedRgbaAsset', 'layerDepthAsset', 'rawMaskAsset', 'rawLayerDepthAsset']) {
+          if (Object.prototype.hasOwnProperty.call(layer, key)) addRef(layer[key], `scene ${key}`);
+        }
+      }
+    }
+  }
+  for (const sha of referencedAssets) {
+    if (!seenSha.has(sha)) throw new ProjectFormatError('INVALID_ASSET', 'Project container is missing a referenced asset payload.');
+  }
+  for (const desc of descriptors) {
+    if (!referencedAssets.has(desc.sha256))
+      throw new ProjectFormatError('INVALID_MANIFEST', 'Project container contains an unreferenced asset payload.');
+  }
 
   onProgress?.({ stage: 'assets', completed: 0, total: totalAssetBytes, message: 'Verifying project assets.' });
   const assets = new Map<string, Uint8Array>();
@@ -767,11 +804,15 @@ export async function parseBinaryProject(
 /** Open a legacy JSON project or a new binary container transparently. */
 export async function parseProjectBlob(blob: Blob, onProgress?: (progress: ProjectProgress) => void): Promise<ParsedProject> {
   if (blob.size < 8) {
+    if (blob.size > PROJECT_LEGACY_JSON_MAX_BYTES)
+      throw new ProjectFormatError('TOO_LARGE', 'Legacy JSON project exceeds the supported size limit.');
     const text = await blob.text();
     return parseProject(text);
   }
   const head = new Uint8Array(await blob.slice(0, PROJECT_CONTAINER_HEADER_BYTES).arrayBuffer());
   if (isBinaryProjectHeader(head)) return parseBinaryProject(sourceFromBlob(blob), onProgress);
+  if (blob.size > PROJECT_LEGACY_JSON_MAX_BYTES)
+    throw new ProjectFormatError('TOO_LARGE', 'Legacy JSON project exceeds the supported size limit.');
   const text = await blob.text();
   return parseProject(text);
 }

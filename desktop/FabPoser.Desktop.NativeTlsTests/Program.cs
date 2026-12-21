@@ -111,6 +111,15 @@ Check("atomic writer failure preserves previous project and removes temp file", 
 var newBytes = Encoding.UTF8.GetBytes("new-valid-project");
 var written = await ProjectFileWriter.WriteAtomicAsync(new MemoryStream(newBytes), destination);
 Check("atomic writer replaces destination only after complete stream", written == newBytes.Length && (await File.ReadAllBytesAsync(destination)).AsSpan().SequenceEqual(newBytes), $"written={written}");
+var truncated = Encoding.UTF8.GetBytes("short");
+var truncErr = await ExpectFailure(async () =>
+{
+    try { await ProjectFileWriter.WriteAtomicAsync(new MemoryStream(truncated), destination, default, expectedBytes: newBytes.Length + 10); }
+    catch (IOException ex) { throw new NativeTlsException("io-error", ex.Message, null, ex); }
+});
+var afterTrunc = await File.ReadAllBytesAsync(destination);
+var tempFilesAfterTrunc = Directory.GetFiles(tmpDir, ".*.tmp");
+Check("atomic writer rejects truncated stream before replacing previous project", truncErr is not null && afterTrunc.AsSpan().SequenceEqual(newBytes) && tempFilesAfterTrunc.Length == 0, $"temp={tempFilesAfterTrunc.Length}");
 Directory.Delete(tmpDir, true);
 
 var result = new { generatedAt = DateTime.UtcNow.ToString("O"), passed = checks.Count, failed = 0, checks };

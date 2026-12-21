@@ -397,5 +397,5 @@ artwork corpus is evaluated.
 
 - Project persistence now uses binary `.fabposer` schema v5 (ADR-0003) with legacy JSON v1-v4 open support and WebView2 streaming atomic save; see `docs/evidence/v080-binary-container-benchmark.md`.
 - Evaluation corpus: 15 CC0 artworks (12 transparent/3 opaque), authored-alpha reference masks only for transparent sources; real v0.8 metrics in `v080-evaluation-results.json`; real 768/512 negative quality case documented; opaque-background wings confusion remains upstream model behavior, with user-corrected state now persisted (`USER-CORRECTED`).
-- Native TLS transport: C# chain/hostname + leaf pin enforcement tested 14/14 + WebView2 bridge 4/4; live paired real compute server remains unverified. See `v080-native-transport.md`.
+- Native TLS transport: C# chain/hostname + leaf pin enforcement tested 15/15 + WebView2 bridge 4/4; live paired real compute server remains unverified. See `v080-native-transport.md`.
 - CUDA/Linux image build/run/BF16 remain unverified; Dockerfile launcher copy fixed and acceptance runbook added (`v080-cuda-linux-runbook.md`).

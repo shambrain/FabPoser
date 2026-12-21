@@ -46,8 +46,8 @@ public sealed class NativeTlsException : Exception
 /// Standard certificate-chain and hostname validation stays enabled; a configured
 /// leaf certificate DER SHA-256 pin is enforced inside the TLS validation callback
 /// (never in JavaScript). Redirects, cookies, auto-decompression and unbounded
-/// bodies are disabled. Test-only custom trust roots are supplied by the test
-/// harness constructor and are never used by the production host.
+/// bodies are disabled. Test-only custom trust roots are restricted to loopback
+/// test servers; remote compute endpoints always use OS trust.
 /// </summary>
 public static class NativeTlsTransport
 {
@@ -106,6 +106,7 @@ public static class NativeTlsTransport
         {
             AllowAutoRedirect = false,
             UseCookies = false,
+            UseProxy = false,
             AutomaticDecompression = DecompressionMethods.None,
             ConnectTimeout = TimeSpan.FromSeconds(10),
             PooledConnectionLifetime = TimeSpan.FromMinutes(2),
@@ -125,7 +126,7 @@ public static class NativeTlsTransport
                 validationReason = errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch) ? "hostname-mismatch" : "missing-certificate";
                 return false;
             }
-            if (testTrustRoots is { Count: > 0 })
+            if (testTrustRoots is { Count: > 0 } && uri.IsLoopback)
             {
                 using var customChain = new X509Chain();
                 customChain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;

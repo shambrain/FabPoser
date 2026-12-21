@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-21T04:41:15.349Z",
+  "startedAt": "2026-12-21T04:54:53.406Z",
   "kind": "real-package-desktop-validation",
   "project": "tests\\e2e-output\\real-inference\\ui-validation\\real-reconstruction-saved.fposer",
   "projectSha256": "afebfb386d064c70265b014ded34bbcd4326d1b84732c80c3e13113803fb4d06",
@@ -22,7 +22,7 @@
     {
       "name": "desktop real saved project opens in Layer Edit with edited face alpha/depth asset hashes, provenance and transform x=5",
       "pass": true,
-      "detail": "loadMs=10371 alpha=layer:seethrough-face:alpha:edited note=local pixel → world: rotate 0.0°, scale 1.00, translate (5.0, 0."
+      "detail": "loadMs=11055 alpha=layer:seethrough-face:alpha:edited note=local pixel → world: rotate 0.0°, scale 1.00, translate (5.0, 0."
     },
     {
       "name": "desktop real saved project exposes reconstruction group, 14 editable semantic layers and immutable source",
@@ -51,15 +51,15 @@
     }
   ],
   "screenshot": "tests\\e2e-output\\real-inference\\ui-validation\\desktop-real-reconstructed.png",
-  "loadMs": 10371,
+  "loadMs": 11055,
   "nativeSave": {
     "path": "tests\\e2e-output\\real-inference\\ui-validation\\real-desktop-migrated.fabposer",
     "bytes": 294155522,
-    "saveMs": 3937,
+    "saveMs": 4593,
     "assetCount": 34,
     "manifestBytes": 31238
   },
-  "finishedAt": "2026-12-21T04:41:37.513Z",
+  "finishedAt": "2026-12-21T04:55:17.257Z",
   "summary": {
     "total": 9,
     "passed": 9

@@ -66,7 +66,7 @@ export async function saveLocalBlob(
   if (getWebView()) {
     return new Promise<string | null>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      const url = `https://fabposer-native.local/__fabposer/save?name=${encodeURIComponent(suggestedName)}&mime=${encodeURIComponent(mime)}`;
+      const url = `https://fabposer-native.local/__fabposer/save?name=${encodeURIComponent(suggestedName)}&mime=${encodeURIComponent(mime)}&size=${blob.size}`;
       let settled = false;
       const cleanup = () => {
         options.signal?.removeEventListener('abort', onAbort);

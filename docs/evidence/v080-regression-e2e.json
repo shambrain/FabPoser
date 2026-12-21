@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-21T04:39:57.188Z",
+  "startedAt": "2026-12-21T04:54:40.959Z",
   "checks": [
     {
       "name": "empty dropzone and disabled actions",
@@ -24,7 +24,7 @@
     {
       "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.99 s · WebGPU validated · 4130 ms wall"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.63 s · WebGPU validated · 3769 ms wall"
     },
     {
       "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
@@ -134,7 +134,7 @@
     {
       "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
       "pass": true,
-      "detail": "Depth cached · da3-small-onnx (fp32) · 4.38 s · WebGPU validated"
+      "detail": "Depth cached · da3-small-onnx (fp32) · 4.72 s · WebGPU validated"
     },
     {
       "name": "DA3 output tensor metadata recorded (1,1,504,504)",
@@ -179,7 +179,7 @@
     {
       "name": "retry after installing model succeeds automatically",
       "pass": true,
-      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.43 s · WebGPU validated"
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.58 s · WebGPU validated"
     },
     {
       "name": "saved project downloads as .fabposer binary container schema v5 with source hash, raw float depth, metadata and prefs",
@@ -504,7 +504,7 @@
     {
       "name": "All four stereo modes maintain interactive frame loop and report measurements",
       "pass": true,
-      "detail": "full 60 fps p95 16.8ms, hsbs 60 fps p95 16.9ms, fsbs 60 fps p95 16.9ms, anaglyph 60 fps p95 16.9ms"
+      "detail": "full 60 fps p95 16.9ms, hsbs 60 fps p95 16.9ms, fsbs 60 fps p95 16.9ms, anaglyph 60 fps p95 16.9ms"
     },
     {
       "name": "Saved .fabposer project persists stereoMode, stereoStrength and stereoSwapEyes",
@@ -884,16 +884,16 @@
   "inference": [
     {
       "step": "auto-fast-fp16-webgpu-1024",
-      "wallMs": 4130,
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.99 s · WebGPU validated"
+      "wallMs": 3769,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.63 s · WebGPU validated"
     },
     {
       "step": "balanced-da3-504",
-      "status": "Depth cached · da3-small-onnx (fp32) · 4.38 s · WebGPU validated"
+      "status": "Depth cached · da3-small-onnx (fp32) · 4.72 s · WebGPU validated"
     },
     {
       "step": "after-cancel-restart",
-      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.75 s · WebGPU validated"
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.55 s · WebGPU validated"
     }
   ],
   "benchmark": {
@@ -910,7 +910,7 @@
     "webgpuVendor": "amd",
     "webgpuArch": "rdna-2"
   },
-  "finishedAt": "2026-12-21T04:41:35.859Z",
+  "finishedAt": "2026-12-21T04:56:18.980Z",
   "summary": {
     "total": 164,
     "passed": 164,
