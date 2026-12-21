@@ -432,10 +432,21 @@ public partial class MainWindow : Window
                 }
                 path = Path.GetFullPath(dialog.FileName);
             }
+            long expectedLength = -1;
+            try
+            {
+                if (e.Request.Headers.Contains("Content-Length"))
+                    long.TryParse(e.Request.Headers.GetHeader("Content-Length"), out expectedLength);
+            }
+            catch { /* header may be absent */ }
             using var content = e.Request.Content ?? throw new InvalidOperationException("Empty save payload.");
             // Read/copy on a background task so the WebView2 UI thread stays free to
             // deliver the remaining request stream bytes while the deferral is open.
             var written = await ProjectFileWriter.WriteAtomicAsync(content, path, CancellationToken.None);
+            if (expectedLength > 0 && written != expectedLength)
+                throw new IOException($"Save stream ended early ({written} of {expectedLength} bytes); previous file was preserved.");
+            if (expectedLength == 0)
+                throw new IOException("Empty save payload.");
             RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = path });
             Log($"stream-save-ok bytes={written} path={path}");
         }
@@ -515,15 +526,11 @@ public partial class MainWindow : Window
             }
             if (request.Command == "nativeTlsCancel")
             {
-                pending.Cts.Cancel();
-                _pendingTls.Remove(id);
-                pending.Cts.Dispose();
-                pending.Body.Dispose();
+                try { pending.Cts.Cancel(); } catch (ObjectDisposedException) { }
                 return;
             }
             if (request.Command == "nativeTlsBodyEnd")
             {
-                _pendingTls.Remove(id);
                 pending.Request.Body = pending.Body.Length > 0 ? pending.Body.ToArray() : null;
                 pending.Body.Dispose();
                 var cts = pending.Cts;
@@ -554,6 +561,7 @@ public partial class MainWindow : Window
                     }
                     finally
                     {
+                        _pendingTls.Remove(id);
                         cts.Dispose();
                     }
                 });
