@@ -843,7 +843,14 @@ export function LayersPanel({ state, dispatch, onToast }: Props) {
 
       {!selectedGroup && selectedLayer && (
         <>
-          <SectionTitle right={<Badge tone={selectedLayer.kind === 'source' ? 'blue' : 'amber'}>{selectedLayer.provenance}</Badge>}>
+          <SectionTitle
+            right={
+              <Badge tone={selectedLayer.kind === 'source' ? 'blue' : 'amber'}>
+                {selectedLayer.provenance}
+                {selectedLayer.userCorrected ? ' ? user-corrected' : ''}
+              </Badge>
+            }
+          >
             {selectedNodeIds.length > 1 ? `${selectedNodeIds.length} items selected · primary layer` : 'Selected layer'}
           </SectionTitle>
           <div className="layer-meta">

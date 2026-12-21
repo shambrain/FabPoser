@@ -4141,3 +4141,27 @@ body {
   color: var(--text-muted);
   font-size: 8.8px;
 }
+
+.project-transfer-banner {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #3a3f4b);
+  background: var(--panel, #1b1f27);
+  color: var(--text, #f2f4f8);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+  max-width: min(720px, calc(100vw - 32px));
+}
+.project-transfer-progress {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--accent, #ff8a3d);
+}

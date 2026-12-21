@@ -31,48 +31,94 @@ export function bridgeAvailable(): boolean {
   return typeof w.chrome?.webview?.postMessage === 'function';
 }
 
-let seq = 0;
+export interface SaveTransferOptions {
+  onProgress?: (sentBytes: number, totalBytes: number) => void;
+  signal?: AbortSignal;
+}
+
+interface StreamSaveResponse extends HostResponse {
+  cancelled?: boolean;
+  path?: string;
+  error?: string;
+  code?: string;
+}
+
+function abortError(): Error {
+  const err = new Error('Save cancelled.');
+  err.name = 'AbortError';
+  return err;
+}
 
 /**
- * Save bytes to a user-chosen local file. With the desktop host, the native
- * Save dialog is used and the host writes atomically; otherwise the browser
- * downloads the file locally. Returns the chosen path/name, or null if cancelled.
+ * Save a Blob/byte parts locally. On the desktop host the container is POSTed
+ * through WebView2's intercepted streaming WebResourceRequested endpoint so the
+ * native host writes a sibling temp file, flushes it and atomically replaces the
+ * destination. No base64 or giant JSON message crosses the JS/native boundary.
+ * In a plain browser a normal local download is used (no network upload).
  */
-export async function saveLocalFile(suggestedName: string, bytes: Uint8Array, mime: string): Promise<string | null> {
-  const host = getWebView();
-  if (host) {
+export async function saveLocalBlob(
+  suggestedName: string,
+  blob: Blob,
+  mime: string,
+  options: SaveTransferOptions = {},
+): Promise<string | null> {
+  if (options.signal?.aborted) throw abortError();
+  if (getWebView()) {
     return new Promise<string | null>((resolve, reject) => {
-      const id = `save-${++seq}-${Date.now()}`;
-      const onMessage = (event: { data: unknown }) => {
-        const data = event.data as HostResponse | null;
-        if (!data || data.id !== id) return;
-        host.removeEventListener('message', onMessage);
-        if (data.ok) resolve(data.path ?? suggestedName);
-        else if (data.cancelled) resolve(null);
-        else reject(new Error(data.error || 'The desktop host could not write the file.'));
+      const xhr = new XMLHttpRequest();
+      const url = `https://fabposer-native.local/__fabposer/save?name=${encodeURIComponent(suggestedName)}&mime=${encodeURIComponent(mime)}`;
+      let settled = false;
+      const cleanup = () => {
+        options.signal?.removeEventListener('abort', onAbort);
       };
-      host.addEventListener('message', onMessage);
-      try {
-        host.postMessage({
-          id,
-          command: 'saveFile',
-          suggestedName,
-          mime,
-          base64: bytesToBase64(bytes),
-        });
-      } catch (err) {
-        host.removeEventListener('message', onMessage);
-        reject(err instanceof Error ? err : new Error('Failed to contact the desktop host.'));
-        return;
-      }
-      window.setTimeout(() => {
-        host.removeEventListener('message', onMessage);
-        reject(new Error('The desktop host did not respond to the save request.'));
-      }, 30000);
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        xhr.abort();
+        reject(abortError());
+      };
+      options.signal?.addEventListener('abort', onAbort, { once: true });
+      xhr.open('POST', url, true);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) options.onProgress?.(ev.loaded, ev.total);
+      };
+      xhr.onerror = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error('The desktop host could not be reached for the local save.'));
+      };
+      xhr.onabort = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(abortError());
+      };
+      xhr.onload = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        let data: StreamSaveResponse | null = null;
+        try {
+          data = JSON.parse(xhr.responseText || '{}') as StreamSaveResponse;
+        } catch {
+          data = null;
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && data?.ok) {
+          options.onProgress?.(blob.size, blob.size);
+          resolve(data.path ?? suggestedName);
+        } else if (data?.cancelled) {
+          resolve(null);
+        } else {
+          reject(new Error(data?.error || `The desktop host could not save the file (HTTP ${xhr.status}).`));
+        }
+      };
+      xhr.send(blob);
     });
   }
-  // Browser fallback: local download, no network.
-  const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: mime });
+  options.onProgress?.(0, blob.size);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -82,7 +128,163 @@ export async function saveLocalFile(suggestedName: string, bytes: Uint8Array, mi
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+  options.onProgress?.(blob.size, blob.size);
   return suggestedName;
 }
 
+/**
+ * Save bytes to a user-chosen local file. With the desktop host, the native
+ * Save dialog is used and the host writes atomically; otherwise the browser
+ * downloads the file locally. Returns the chosen path/name, or null if cancelled.
+ */
+export async function saveLocalFile(
+  suggestedName: string,
+  bytes: Uint8Array,
+  mime: string,
+  options: SaveTransferOptions = {},
+): Promise<string | null> {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return saveLocalBlob(suggestedName, new Blob([copy.buffer], { type: mime }), mime, options);
+}
+
 export { base64ToBytes };
+
+let seq = 0;
+
+export interface NativeTlsFetchOptions {
+  pinSha256?: string;
+  timeoutMs?: number;
+  maxResponseBytes?: number;
+}
+
+interface NativeTlsEvent {
+  id?: string;
+  event?: 'chunk' | 'complete' | 'error';
+  base64?: string;
+  status?: number;
+  headers?: Record<string, string>;
+  pinSha256?: string;
+  code?: string;
+  error?: string;
+}
+
+function nativeTlsError(message: string, code: string, status?: number): Error {
+  const err = new Error(message) as Error & { code?: string; status?: number };
+  err.code = code;
+  if (status !== undefined) err.status = status;
+  return err;
+}
+
+/**
+ * Fetch through the desktop host's native HTTPS stack. Chain + hostname
+ * validation and leaf certificate pin enforcement happen in C#; JavaScript only
+ * exchanges bounded 192 KiB base64 chunks (never a giant JSON message).
+ */
+export async function nativeTlsFetch(url: string, init: RequestInit = {}, options: NativeTlsFetchOptions = {}): Promise<Response> {
+  const host = getWebView();
+  if (!host) throw nativeTlsError('Native TLS transport is only available in the desktop host.', 'invalid-request');
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (!['GET', 'POST', 'DELETE'].includes(method)) throw nativeTlsError('Unsupported method.', 'invalid-request');
+  let bodyBytes: Uint8Array | null = null;
+  if (init.body !== undefined && init.body !== null) {
+    if (typeof init.body === 'string') bodyBytes = new TextEncoder().encode(init.body);
+    else if (init.body instanceof Uint8Array) bodyBytes = init.body;
+    else if (init.body instanceof ArrayBuffer) bodyBytes = new Uint8Array(init.body);
+    else if (init.body instanceof Blob) bodyBytes = new Uint8Array(await init.body.arrayBuffer());
+    else throw nativeTlsError('Unsupported native TLS body type.', 'invalid-request');
+  }
+  if (bodyBytes && bodyBytes.length > 128 * 1024 * 1024) throw nativeTlsError('Upload exceeds 128 MiB.', 'invalid-request');
+  const headers: Record<string, string> = {};
+  if (init.headers) {
+    const h = new Headers(init.headers);
+    h.forEach((value, key) => {
+      headers[key] = value;
+    });
+  }
+  const id = `tls-${++seq}-${Date.now()}`;
+  const signal = init.signal ?? undefined;
+  if (signal?.aborted) throw abortError();
+  return await new Promise<Response>((resolve, reject) => {
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const maxBytes = options.maxResponseBytes ?? 2 * 1024 * 1024;
+    let settled = false;
+    const cleanup = () => {
+      host.removeEventListener('message', onMessage);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      fn();
+    };
+    const onAbort = () => {
+      try {
+        host.postMessage({ id, command: 'nativeTlsCancel' });
+      } catch {
+        // ignore cancel delivery failure
+      }
+      finish(() => reject(abortError()));
+    };
+    const onMessage = (event: { data: unknown }) => {
+      const data = event.data as NativeTlsEvent | null;
+      if (!data || data.id !== id) return;
+      if (data.event === 'chunk' && typeof data.base64 === 'string') {
+        const chunk = base64ToBytes(data.base64);
+        total += chunk.length;
+        if (total > maxBytes) {
+          try {
+            host.postMessage({ id, command: 'nativeTlsCancel' });
+          } catch {}
+          finish(() => reject(nativeTlsError('Native TLS response exceeds the configured byte limit.', 'response-too-large')));
+          return;
+        }
+        chunks.push(chunk);
+        return;
+      }
+      if (data.event === 'complete') {
+        const status = typeof data.status === 'number' ? data.status : 500;
+        const responseHeaders = new Headers();
+        for (const [k, v] of Object.entries(data.headers ?? {})) {
+          try {
+            responseHeaders.set(k, v);
+          } catch {
+            // skip forbidden response headers
+          }
+        }
+        const body = new Blob(chunks as BlobPart[]);
+        finish(() => resolve(new Response(body, { status, headers: responseHeaders })));
+        return;
+      }
+      if (data.event === 'error') {
+        finish(() => reject(nativeTlsError(data.error || 'Native TLS request failed.', data.code || 'network-error', data.status)));
+      }
+    };
+    host.addEventListener('message', onMessage);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    try {
+      host.postMessage({
+        id,
+        command: 'nativeTlsRequest',
+        method,
+        url,
+        headers,
+        ...(options.pinSha256 ? { pinSha256: options.pinSha256 } : {}),
+        timeoutMs: options.timeoutMs ?? 30000,
+        maxResponseBytes: maxBytes,
+      });
+      if (bodyBytes) {
+        const chunkSize = 192 * 1024;
+        for (let offset = 0; offset < bodyBytes.length; offset += chunkSize) {
+          const slice = bodyBytes.subarray(offset, Math.min(bodyBytes.length, offset + chunkSize));
+          host.postMessage({ id, command: 'nativeTlsBodyChunk', chunkBase64: bytesToBase64(slice) });
+        }
+      }
+      host.postMessage({ id, command: 'nativeTlsBodyEnd' });
+    } catch (err) {
+      finish(() => reject(err instanceof Error ? err : new Error('Failed to contact the desktop host.')));
+    }
+  });
+}

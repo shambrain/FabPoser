@@ -1,0 +1,919 @@
+{
+  "startedAt": "2026-12-21T04:39:57.188Z",
+  "checks": [
+    {
+      "name": "empty dropzone and disabled actions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "model manager lists integrated and excluded candidates with licenses & reasons",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "defaults reproduce Tiefling compatibility",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "import immediately shows source in viewport while inference runs",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU",
+      "pass": true,
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.99 s · WebGPU validated · 4130 ms wall"
+    },
+    {
+      "name": "metadata reports actual model, tensor names/dims and separate output vs inference dims",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Tiefling-compat defaults match live Tiefling (depth 1024, sensitivity 0.5, expansion 7)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "source hash recorded & unchanged after auto inference",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "front / zero-angle PNG is named *_front_exact.png",
+      "pass": true,
+      "detail": "synthetic-character_front_exact.png"
+    },
+    {
+      "name": "exact front export is pixel-identical to imported RGBA including partial alpha",
+      "pass": true,
+      "detail": "mismatches 0"
+    },
+    {
+      "name": "raw depth export is true 16-bit grayscale PNG from retained float output + JSON sidecar",
+      "pass": true,
+      "detail": "synthetic-character_depth_raw_16bit.png 512x512 bit=16"
+    },
+    {
+      "name": "lock indicator + camera controls disabled",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "locked pose ignores cursor movement to all four corners",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "mode switch disabled while locked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "export dialog interaction + cursor movement keeps locked pose (grid identical)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "cancelled export did not unlock or mutate pose",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "repeat export of locked snapshot is byte-identical",
+      "pass": true,
+      "detail": "de16cea9eea3a480"
+    },
+    {
+      "name": "locked export keeps transparency/alpha (no checkerboard/UI)",
+      "pass": true,
+      "detail": "alpha0 168361 opaque 81315 partial 12468"
+    },
+    {
+      "name": "unlock resumes steering smoothly (gradual change, no jump)",
+      "pass": true,
+      "detail": "80ms diff 4.28 → settled 13.50"
+    },
+    {
+      "name": "JPEG export produced valid JPEG at 512×512 with forced background option",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "browser decoder confirms JPEG dimensions 512×512",
+      "pass": true,
+      "detail": "{\"w\":512,\"h\":512}"
+    },
+    {
+      "name": "WebP export has RIFF/WEBP signature and alpha-capable decode at 512×512",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "browser decoder confirms WebP dimensions 512×512",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "50% resolution preset exports 256×256 PNG",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "GLB export starts with glTF magic and passes Khronos glTF Validator with 0 errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Khronos glTF Validator: 0 errors",
+      "pass": true,
+      "detail": "warnings 0 infos 0"
+    },
+    {
+      "name": "DA3 Small ONNX (external data) runs with provider + inference dims 504×504",
+      "pass": true,
+      "detail": "Depth cached · da3-small-onnx (fp32) · 4.38 s · WebGPU validated"
+    },
+    {
+      "name": "DA3 output tensor metadata recorded (1,1,504,504)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "DA3 depth export is 16-bit with confidence available + family metadata",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "DA3 raw depth differs materially from DA2 output",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "custom depth import is preserved (no automatic overwrite)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel keeps previous depth and shows cancelled state",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "worker restarts after cancellation and completes a new job",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "missing model during auto-depth shows actionable install state without blocking custom depth",
+      "pass": true,
+      "detail": "Model not installedDepth model files are not installed. Run \"npm run fetch:model\" (Fast) or \"npm run fetch:model -- all\""
+    },
+    {
+      "name": "flat source preview remains usable when model is missing",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "retry after installing model succeeds automatically",
+      "pass": true,
+      "detail": "Depth cached · da2-vits-fp16 (fp16) · 3.43 s · WebGPU validated"
+    },
+    {
+      "name": "saved project downloads as .fabposer binary container schema v5 with source hash, raw float depth, metadata and prefs",
+      "pass": true,
+      "detail": "schema 5 prefs depth-png"
+    },
+    {
+      "name": "tampered binary asset hash is rejected on project open",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "newer schema fails safely with explanation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "reopen restores source, depth metadata and v2 float depth (16-bit export still available)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "reopened project still exports true 16-bit raw depth",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "legacy .fabposer project files still open for backward compatibility",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "locked orbit ignores drag, wheel and presets + mode lock",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "orbit snapshot survives viewport resize; repeat export byte-identical",
+      "pass": true,
+      "detail": "8c7e3cf76c2357fb"
+    },
+    {
+      "name": "locked orbit export is transparent with zero diagnostic overlay pixels",
+      "pass": true,
+      "detail": "transparent 184710 amber 0"
+    },
+    {
+      "name": "unlock restores orbit controls",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "layout 1440x900 (100% of 1440p window): no horizontal overflow, primary controls in bounds",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"exportVisible\":true,\"lockVisible\":true,\"inspectorVisible\":true,\"leftVisible\":true,\"viewportVisible\":true}"
+    },
+    {
+      "name": "layout 1536x864 (1920x1080 @125%): no horizontal overflow, primary controls in bounds",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"exportVisible\":true,\"lockVisible\":true,\"inspectorVisible\":true,\"leftVisible\":true,\"viewportVisible\":true}"
+    },
+    {
+      "name": "layout 1280x720 (1920x1080 @150%, min window): no horizontal overflow, primary controls in bounds",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"exportVisible\":true,\"lockVisible\":true,\"inspectorVisible\":true,\"leftVisible\":true,\"viewportVisible\":true}"
+    },
+    {
+      "name": "layout 1152x720 (narrow 125%): no horizontal overflow, primary controls in bounds",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"exportVisible\":true,\"lockVisible\":true,\"inspectorVisible\":true,\"leftVisible\":true,\"viewportVisible\":true}"
+    },
+    {
+      "name": "Mask mode shows dedicated canvas and tool inspector",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Mask stroke commits as one undoable non-destructive edit",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Soft-alpha mask exports as 512×512 PNG",
+      "pass": true,
+      "detail": "512x512"
+    },
+    {
+      "name": "Escape cancels in-progress mask stroke (transaction discarded)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depth mode exposes near/far/set/sample/filter tools with working map badge",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depth brush edit commits and cursor readout reports source coords + depth",
+      "pass": true,
+      "detail": "x 256 y 256 · depth 210"
+    },
+    {
+      "name": "Edge-aware depth filter runs and reports edited working map",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Cutout layer from mask appears in layer tree referencing immutable source",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Layer ops work: rename, transform, duplicate-by-ref, group/ungroup, delete, hide",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "OpenRaster export contains mimetype first, stack.xml, layer PNGs, mergedimage.png, thumbnail",
+      "pass": true,
+      "detail": "6 entries, 2 layers"
+    },
+    {
+      "name": "OpenRaster mergedimage.png RGBA matches FabPoser exact-front composite",
+      "pass": true,
+      "detail": "mismatched bytes 0"
+    },
+    {
+      "name": "OpenRaster export is independently parsed and reconstructed by scripts/validate-ora.py (stdlib+Pillow)",
+      "pass": true,
+      "detail": "[PASS] tests\\e2e-output\\v05-openraster-export.ora: version=0.0.6 512x512 layers=2 groups=0 depth=0, composite maxΔ=1, meanΔ=0.0021, overTol=0"
+    },
+    {
+      "name": "Project binary schema v5 saves mask/edited-depth hashes, scene graph, transforms, mode and selection",
+      "pass": true,
+      "detail": "layers 2"
+    },
+    {
+      "name": "Tampered binary mask asset is rejected by v5 integrity hash check",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "v4 project reopens with mask, working depth, layers, transform and selected mode restored",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "default Ember theme, Fposer app icon, project icon and 3dman backdrop are wired into the shell",
+      "pass": true,
+      "detail": "{\"theme\":\"ember\",\"bgOk\":true,\"projOk\":true,\"blur\":\"blur(3px) saturate(1.05)\"}"
+    },
+    {
+      "name": "Settings dialog opens with 6 themes including Fposer Ember default and classic Dark/Light",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Light theme uses light glass surfaces and dark ink text (no leaked dark glass tokens)",
+      "pass": true,
+      "detail": "{\"theme\":\"light\",\"panelBg\":\"rgba(251, 252, 254, 0.86)\",\"titleBg\":\"rgba(248, 250, 253, 0.88)\",\"panelLum\":0.9879568627450979,\"titleLum\":0.9793882352941177,\"textLum\":0.12260392156862744,\"paper\":[1,4,8]}"
+    },
+    {
+      "name": "All themes apply to the workspace and return to default Ember",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Background motion toggle and reset work and persist preferences locally",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "About panel shows \"FabPoser created by\" above the DEVEG logo",
+      "pass": true,
+      "detail": "{\"text\":\"CREDITSFabPoser created by\",\"logoOk\":true}"
+    },
+    {
+      "name": "Ctrl+wheel over Tiefling picture zooms picture, prevents browser zoom and keeps interface scale",
+      "pass": true,
+      "detail": "zoom 1->1.43, bar 143%, probe {\"ctrl\":true,\"prevented\":true}"
+    },
+    {
+      "name": "Ctrl+wheel over UI chrome never zooms interface or picture",
+      "pass": true,
+      "detail": "zoom 1.43, probe {\"ctrl\":true,\"prevented\":true}"
+    },
+    {
+      "name": "Ctrl+0 resets picture zoom to 100%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Viewport zoom HUD buttons zoom in and reset to 100%",
+      "pass": true,
+      "detail": "1.2 -> 1"
+    },
+    {
+      "name": "Ctrl+wheel over Orbitable 2.5D zooms camera into picture, interface unchanged",
+      "pass": true,
+      "detail": "orbit zoom 1.43"
+    },
+    {
+      "name": "Ctrl+0 resets Orbitable 2.5D camera zoom to 100%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Ctrl+wheel over Mask canvas zooms picture around cursor, interface unchanged",
+      "pass": true,
+      "detail": "canvas zoom 143%"
+    },
+    {
+      "name": "Ctrl+0 resets 2D canvas zoom to 100%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stereo panel defaults to Full/mono, strength 0.04, no eye swap, mono source dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Stereo presentation is Tiefling Parallax only (Orbit mode has no stereo controls)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Full mono export remains the existing 512×512 *_parallax_view.png path",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view.png 512x512 alpha0=164195"
+    },
+    {
+      "name": "3D strength control accepts 0..0.4 values (set to 0.25)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Viewport stereo bar + Inspector switch to HSBS and show per-eye dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog shows HSBS combined/per-eye dimensions, stereo filename and effective output summary",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "HSBS export is 512×512 with two opposing eye halves, suffix _hsbs and transparency preserved",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view_hsbs.png; halves mean abs diff 8.045, max 255"
+    },
+    {
+      "name": "Eye swap exchanges left/right HSBS eye halves (cross-swapped views match; same-half differs)",
+      "pass": true,
+      "detail": "aria=true crossMean=0 sameHalfMean~=8.045 sameHalfChangedBytes=188360"
+    },
+    {
+      "name": "FSBS live preview shows the complete character uniformly at half scale (no top/bottom crop)",
+      "pass": true,
+      "detail": "alpha bounds x 115-880, y 303-749 (full=1024), pixels 174301"
+    },
+    {
+      "name": "Export dialog shows FSBS effective combined 1024×512 and 512×512 per eye",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "FSBS export is 1024×512 (two full-resolution 512×512 eyes) with suffix _fsbs and transparency",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view_fsbs.png; halves mean abs diff 8.12"
+    },
+    {
+      "name": "Anaglyph export is 512×512 with red/cyan channel separation, suffix _anaglyph and transparency union",
+      "pass": true,
+      "detail": "red-dominant 49547, cyan-dominant 20669, transparent 160468"
+    },
+    {
+      "name": "Eye swap in Anaglyph changes the red/cyan composite",
+      "pass": true,
+      "detail": "059b743f89c8bc26"
+    },
+    {
+      "name": "Returning to Full restores byte-identical mono output (no renderer regression)",
+      "pass": true,
+      "detail": "9e6b3fc79f42689a vs 9e6b3fc79f42689a"
+    },
+    {
+      "name": "Exact Front stays pixel-identical 512x512 composite even while HSBS is selected",
+      "pass": true,
+      "detail": "2808c64d78f50083 vs 2808c64d78f50083"
+    },
+    {
+      "name": "Lock View disables stereo mode/strength/eye-swap/reset controls and captures the stereo snapshot",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Locked stereo view ignores pointer movement (both eye states frozen)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog disables stereo mode switching while locked and shows locked HSBS dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Locked HSBS export is repeatable byte-identically across pointer/viewport changes",
+      "pass": true,
+      "detail": "d115a1c142b3ed14"
+    },
+    {
+      "name": "Unlock restores live stereo steering (export differs from the frozen snapshot)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Reset stereo restores Full, strength 0.04 and swap off",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "All four stereo modes maintain interactive frame loop and report measurements",
+      "pass": true,
+      "detail": "full 60 fps p95 16.8ms, hsbs 60 fps p95 16.9ms, fsbs 60 fps p95 16.9ms, anaglyph 60 fps p95 16.9ms"
+    },
+    {
+      "name": "Saved .fabposer project persists stereoMode, stereoStrength and stereoSwapEyes",
+      "pass": true,
+      "detail": "mode anaglyph strength 0.125 swap true"
+    },
+    {
+      "name": "Reopened project restores stereo controls and renders stereo output",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Reopened stereo project exports correct Anaglyph suffix and dimensions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Removing depth resets stereo to Full, disables controls/bar and shows the depth-required note",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Export dialog hides stereo without depth and keeps the mono filename/summary",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Depthless export stays 512x512 mono Full (no duplicated half/combined layout)",
+      "pass": true,
+      "detail": "synthetic-character_parallax_view.png"
+    },
+    {
+      "name": "Stereo comparison sheet written from actual Full/HSBS/FSBS/Anaglyph exports",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "v0.5.1 duplicate, multi-select, group selected preserves ordering with depth indentation and group ids",
+      "pass": true,
+      "detail": "{\"g1\":\"0\",\"l1\":\"1\",\"l2\":\"1\",\"l3\":\"0\"}"
+    },
+    {
+      "name": "New subgroup nests under the selected group with expand/collapse ARIA state",
+      "pass": true,
+      "detail": "{\"g2\":\"1\",\"expanded\":\"true\"}"
+    },
+    {
+      "name": "Move selected layers into a nested group updates hierarchy depth",
+      "pass": true,
+      "detail": "depth 2"
+    },
+    {
+      "name": "Group opacity slider edits nested isolated groups and reflects 50% / 80% in the tree and inspector",
+      "pass": true,
+      "detail": "▾▣Group 1group-180%◉🔓 | ▾▣Group 2group-250%◉🔓"
+    },
+    {
+      "name": "Real HTML5 drag/drop inside a group shows an insertion indicator and reparents nested layers",
+      "pass": true,
+      "detail": "drop-inside depth 1"
+    },
+    {
+      "name": "One drag/drop is exactly one undo/redo history action",
+      "pass": true,
+      "detail": "undo 2, redo 1"
+    },
+    {
+      "name": "Drag before/after siblings shows clear indicators and reorders root/group siblings deterministically",
+      "pass": true,
+      "detail": "drop-before/drop-after layer-2,layer-3,layer-1 -> layer-2,layer-1,layer-3"
+    },
+    {
+      "name": "Drop on root zone moves a layer out of nested groups to top-level",
+      "pass": true,
+      "detail": "depth 0"
+    },
+    {
+      "name": "Invalid cycle drop is rejected before commit with a clear warning and no hierarchy change",
+      "pass": true,
+      "detail": "Cannot move group “Group 1” into itself or one of its descendants.× | {\"g1\":\"0\",\"g2\":\"1\"}"
+    },
+    {
+      "name": "Cancelled drag clears drag state and changes nothing",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Context New subgroup, inline rename group, duplicate group subtree, delete group and undo restore hierarchy",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Keyboard Alt+Arrow reorder, Ctrl+G group and Ctrl+Shift+G ungroup are accessible and undoable",
+      "pass": true,
+      "detail": "layer-row-layer-3,group-row-group-1,group-row-group-2,layer-row-layer-2,layer-row-layer-1 -> layer-row-layer-3,group-row-group-1,group-row-group-2,layer-row-layer-1,layer-row-layer-2"
+    },
+    {
+      "name": "Move out of group reparents to root and one undo restores containment",
+      "pass": true,
+      "detail": "0 -> 1"
+    },
+    {
+      "name": "Search filters rows with ancestors, individual collapse and collapse/expand all work",
+      "pass": true,
+      "detail": "{\"g2\":1,\"g1\":1,\"l1\":0} 0 0 1"
+    },
+    {
+      "name": "Locked ancestor group disables child layer transform edits in the inspector",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "OpenRaster export preserves nested group stacks, names, isolation and group opacity attributes",
+      "pass": true,
+      "detail": "opacity=\"0.800\",opacity=\"0.500\",opacity=\"1.000\",opacity=\"1.000\",opacity=\"1.000\",opacity=\"1.000\""
+    },
+    {
+      "name": "Nested group opacity ORA exported from the UI passes the independent Pillow validator",
+      "pass": true,
+      "detail": "[PASS] tests\\e2e-output\\v06-hierarchy-export.ora: version=0.0.6 512x512 layers=4 groups=2 depth=2, composite maxΔ=2, meanΔ=0.0051, overTol=0"
+    },
+    {
+      "name": "Binary schema v5 save persists nested groups, group opacity values, multi-selection and hashes",
+      "pass": true,
+      "detail": "5 groups=3 ops=[[\"group-1\",0.8],[\"group-2\",0.5],[\"group-3\",1]]"
+    },
+    {
+      "name": "Saved group opacity values remain finite normalized 0..1 with nested parent links",
+      "pass": true,
+      "detail": "[\"layer-3\"]"
+    },
+    {
+      "name": "Reopened v4 project restores nested hierarchy, group names, opacity and layer depth",
+      "pass": true,
+      "detail": "{\"g1\":\"▾▣Group 1group-180%◉🔓\",\"g2\":\"▾▣Lighting FXgroup-250%◉🔓\",\"depth\":\"2\"}"
+    },
+    {
+      "name": "v0.5.1 hierarchy layout at 100% (1440x900) has no overflow and usable tree/search",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"treeVisible\":true,\"panelVisible\":true,\"searchVisible\":true,\"treeFits\":true}"
+    },
+    {
+      "name": "v0.5.1 hierarchy layout at 125% (1536x864) has no overflow and usable tree/search",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"treeVisible\":true,\"panelVisible\":true,\"searchVisible\":true,\"treeFits\":true}"
+    },
+    {
+      "name": "v0.5.1 hierarchy layout at 150% (1280x720) has no overflow and usable tree/search",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"treeVisible\":true,\"panelVisible\":true,\"searchVisible\":true,\"treeFits\":true}"
+    },
+    {
+      "name": "Camera view lock/unlock round-trip preserves editable nested hierarchy",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "v0.6 reconstruction mode pins upstream fc4440db + model revisions, exposes source preview/hash and honest blocked static-host preflight",
+      "pass": true,
+      "detail": "See-through anime layer reconstruction (experimental)Pinned upstream:  | synthetic-character.png512 ? 512 ? image/png ? immutable sourceSHA-256"
+    },
+    {
+      "name": "License panel exposes all six pinned components, weight SHA-256 pins, inherited OpenRAIL terms and requires acknowledgment before install steps",
+      "pass": true,
+      "detail": "Exact components, revisions, weight pins & use restrictionsSee-through codehttps://github.com/shitagaki-lab/see-through @ fc4440db7c07Code: Apache-2.0 (upstream repository code; Ap"
+    },
+    {
+      "name": "Acknowledged license terms reveal explicit manual upstream/weight install and worker commands (no auto-download)",
+      "pass": true,
+      "detail": "Explicit manual install only ? FabPoser never bundles or auto-downloads weights.git clone https://github.com/shitagaki-lab/see-through.git <upstream-dir>\ngit -C"
+    },
+    {
+      "name": "Private compute endpoint rejects HTTP, malformed certificate pin and missing consent; accepts confirmed HTTPS contract without uploading",
+      "pass": true,
+      "detail": "Private compute endpoint must use HTTPS. | Certificate pin must be a lowercase 64-hex SHA-256. | Explicit confirmation is required for this exact source | Endpoint contract valid (https://10.0.0.5:8443, worker-"
+    },
+    {
+      "name": "Private compute shows transfer summary; editing endpoint fields resets consent/validation and unpair clears session secrets",
+      "pass": true,
+      "detail": "{\"consentResetAfterEdit\":true,\"unpairCleared\":true,\"summary\":\"Per-job transfer summary (no image sent yet)Source: synthetic-character.png ? 51\"}"
+    },
+    {
+      "name": "Tampered package source mismatch is rejected with actionable error and no review/import state",
+      "pass": true,
+      "detail": "Package source SHA-256 does not match the current source image."
+    },
+    {
+      "name": "Source-aligned normalized package decodes into before/after previews and four semantic layers",
+      "pass": true,
+      "detail": "{\"layers\":4,\"before\":\"data:image/png;base64,\",\"after\":\"data:image/png;base64,\"}"
+    },
+    {
+      "name": "Reject leaves the scene untouched; selectable import creates one undoable AI-inferred group with 3 of 4 layers",
+      "pass": true,
+      "detail": "Imported 3 layers into See-through Reconstruction as one undoable scene command. Rename/reorder/visibility/lock/opacity and depth-transform "
+    },
+    {
+      "name": "Undo removes the reconstruction as one scene command and redo restores editable semantic layers above immutable source",
+      "pass": true,
+      "detail": "{\"group\":1,\"back\":1,\"face\":1,\"front\":1,\"top\":0,\"source\":1}"
+    },
+    {
+      "name": "Derived scene exports OpenRaster with AI semantic layers + reconstruction group and passes independent validator",
+      "pass": true,
+      "detail": "name=\"Legacy v4 fixture\",name=\"See-through Reconstruction\",name=\"Front Hair\",name=\"Face\",name=\"Back Hair\",name=\"Group 1\" validator=0"
+    },
+    {
+      "name": "Binary schema v5 save persists derived RGBA/depth/provenance, source SHA and reconstruction group with hashes",
+      "pass": true,
+      "detail": "derived=1398104 depth=349528"
+    },
+    {
+      "name": "Reopened v4 project restores AI-inferred derived layers, group, transform edit and editability",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Camera WebGL viewport renders derived AI layers and refreshes when group visibility changes",
+      "pass": true,
+      "detail": "derived-vs-source diff 18.407, restored diff 0.000"
+    },
+    {
+      "name": "Exact Front overlay and exact-front PNG export share the identical current scene composite",
+      "pass": true,
+      "detail": "overlay 763b6e0e5c8e export 763b6e0e5c8e"
+    },
+    {
+      "name": "v0.6.1 Layer Edit clearly targets selected layer alpha (not global mask), shows provenance/raw hashes and original source reference",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Per-layer alpha erase stroke paints only selected layer alpha through its transform, updates edited asset hash and is one undoable edit",
+      "pass": true,
+      "detail": "alpha mean 255.0 -> 0.0 · layer:seethrough-face:alpha:edited · 357630d1…33fd6c"
+    },
+    {
+      "name": "User-corrected reconstruction state is distinguished from uncorrected AI-inferred layers",
+      "pass": true,
+      "detail": "local pixel → world: rotate 0.0°, scale 1.00, translate (5.0, 0.0) · provenance ai-inferred ? AI-inferred origin ? USER-CORRECTED"
+    },
+    {
+      "name": "Escape cancels an in-progress per-layer stroke (transaction discarded, committed hash unchanged)",
+      "pass": true,
+      "detail": "Layer stroke cancelled. No edits were applied.×"
+    },
+    {
+      "name": "Layer alpha filter/restore buffer commands preserve raw original and undo back to edited alpha; per-layer PNG export is 512x512 RGBA",
+      "pass": true,
+      "detail": "layer:seethrough-face:alpha:edited · 357630d1…33fd6c"
+    },
+    {
+      "name": "Layer preview offers alpha/depth/composite, raw-vs-edited, selected-layer isolation and edge overlay",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Per-layer local depth paint and sampling work independently of raw depth and z-offset; raw depth/provenance retained",
+      "pass": true,
+      "detail": "depth=layer:seethrough-face:depth:edited · d1a89f0c… sample=Sampled layer-local depth 230 at local (251.0, 256.0). Bright = near. "
+    },
+    {
+      "name": "Restore raw layer depth and undo restore preserve raw/edited asset roles and hashes",
+      "pass": true,
+      "detail": "layer:seethrough-face:depth:edited · d1a89f0c…2c10d2"
+    },
+    {
+      "name": "Unified history undo/redo deterministically restores both per-layer alpha and local depth edits with identical asset hashes",
+      "pass": true,
+      "detail": "layer:seethrough-face:alpha:edited | layer:seethrough-face:depth:edited"
+    },
+    {
+      "name": "Per-layer edits never mutate the global/source mask buffer (global mask export SHA unchanged)",
+      "pass": true,
+      "detail": "433380885d34 -> 433380885d34"
+    },
+    {
+      "name": "v0.6.1 binary schema v5 save persists layer-local rawMask/rawLayerDepth, edited asset IDs/hashes, transform and selected layer mode",
+      "pass": true,
+      "detail": "rawMask=0 rawDepth=349528 edit=357630d19f"
+    },
+    {
+      "name": "Reopened project restores per-layer alpha/depth edits, hashes, transform and identical exact-front rendered output",
+      "pass": true,
+      "detail": "front 8110ff2a4af3 -> 8110ff2a4af3 · layer:seethrough-face:alpha:edited ·"
+    },
+    {
+      "name": "v0.6 reconstruction panel layout at 100% (1440x900) has no overflow",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"panel\":true,\"pre\":true}"
+    },
+    {
+      "name": "v0.6 reconstruction panel layout at 125% (1536x864) has no overflow",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"panel\":true,\"pre\":true}"
+    },
+    {
+      "name": "v0.6 reconstruction panel layout at 150% (1280x720) has no overflow",
+      "pass": true,
+      "detail": "{\"overflowX\":0,\"panel\":true,\"pre\":true}"
+    },
+    {
+      "name": "Camera/lock works on the reopened reconstructed scene",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "interactive frame loop",
+      "pass": true,
+      "detail": "60 fps avg"
+    },
+    {
+      "name": "final source hash unchanged and no uncaught page errors",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "exports": [
+    {
+      "scope": "front-exact",
+      "name": "synthetic-character_front_exact.png",
+      "sha256": "9a351f1a5824e047f77af7c1e27d91483d26e4bac69268c5990b8ad26ec0d37c",
+      "bytes": 1049236,
+      "pixelIdentical": true
+    },
+    {
+      "scope": "depth-raw-16bit",
+      "name": "synthetic-character_depth_raw_16bit.png",
+      "sidecar": "synthetic-character_depth_raw_16bit.json",
+      "sha256": "1d2b0cb06d26766305f066cdf0ae42df67b2409986f60e9830a3988492f307a7",
+      "bitDepth": 16
+    },
+    {
+      "scope": "locked-tiefling-transparent",
+      "sha256": "de16cea9eea3a480f61ef4ee1ffccc5272190624da6813e9979c5decf00b2443",
+      "bytes": 93341,
+      "repeatable": true
+    },
+    {
+      "format": "jpeg",
+      "sha256": "a99da1384894c1bb7b6b7ff0ed10f53341a4ac1b414eabec6bbd44662f21a3d9",
+      "bytes": 13539
+    },
+    {
+      "format": "webp",
+      "sha256": "b7c5a6e30837ffc3f6eae8d5fb7ee090bcab156b20a8fdf14be4f31f12a6f0d0",
+      "bytes": 14688
+    },
+    {
+      "format": "glb",
+      "sha256": "f73b8ec8a20f6f76131cef506e3ec63c103c59e10aa7521d786c6de86e123393",
+      "bytes": 3105960,
+      "validatorErrors": 0
+    },
+    {
+      "scope": "locked-orbit-transparent",
+      "sha256": "8c7e3cf76c2357fbe8f01ed3ca45f9ee5bda75197e4ae591f62331f988d1fdd3",
+      "repeatable": true,
+      "amber": 0
+    },
+    {
+      "scope": "openraster",
+      "sha256": "8aa5b78e8717596e02650c37c61a44484db163a9163023462ee73fc5f94bf49c",
+      "layers": 2,
+      "oraMismatch": 0
+    },
+    {
+      "scope": "v06-nested-group-opacity",
+      "sha256": "4f48aed7b30d2e4417a2a31b9f0b2152d383af833bc804285a3f45fd967df092"
+    },
+    {
+      "scope": "v06-derived-reconstruction",
+      "sha256": "2b7c7d15578a36cb7f9df8ebae2ac7d57e4026e9ba8bb36748f3e2388c1d7506",
+      "fixtureManifest": "0f6a62cd00ba2a547f9b6090b6a9eba606ccb8b4a27bb6fb37cd8e4f98b717fa"
+    }
+  ],
+  "inference": [
+    {
+      "step": "auto-fast-fp16-webgpu-1024",
+      "wallMs": 4130,
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.99 s · WebGPU validated"
+    },
+    {
+      "step": "balanced-da3-504",
+      "status": "Depth cached · da3-small-onnx (fp32) · 4.38 s · WebGPU validated"
+    },
+    {
+      "step": "after-cancel-restart",
+      "status": "Depth cached · da2-vits-fp16 (fp16) · 3.75 s · WebGPU validated"
+    }
+  ],
+  "benchmark": {
+    "frames": 149,
+    "avgFps": 60,
+    "p95FrameMs": 16.9,
+    "mode": "Tiefling Parallax (Tiefling-compat), DA2 FP16 WebGPU 1024, high quality 1024 mesh",
+    "note": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpuAdapter": true,
+    "webgpuVendor": "amd",
+    "webgpuArch": "rdna-2"
+  },
+  "finishedAt": "2026-12-21T04:41:35.859Z",
+  "summary": {
+    "total": 164,
+    "passed": 164,
+    "failed": 0
+  }
+}

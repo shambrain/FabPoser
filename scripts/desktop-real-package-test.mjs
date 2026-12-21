@@ -5,7 +5,7 @@
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +26,8 @@ mkdirSync(dirname(evidencePath), { recursive: true });
 if (!existsSync(projectPath)) throw new Error(`Saved real project missing: ${projectPath}`);
 const projectSha = createHash('sha256').update(readFileSync(projectPath)).digest('hex');
 const port = 9235;
+const savePath = resolve(arg('save', join(outDir, 'real-desktop-migrated.fabposer')));
+rmSync(savePath, { force: true });
 const logPath = join(outDir, 'desktop-real-log.txt');
 // Playwright CDP rejects setInputFiles payloads above 50 MB; this 392 MB real
 // project is served same-origin from the dist virtual-host mapping and injected
@@ -33,7 +35,11 @@ const logPath = join(outDir, 'desktop-real-log.txt');
 const servedName = '__fabposer_real_validation_project.fposer';
 const servedPath = join(root, 'dist', servedName);
 copyFileSync(projectPath, servedPath);
-const proc = spawn(exe, [`--web-root=${join(root, 'dist')}`, `--log=${logPath}`, `--remote-debugging-port=${port}`], { stdio: 'ignore' });
+const proc = spawn(
+  exe,
+  [`--web-root=${join(root, 'dist')}`, `--log=${logPath}`, `--remote-debugging-port=${port}`, `--smoke-project-save-path=${savePath}`],
+  { stdio: 'ignore' },
+);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const checks = [];
 const summary = {
@@ -163,6 +169,49 @@ try {
   await page.screenshot({ path: shot });
   summary.screenshot = shot;
   summary.loadMs = loadMs;
+
+  // Native WebView2 streaming save: v0.7 JSON project migrated in memory and
+  // written as a binary v5 container through the intercepted WebResourceRequested
+  // stream endpoint (no base64/giant JSON message).
+  const saveStart = Date.now();
+  await page.click('[data-testid=save-btn]');
+  await page.waitForSelector('[data-testid=project-transfer]', { timeout: 30000 });
+  await page.waitForSelector('[data-testid=project-transfer]', { state: 'detached', timeout: 300000 });
+  await page.waitForFunction(
+    () => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('saved atomically'),
+    null,
+    { timeout: 30000 },
+  );
+  const saveMs = Date.now() - saveStart;
+  check(
+    'desktop native streaming save writes the migrated binary container',
+    existsSync(savePath) && statSync(savePath).size > 100 * 1024 * 1024,
+    `path=${savePath} bytes=${existsSync(savePath) ? statSync(savePath).size : 0}`,
+  );
+  const savedBytes = readFileSync(savePath);
+  const magic = savedBytes.subarray(0, 8).toString('ascii');
+  const manifestLen = Number(new DataView(savedBytes.buffer, savedBytes.byteOffset, savedBytes.byteLength).getBigUint64(16, true));
+  const savedManifest = JSON.parse(savedBytes.subarray(24, 24 + manifestLen).toString('utf8'));
+  check(
+    'desktop saved container is valid binary schema v5 with 14 reconstructed layers and no base64 manifest fields',
+    magic === 'FPOSBIN1' &&
+      savedManifest.schemaVersion === 5 &&
+      savedManifest.container?.format === 'fabposer-binary-container' &&
+      savedManifest.editing?.scene?.layers?.length === 15 &&
+      savedManifest.assets?.length > 20 &&
+      !savedBytes
+        .subarray(24, 24 + manifestLen)
+        .toString('utf8')
+        .match(/Base64|base64/),
+    `magic=${magic} bytes=${savedBytes.length} assets=${savedManifest.assets?.length} layers=${savedManifest.editing?.scene?.layers?.length}`,
+  );
+  summary.nativeSave = {
+    path: savePath,
+    bytes: savedBytes.length,
+    saveMs,
+    assetCount: savedManifest.assets.length,
+    manifestBytes: manifestLen,
+  };
   summary.finishedAt = new Date().toISOString();
   summary.summary = { total: checks.length, passed: checks.filter((c) => c.pass).length };
   writeFileSync(evidencePath, JSON.stringify(summary, null, 2));

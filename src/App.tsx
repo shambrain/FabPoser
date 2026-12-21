@@ -15,16 +15,7 @@ import { LayersPanel } from './components/LayersPanel';
 import { LayerEditPanel } from './components/LayerEditPanel';
 import { ReconstructionPanel } from './components/ReconstructionPanel';
 import { editorReducer, initialEditorState, type EditorState } from './state/editorReducer';
-import {
-  DEFAULT_PARALLAX,
-  ProjectFormatError,
-  VIEW_ZOOM_LIMITS,
-  parseProject,
-  serializeProject,
-  type DepthAsset,
-  type SourceAsset,
-  type ThemeMode,
-} from './state/project';
+import { DEFAULT_PARALLAX, ProjectFormatError, VIEW_ZOOM_LIMITS, type DepthAsset, type SourceAsset, type ThemeMode } from './state/project';
 import { clampZoom } from './lib/zoom';
 import { decodeDepthImage, decodeSourceImage, ImageImportError } from './lib/image';
 import { depthDiffRGBA, depthFromRGBA, depthToGrayscaleRGBA, expandDepth, smoothDepthEdgeAware, type RawDepth } from './lib/depth';
@@ -35,7 +26,8 @@ import { getModel } from './models/registry';
 import { ViewportEngine } from './renderer/ViewportEngine';
 import { DEFAULT_ORBIT, ORBIT_LIMITS, applyOrbitPreset, type OrbitPreset } from './renderer/orbitCamera';
 import { stereoOutputDimensions, type StereoDisplayMode } from './renderer/stereo';
-import { isNativeHost, saveLocalFile } from './nativeHost';
+import { isNativeHost, saveLocalBlob, saveLocalFile } from './nativeHost';
+import { buildBinaryProject, parseProjectBlob } from './state/projectBinary';
 import { composeScene } from './lib/compositor';
 import { buildOpenRaster } from './lib/openRaster';
 
@@ -117,6 +109,8 @@ export default function App() {
   const prevInstalledRef = useRef<Record<string, boolean>>({});
   const expandedRef = useRef<RawDepth | null>(null);
   const sourceRef = useRef<SourceAsset | null>(null);
+  const projectSaveAbortRef = useRef<AbortController | null>(null);
+  const [projectTransfer, setProjectTransfer] = useState<{ kind: 'save' | 'open'; progress: number | null; message: string } | null>(null);
 
   // Poll the local installed.json (written by `npm run fetch:model`) so the
   // model manager reflects CLI installs and can retry a queued automatic depth
@@ -409,8 +403,15 @@ export default function App() {
     async (file: File) => {
       try {
         cancelActiveDepthJob();
-        const text = await file.text();
-        const parsed = await parseProject(text);
+        setProjectTransfer({ kind: 'open', progress: 0, message: `Opening ${file.name}…` });
+        const parsed = await parseProjectBlob(file, (progress) => {
+          if (progress.stage === 'assets' && progress.total > 0) {
+            const pct = Math.min(100, Math.round((progress.completed / progress.total) * 100));
+            setProjectTransfer({ kind: 'open', progress: pct, message: `Verifying project assets… ${pct}%` });
+          } else if (progress.message) {
+            setProjectTransfer({ kind: 'open', progress: null, message: progress.message });
+          }
+        });
         const m = parsed.manifest;
         const decoded = await decodeSourceImage({ bytes: m.source.bytes, name: m.source.name, mime: m.source.mime });
         const source: SourceAsset = {
@@ -451,6 +452,8 @@ export default function App() {
         if (!depth) window.setTimeout(() => runDepthRef.current(source), 0);
       } catch (err) {
         toast('error', errorMessage(err));
+      } finally {
+        setProjectTransfer(null);
       }
     },
     [cancelActiveDepthJob, toast],
@@ -595,39 +598,69 @@ export default function App() {
   const handleSaveProject = useCallback(async () => {
     const s = stateRef.current;
     if (!s.source) return;
+    const controller = new AbortController();
+    projectSaveAbortRef.current = controller;
     try {
-      const text = await serializeProject({
-        name: s.name,
-        source: s.source,
-        depthRaw: s.depthRaw,
-        rendererMode: s.rendererMode,
-        exactFront: s.exactFront,
-        parallax: s.parallax,
-        orbit: s.orbit,
-        exportPrefs: s.exportPrefs,
-        maskEdited: s.maskEdited,
-        workingDepth: s.workingDepth,
-        scene: s.scene,
-        editorMode: s.editorMode,
-        selectedLayerId: s.selectedLayerId,
-        selectedNodeIds: s.selectedNodeIds,
-        theme: s.theme,
+      setProjectTransfer({ kind: 'save', progress: 0, message: 'Preparing binary project container?' });
+      const built = await buildBinaryProject(
+        {
+          name: s.name,
+          source: s.source,
+          depthRaw: s.depthRaw,
+          rendererMode: s.rendererMode,
+          exactFront: s.exactFront,
+          parallax: s.parallax,
+          orbit: s.orbit,
+          exportPrefs: s.exportPrefs,
+          maskEdited: s.maskEdited,
+          workingDepth: s.workingDepth,
+          scene: s.scene,
+          editorMode: s.editorMode,
+          selectedLayerId: s.selectedLayerId,
+          selectedNodeIds: s.selectedNodeIds,
+          theme: s.theme,
+        },
+        (progress) => {
+          if (progress.stage === 'assets' && progress.total > 0) {
+            const pct = Math.min(100, Math.round((progress.completed / progress.total) * 100));
+            setProjectTransfer({ kind: 'save', progress: pct, message: `Hashing project assets? ${pct}%` });
+          } else if (progress.message) {
+            setProjectTransfer({ kind: 'save', progress: null, message: progress.message });
+          }
+        },
+      );
+      const suggested = `${basenameNoExt(s.name === 'Untitled project' ? s.source.name : s.name)}.fabposer`;
+      const blob = new Blob(built.parts as BlobPart[], { type: 'application/octet-stream' });
+      setProjectTransfer({ kind: 'save', progress: 0, message: 'Writing project container?' });
+      const saved = await saveLocalBlob(suggested, blob, 'application/octet-stream', {
+        signal: controller.signal,
+        onProgress: (sent, total) => {
+          const pct = total > 0 ? Math.min(100, Math.round((sent / total) * 100)) : 0;
+          setProjectTransfer({ kind: 'save', progress: pct, message: `Writing project container? ${pct}%` });
+        },
       });
-      const bytes = new TextEncoder().encode(text);
-      const suggested = `${basenameNoExt(s.name === 'Untitled project' ? s.source.name : s.name)}.fposer`;
-      const saved = await saveLocalFile(suggested, bytes, 'application/json');
-      if (!saved) return;
+      if (!saved) {
+        toast('info', 'Project save cancelled. The previous project file was not modified.');
+        return;
+      }
       const savedAt = new Date().toISOString();
       const name = saved.replace(/^.*[\\/]/, '').replace(/\.(fabposer|fposer)$/i, '') || s.name;
       dispatch({ type: 'MARK_SAVED', savedAt, name: s.name === 'Untitled project' ? name : s.name });
       toast(
         'success',
         isNativeHost()
-          ? `Project saved atomically → ${saved}`
-          : `Project saved locally as ${saved} (Downloads). Source + depth hashes included.`,
+          ? `Project saved atomically ? ${saved} (${built.assets.length} content-addressed assets)`
+          : `Project saved locally as ${saved} (${built.assets.length} content-addressed assets).`,
       );
     } catch (err) {
-      toast('error', `Could not save project: ${errorMessage(err)}`);
+      if (err instanceof Error && err.name === 'AbortError') {
+        toast('info', 'Project save cancelled. The previous project file was not modified.');
+      } else {
+        toast('error', `Could not save project: ${errorMessage(err)}`);
+      }
+    } finally {
+      if (projectSaveAbortRef.current === controller) projectSaveAbortRef.current = null;
+      setProjectTransfer(null);
     }
   }, [toast]);
 
@@ -970,6 +1003,26 @@ export default function App() {
         <div className="app-backdrop-image" />
         <div className="app-backdrop-veil" />
       </div>
+      {projectTransfer && (
+        <div className="project-transfer-banner" data-testid="project-transfer" role="status">
+          <span>{projectTransfer.message}</span>
+          {projectTransfer.progress !== null && (
+            <span className="project-transfer-progress" aria-label="Project transfer progress">
+              {projectTransfer.progress}%
+            </span>
+          )}
+          {projectTransfer.kind === 'save' && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-xs"
+              data-testid="project-transfer-cancel"
+              onClick={() => projectSaveAbortRef.current?.abort()}
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
       {!state.ui.cleanPreview && (
         <TitleBar
           state={state}

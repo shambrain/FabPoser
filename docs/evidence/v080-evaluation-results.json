@@ -1,0 +1,985 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-21",
+  "kind": "fabposer-v080-reconstruction-evaluation-results",
+  "methodology": {
+    "thresholds": "foreground alpha >=128; alpha IoU threshold 10/255; boundary 1px tolerance; RGB MAE on alpha union/all; no per-artwork tuning",
+    "referenceMasks": "Transparent PNG authored alpha is used as an authored reference foreground mask only; opaque sources have no reference mask and mask metrics are reported unavailable. No estimated mask is described as ground truth.",
+    "preservedRegressionCases": [
+      "anime-girl-512-s30c",
+      "red-suit-512-s30"
+    ],
+    "note": "v0.7 recorded evaluation.json files were not modified or replaced; these are additional v0.8 metrics computed by scripts/evaluate-benchmark-v080.py."
+  },
+  "corpus": {
+    "file": "docs/evidence/v080-evaluation-corpus.json",
+    "count": 15,
+    "transparent": 12,
+    "opaque": 3
+  },
+  "evaluatedRuns": [
+    {
+      "id": "anime-girl-512-s30c",
+      "category": "regression-preserved",
+      "source": {
+        "filename": "Anime_girl_publicdomainq.png",
+        "width": 1570,
+        "height": 2400,
+        "sha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2"
+      },
+      "package": {
+        "manifestSha256": "cf7c61f70207631e50b5f42089d9a2bcb1743e1b47d124ccabe2beaee43fdc0e",
+        "compositeSha256": "bb089d62bd9bc142be71f3eccbfbfd65a4f9fa95f03d0e127a9193d7f049cf19",
+        "layerCount": 14
+      },
+      "upstream": {
+        "backend": "local",
+        "depthResolution": 512,
+        "modelRevisions": {
+          "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        },
+        "quantization": "nf4",
+        "repository": "https://github.com/shitagaki-lab/see-through",
+        "resolution": 512,
+        "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "seed": 42,
+        "steps": 30
+      },
+      "metrics": {
+        "compositeRgbMaeUnion0To255": 37.556,
+        "compositeRgbMaeAll0To255": 24.735,
+        "alphaMae": 0.081113,
+        "alphaIouAtThreshold10": 0.883029,
+        "sourceTransparent": true,
+        "segmentationAgainstAuthoredSourceAlpha": {
+          "referenceMaskProvenance": "authored source alpha channel (transparent PNG), threshold 128; not model-estimated, not manual pixel-perfect ground truth",
+          "threshold": 128,
+          "foregroundPrecision": 0.999238,
+          "foregroundRecall": 0.879201,
+          "foregroundIoU": 0.878612,
+          "boundaryPrecision1px": 0.54325,
+          "boundaryRecall1px": 0.616389,
+          "boundaryF1At1px": 0.577513,
+          "backgroundContaminationFractionOfPredicted": 0.000762,
+          "missingForegroundFractionOfReference": 0.120799
+        },
+        "layers": [
+          {
+            "order": 0,
+            "tag": "back hair",
+            "displayName": "Back Hair",
+            "coverageAt128": 0.384438,
+            "alphaNonZeroFraction": 0.402101,
+            "boundingBoxXYXY": [
+              0,
+              110,
+              1570,
+              1530
+            ],
+            "depthMedianOverAlpha": 240.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.205,
+            "depthFilePresent": true
+          },
+          {
+            "order": 1,
+            "tag": "headwear",
+            "displayName": "Headwear",
+            "coverageAt128": 0.017883,
+            "alphaNonZeroFraction": 0.020326,
+            "boundingBoxXYXY": [
+              633,
+              120,
+              1083,
+              420
+            ],
+            "depthMedianOverAlpha": 225.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.544,
+            "depthFilePresent": true
+          },
+          {
+            "order": 2,
+            "tag": "earwear",
+            "displayName": "Earwear",
+            "coverageAt128": 0.03644,
+            "alphaNonZeroFraction": 0.040715,
+            "boundingBoxXYXY": [
+              281,
+              776,
+              881,
+              1202
+            ],
+            "depthMedianOverAlpha": 219.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.241,
+            "depthFilePresent": true
+          },
+          {
+            "order": 3,
+            "tag": "neck",
+            "displayName": "Neck",
+            "coverageAt128": 0.051941,
+            "alphaNonZeroFraction": 0.059199,
+            "boundingBoxXYXY": [
+              431,
+              888,
+              965,
+              1521
+            ],
+            "depthMedianOverAlpha": 201.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.169,
+            "depthFilePresent": true
+          },
+          {
+            "order": 4,
+            "tag": "topwear",
+            "displayName": "Topwear",
+            "coverageAt128": 0.149806,
+            "alphaNonZeroFraction": 0.159037,
+            "boundingBoxXYXY": [
+              487,
+              1291,
+              1542,
+              2400
+            ],
+            "depthMedianOverAlpha": 192.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.227,
+            "depthFilePresent": true
+          },
+          {
+            "order": 5,
+            "tag": "ears",
+            "displayName": "Ears",
+            "coverageAt128": 0.009021,
+            "alphaNonZeroFraction": 0.012228,
+            "boundingBoxXYXY": [
+              333,
+              916,
+              1078,
+              1212
+            ],
+            "depthMedianOverAlpha": 153.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.978,
+            "depthFilePresent": true
+          },
+          {
+            "order": 6,
+            "tag": "face",
+            "displayName": "Face",
+            "coverageAt128": 0.155912,
+            "alphaNonZeroFraction": 0.16571,
+            "boundingBoxXYXY": [
+              178,
+              424,
+              1008,
+              1390
+            ],
+            "depthMedianOverAlpha": 144.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.261,
+            "depthFilePresent": true
+          },
+          {
+            "order": 7,
+            "tag": "mouth",
+            "displayName": "Mouth",
+            "coverageAt128": 0.000335,
+            "alphaNonZeroFraction": 0.001202,
+            "boundingBoxXYXY": [
+              553,
+              1193,
+              707,
+              1263
+            ],
+            "depthMedianOverAlpha": 174.0,
+            "depthMeanAbsoluteHorizontalGradient": 4.537,
+            "depthFilePresent": true
+          },
+          {
+            "order": 8,
+            "tag": "handwear",
+            "displayName": "Handwear",
+            "coverageAt128": 0.069542,
+            "alphaNonZeroFraction": 0.078751,
+            "boundingBoxXYXY": [
+              928,
+              1123,
+              1425,
+              2323
+            ],
+            "depthMedianOverAlpha": 134.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.858,
+            "depthFilePresent": true
+          },
+          {
+            "order": 9,
+            "tag": "eyewhite",
+            "displayName": "Eye white",
+            "coverageAt128": 0.017333,
+            "alphaNonZeroFraction": 0.021395,
+            "boundingBoxXYXY": [
+              276,
+              790,
+              923,
+              1090
+            ],
+            "depthMedianOverAlpha": 93.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.47,
+            "depthFilePresent": true
+          },
+          {
+            "order": 10,
+            "tag": "irides",
+            "displayName": "Irides",
+            "coverageAt128": 0.012238,
+            "alphaNonZeroFraction": 0.014844,
+            "boundingBoxXYXY": [
+              338,
+              776,
+              895,
+              1095
+            ],
+            "depthMedianOverAlpha": 85.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.404,
+            "depthFilePresent": true
+          },
+          {
+            "order": 11,
+            "tag": "eyebrow",
+            "displayName": "Eyebrow",
+            "coverageAt128": 0.000525,
+            "alphaNonZeroFraction": 0.002733,
+            "boundingBoxXYXY": [
+              216,
+              649,
+              862,
+              832
+            ],
+            "depthMedianOverAlpha": 66.0,
+            "depthMeanAbsoluteHorizontalGradient": 3.419,
+            "depthFilePresent": true
+          },
+          {
+            "order": 12,
+            "tag": "eyelash",
+            "displayName": "Eyelash",
+            "coverageAt128": 0.004431,
+            "alphaNonZeroFraction": 0.008128,
+            "boundingBoxXYXY": [
+              206,
+              762,
+              942,
+              1015
+            ],
+            "depthMedianOverAlpha": 65.0,
+            "depthMeanAbsoluteHorizontalGradient": 1.706,
+            "depthFilePresent": true
+          },
+          {
+            "order": 13,
+            "tag": "front hair",
+            "displayName": "Front Hair",
+            "coverageAt128": 0.168865,
+            "alphaNonZeroFraction": 0.183149,
+            "boundingBoxXYXY": [
+              0,
+              232,
+              1158,
+              1390
+            ],
+            "depthMedianOverAlpha": 30.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.514,
+            "depthFilePresent": true
+          }
+        ],
+        "depthOrdering": {
+          "medianDepthByLayer": [
+            {
+              "tag": "back hair",
+              "median": 240.0,
+              "order": 0
+            },
+            {
+              "tag": "headwear",
+              "median": 225.0,
+              "order": 1
+            },
+            {
+              "tag": "earwear",
+              "median": 219.0,
+              "order": 2
+            },
+            {
+              "tag": "neck",
+              "median": 201.0,
+              "order": 3
+            },
+            {
+              "tag": "topwear",
+              "median": 192.0,
+              "order": 4
+            },
+            {
+              "tag": "ears",
+              "median": 153.0,
+              "order": 5
+            },
+            {
+              "tag": "face",
+              "median": 144.0,
+              "order": 6
+            },
+            {
+              "tag": "mouth",
+              "median": 174.0,
+              "order": 7
+            },
+            {
+              "tag": "handwear",
+              "median": 134.0,
+              "order": 8
+            },
+            {
+              "tag": "eyewhite",
+              "median": 93.0,
+              "order": 9
+            },
+            {
+              "tag": "irides",
+              "median": 85.0,
+              "order": 10
+            },
+            {
+              "tag": "eyebrow",
+              "median": 66.0,
+              "order": 11
+            },
+            {
+              "tag": "eyelash",
+              "median": 65.0,
+              "order": 12
+            },
+            {
+              "tag": "front hair",
+              "median": 30.0,
+              "order": 13
+            }
+          ]
+        },
+        "semanticObservations": {
+          "layerCount": 14,
+          "tags": [
+            "back hair",
+            "headwear",
+            "earwear",
+            "neck",
+            "topwear",
+            "ears",
+            "face",
+            "mouth",
+            "handwear",
+            "eyewhite",
+            "irides",
+            "eyebrow",
+            "eyelash",
+            "front hair"
+          ],
+          "wingsLayerPresent": false,
+          "wingsLayerCoverageAt128": null,
+          "wingsLayerAlphaNonZeroFraction": null,
+          "opaqueSourceWithLargeWingsLayerFlag": false,
+          "contentHallucinationNote": "Large wings layer on an opaque source without wings is flagged as background/semantic confusion for human review; this is an observation flag, not an automatic correction."
+        }
+      },
+      "runtime": {
+        "exitCode": 0,
+        "wallSeconds": 723.43,
+        "sampledPeakProcessTreeRssMb": 2617.8,
+        "upstreamStats": {
+          "quant_mode": "nf4",
+          "peak_vram_gb": 4.524589538574219,
+          "layerdiff_time_s": 554.3259365558624,
+          "marigold_time_s": 93.50489401817322,
+          "psd_time_s": 0.5739989280700684,
+          "total_time_s": 660.8457973003387
+        },
+        "finishedAt": "2026-12-20T17:19:49Z",
+        "log": "tests\\e2e-output\\real-inference\\anime-girl-512-s30c\\run.log",
+        "upstreamPsd": "tests\\e2e-output\\real-inference\\anime-girl-512-s30c\\upstream\\Anime_girl_publicdomainq.psd",
+        "upstreamPsdExists": true
+      },
+      "v07RecordedMetricsPreserved": true
+    },
+    {
+      "id": "red-suit-512-s30",
+      "category": "regression-preserved",
+      "source": {
+        "filename": "Red_suit_anime_girl.png",
+        "width": 3203,
+        "height": 2212,
+        "sha256": "0a0264ce745f8a8004fcddb84dd408c6e8549d64c29e526a2536058bf4387fb3"
+      },
+      "package": {
+        "manifestSha256": "93f440f2cc4d1bda867d54cc91bdd23296808035678d54465acfac90eacb42e7",
+        "compositeSha256": "9604944e4eae21a45829a4fc37ea43a1f6230b57471c6b223e803b16b6a748f6",
+        "layerCount": 15
+      },
+      "upstream": {
+        "backend": "local",
+        "depthResolution": 512,
+        "modelRevisions": {
+          "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        },
+        "quantization": "nf4",
+        "repository": "https://github.com/shitagaki-lab/see-through",
+        "resolution": 512,
+        "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "seed": 42,
+        "steps": 30
+      },
+      "metrics": {
+        "compositeRgbMaeUnion0To255": 124.755,
+        "compositeRgbMaeAll0To255": 124.755,
+        "alphaMae": 0.652481,
+        "alphaIouAtThreshold10": 0.409555,
+        "sourceTransparent": false,
+        "segmentationAgainstAuthoredSourceAlpha": {
+          "available": false,
+          "reason": "Opaque source has no authored/reference foreground mask; no estimated mask is substituted as ground truth."
+        },
+        "layers": [
+          {
+            "order": 0,
+            "tag": "wings",
+            "displayName": "Wings",
+            "coverageAt128": 0.09133,
+            "alphaNonZeroFraction": 0.33424,
+            "boundingBoxXYXY": [
+              0,
+              0,
+              2849,
+              2192
+            ],
+            "depthMedianOverAlpha": 241.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.034,
+            "depthFilePresent": true
+          },
+          {
+            "order": 1,
+            "tag": "handwear",
+            "displayName": "Handwear",
+            "coverageAt128": 0.063691,
+            "alphaNonZeroFraction": 0.071968,
+            "boundingBoxXYXY": [
+              917,
+              1254,
+              2193,
+              2212
+            ],
+            "depthMedianOverAlpha": 235.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.204,
+            "depthFilePresent": true
+          },
+          {
+            "order": 2,
+            "tag": "topwear",
+            "displayName": "Topwear",
+            "coverageAt128": 0.124132,
+            "alphaNonZeroFraction": 0.131257,
+            "boundingBoxXYXY": [
+              1035,
+              1103,
+              2105,
+              2212
+            ],
+            "depthMedianOverAlpha": 191.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.14,
+            "depthFilePresent": true
+          },
+          {
+            "order": 3,
+            "tag": "neck",
+            "displayName": "Neck",
+            "coverageAt128": 0.061731,
+            "alphaNonZeroFraction": 0.066411,
+            "boundingBoxXYXY": [
+              1198,
+              290,
+              1798,
+              1304
+            ],
+            "depthMedianOverAlpha": 179.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.183,
+            "depthFilePresent": true
+          },
+          {
+            "order": 4,
+            "tag": "back hair",
+            "displayName": "Back Hair",
+            "coverageAt128": 0.116636,
+            "alphaNonZeroFraction": 0.12674,
+            "boundingBoxXYXY": [
+              1023,
+              178,
+              1974,
+              1354
+            ],
+            "depthMedianOverAlpha": 173.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.448,
+            "depthFilePresent": true
+          },
+          {
+            "order": 5,
+            "tag": "ears",
+            "displayName": "Ears",
+            "coverageAt128": 0.005897,
+            "alphaNonZeroFraction": 0.00779,
+            "boundingBoxXYXY": [
+              1085,
+              835,
+              1936,
+              1028
+            ],
+            "depthMedianOverAlpha": 181.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.603,
+            "depthFilePresent": true
+          },
+          {
+            "order": 6,
+            "tag": "face",
+            "displayName": "Face",
+            "coverageAt128": 0.070803,
+            "alphaNonZeroFraction": 0.074767,
+            "boundingBoxXYXY": [
+              1129,
+              365,
+              1874,
+              1260
+            ],
+            "depthMedianOverAlpha": 153.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.25,
+            "depthFilePresent": true
+          },
+          {
+            "order": 7,
+            "tag": "nose",
+            "displayName": "Nose",
+            "coverageAt128": 3.1e-05,
+            "alphaNonZeroFraction": 0.000164,
+            "boundingBoxXYXY": [
+              1498,
+              1003,
+              1523,
+              1053
+            ],
+            "depthMedianOverAlpha": 179.0,
+            "depthMeanAbsoluteHorizontalGradient": 8.16,
+            "depthFilePresent": true
+          },
+          {
+            "order": 8,
+            "tag": "mouth",
+            "displayName": "Mouth",
+            "coverageAt128": 0.001003,
+            "alphaNonZeroFraction": 0.001443,
+            "boundingBoxXYXY": [
+              1448,
+              1047,
+              1561,
+              1147
+            ],
+            "depthMedianOverAlpha": 136.0,
+            "depthMeanAbsoluteHorizontalGradient": 1.819,
+            "depthFilePresent": true
+          },
+          {
+            "order": 9,
+            "tag": "eyewhite",
+            "displayName": "Eye white",
+            "coverageAt128": 0.007103,
+            "alphaNonZeroFraction": 0.00893,
+            "boundingBoxXYXY": [
+              1223,
+              791,
+              1786,
+              984
+            ],
+            "depthMedianOverAlpha": 99.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.537,
+            "depthFilePresent": true
+          },
+          {
+            "order": 10,
+            "tag": "irides",
+            "displayName": "Irides",
+            "coverageAt128": 0.005405,
+            "alphaNonZeroFraction": 0.006984,
+            "boundingBoxXYXY": [
+              1248,
+              791,
+              1761,
+              984
+            ],
+            "depthMedianOverAlpha": 84.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.644,
+            "depthFilePresent": true
+          },
+          {
+            "order": 11,
+            "tag": "eyebrow",
+            "displayName": "Eyebrow",
+            "coverageAt128": 0.000431,
+            "alphaNonZeroFraction": 0.001697,
+            "boundingBoxXYXY": [
+              1205,
+              678,
+              1805,
+              734
+            ],
+            "depthMedianOverAlpha": 80.0,
+            "depthMeanAbsoluteHorizontalGradient": 2.573,
+            "depthFilePresent": true
+          },
+          {
+            "order": 12,
+            "tag": "eyelash",
+            "displayName": "Eyelash",
+            "coverageAt128": 0.00157,
+            "alphaNonZeroFraction": 0.005208,
+            "boundingBoxXYXY": [
+              1198,
+              766,
+              1811,
+              990
+            ],
+            "depthMedianOverAlpha": 63.0,
+            "depthMeanAbsoluteHorizontalGradient": 2.903,
+            "depthFilePresent": true
+          },
+          {
+            "order": 13,
+            "tag": "headwear",
+            "displayName": "Headwear",
+            "coverageAt128": 0.000918,
+            "alphaNonZeroFraction": 0.002107,
+            "boundingBoxXYXY": [
+              1749,
+              447,
+              1924,
+              634
+            ],
+            "depthMedianOverAlpha": 55.0,
+            "depthMeanAbsoluteHorizontalGradient": 4.894,
+            "depthFilePresent": true
+          },
+          {
+            "order": 14,
+            "tag": "front hair",
+            "displayName": "Front Hair",
+            "coverageAt128": 0.05381,
+            "alphaNonZeroFraction": 0.062563,
+            "boundingBoxXYXY": [
+              1060,
+              221,
+              1936,
+              1078
+            ],
+            "depthMedianOverAlpha": 21.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.676,
+            "depthFilePresent": true
+          }
+        ],
+        "depthOrdering": {
+          "medianDepthByLayer": [
+            {
+              "tag": "wings",
+              "median": 241.0,
+              "order": 0
+            },
+            {
+              "tag": "handwear",
+              "median": 235.0,
+              "order": 1
+            },
+            {
+              "tag": "topwear",
+              "median": 191.0,
+              "order": 2
+            },
+            {
+              "tag": "neck",
+              "median": 179.0,
+              "order": 3
+            },
+            {
+              "tag": "back hair",
+              "median": 173.0,
+              "order": 4
+            },
+            {
+              "tag": "ears",
+              "median": 181.0,
+              "order": 5
+            },
+            {
+              "tag": "face",
+              "median": 153.0,
+              "order": 6
+            },
+            {
+              "tag": "nose",
+              "median": 179.0,
+              "order": 7
+            },
+            {
+              "tag": "mouth",
+              "median": 136.0,
+              "order": 8
+            },
+            {
+              "tag": "eyewhite",
+              "median": 99.0,
+              "order": 9
+            },
+            {
+              "tag": "irides",
+              "median": 84.0,
+              "order": 10
+            },
+            {
+              "tag": "eyebrow",
+              "median": 80.0,
+              "order": 11
+            },
+            {
+              "tag": "eyelash",
+              "median": 63.0,
+              "order": 12
+            },
+            {
+              "tag": "headwear",
+              "median": 55.0,
+              "order": 13
+            },
+            {
+              "tag": "front hair",
+              "median": 21.0,
+              "order": 14
+            }
+          ]
+        },
+        "semanticObservations": {
+          "layerCount": 15,
+          "tags": [
+            "wings",
+            "handwear",
+            "topwear",
+            "neck",
+            "back hair",
+            "ears",
+            "face",
+            "nose",
+            "mouth",
+            "eyewhite",
+            "irides",
+            "eyebrow",
+            "eyelash",
+            "headwear",
+            "front hair"
+          ],
+          "wingsLayerPresent": true,
+          "wingsLayerCoverageAt128": 0.09133,
+          "wingsLayerAlphaNonZeroFraction": 0.33424,
+          "opaqueSourceWithLargeWingsLayerFlag": true,
+          "contentHallucinationNote": "Large wings layer on an opaque source without wings is flagged as background/semantic confusion for human review; this is an observation flag, not an automatic correction."
+        }
+      },
+      "runtime": {
+        "exitCode": 0,
+        "wallSeconds": 707.45,
+        "sampledPeakProcessTreeRssMb": 3038.9,
+        "upstreamStats": {
+          "quant_mode": "nf4",
+          "peak_vram_gb": 4.524589538574219,
+          "layerdiff_time_s": 562.1167552471161,
+          "marigold_time_s": 93.80009722709656,
+          "psd_time_s": 0.519559383392334,
+          "total_time_s": 665.010707616806
+        },
+        "finishedAt": "2026-12-20T17:50:38Z",
+        "log": "tests\\e2e-output\\real-inference\\red-suit-512-s30\\run.log",
+        "upstreamPsd": "tests\\e2e-output\\real-inference\\red-suit-512-s30\\upstream\\Red_suit_anime_girl.psd",
+        "upstreamPsdExists": true
+      },
+      "v07RecordedMetricsPreserved": true
+    },
+    {
+      "id": "angry-girl-768-s30",
+      "category": "new-resolution-case",
+      "source": {
+        "filename": "Angry anime girl.png",
+        "width": 2400,
+        "height": 2206,
+        "sha256": "509cd653351f0641b05420351d37e1a48314f1c329ebd99f6c302a8057e094f2"
+      },
+      "package": {
+        "manifestSha256": "7b35fdd9e28a24397f6b70d2a1627b3df3c7a8cbf45f887335739f800fc08e0e",
+        "compositeSha256": "e963fc6b335030060405b9683ec34328f19ed27c38ea0c8e2c2f9127c4a37aac",
+        "layerCount": 3
+      },
+      "upstream": {
+        "backend": "local",
+        "depthResolution": 512,
+        "modelRevisions": {
+          "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        },
+        "quantization": "nf4",
+        "repository": "https://github.com/shitagaki-lab/see-through",
+        "resolution": 768,
+        "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "seed": 42,
+        "steps": 30
+      },
+      "metrics": {
+        "compositeRgbMaeUnion0To255": 147.632,
+        "compositeRgbMaeAll0To255": 70.101,
+        "alphaMae": 0.440908,
+        "alphaIouAtThreshold10": 0.091262,
+        "sourceTransparent": true,
+        "segmentationAgainstAuthoredSourceAlpha": {
+          "referenceMaskProvenance": "authored source alpha channel (transparent PNG), threshold 128; not model-estimated, not manual pixel-perfect ground truth",
+          "threshold": 128,
+          "foregroundPrecision": 0.999771,
+          "foregroundRecall": 0.066048,
+          "foregroundIoU": 0.066047,
+          "boundaryPrecision1px": 0.006261,
+          "boundaryRecall1px": 0.004149,
+          "boundaryF1At1px": 0.004991,
+          "backgroundContaminationFractionOfPredicted": 0.000229,
+          "missingForegroundFractionOfReference": 0.933952
+        },
+        "layers": [
+          {
+            "order": 0,
+            "tag": "face",
+            "displayName": "Face",
+            "coverageAt128": 0.017799,
+            "alphaNonZeroFraction": 0.042335,
+            "boundingBoxXYXY": [
+              911,
+              130,
+              2042,
+              1736
+            ],
+            "depthMedianOverAlpha": 229.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.133,
+            "depthFilePresent": true
+          },
+          {
+            "order": 1,
+            "tag": "eyebrow",
+            "displayName": "Eyebrow",
+            "coverageAt128": 0.012211,
+            "alphaNonZeroFraction": 0.015225,
+            "boundingBoxXYXY": [
+              1080,
+              670,
+              2045,
+              1055
+            ],
+            "depthMedianOverAlpha": 187.0,
+            "depthMeanAbsoluteHorizontalGradient": 0.505,
+            "depthFilePresent": true
+          },
+          {
+            "order": 2,
+            "tag": "irides",
+            "displayName": "Irides",
+            "coverageAt128": 0.001273,
+            "alphaNonZeroFraction": 0.001939,
+            "boundingBoxXYXY": [
+              1489,
+              1014,
+              1889,
+              1148
+            ],
+            "depthMedianOverAlpha": 144.0,
+            "depthMeanAbsoluteHorizontalGradient": 1.355,
+            "depthFilePresent": true
+          }
+        ],
+        "depthOrdering": {
+          "medianDepthByLayer": [
+            {
+              "tag": "face",
+              "median": 229.0,
+              "order": 0
+            },
+            {
+              "tag": "eyebrow",
+              "median": 187.0,
+              "order": 1
+            },
+            {
+              "tag": "irides",
+              "median": 144.0,
+              "order": 2
+            }
+          ]
+        },
+        "semanticObservations": {
+          "layerCount": 3,
+          "tags": [
+            "face",
+            "eyebrow",
+            "irides"
+          ],
+          "wingsLayerPresent": false,
+          "wingsLayerCoverageAt128": null,
+          "wingsLayerAlphaNonZeroFraction": null,
+          "opaqueSourceWithLargeWingsLayerFlag": false,
+          "contentHallucinationNote": "Large wings layer on an opaque source without wings is flagged as background/semantic confusion for human review; this is an observation flag, not an automatic correction."
+        }
+      },
+      "runtime": {
+        "exitCode": 0,
+        "wallSeconds": 1519.66,
+        "sampledPeakProcessTreeRssMb": 2980.6,
+        "upstreamStats": {
+          "quant_mode": "nf4",
+          "peak_vram_gb": 6.280898571014404,
+          "layerdiff_time_s": 1313.0029556751251,
+          "marigold_time_s": 111.34563302993774,
+          "psd_time_s": 0.4388101100921631,
+          "total_time_s": 1445.1012797355652
+        },
+        "finishedAt": "2026-12-21T04:35:53Z",
+        "log": "tests\\e2e-output\\real-inference\\angry-girl-768-s30\\run.log",
+        "upstreamPsd": "tests\\e2e-output\\real-inference\\angry-girl-768-s30\\upstream\\Angry anime girl.psd",
+        "upstreamPsdExists": true
+      },
+      "v07RecordedMetricsPreserved": false
+    }
+  ],
+  "corpusRunsNotYetInferred": [
+    "sailor-fuku",
+    "corpus-angry-anime-girl",
+    "corpus-chibi-st-francis",
+    "corpus-cute-girl",
+    "corpus-dibujo-20-2",
+    "corpus-girl-in-sailor-fuku-publicdomainq",
+    "corpus-gopher-anime-schoolgirl-with-green-ball",
+    "corpus-kuudere-girl",
+    "corpus-mermaid-paulliu",
+    "corpus-red-suit-anime-girl-temple",
+    "corpus-red-suit-anime-girl-with-board",
+    "corpus-slime-girl",
+    "corpus-thinkchan"
+  ],
+  "knownFindings": [
+    "512px anime-girl transparent artwork: usable 14-layer decomposition, foreground recall 0.879 / precision 0.999 against authored source alpha, boundary F1 0.578 at 1px, alpha MAE 0.081; color/edge defects remain.",
+    "512px red-suit opaque speed-line artwork: character parts found but opaque background lines classified as wings (wings alpha-nonzero fraction 0.334), composite drops background; alpha IoU threshold10 0.410, alpha MAE 0.652; mask metrics unavailable because opaque source has no reference mask.",
+    "768px LayerDiff / 512px depth on Angry anime girl transparent artwork: process exit 0 with peak VRAM 6.28 GB and wall 1519.7s, but real PSD contained only 3 layers (face, eyebrow, irides); foreground recall 0.066 / alpha IoU 0.091; quality collapsed at 768 px with NF4 30-step 768/512 settings. This is a real negative resolution result, not inferred from 512."
+  ],
+  "qualityImprovementStatus": "Investigation of pinned upstream shows body pass prompt unconditionally includes wings/objects alongside all body tags; no safe non-suppression algorithmic fix was validated against the full corpus. No simplistic class suppression was applied (genuine wings must remain possible). Product correction path implemented: selectable/rejectable import, hide/rename/delete/reorder/transform, layer-local alpha/depth edits, and explicit user-corrected state distinguished from uncorrected AI-inferred layers. Calibrated confidence scores are not invented."
+}

@@ -124,6 +124,8 @@ export interface SceneLayer {
   assetRefs?: LayerAssetRefs;
   /** Provenance metadata for See-through-imported semantic layers. */
   seeThrough?: SeeThroughLayerMeta | null;
+  /** True once the user has corrected an AI-inferred layer (alpha/depth edits); origin stays recorded in provenance. */
+  userCorrected?: boolean;
 }
 
 export interface LayerScene {
@@ -385,8 +387,27 @@ function sanitizeSeeThroughMeta(input: unknown, strict: boolean): SeeThroughLaye
   return out;
 }
 
-export function sanitizeScene(input: unknown, width: number, height: number, options: { strict?: boolean } = {}): LayerScene {
+export function sanitizeScene(
+  input: unknown,
+  width: number,
+  height: number,
+  options: { strict?: boolean; assets?: Map<string, Uint8Array> } = {},
+): LayerScene {
   const strict = options.strict === true;
+  const binaryAssets = options.assets;
+  const resolveBinaryAsset = (value: unknown, expectedLength: number, label: string): Uint8Array | null => {
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value !== 'string' || !/^[0-9a-f]{64}$/.test(value)) {
+      if (strict) throw new Error(`${label} is not a valid asset SHA-256 reference.`);
+      return null;
+    }
+    const bytes = binaryAssets?.get(value);
+    if (!bytes || bytes.length !== expectedLength) {
+      if (strict) throw new Error(`${label} asset is missing or has the wrong length.`);
+      return null;
+    }
+    return bytes;
+  };
   if (typeof input !== 'object' || input === null) {
     if (strict) throw new Error('Scene graph must be an object.');
     return createDefaultScene();
@@ -409,8 +430,14 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
     if (o.sourceAssetId !== 'source') continue; // unknown asset references are rejected safely
     const kind = o.kind === 'source' ? 'source' : 'cutout';
     if (kind === 'source' && id !== 'source') continue;
+    const binaryScene = binaryAssets !== undefined;
+    const binaryField = (assetKey: string): boolean => (binaryScene ? Object.prototype.hasOwnProperty.call(o, assetKey) : false);
     let mask: Uint8Array | null = null;
-    if (o.maskBase64 !== null && o.maskBase64 !== undefined && o.maskBase64 !== '') {
+    if (binaryScene) {
+      if (binaryField('maskAsset')) {
+        mask = resolveBinaryAsset(o.maskAsset, width * height, 'Scene layer mask');
+      }
+    } else if (o.maskBase64 !== null && o.maskBase64 !== undefined && o.maskBase64 !== '') {
       if (typeof o.maskBase64 !== 'string') {
         if (strict) throw new Error('Scene layer mask is not a string.');
       } else {
@@ -429,26 +456,48 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
       }
     }
     const derivedRgba =
-      kind === 'source' ? null : decodeSceneBytes(o.derivedRgbaBase64, width * height * 4, `Scene layer derived pixels`, strict);
-    const layerDepth = kind === 'source' ? null : decodeSceneBytes(o.layerDepthBase64, width * height, `Scene layer depth map`, strict);
-    const hasRawMask = Object.prototype.hasOwnProperty.call(o, 'rawMaskBase64');
+      kind === 'source'
+        ? null
+        : binaryScene
+          ? resolveBinaryAsset(o.derivedRgbaAsset, width * height * 4, `Scene layer derived pixels`)
+          : decodeSceneBytes(o.derivedRgbaBase64, width * height * 4, `Scene layer derived pixels`, strict);
+    const layerDepth =
+      kind === 'source'
+        ? null
+        : binaryScene
+          ? resolveBinaryAsset(o.layerDepthAsset, width * height, `Scene layer depth map`)
+          : decodeSceneBytes(o.layerDepthBase64, width * height, `Scene layer depth map`, strict);
+    const hasRawMask = binaryScene ? binaryField('rawMaskAsset') : Object.prototype.hasOwnProperty.call(o, 'rawMaskBase64');
     const rawMask = hasRawMask
       ? kind === 'source'
         ? null
-        : decodeSceneBytes(o.rawMaskBase64, width * height, `Scene layer raw mask`, strict)
+        : binaryScene
+          ? resolveBinaryAsset(o.rawMaskAsset, width * height, `Scene layer raw mask`)
+          : decodeSceneBytes(o.rawMaskBase64, width * height, `Scene layer raw mask`, strict)
       : undefined;
-    const hasRawLayerDepth = Object.prototype.hasOwnProperty.call(o, 'rawLayerDepthBase64');
+    const hasRawLayerDepth = binaryScene
+      ? binaryField('rawLayerDepthAsset')
+      : Object.prototype.hasOwnProperty.call(o, 'rawLayerDepthBase64');
     const rawLayerDepth = hasRawLayerDepth
       ? kind === 'source'
         ? null
-        : decodeSceneBytes(o.rawLayerDepthBase64, width * height, `Scene layer raw depth`, strict)
+        : binaryScene
+          ? resolveBinaryAsset(o.rawLayerDepthAsset, width * height, `Scene layer raw depth`)
+          : decodeSceneBytes(o.rawLayerDepthBase64, width * height, `Scene layer raw depth`, strict)
       : undefined;
     const assetRefs = kind === 'source' ? undefined : sanitizeAssetRefs(o.assetRefs, strict);
     const seeThrough = kind === 'source' ? null : sanitizeSeeThroughMeta(o.seeThrough, strict);
+    const binarySourceCarriesAssets =
+      o.maskAsset !== undefined ||
+      o.derivedRgbaAsset !== undefined ||
+      o.layerDepthAsset !== undefined ||
+      o.rawMaskAsset !== undefined ||
+      o.rawLayerDepthAsset !== undefined;
     if (
       kind === 'source' &&
       (o.derivedRgbaBase64 ||
         o.layerDepthBase64 ||
+        binarySourceCarriesAssets ||
         (o.seeThrough !== null && o.seeThrough !== undefined) ||
         hasRawMask ||
         hasRawLayerDepth ||
@@ -493,6 +542,7 @@ export function sanitizeScene(input: unknown, width: number, height: number, opt
       ...(hasRawLayerDepth ? { rawLayerDepth: rawLayerDepth ?? null } : {}),
       ...(assetRefs ? { assetRefs } : {}),
       ...(seeThrough ? { seeThrough } : {}),
+      ...(kind !== 'source' && o.userCorrected === true ? { userCorrected: true } : {}),
     });
   }
   if (!layers.some((l) => l.id === 'source')) layers.unshift(createDefaultScene().layers[0]);
@@ -589,6 +639,7 @@ function serializeSceneLayers(scene: LayerScene): unknown[] {
     provenance: l.provenance,
     groupId: l.groupId,
     inferred: l.inferred,
+    ...(l.userCorrected ? { userCorrected: true } : {}),
   }));
 }
 
@@ -611,6 +662,65 @@ function serializeAssetRefs(refs: LayerAssetRefs): LayerAssetRefs {
   if (refs.alphaRevision !== undefined) out.alphaRevision = refs.alphaRevision;
   if (refs.depthRevision !== undefined) out.depthRevision = refs.depthRevision;
   return out;
+}
+
+/**
+ * Binary-container scene metadata: every byte buffer is replaced by its
+ * content-addressed SHA-256 asset id. No base64 buffers enter the manifest.
+ */
+export async function serializeSceneBinary(
+  scene: LayerScene,
+  addAsset: (bytes: Uint8Array, label: string) => Promise<string>,
+): Promise<unknown> {
+  const layers: unknown[] = [];
+  for (const l of scene.layers) {
+    const meta: Record<string, unknown> = {
+      id: l.id,
+      name: l.name,
+      kind: l.kind,
+      nodeType: l.nodeType ?? (l.kind === 'source' ? 'source' : 'image-layer'),
+      editRevision: l.editRevision ?? 0,
+      sourceAssetId: l.sourceAssetId,
+      visible: l.visible,
+      locked: l.locked,
+      opacity: l.opacity,
+    };
+    if (l.kind !== 'source') {
+      meta.maskAsset = l.mask ? await addAsset(l.mask, `layer ${l.id} mask`) : null;
+      if (l.derivedRgba) meta.derivedRgbaAsset = await addAsset(l.derivedRgba, `layer ${l.id} derived pixels`);
+      if (l.layerDepth) meta.layerDepthAsset = await addAsset(l.layerDepth, `layer ${l.id} depth map`);
+      if (Object.prototype.hasOwnProperty.call(l, 'rawMask')) {
+        meta.rawMaskAsset = l.rawMask ? await addAsset(l.rawMask, `layer ${l.id} raw mask`) : null;
+      }
+      if (Object.prototype.hasOwnProperty.call(l, 'rawLayerDepth')) {
+        meta.rawLayerDepthAsset = l.rawLayerDepth ? await addAsset(l.rawLayerDepth, `layer ${l.id} raw depth`) : null;
+      }
+      if (l.assetRefs) meta.assetRefs = serializeAssetRefs(l.assetRefs);
+      if (l.seeThrough) meta.seeThrough = { ...l.seeThrough, modelRevisions: [...l.seeThrough.modelRevisions] };
+    }
+    meta.transform = l.transform;
+    meta.provenance = l.provenance;
+    meta.groupId = l.groupId;
+    meta.inferred = l.inferred;
+    if (l.userCorrected) meta.userCorrected = true;
+    layers.push(meta);
+  }
+  return {
+    version: 1,
+    groups: (scene.groups ?? []).map((g) => {
+      const out: SceneGroup = {
+        id: g.id,
+        name: g.name,
+        visible: g.visible,
+        locked: g.locked,
+        opacity: normalizeGroupOpacity(g.opacity, 1),
+      };
+      if (g.parentId) out.parentId = g.parentId;
+      if (typeof g.order === 'number' && Number.isFinite(g.order)) out.order = g.order;
+      return out;
+    }),
+    layers,
+  };
 }
 
 export function serializeScene(scene: LayerScene): unknown {
@@ -651,6 +761,7 @@ export function serializeScene(scene: LayerScene): unknown {
       provenance: l.provenance,
       groupId: l.groupId,
       inferred: l.inferred,
+      ...(l.userCorrected ? { userCorrected: true } : {}),
     })),
   };
 }
@@ -755,6 +866,9 @@ export interface LayerEditCommandMeta {
   /** Whether the layer had user-edited alpha/depth before/after this transaction. */
   beforeEdited: boolean;
   afterEdited: boolean;
+  /** Whether the layer carried user corrections before/after this transaction. */
+  beforeCorrected?: boolean;
+  afterCorrected?: boolean;
   /** Per-layer asset ownership snapshot before/after (hashes/refs). */
   beforeRefs?: LayerAssetRefs;
   afterRefs?: LayerAssetRefs;

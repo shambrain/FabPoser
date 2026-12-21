@@ -676,3 +676,11 @@ unverified and are not claimed.** Evidence: `docs/evidence/v061-real-backend-val
 - **Final verification observed:** format/typecheck/build pass; Vitest 25 files / 206 tests; browser
   E2E 163/163; WebView2 desktop 9/9; isolated Python 25/25; worker preflight exit 0; real UI 16/16;
   real desktop package check recorded in `v061-real-desktop-validation.json` (if present).
+
+## v0.8.0 update (2026-12-21)
+
+- **P0 binary persistence:** implemented binary `FPOSBIN1` v5 container, migration from JSON v4, bounded content-addressed dedupe/hash validation, native WebView2 streaming atomic save, corruption/atomic tests, real 392 MB migration and 3203x2212 15-layer stress save/reopen (533 MB). Evidence `v080-binary-container-benchmark.md`/`.json`.
+- **P0 reconstruction quality:** 15-artwork CC0 corpus + fixed evaluator + authored-alpha mask provenance; existing 2 regression metrics preserved; new real 768/512 run measured (6.28 GB VRAM, 1519.7 s, only 3 layers/recall 0.066) and recorded as negative finding; no unvalidated algorithmic fix or class suppression; user-corrected provenance implemented. 12 corpus entries await inference runs.
+- **P1 native transport:** actual C# native TLS + WebView2 bridge tested with controlled certs (14/14 + 4/4); live paired compute UI and rotation exercise remain unverified.
+- **P1 CUDA/Linux:** static config fixed/reviewed; image build/NVIDIA/BF16 remain hardware-blocked with runbook.
+- **Remaining:** execute full corpus at 512/768 on capable hardware, validate CUDA/Linux/Docker/clean-machine/BF16, live paired private compute over native TLS, disk-full/process-kill native save tests.

@@ -1,6 +1,6 @@
 {
   "name": "fabposer",
-  "version": "0.6.1",
+  "version": "0.8.0",
   "private": true,
   "description": "FabPoser — local-first 2.5D camera view editor for finished 2D illustrations. Move the camera. Keep the artwork.",
   "type": "module",

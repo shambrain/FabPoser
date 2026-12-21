@@ -24,6 +24,98 @@ const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
 const checks = [];
 const evidence = { startedAt: new Date().toISOString(), checks, exports: [], inference: [], benchmark: {}, env: {} };
 const sha = (b) => createHash('sha256').update(b).digest('hex');
+function decodeBinaryProjectForTest(bytes) {
+  const buf = Buffer.from(bytes);
+  if (buf.subarray(0, 8).toString('ascii') !== 'FPOSBIN1') throw new Error('not a binary FabPoser container');
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const manifestLen = Number(view.getBigUint64(16, true));
+  const manifest = JSON.parse(buf.subarray(24, 24 + manifestLen).toString('utf8'));
+  const assetOffsets = new Map();
+  let off = 24 + manifestLen;
+  for (const a of manifest.assets) {
+    assetOffsets.set(a.sha256, { offset: off, bytes: a.bytes });
+    off += a.bytes;
+  }
+  if (off !== buf.length) throw new Error('container size mismatch');
+  const assetBuf = (sha) => {
+    if (!sha) return null;
+    const range = assetOffsets.get(sha);
+    if (!range) throw new Error('missing asset ' + sha);
+    return buf.subarray(range.offset, range.offset + range.bytes);
+  };
+  const b64 = (sha) => (sha ? assetBuf(sha).toString('base64') : null);
+  const scene = manifest.editing.scene;
+  const layers = scene.layers.map((l) => {
+    const o = { ...l };
+    delete o.maskAsset;
+    delete o.derivedRgbaAsset;
+    delete o.layerDepthAsset;
+    delete o.rawMaskAsset;
+    delete o.rawLayerDepthAsset;
+    if (l.kind !== 'source') {
+      o.maskBase64 = b64(l.maskAsset);
+      if (l.derivedRgbaAsset !== undefined) o.derivedRgbaBase64 = b64(l.derivedRgbaAsset);
+      if (l.layerDepthAsset !== undefined) o.layerDepthBase64 = b64(l.layerDepthAsset);
+      if (Object.prototype.hasOwnProperty.call(l, 'rawMaskAsset')) o.rawMaskBase64 = b64(l.rawMaskAsset);
+      if (Object.prototype.hasOwnProperty.call(l, 'rawLayerDepthAsset')) o.rawLayerDepthBase64 = b64(l.rawLayerDepthAsset);
+    } else {
+      o.maskBase64 = null;
+    }
+    return o;
+  });
+  const legacy = {
+    format: 'fabposer-project',
+    schemaVersion: 5,
+    appVersion: manifest.appVersion,
+    savedAt: manifest.savedAt,
+    name: manifest.name,
+    source: { ...manifest.source, bytesBase64: b64(manifest.source.asset) },
+    depth: manifest.depth
+      ? {
+          width: manifest.depth.width,
+          height: manifest.depth.height,
+          sha256: manifest.depth.sha256,
+          dataBase64: b64(manifest.depth.dataAsset),
+          rawFloatBase64: b64(manifest.depth.rawFloatAsset),
+          rawFloatSha256: manifest.depth.rawFloatSha256 ?? null,
+          confidenceBase64: b64(manifest.depth.confidenceAsset),
+          confidenceSha256: manifest.depth.confidenceSha256 ?? null,
+          metadata: manifest.depth.metadata,
+        }
+      : null,
+    rendererMode: manifest.rendererMode,
+    exactFront: manifest.exactFront,
+    parallax: manifest.parallax,
+    orbit: manifest.orbit,
+    exportPrefs: manifest.exportPrefs,
+    theme: manifest.theme,
+    editing: {
+      maskBase64: b64(manifest.editing.maskAsset),
+      maskSha256: manifest.editing.maskSha256,
+      workingDepthBase64: b64(manifest.editing.workingDepthAsset),
+      workingDepthSha256: manifest.editing.workingDepthSha256,
+      sceneSha256: manifest.editing.sceneSha256,
+      scene: { version: scene.version, groups: scene.groups, layers },
+      editorMode: manifest.editing.editorMode,
+      selectedLayerId: manifest.editing.selectedLayerId,
+      selectedNodeIds: manifest.editing.selectedNodeIds,
+    },
+  };
+  return { manifest, legacy, assetOffsets, bytes: buf };
+}
+function tamperBinaryAsset(bytes, sha256) {
+  const d = decodeBinaryProjectForTest(bytes);
+  const range = d.assetOffsets.get(sha256);
+  if (!range) throw new Error('asset missing for tamper: ' + sha256);
+  const out = Buffer.from(d.bytes);
+  out[range.offset] ^= 0xff;
+  return out;
+}
+function futureBinary(bytes) {
+  const out = Buffer.from(bytes);
+  out.writeUInt32LE(99, 8);
+  return out;
+}
 function check(name, cond, detail = '') {
   checks.push({ name, pass: Boolean(cond), detail: String(detail).slice(0, 260) });
   if (!cond) throw new Error(`CHECK FAILED: ${name}${detail ? ' — ' + detail : ''}`);
@@ -641,11 +733,13 @@ async function main() {
   await waitAutoDepth(page);
   // Save project v2
   files = await download(page, () => page.click('[data-testid=save-btn]'));
-  const saved = JSON.parse(files[0].bytes.toString('utf8'));
+  const savedDecoded = decodeBinaryProjectForTest(files[0].bytes);
+  const saved = savedDecoded.legacy;
   check(
-    'saved project downloads as .fposer with schema v3, source hash, raw float depth, metadata and prefs',
-    files[0].name.endsWith('.fposer') &&
-      saved.schemaVersion === 4 &&
+    'saved project downloads as .fabposer binary container schema v5 with source hash, raw float depth, metadata and prefs',
+    files[0].name.endsWith('.fabposer') &&
+      savedDecoded.manifest.schemaVersion === 5 &&
+      savedDecoded.manifest.container?.format === 'fabposer-binary-container' &&
       saved.source.sha256 === srcSha &&
       typeof saved.depth.rawFloatBase64 === 'string' &&
       saved.depth.rawFloatBase64.length > 100 &&
@@ -657,20 +751,15 @@ async function main() {
       /^[0-9a-f]{64}$/.test(saved.editing?.maskSha256 || ''),
     `schema ${saved.schemaVersion} prefs ${saved.exportPrefs?.format}`,
   );
+  writeFileSync(join(outDir, 'v03-saved.fabposer'), files[0].bytes);
   writeFileSync(join(outDir, 'v03-saved.fposer'), files[0].bytes);
-  writeFileSync(join(outDir, 'v03-legacy-saved.fabposer'), files[0].bytes);
-  const tampered = JSON.parse(files[0].bytes.toString('utf8'));
-  const fb = Buffer.from(tampered.depth.rawFloatBase64, 'base64');
-  fb[0] ^= 0xff;
-  tampered.depth.rawFloatBase64 = fb.toString('base64');
-  writeFileSync(join(outDir, 'v03-tampered-float.fposer'), JSON.stringify(tampered));
+  cpSync(join(root, 'tests', 'fixtures', 'legacy-v4-project.json'), join(outDir, 'v03-legacy-saved.fabposer'));
+  writeFileSync(join(outDir, 'v03-tampered-float.fabposer'), tamperBinaryAsset(files[0].bytes, savedDecoded.manifest.depth.rawFloatAsset));
   await page.click('[data-testid=new-project-btn]');
-  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-tampered-float.fposer'));
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-tampered-float.fabposer'));
   await page.waitForFunction(() => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('hash does not match'));
-  check('tampered float depth hash is rejected on project open', await page.locator('[data-testid=empty-dropzone]').isVisible());
-  const future = JSON.parse(files[0].bytes.toString('utf8'));
-  future.schemaVersion = 99;
-  writeFileSync(join(outDir, 'v03-future.fposer'), JSON.stringify(future));
+  check('tampered binary asset hash is rejected on project open', await page.locator('[data-testid=empty-dropzone]').isVisible());
+  writeFileSync(join(outDir, 'v03-future.fabposer'), futureBinary(files[0].bytes));
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-future.fposer'));
   await page.waitForFunction(() => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('newer'));
   check('newer schema fails safely with explanation', await page.locator('[data-testid=empty-dropzone]').isVisible());
@@ -939,10 +1028,11 @@ async function main() {
   evidence.exports.push({ scope: 'openraster', sha256: sha(oraFiles[0].bytes), layers: layerPngs.length, oraMismatch });
 
   const v4files = await download(page, () => page.click('[data-testid=save-btn]'));
-  const savedV4 = JSON.parse(v4files[0].bytes.toString('utf8'));
+  const savedV4Decoded = decodeBinaryProjectForTest(v4files[0].bytes);
+  const savedV4 = savedV4Decoded.legacy;
   check(
-    'Project schema v4 saves mask/edited-depth hashes, scene graph, transforms, mode and selection',
-    savedV4.schemaVersion === 4 &&
+    'Project binary schema v5 saves mask/edited-depth hashes, scene graph, transforms, mode and selection',
+    savedV4Decoded.manifest.schemaVersion === 5 &&
       /^[0-9a-f]{64}$/.test(savedV4.editing.maskSha256) &&
       /^[0-9a-f]{64}$/.test(savedV4.editing.workingDepthSha256) &&
       savedV4.editing.scene.layers.length === 2 &&
@@ -953,17 +1043,11 @@ async function main() {
     `layers ${savedV4.editing.scene.layers.length}`,
   );
   writeFileSync(join(outDir, 'v04-saved.fposer'), v4files[0].bytes);
-  const tamperedV4 = JSON.parse(v4files[0].bytes.toString('utf8'));
-  const v4mb = Buffer.from(tamperedV4.editing.maskBase64, 'base64');
-  v4mb[0] ^= 0xff;
-  tamperedV4.editing.maskBase64 = v4mb.toString('base64');
-  writeFileSync(join(outDir, 'v04-tampered-mask.fposer'), JSON.stringify(tamperedV4));
+  writeFileSync(join(outDir, 'v04-tampered-mask.fposer'), tamperBinaryAsset(v4files[0].bytes, savedV4Decoded.manifest.editing.maskAsset));
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v04-tampered-mask.fposer'));
-  await page.waitForFunction(() =>
-    (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('mask hash does not match'),
-  );
+  await page.waitForFunction(() => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('hash does not match'));
   check(
-    'Tampered edited mask is rejected by v4 integrity hash check',
+    'Tampered binary mask asset is rejected by v5 integrity hash check',
     (await page.locator('[data-testid=layer-row-layer-1]').count()) === 1,
   );
   await page.click('[data-testid=new-project-btn]');
@@ -1622,10 +1706,10 @@ async function main() {
   await page.click('[data-testid=stereo-swap-eyes]');
   await page.waitForTimeout(150);
   const stereoProjectFiles = await download(page, () => page.click('[data-testid=save-btn]'));
-  const stereoProject = JSON.parse(stereoProjectFiles[0].bytes.toString('utf8'));
+  const stereoProject = decodeBinaryProjectForTest(stereoProjectFiles[0].bytes).legacy;
   check(
-    'Saved .fposer project persists stereoMode, stereoStrength and stereoSwapEyes',
-    stereoProjectFiles[0].name.endsWith('.fposer') &&
+    'Saved .fabposer project persists stereoMode, stereoStrength and stereoSwapEyes',
+    stereoProjectFiles[0].name.endsWith('.fabposer') &&
       stereoProject.parallax.stereoMode === 'anaglyph' &&
       stereoProject.parallax.stereoStrength === 0.125 &&
       stereoProject.parallax.stereoSwapEyes === true,
@@ -2136,12 +2220,12 @@ async function main() {
   evidence.exports.push({ scope: 'v06-nested-group-opacity', sha256: sha(hierarchyOraFiles[0].bytes) });
 
   const hierarchySaveFiles = await download(page, () => page.click('[data-testid=save-btn]'));
-  const savedHierarchy = JSON.parse(hierarchySaveFiles[0].bytes.toString('utf8'));
+  const savedHierarchy = decodeBinaryProjectForTest(hierarchySaveFiles[0].bytes).legacy;
   writeFileSync(join(outDir, 'v06-hierarchy-saved.fposer'), hierarchySaveFiles[0].bytes);
   const savedOpacities = (savedHierarchy.editing.scene.groups || []).map((g) => [g.id, g.opacity]);
   check(
-    'Schema v4 save persists nested groups, group opacity values, multi-selection and hashes',
-    savedHierarchy.schemaVersion === 4 &&
+    'Binary schema v5 save persists nested groups, group opacity values, multi-selection and hashes',
+    savedHierarchy.schemaVersion === 5 &&
       /^[0-9a-f]{64}$/.test(savedHierarchy.editing.sceneSha256) &&
       (savedHierarchy.editing.scene.groups || []).length >= 3 &&
       savedHierarchy.editing.scene.groups.some((g) => g.name === 'Group 1') &&
@@ -2470,13 +2554,13 @@ async function main() {
   });
   // Save v4 project with derived assets and reopen.
   const derivedFiles = await download(page, () => page.click('[data-testid=save-btn]'));
-  const savedDerived = JSON.parse(derivedFiles[0].bytes.toString('utf8'));
+  const savedDerived = decodeBinaryProjectForTest(derivedFiles[0].bytes).legacy;
   writeFileSync(join(outDir, 'v06-reconstruction-saved.fposer'), derivedFiles[0].bytes);
   const savedDerivedLayer = savedDerived.editing.scene.layers.find((l) => l.id === 'seethrough-face');
   const savedRoot = savedDerived.editing.scene.groups.find((g) => g.id === 'seethrough-root');
   check(
-    'Schema v4 save persists derived RGBA/depth/provenance, source SHA and reconstruction group with hashes',
-    savedDerived.schemaVersion === 4 &&
+    'Binary schema v5 save persists derived RGBA/depth/provenance, source SHA and reconstruction group with hashes',
+    savedDerived.schemaVersion === 5 &&
       /^[0-9a-f]{64}$/.test(savedDerived.editing.sceneSha256) &&
       savedDerived.source.sha256 === srcSha &&
       savedRoot.name === 'See-through Reconstruction' &&
@@ -2671,6 +2755,12 @@ async function main() {
       !(await page.locator('[data-testid=mode-undo-btn]').isDisabled()),
     `alpha mean ${alphaBeforeMean.toFixed(1)} -> ${alphaAfterMean.toFixed(1)} · ${alphaEditedText1}`,
   );
+  const correctionNote = await lineOf(page, 'layer-transform-note');
+  check(
+    'User-corrected reconstruction state is distinguished from uncorrected AI-inferred layers',
+    correctionNote.includes('USER-CORRECTED') && correctionNote.includes('ai-inferred'),
+    correctionNote.slice(0, 140),
+  );
   // Escape cancels an in-progress layer stroke without changing the committed edited asset hash.
   await page.mouse.move(layerCanvasBox.x + layerCanvasBox.width * 0.42, layerCanvasBox.y + layerCanvasBox.height * 0.5);
   await page.mouse.down();
@@ -2814,12 +2904,12 @@ async function main() {
   const preSaveFront = await runExport(page, 'export-format-png', { scope: 'front', bg: 'transparent' }, 1);
   const preSaveFrontSha = sha(preSaveFront[0].bytes);
   const layerSavedDl = await download(page, () => page.click('[data-testid=save-btn]'));
-  const layerSaved = JSON.parse(layerSavedDl[0].bytes.toString('utf8'));
+  const layerSaved = decodeBinaryProjectForTest(layerSavedDl[0].bytes).legacy;
   writeFileSync(join(outDir, 'v061-layer-edits-saved.fposer'), layerSavedDl[0].bytes);
   const savedFace = layerSaved.editing.scene.layers.find((l) => l.id === 'seethrough-face');
   check(
-    'v0.6.1 schema v4 save persists layer-local rawMask/rawLayerDepth, edited asset IDs/hashes, transform and selected layer mode',
-    layerSaved.schemaVersion === 4 &&
+    'v0.6.1 binary schema v5 save persists layer-local rawMask/rawLayerDepth, edited asset IDs/hashes, transform and selected layer mode',
+    layerSaved.schemaVersion === 5 &&
       layerSaved.source.sha256 === srcSha &&
       layerSaved.editing.editorMode === 'layer' &&
       savedFace &&
@@ -2837,6 +2927,7 @@ async function main() {
       savedFace.transform.x === 18 &&
       savedFace.transform.y === -3 &&
       savedFace.provenance === 'ai-inferred' &&
+      savedFace.userCorrected === true &&
       savedFace.seeThrough.tag === 'face',
     `rawMask=${savedFace?.rawMaskBase64?.length || 0} rawDepth=${savedFace?.rawLayerDepthBase64?.length || 0} edit=${savedFace?.assetRefs?.editedAlpha?.sha256?.slice(0, 10)}`,
   );

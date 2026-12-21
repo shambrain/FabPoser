@@ -1,0 +1,557 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-21",
+  "kind": "fabposer-v080-evaluation-corpus",
+  "note": "Public CC0 test artwork only. Artwork bytes are not committed. Transparent PNG authored alpha is used as an authored reference mask (not a model estimate and not manual pixel-perfect ground truth); opaque artworks have no ground-truth foreground mask and segmentation mask metrics are reported as unavailable.",
+  "count": 15,
+  "artworks": [
+    {
+      "id": "publicdomainq-girl",
+      "filename": "Anime_girl_publicdomainq.png",
+      "title": "File:Anime girl publicdomainq.png",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "oksmith / publicdomainq.net (via Openclipart)",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Anime_girl_publicdomainq.png",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Anime_girl_publicdomainq.png",
+      "sha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+      "bytes": 220260,
+      "dimensions": [
+        1570,
+        2400
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.648,
+      "meanLuminance": 139.2,
+      "luminanceStd": 65.8,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "transparent anime character with hair bow, pointing hand and clothing",
+      "role": "regression+transparent-semantic",
+      "regressionRun": "anime-girl-512-s30c",
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Original bytes kept in local temp only; not committed."
+    },
+    {
+      "id": "sailor-fuku",
+      "filename": "Moe_anime_girl_in_sailor_fuku.png",
+      "title": "File:Moe anime girl in sailor fuku.png",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Akane-K",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Moe_anime_girl_in_sailor_fuku.png",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Moe_anime_girl_in_sailor_fuku.png",
+      "sha256": "fe645a3e0de47138a511f10d6c9cb5a51baac4bd32b7b06eb87600f25973f4f3",
+      "bytes": 1828292,
+      "dimensions": [
+        2415,
+        2927
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.4117,
+      "meanLuminance": 131.0,
+      "luminanceStd": 65.7,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "moe schoolgirl in sailor uniform with long dark hair, handbag and stockings",
+      "role": "transparent-detailed",
+      "regressionRun": "-",
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Original bytes kept in local temp only; not committed."
+    },
+    {
+      "id": "red-suit",
+      "filename": "Red_suit_anime_girl.png",
+      "title": "File:Red suit anime girl.png",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "jsks (Pixabay)",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Red_suit_anime_girl.png",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/58/Red_suit_anime_girl.png",
+      "sha256": "0a0264ce745f8a8004fcddb84dd408c6e8549d64c29e526a2536058bf4387fb3",
+      "bytes": 1379351,
+      "dimensions": [
+        3203,
+        2212
+      ],
+      "mode": "RGB",
+      "transparent": false,
+      "alphaExtrema": [
+        255,
+        255
+      ],
+      "foregroundCoverageAt128": 1.0,
+      "meanLuminance": 204.9,
+      "luminanceStd": 86.4,
+      "traits": [
+        "opaque-background",
+        "busy-or-effect-background"
+      ],
+      "description": "flat anime character in red suit pointing forward on opaque radial speed-line background",
+      "role": "regression+opaque-speed-lines",
+      "regressionRun": "red-suit-512-s30",
+      "referenceMask": "unavailable-opaque-source",
+      "localArtifactNote": "Original bytes kept in local temp only; not committed."
+    },
+    {
+      "id": "corpus-angry-anime-girl",
+      "filename": "Angry anime girl.png",
+      "title": "File:Angry anime girl.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://openclipart.org/user-detail/snoopingasusual\">snoopingasusual</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Angry_anime_girl.png",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Angry_anime_girl.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "sha256": "509cd653351f0641b05420351d37e1a48314f1c329ebd99f6c302a8057e094f2",
+      "bytes": 257853,
+      "dimensions": [
+        2400,
+        2206
+      ],
+      "originalDimensions": [
+        2400,
+        2206
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.4736,
+      "meanLuminance": 166.8,
+      "luminanceStd": 49.8,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "Angry girl in anime style",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-chibi-st-francis",
+      "filename": "Chibi st francis.png",
+      "title": "File:Chibi st francis.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Immaculateheart1979&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Immaculateheart1979 (page does not exist)\">Immaculateheart1979</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Chibi_st_francis.png",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/f/fa/Chibi_st_francis.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "sha256": "13421add6eeb0851874518da6fb18a12b486dcd97406ac648a3b07d3589804e3",
+      "bytes": 943069,
+      "dimensions": [
+        2700,
+        2700
+      ],
+      "originalDimensions": [
+        2700,
+        2700
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.0879,
+      "meanLuminance": 125.5,
+      "luminanceStd": 63.5,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "IHMC-P is a franciscan community",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-cute-girl",
+      "filename": "thumb_Cute girl.png",
+      "title": "File:Cute girl.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a rel=\"nofollow\" class=\"external free\" href=\"https://openclipart.org/user-detail/dcatcherex\">https://openclipart.org/user-detail/dcatcherex</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Cute_girl.png",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/4/4c/Cute_girl.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "sha256": "93edfe9b7223589f026472ba46d2e8cc533a14771ae944b015610bccf8339f1d",
+      "bytes": 64320,
+      "dimensions": [
+        240,
+        385
+      ],
+      "originalDimensions": [
+        240,
+        385
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.686,
+      "meanLuminance": 99.9,
+      "luminanceStd": 64.6,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "a cute little girl in good mood",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-dibujo-20-2",
+      "filename": "thumb_Dibujo-20-2.png",
+      "title": "File:Dibujo-20-2.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://openclipart.org/user-detail/stilg4r\">stilg4r</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Dibujo-20-2.png",
+      "downloadUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Dibujo-20-2.png/960px-Dibujo-20-2.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "sha256": "1d9d11bfea2a497f10d14bd2b415c7bf7b15786580756afd9426a43555f88bae",
+      "bytes": 374238,
+      "dimensions": [
+        960,
+        1208
+      ],
+      "originalDimensions": [
+        1908,
+        2400
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.4775,
+      "meanLuminance": 172.2,
+      "luminanceStd": 79.1,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "a anime child",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-girl-in-sailor-fuku-publicdomainq",
+      "filename": "thumb_Girl in sailor fuku publicdomainq.png",
+      "title": "File:Girl in sailor fuku publicdomainq.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "パブリックドメインQ：著作権フリー画像素材集   プライバシーポリシー",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Girl_in_sailor_fuku_publicdomainq.png",
+      "downloadUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Girl_in_sailor_fuku_publicdomainq.png/960px-Girl_in_sailor_fuku_publicdomainq.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "sha256": "683c3dcd6c5a3bd7de35e07fcdfd7ce40f3d4fedfb732346bcc12073554e0f45",
+      "bytes": 567992,
+      "dimensions": [
+        960,
+        1169
+      ],
+      "originalDimensions": [
+        3105,
+        3780
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.6188,
+      "meanLuminance": 130.9,
+      "luminanceStd": 83.8,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "Manga girl in sailor fuku",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-gopher-anime-schoolgirl-with-green-ball",
+      "filename": "thumb_Gopher Anime schoolgirl with green ball.png",
+      "title": "File:Gopher Anime schoolgirl with green ball.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"http://www.openclipart.org/user-detail/gopher\">gopher</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Gopher_Anime_schoolgirl_with_green_ball.png",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/5f/Gopher_Anime_schoolgirl_with_green_ball.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "sha256": "ed4fa967bc0838efc8f5029ee038fe9d9c88aa617c2f2aa3bd4615cb0d16e0c3",
+      "bytes": 139208,
+      "dimensions": [
+        439,
+        800
+      ],
+      "originalDimensions": [
+        439,
+        800
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.5212,
+      "meanLuminance": 171.1,
+      "luminanceStd": 82.1,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "An \"anime style\" girl in uniform with a green ball.",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-kuudere-girl",
+      "filename": "thumb_Kuudere girl.png",
+      "title": "File:Kuudere girl.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a href=\"//commons.wikimedia.org/wiki/User:Cawfeecrow\" title=\"User:Cawfeecrow\">Cawfeecrow</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Kuudere_girl.png",
+      "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Kuudere_girl.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "sha256": "a0a800352f5777707ea8c39100de48b7f4612f7cad5689571d570cb8b27ee3f7",
+      "bytes": 101112,
+      "dimensions": [
+        789,
+        835
+      ],
+      "originalDimensions": [
+        789,
+        835
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.439,
+      "meanLuminance": 157.7,
+      "luminanceStd": 36.2,
+      "traits": [
+        "transparent-background",
+        "low-contrast-or-flat"
+      ],
+      "description": "The term kuudere refers to a character who appears emotionless and levelheaded.",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-mermaid-paulliu",
+      "filename": "thumb_Mermaid-paulliu.png",
+      "title": "File:Mermaid-paulliu.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://openclipart.org/user-detail/paulliu\">paulliu</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Mermaid-paulliu.png",
+      "downloadUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Mermaid-paulliu.png/960px-Mermaid-paulliu.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "sha256": "b696fb9e5e13ee73da75fd7f0ffc7315e3d03f469aa7d735d8f43945d6f0deec",
+      "bytes": 341009,
+      "dimensions": [
+        960,
+        1077
+      ],
+      "originalDimensions": [
+        2140,
+        2400
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.5014,
+      "meanLuminance": 115.8,
+      "luminanceStd": 70.0,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "A blue hair mermaid anime character",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-red-suit-anime-girl-temple",
+      "filename": "thumb_Red suit anime girl temple.png",
+      "title": "File:Red suit anime girl temple.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://pixabay.com/users/jsks-632850/\">jsks</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Red_suit_anime_girl_temple.png",
+      "downloadUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Red_suit_anime_girl_temple.png/960px-Red_suit_anime_girl_temple.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "sha256": "bed14e7f759699adbe8466c0c67f0f8001d01a95e860786905a14424bf2582e4",
+      "bytes": 737377,
+      "dimensions": [
+        960,
+        663
+      ],
+      "originalDimensions": [
+        2200,
+        1519
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        243,
+        255
+      ],
+      "foregroundCoverageAt128": 1.0,
+      "meanLuminance": 113.7,
+      "luminanceStd": 84.4,
+      "traits": [
+        "transparent-background"
+      ],
+      "description": "Anime girl in red suit in front of a far eastern temple.",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-red-suit-anime-girl-with-board",
+      "filename": "thumb_Red suit anime girl with board.png",
+      "title": "File:Red suit anime girl with board.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://pixabay.com/users/jsks-632850/\">jsks</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Red_suit_anime_girl_with_board.png",
+      "downloadUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Red_suit_anime_girl_with_board.png/960px-Red_suit_anime_girl_with_board.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "sha256": "4e8c29378064ee648d8413b7007ea8f69a33c92572cbde5d8da45ab0e46f73e1",
+      "bytes": 195909,
+      "dimensions": [
+        960,
+        663
+      ],
+      "originalDimensions": [
+        3000,
+        2072
+      ],
+      "mode": "RGB",
+      "transparent": false,
+      "alphaExtrema": [
+        255,
+        255
+      ],
+      "foregroundCoverageAt128": 1.0,
+      "meanLuminance": 132.2,
+      "luminanceStd": 84.8,
+      "traits": [
+        "opaque-background",
+        "busy-or-effect-background"
+      ],
+      "description": "Anime girl in red suit in front of an empty board.",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "unavailable-opaque-source",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-slime-girl",
+      "filename": "thumb_Slime girl.png",
+      "title": "File:Slime girl.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a href=\"//commons.wikimedia.org/wiki/User:Cawfeecrow\" title=\"User:Cawfeecrow\">Cawfeecrow</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Slime_girl.png",
+      "downloadUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Slime_girl.png/960px-Slime_girl.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "sha256": "63932bc9aebf3d60468d2ae08dc6a35e9d4aa8062441d1ecd696cc397fc9b0bf",
+      "bytes": 253085,
+      "dimensions": [
+        960,
+        1277
+      ],
+      "originalDimensions": [
+        1043,
+        1387
+      ],
+      "mode": "RGBA",
+      "transparent": true,
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "foregroundCoverageAt128": 0.4136,
+      "meanLuminance": 196.0,
+      "luminanceStd": 11.0,
+      "traits": [
+        "transparent-background",
+        "low-contrast-or-flat"
+      ],
+      "description": "Slime girls are anthropomorphized versions of slimes, fantasy monsters made of gelatinous ooze. They can be found in anime and manga  such as \"Monster Musume\" and \"Puniru is a Cute Slime\".This drawing was created in GIMP, version 3.04.",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "authored-source-alpha",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    },
+    {
+      "id": "corpus-thinkchan",
+      "filename": "thumb_Thinkchan.png",
+      "title": "File:Thinkchan.png",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "author": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Becrecc&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Becrecc (page does not exist)\">Becrecc</a>",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Thinkchan.png",
+      "downloadUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Thinkchan.png/960px-Thinkchan.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "sha256": "bfb885fddb00e6d45be28816be9740f4794a6f087bd4d317fd439ba3c9bae02f",
+      "bytes": 543342,
+      "dimensions": [
+        960,
+        600
+      ],
+      "originalDimensions": [
+        2048,
+        1280
+      ],
+      "mode": "RGB",
+      "transparent": false,
+      "alphaExtrema": [
+        255,
+        255
+      ],
+      "foregroundCoverageAt128": 1.0,
+      "meanLuminance": 99.5,
+      "luminanceStd": 77.2,
+      "traits": [
+        "opaque-background",
+        "busy-or-effect-background"
+      ],
+      "description": "Moe anthropomorphism of ThinkPad laptop",
+      "role": "evaluation",
+      "regressionRun": null,
+      "referenceMask": "unavailable-opaque-source",
+      "localArtifactNote": "Wikimedia standard 800px thumbnail downloaded locally only; original bytes not committed."
+    }
+  ]
+}

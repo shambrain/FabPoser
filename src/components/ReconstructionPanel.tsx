@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorAction, EditorState } from '../state/editorReducer';
+import { isNativeHost } from '../nativeHost';
 import { Badge, PanelHeader, SectionTitle } from './ui';
 import { composeScene } from '../lib/compositor';
 import { CURRENT_ENVIRONMENT, SEETHROUGH_BACKEND, SEETHROUGH_MODEL_PROVENANCE, preflightSeeThrough } from '../models/seeThrough';
@@ -221,8 +222,12 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
         ok: true,
         message: `Endpoint contract valid (${endpoint.baseUrl}, ${endpoint.endpointId}). No image has been sent. ${
           endpoint.certificatePinSha256
-            ? 'Certificate pin format accepted; pin enforcement requires a native TLS transport (browser fetch cannot pin certificates).'
-            : 'HTTPS uses OS/WebView certificate validation.'
+            ? isNativeHost()
+              ? 'Certificate pin format accepted; the desktop native TLS transport will enforce chain, hostname and leaf pin during connection.'
+              : 'Certificate pin format accepted; pin enforcement requires the desktop native TLS transport (browser fetch cannot pin certificates).'
+            : isNativeHost()
+              ? 'HTTPS uses the desktop native TLS transport with standard OS chain/hostname validation.'
+              : 'HTTPS uses OS/WebView certificate validation.'
         } Live job submission still requires an explicitly paired worker transport.`,
         endpoint,
       });
@@ -251,9 +256,9 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     setRemoteJob(null);
     try {
       if (!pairConsent) throw new Error('Confirm that you trust this exact endpoint before pairing.');
-      if (certPin.trim()) {
+      if (certPin.trim() && !isNativeHost()) {
         throw new Error(
-          'Certificate pin enforcement requires a native TLS pin-verifier bridge; browser/WebView fetch cannot enforce it. This build has no native pin hook, so remove the pin field to use OS/WebView certificate validation for this session.',
+          'Certificate pin enforcement requires the desktop native TLS transport; browser fetch cannot enforce a pin. Remove the pin field for OS certificate validation, or use the Windows desktop host.',
         );
       }
       const endpoint = buildPrivateEndpoint();

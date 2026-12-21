@@ -8,6 +8,7 @@
 // certificate pin, so an endpoint declaring a pin requires an injected native
 // pin verifier supplied by a transport that actually implements pin checking.
 import { privateComputeHeaders, validatePrivateComputeEndpoint, type PrivateComputeEndpoint } from './seeThroughProtocol';
+import { isNativeHost, nativeTlsFetch } from '../nativeHost';
 
 export const SEETHROUGH_PRIVATE_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 export const SEETHROUGH_PRIVATE_HARD_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
@@ -99,13 +100,32 @@ function mapTransportError(err: unknown, signal?: AbortSignal): PrivateComputeTr
   if (signal?.aborted || isAbortError(err)) {
     return new PrivateComputeTransportError('cancelled', 'Private compute request was cancelled.');
   }
-  if (isCertificateError(err)) {
+  const code = typeof err === 'object' && err !== null ? String((err as { code?: unknown }).code ?? '') : '';
+  if (code === 'cancelled') return new PrivateComputeTransportError('cancelled', 'Private compute request was cancelled.');
+  if (code === 'response-too-large') {
+    return new PrivateComputeTransportError('response-too-large', 'Private compute response exceeds the size limit.');
+  }
+  if (code === 'invalid-request' || code === 'invalid-endpoint') {
+    return new PrivateComputeTransportError(
+      'invalid-request',
+      err instanceof Error ? err.message : 'Private compute request was rejected.',
+    );
+  }
+  if (code === 'certificate-mismatch' || isCertificateError(err)) {
     return new PrivateComputeTransportError('certificate-mismatch', 'Private compute TLS certificate validation failed.');
   }
   return new PrivateComputeTransportError(
     'network-error',
     `Private compute request failed before a response: ${err instanceof Error ? err.message : String(err)}`,
   );
+}
+
+function nativeFetchFor(endpoint: PrivateComputeEndpoint, maxResponseBytes: number): typeof fetch {
+  return ((input: RequestInfo | URL, init?: RequestInit) =>
+    nativeTlsFetch(String(input), init ?? {}, {
+      ...(endpoint.certificatePinSha256 ? { pinSha256: endpoint.certificatePinSha256 } : {}),
+      maxResponseBytes,
+    })) as typeof fetch;
 }
 
 /** Validate the fixed path shape; arbitrary command or filesystem URLs are never allowed. */
@@ -226,7 +246,8 @@ export async function privateComputeRequest<T = unknown>(options: PrivateCompute
   } catch (err) {
     throw new PrivateComputeTransportError('invalid-endpoint', err instanceof Error ? err.message : 'Private compute endpoint is invalid.');
   }
-  if (endpoint.certificatePinSha256) {
+  const nativeMode = !options.fetchImpl && isNativeHost();
+  if (endpoint.certificatePinSha256 && !nativeMode) {
     if (typeof options.nativeCertificatePinVerifier !== 'function') {
       throw new PrivateComputeTransportError(
         'certificate-pin-unsupported',
@@ -287,7 +308,7 @@ export async function privateComputeRequest<T = unknown>(options: PrivateCompute
     headers['X-FabPoser-After-Event'] = String(options.afterEvent);
   }
   if (contentType) headers['Content-Type'] = contentType;
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = options.fetchImpl ?? (nativeMode ? nativeFetchFor(endpoint, maxResponseBytes) : fetch);
   let response: Response;
   try {
     response = await fetchImpl(`${endpoint.baseUrl}${path}`, {
@@ -340,7 +361,8 @@ export async function privateComputeBytes(
   } catch (err) {
     throw new PrivateComputeTransportError('invalid-endpoint', err instanceof Error ? err.message : 'Private compute endpoint is invalid.');
   }
-  if (endpoint.certificatePinSha256) {
+  const nativeMode = !options.fetchImpl && isNativeHost();
+  if (endpoint.certificatePinSha256 && !nativeMode) {
     if (typeof options.nativeCertificatePinVerifier !== 'function') {
       throw new PrivateComputeTransportError(
         'certificate-pin-unsupported',
@@ -368,7 +390,7 @@ export async function privateComputeBytes(
     }
     maxBytes = Math.min(Math.floor(options.maxBytes), SEETHROUGH_PRIVATE_MAX_FILE_BYTES);
   }
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = options.fetchImpl ?? (nativeMode ? nativeFetchFor(endpoint, maxBytes) : fetch);
   let response: Response;
   try {
     response = await fetchImpl(`${endpoint.baseUrl}${path}`, {

@@ -288,7 +288,7 @@ export function LayerEditPanel({ state, dispatch, onToast }: Props) {
             <div className="hint-box" data-testid="layer-transform-note">
               local pixel → world: rotate {layer.transform.rotation.toFixed(1)}°, scale {layer.transform.scale.toFixed(2)}, translate (
               {layer.transform.x.toFixed(1)}, {layer.transform.y.toFixed(1)}) · provenance <strong>{layer.provenance}</strong>
-              {layer.seeThrough ? ' · AI-inferred, kept even after manual correction' : ''}
+              {layer.seeThrough ? (layer.userCorrected ? ' ? AI-inferred origin ? USER-CORRECTED' : ' ? AI-inferred (uncorrected)') : ''}
             </div>
           </>
         )}

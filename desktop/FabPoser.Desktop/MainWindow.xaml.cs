@@ -15,14 +15,18 @@ namespace FabPoser.Desktop;
 public partial class MainWindow : Window
 {
     private const string LocalHostName = "fabposer.local";
+    private const string NativeHostName = "fabposer-native.local";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly string? _logPath;
     private readonly string? _screenshotPath;
     private readonly bool _exitAfterScreenshot;
     private readonly string? _smokeSavePath;
+    private readonly string? _smokeProjectSavePath;
     private readonly string? _remoteDebuggingPort;
+    private readonly string? _tlsTestRootPath;
     private string? _webRoot;
+    private readonly Dictionary<string, PendingNativeTls> _pendingTls = new(StringComparer.Ordinal);
     private bool _allowNavigationToDevUrl;
     private string? _devUrl;
 
@@ -34,11 +38,13 @@ public partial class MainWindow : Window
         _screenshotPath = GetArg(args, "--screenshot=");
         _exitAfterScreenshot = args.Any(a => string.Equals(a, "--exit-after-screenshot", StringComparison.OrdinalIgnoreCase));
         _smokeSavePath = GetArg(args, "--smoke-save-path=");
+        _smokeProjectSavePath = GetArg(args, "--smoke-project-save-path=");
         var remotePort = GetArg(args, "--remote-debugging-port=");
         _remoteDebuggingPort = int.TryParse(remotePort, out var parsedPort) && parsedPort >= 1024 && parsedPort <= 65535
             ? parsedPort.ToString()
             : null;
         _webRoot = GetArg(args, "--web-root=");
+        _tlsTestRootPath = GetArg(args, "--tls-test-root=");
         _devUrl = GetArg(args, "--url=");
         _allowNavigationToDevUrl = !string.IsNullOrWhiteSpace(_devUrl);
         Log($"window-created baseDir={AppContext.BaseDirectory}");
@@ -136,6 +142,12 @@ public partial class MainWindow : Window
             core.WebMessageReceived += OnWebMessageReceived;
             core.NavigationStarting += OnNavigationStarting;
             core.NewWindowRequested += (_, args) => { args.Handled = true; };
+            // Bounded streaming local save endpoint. JS POSTs the binary project
+            // container here; WebView2 hands the request body to native code as a
+            // stream, avoiding base64/giant JSON messages. The host writes a temp
+            // file and atomically replaces the destination after a full flush.
+            core.AddWebResourceRequestedFilter($"https://{NativeHostName}/__fabposer/save*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += OnWebResourceRequested;
 
             WebView.NavigationCompleted += async (_, args) =>
             {
@@ -244,6 +256,20 @@ public partial class MainWindow : Window
         public string? SuggestedName { get; set; }
         public string? Mime { get; set; }
         public string? Base64 { get; set; }
+        public string? Method { get; set; }
+        public string? Url { get; set; }
+        public Dictionary<string, string>? Headers { get; set; }
+        public string? PinSha256 { get; set; }
+        public int TimeoutMs { get; set; }
+        public int MaxResponseBytes { get; set; }
+        public string? ChunkBase64 { get; set; }
+    }
+
+    private sealed class PendingNativeTls
+    {
+        public required NativeTlsRequest Request { get; init; }
+        public required MemoryStream Body { get; init; }
+        public required CancellationTokenSource Cts { get; init; }
     }
 
     private sealed class HostResponse
@@ -274,6 +300,11 @@ public partial class MainWindow : Window
             return;
         }
         if (request == null || string.IsNullOrWhiteSpace(request.Id)) return;
+        if (request.Command is "nativeTlsRequest" or "nativeTlsBodyChunk" or "nativeTlsBodyEnd" or "nativeTlsCancel")
+        {
+            HandleNativeTlsMessage(request);
+            return;
+        }
         if (!string.Equals(request.Command, "saveFile", StringComparison.Ordinal))
         {
             Reply(new HostResponse { Id = request.Id, Ok = false, Error = "Unsupported host command." });
@@ -341,6 +372,218 @@ public partial class MainWindow : Window
         {
             Reply(new HostResponse { Id = request.Id, Ok = false, Error = ex.Message });
             Log($"save-error={ex.Message}");
+        }
+    }
+
+    private async void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        Uri? uri;
+        try { uri = new Uri(e.Request.Uri); }
+        catch { return; }
+        if (!string.Equals(uri.Host, NativeHostName, StringComparison.OrdinalIgnoreCase) ||
+            !uri.AbsolutePath.StartsWith("/__fabposer/save", StringComparison.OrdinalIgnoreCase))
+            return;
+        Log($"stream-save-request method={e.Request.Method} path={uri.AbsolutePath}");
+        var deferral = e.GetDeferral();
+        try
+        {
+            if (string.Equals(e.Request.Method, "OPTIONS", StringComparison.OrdinalIgnoreCase))
+            {
+                e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
+                    null, 204, "No Content",
+                    $"Access-Control-Allow-Origin: https://{LocalHostName}\r\nAccess-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Max-Age: 600\r\n");
+                return;
+            }
+            if (!string.Equals(e.Request.Method, "POST", StringComparison.OrdinalIgnoreCase))
+            {
+                RespondJson(e, 405, "Method Not Allowed", new HostResponse { Ok = false, Error = "Only POST is supported." });
+                return;
+            }
+            var query = ParseQuery(uri.Query);
+            query.TryGetValue("name", out var requestedName);
+            query.TryGetValue("mime", out var requestedMime);
+            var suggested = SanitizeFileName(requestedName);
+            var mime = string.IsNullOrWhiteSpace(requestedMime) ? "application/octet-stream" : requestedMime!;
+            string path;
+            if (!string.IsNullOrWhiteSpace(_smokeProjectSavePath))
+            {
+                path = Path.GetFullPath(_smokeProjectSavePath);
+            }
+            else
+            {
+                var isProjectSave = mime.Contains("octet-stream", StringComparison.OrdinalIgnoreCase) ||
+                    mime.Contains("json", StringComparison.OrdinalIgnoreCase) ||
+                    suggested.EndsWith(".fposer", StringComparison.OrdinalIgnoreCase) ||
+                    suggested.EndsWith(".fabposer", StringComparison.OrdinalIgnoreCase);
+                var dialog = new Microsoft.Win32.SaveFileDialog
+                {
+                    Title = "Save from FabPoser",
+                    FileName = suggested,
+                    DefaultExt = isProjectSave ? ".fabposer" : string.Empty,
+                    AddExtension = true,
+                    OverwritePrompt = true,
+                    Filter = BuildFilter(mime, suggested),
+                };
+                if (dialog.ShowDialog(this) != true)
+                {
+                    RespondJson(e, 200, "OK", new HostResponse { Ok = false, Cancelled = true });
+                    Log("stream-save-cancelled");
+                    return;
+                }
+                path = Path.GetFullPath(dialog.FileName);
+            }
+            using var content = e.Request.Content ?? throw new InvalidOperationException("Empty save payload.");
+            // Read/copy on a background task so the WebView2 UI thread stays free to
+            // deliver the remaining request stream bytes while the deferral is open.
+            var written = await ProjectFileWriter.WriteAtomicAsync(content, path, CancellationToken.None);
+            RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = path });
+            Log($"stream-save-ok bytes={written} path={path}");
+        }
+        catch (IOException ex)
+        {
+            var diskFull = (ex.HResult & 0xFFFF) == 0x70 || (ex.HResult & 0xFFFF) == 0x27;
+            RespondJson(e, diskFull ? 507 : 500, diskFull ? "Insufficient Storage" : "IO Error",
+                new HostResponse { Ok = false, Error = diskFull ? "Insufficient disk space; previous project file was preserved." : ex.Message });
+            Log($"stream-save-error={ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            RespondJson(e, 500, "Internal Server Error", new HostResponse { Ok = false, Error = ex.Message });
+            Log($"stream-save-error={ex.Message}");
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
+    private void RespondJson(CoreWebView2WebResourceRequestedEventArgs e, int status, string reason, object payload)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions);
+        var headers = $"Content-Type: application/json\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: https://{LocalHostName}\r\n";
+        e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(new MemoryStream(bytes), status, reason, headers);
+    }
+
+    private static Dictionary<string, string> ParseQuery(string query)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var trimmed = query.StartsWith("?", StringComparison.Ordinal) ? query[1..] : query;
+        foreach (var part in trimmed.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var idx = part.IndexOf('=');
+            var key = idx >= 0 ? part[..idx] : part;
+            var value = idx >= 0 ? part[(idx + 1)..] : string.Empty;
+            try { result[Uri.UnescapeDataString(key.Replace('+', ' '))] = Uri.UnescapeDataString(value.Replace('+', ' ')); }
+            catch { /* ignore malformed query entry */ }
+        }
+        return result;
+    }
+
+    private void HandleNativeTlsMessage(SaveRequest request)
+    {
+        var id = request.Id!;
+        try
+        {
+            if (request.Command == "nativeTlsRequest")
+            {
+                if (_pendingTls.ContainsKey(id)) throw new InvalidOperationException("Duplicate native TLS request id.");
+                var req = new NativeTlsRequest
+                {
+                    Method = request.Method ?? "GET",
+                    Url = request.Url ?? string.Empty,
+                    Headers = request.Headers ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                    PinSha256 = request.PinSha256,
+                    TimeoutMs = request.TimeoutMs <= 0 ? 30000 : request.TimeoutMs,
+                    MaxResponseBytes = request.MaxResponseBytes <= 0 ? 2 * 1024 * 1024 : request.MaxResponseBytes,
+                };
+                _pendingTls[id] = new PendingNativeTls { Request = req, Body = new MemoryStream(), Cts = new CancellationTokenSource() };
+                return;
+            }
+            if (!_pendingTls.TryGetValue(id, out var pending))
+            {
+                ReplyTlsEvent(id, new { id, @event = "error", code = "invalid-request", error = "Unknown or completed native TLS request id." });
+                return;
+            }
+            if (request.Command == "nativeTlsBodyChunk")
+            {
+                if (string.IsNullOrEmpty(request.ChunkBase64)) return;
+                var chunk = Convert.FromBase64String(request.ChunkBase64);
+                if (chunk.Length > 512 * 1024 || pending.Body.Length + chunk.Length > NativeTlsTransport.MaxRequestBytes)
+                    throw new InvalidOperationException("Native TLS request body exceeds the upload limit.");
+                pending.Body.Write(chunk, 0, chunk.Length);
+                return;
+            }
+            if (request.Command == "nativeTlsCancel")
+            {
+                pending.Cts.Cancel();
+                _pendingTls.Remove(id);
+                pending.Cts.Dispose();
+                pending.Body.Dispose();
+                return;
+            }
+            if (request.Command == "nativeTlsBodyEnd")
+            {
+                _pendingTls.Remove(id);
+                pending.Request.Body = pending.Body.Length > 0 ? pending.Body.ToArray() : null;
+                pending.Body.Dispose();
+                var cts = pending.Cts;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var response = await NativeTlsTransport.SendAsync(pending.Request, LoadTlsTestRoots(), cts.Token);
+                        const int chunkSize = 192 * 1024;
+                        for (var offset = 0; offset < response.Body.Length; offset += chunkSize)
+                        {
+                            var len = Math.Min(chunkSize, response.Body.Length - offset);
+                            var b64 = Convert.ToBase64String(response.Body, offset, len);
+                            await Dispatcher.InvokeAsync(() => ReplyTlsEvent(id, new { id, @event = "chunk", base64 = b64 }));
+                        }
+                        await Dispatcher.InvokeAsync(() => ReplyTlsEvent(id, new
+                        {
+                            id, @event = "complete", status = response.StatusCode, headers = response.Headers, pinSha256 = response.CertificatePinSha256,
+                        }));
+                    }
+                    catch (NativeTlsException ex)
+                    {
+                        await Dispatcher.InvokeAsync(() => ReplyTlsEvent(id, new { id, @event = "error", code = ex.Code, error = ex.Message, status = ex.Status }));
+                    }
+                    catch (Exception ex)
+                    {
+                        await Dispatcher.InvokeAsync(() => ReplyTlsEvent(id, new { id, @event = "error", code = "network-error", error = ex.Message }));
+                    }
+                    finally
+                    {
+                        cts.Dispose();
+                    }
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            _pendingTls.Remove(id);
+            ReplyTlsEvent(id, new { id, @event = "error", code = "invalid-request", error = ex.Message });
+        }
+    }
+
+    private System.Security.Cryptography.X509Certificates.X509Certificate2Collection? LoadTlsTestRoots()
+    {
+        if (string.IsNullOrWhiteSpace(_tlsTestRootPath) || !File.Exists(_tlsTestRootPath)) return null;
+        var roots = new System.Security.Cryptography.X509Certificates.X509Certificate2Collection();
+        roots.ImportFromPem(File.ReadAllText(_tlsTestRootPath));
+        return roots;
+    }
+
+    private void ReplyTlsEvent(string id, object payload)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(payload, JsonOptions);
+            WebView.CoreWebView2.PostWebMessageAsJson(json);
+        }
+        catch (Exception ex)
+        {
+            Log($"native-tls-reply-error={ex.Message}");
         }
     }
 

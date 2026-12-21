@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-21",
+  "kind": "fabposer-v080-rocm-environment-provenance",
+  "host": {
+    "os": "Windows 10 Pro 19045 AMD64",
+    "cpu": "AMD Ryzen 5 7600X",
+    "ramGiB": 31.1,
+    "gpu": "AMD Radeon RX 6700 XT",
+    "gpuArch": "gfx1031",
+    "gpuMemoryMiB": 12272,
+    "deviceIndex": 1,
+    "igpu": "AMD Raphael gfx1036 device 0 (HIP kernel probe fails; excluded by probe selection)",
+    "driver": "Adrenalin 25.10.45.35"
+  },
+  "python": {
+    "version": "3.12.10",
+    "abi": "cp312",
+    "platform": "win_amd64",
+    "isolatedVenv": true,
+    "venvLocationNote": "%TEMP%/opencode/rocm-test-venv (outside repository; not committed)"
+  },
+  "torch": {
+    "version": "2.14.0+rocm10.2.0",
+    "hipVersion": "7.17.26434",
+    "rocmVersion": "10.2.0",
+    "cudaVersion": null,
+    "wheelFilename": "torch-2.14.0%2Brocm10.2.0-cp312-cp312-win_amd64.whl",
+    "wheelIndex": "https://stable.repo.amd.com/rocm/whl-next/",
+    "wheelSha256": "41764298031d3fe91a0358ef6945a3cd7473d37eb0f205137105e214e453ccd2",
+    "wheelTag": "cp312-cp312-win_amd64",
+    "buildConfig": {
+      "backend": "rocm",
+      "deviceIndex": 1,
+      "deviceName": "AMD Radeon RX 6700 XT",
+      "gcnArchName": "gfx1031",
+      "torchVersion": "2.14.0+rocm10.2.0",
+      "torchvisionVersion": "0.29.0+rocm10.2.0",
+      "hipVersion": "7.17.26434",
+      "rocmVersion": "10.2.0",
+      "supportLevel": "capability-validated-community",
+      "vendorListed": false
+    },
+    "torchConfigShow": "PyTorch built with: C++ 202002, clang 24.0.0, MSVC 194435229, MKL-DNN v3.12.0, OpenMP 202011, HIP Runtime 7.17.26434, MIOpen 3.6.2; BLAS_INFO=open, BUILD_TYPE=Release, COMMIT_SHA=4a9b2dfc02105f30e8bdcb78bcd2cf2167815c6e, USE_CUDA=OFF, USE_ROCM=ON, USE_MKLDNN=ON, USE_OPENMP=ON, USE_XCCL=OFF, USE_NPU=OFF"
+  },
+  "packages": {
+    "torch": {
+      "version": "2.14.0+rocm10.2.0",
+      "wheel": "torch-2.14.0%2Brocm10.2.0-cp312-cp312-win_amd64.whl",
+      "sha256": "41764298031d3fe91a0358ef6945a3cd7473d37eb0f205137105e214e453ccd2",
+      "index": "https://stable.repo.amd.com/rocm/whl-next/",
+      "tag": "cp312-cp312-win_amd64",
+      "wheelMetadataSha256": "f15bc60f9bb7ebe0d4e917d2e3627494a9115477e597efbaa12905cd60a9153b",
+      "installedRecordSha256": "d9ea0ab4136183fce66fb22fec8db08502f9fabcf53e9793674c12e59c7f6e7b"
+    },
+    "torchvision": {
+      "version": "0.29.0+rocm10.2.0",
+      "wheel": "torchvision-0.29.0%2Brocm10.2.0-cp312-cp312-win_amd64.whl",
+      "sha256": "2a8f7035c474609b77bdbf35f856a9cbe5712c3c91e4fa15c1f3fb166df054be",
+      "index": "https://stable.repo.amd.com/rocm/whl-next/",
+      "tag": "cp312-cp312-win_amd64",
+      "wheelMetadataSha256": "4acb44603091f0c1bb1e3016aa848c4fe68ba7f9b2b51ace08605c4e66006eeb"
+    },
+    "rocm": {
+      "version": "10.2.0",
+      "wheel": "rocm-10.2.0.tar.gz",
+      "sha256": "1ed367cf6fcaeb183ac2cb930605320c6486888881b7d523c998f521f328f027",
+      "index": "https://stable.repo.amd.com/rocm/whl-next/",
+      "tag": "sdist"
+    },
+    "rocm-sdk-core": {
+      "version": "10.2.0",
+      "wheel": "rocm_sdk_core-10.2.0-py3-none-win_amd64.whl",
+      "sha256": "29bee175603f9fee6824027adf227a994be77e34d398f1700a817cbd17aa722f",
+      "index": "https://stable.repo.amd.com/rocm/whl-next/",
+      "tag": "py3-none-win_amd64"
+    },
+    "rocm-sdk-libraries": {
+      "version": "10.2.0",
+      "wheel": "rocm_sdk_libraries-10.2.0-py3-none-win_amd64.whl",
+      "sha256": "68371e193500750f3b6b5f441097457c15204dc6edccd6dc808e8aa40c9d0ca6",
+      "index": "https://stable.repo.amd.com/rocm/whl-next/",
+      "tag": "py3-none-win_amd64"
+    },
+    "rocm-sdk-device-gfx1031": {
+      "version": "10.2.0",
+      "wheel": "rocm_sdk_device_gfx1031-10.2.0-py3-none-win_amd64.whl",
+      "sha256": "f14ad8ff94397e31e30a73cfe826aad03f4d0f067dcdca15dde64f73d3c34589",
+      "index": "https://stable.repo.amd.com/rocm/whl-next/",
+      "tag": "py3-none-win_amd64"
+    },
+    "amd-torch-device-gfx1031": {
+      "version": "2.14.0+rocm10.2.0",
+      "wheel": "amd_torch_device_gfx1031-2.14.0%2Brocm10.2.0-cp312-cp312-win_amd64.whl",
+      "sha256": "6c84b07b7099d4b738b567b208d0b320ebb0afdfcdf759784230f826df083b0a",
+      "index": "https://stable.repo.amd.com/rocm/whl-next/",
+      "tag": "cp312-cp312-win_amd64"
+    },
+    "bitsandbytes": {
+      "version": "0.51.0",
+      "wheel": "bitsandbytes-0.51.0-py3-none-win_amd64.whl",
+      "sha256": "e4b144f135cdab7d3bb0ca9deca9522d1a5736f636091352d5f1e0f30202c037",
+      "index": "https://pypi.org/simple/",
+      "url": "https://files.pythonhosted.org/packages/1f/8a/860351ae531add1f770492d6adb8d61a08457e23222acae434bb6a301e65/bitsandbytes-0.51.0-py3-none-win_amd64.whl",
+      "tag": "py3-none-win_amd64"
+    }
+  },
+  "packageIndexes": [
+    "https://stable.repo.amd.com/rocm/whl-next/",
+    "https://pypi.org/simple"
+  ],
+  "pinProvenance": "AMD ROCm wheel index does not publish sha256 fragments in its simple HTML; SHA-256 values above were computed from the exact wheel bodies retained in the local pip HTTP cache after installation (bitsandbytes wheel hash matches the PyPI #sha256 fragment).",
+  "upstreamRequirements": {
+    "upstreamRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "diffusers": "0.37.0",
+    "transformers": "5.0.0",
+    "psd-tools": "1.14.2",
+    "Pillow": "12.1.1",
+    "numpy": "2.2.6",
+    "accelerate": "1.13.0",
+    "safetensors": "0.7.0",
+    "huggingface-hub": "1.7.2",
+    "timm": "1.0.26.dev0",
+    "bitsandbytesDeviation": "Upstream requirements-inference-bnb.txt pins bitsandbytes 0.49.2 (no ROCm Windows binary). Validated Windows ROCm route uses 0.51.0; it logs loading its ROCm 7.15 prebuilt binary on HIP 7.17; NF4 probe and all real runs used this pinned deviation."
+  },
+  "capabilityProbe": {
+    "workerPreflight": "docs/evidence/v061-real-preflight.json",
+    "deviceEnumeration": "torch.cuda.device_count()/get_device_properties; probes each device sequentially",
+    "gpuOps": [
+      "fp32 512x512 matmul",
+      "bf16 256x256 matmul",
+      "bf16 Conv2d(4,4,3) on 1x4x32x32",
+      "bf16 scaled_dot_product_attention on 1x2x64x32",
+      "torch.cuda.synchronize",
+      "torch.isfinite checks"
+    ],
+    "nf4Probe": "bitsandbytes.nn.Linear4bit(256,256,nf4,bfloat16,compress_statistics=True) forward on 2x256 bf16 input + synchronize + finite check",
+    "vendorSupportClassification": "capability-validated-community",
+    "vendorListed": false,
+    "vendorMatrixNote": "AMD's published ROCm Windows matrix lists Windows 11 25H2 and does not list RX 6700 XT/gfx1031; support is allowed only after passing real capability probes. The classification is never upgraded to vendor-supported automatically."
+  },
+  "reproducibilityNote": "Deployment pins are recorded in worker/seethrough/deploy/requirements-rocm102-win.txt; installation must use the AMD ROCm wheel index + PyPI extra index. No failed dependency was silently replaced; the bitsandbytes 0.49.2->0.51.0 deviation is explicit and tested."
+}

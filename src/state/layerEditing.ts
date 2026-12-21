@@ -295,6 +295,7 @@ export function layerStateAfterBuffer(
       next.layerDepth = new Uint8Array(buffer);
     }
   }
+  if (!options.restore) next.userCorrected = true;
   return next;
 }
 
@@ -329,6 +330,8 @@ async function buildCommandMeta(
     afterRevision,
     beforeEdited,
     afterEdited,
+    beforeCorrected: layer.userCorrected === true,
+    afterCorrected: afterLayer.userCorrected === true,
     beforeRefs,
     afterRefs,
     bufferWidth: width,
@@ -348,6 +351,7 @@ export async function buildLayerPatchCommand(args: {
   const { layer, buffers, target, label, patches, afterBuffer } = args;
   if (afterBuffer.length !== buffers.width * buffers.height) throw new RangeError('Layer after-buffer dimensions do not match source.');
   const afterLayer = layerStateAfterBuffer(layer, target, afterBuffer);
+  afterLayer.userCorrected = true;
   if (target === 'alpha') afterLayer.editRevision = (layer.editRevision ?? 0) + 1;
   else afterLayer.editRevision = (layer.editRevision ?? 0) + 1;
   const meta = await buildCommandMeta(layer, buffers, target, label, afterLayer);
@@ -366,6 +370,7 @@ export async function buildLayerBufferCommand(args: {
   const { layer, buffers, target, label, afterBuffer, restore } = args;
   if (afterBuffer.length !== buffers.width * buffers.height) throw new RangeError('Layer after-buffer dimensions do not match source.');
   const afterLayer = layerStateAfterBuffer(layer, target, afterBuffer, { restore });
+  if (!restore) afterLayer.userCorrected = true;
   afterLayer.editRevision = (layer.editRevision ?? 0) + 1;
   const meta = await buildCommandMeta(layer, buffers, target, label, afterLayer);
   const { beforeBuffer, ...commandMeta } = meta;
@@ -449,6 +454,9 @@ export function applyLayerEditToScene(
       ...(refs.editedDepth ? { editedDepth: { ...refs.editedDepth } } : {}),
     };
   }
+  const corrected = side === 'after' ? cmd.afterCorrected === true : cmd.beforeCorrected === true;
+  if (corrected) layer.userCorrected = true;
+  else delete layer.userCorrected;
   layer.editRevision = side === 'after' ? cmd.afterRevision : cmd.beforeRevision;
   const layers = scene.layers.slice();
   layers[idx] = layer;

@@ -785,3 +785,11 @@ unverified.** Evidence: `docs/evidence/v061-real-backend-validation.md`,
 - **Still open:** Linux/CUDA/Docker/clean-machine execution, BF16 quality profile, native
   WebView2 certificate-pin/mTLS transport, compressed/binary project container for very large
   full-resolution multi-layer scenes, and broader artwork/background quality evaluation.
+
+## v0.8.0 product update (2026-12-21)
+
+- Project files now default to binary `.fabposer` (schema v5) with a compact manifest and content-addressed binary assets; no large base64 buffers in JSON; bounded streaming native save is atomic; legacy JSON v1-v4 remains readable and is not silently rewritten. Real-scale stress/benchmark and corruption/atomic results are in `docs/evidence/v080-binary-container-benchmark.md`.
+- Product provenance states are explicit: immutable original source, AI-inferred (uncorrected), and AI-inferred origin + USER-CORRECTED after layer-local corrections; hidden/back/background content is never described as recovered truth.
+- Quality evaluation now uses a 15-artwork CC0 corpus and fixed thresholds; authored source alpha is the only reference-mask provenance (no estimated ground truth). Opaque-background speed lines can still be classified as wings upstream; the app provides review/correction rather than suppressing genuine wings or inventing confidence scores.
+- Desktop private compute can use the native TLS transport with chain/hostname validation and leaf pin enforcement; browser pin is still refused without native verification. Live paired compute remains unverified.
+- CUDA/Linux/BF16 deployment and full 15-artwork inference benchmark remain unverified/blocked; see `v080-cuda-linux-runbook.md`.
