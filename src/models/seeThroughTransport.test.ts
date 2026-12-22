@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { bytesToBase64 } from '../lib/base64';
 import type { PrivateComputeEndpoint } from './seeThroughProtocol';
 import {
   PrivateComputeTransportError,
@@ -6,6 +7,7 @@ import {
   privateComputeRequest,
   validatePrivateComputePath,
 } from './seeThroughTransport';
+import { PrivateComputeClient } from './seeThroughClient';
 
 const TOKEN = 'pairing-token-abcdefghijklmnopqrstuvwxyz-012345';
 const ENDPOINT: PrivateComputeEndpoint = {
@@ -267,5 +269,60 @@ describe('private compute transport contract', () => {
       fetchImpl: (async () => large) as unknown as typeof fetch,
     });
     expect(typeof capped).toBe('string');
+  });
+
+  it('gives native worker preflight a longer bounded timeout while ordinary requests keep the short default', async () => {
+    const posted: Array<Record<string, unknown>> = [];
+    let listener: ((event: { data: unknown }) => void) | null = null;
+    const host = {
+      postMessage(message: Record<string, unknown>) {
+        posted.push(message);
+        if (message.command !== 'nativeTlsRequest') return;
+        const pathname = new URL(String(message.url)).pathname;
+        const payload =
+          pathname === '/v1/pair'
+            ? {
+                protocolVersion: 1,
+                endpointId: 'worker-1',
+                sessionToken: 'session-token-abcdefghijklmnopqrstuvwxyz-012345',
+                expiresAt: Date.now() + 10 * 60 * 1000,
+                workerName: 'Slow worker',
+                workerVersion: '0.6.1',
+                mockMode: false,
+              }
+            : pathname === '/v1/preflight'
+              ? { protocolVersion: 1, available: true, checks: [], reason: null, workerVersion: '0.6.1' }
+              : {};
+        const data = bytesToBase64(new TextEncoder().encode(JSON.stringify(payload)));
+        queueMicrotask(() => {
+          listener?.({ data: { id: message.id, event: 'chunk', base64: data } });
+          listener?.({ data: { id: message.id, event: 'complete', status: 200, headers: { 'content-type': 'application/json' } } });
+        });
+      },
+      addEventListener(_type: 'message', fn: (event: { data: unknown }) => void) {
+        listener = fn;
+      },
+      removeEventListener() {
+        listener = null;
+      },
+    };
+    vi.stubGlobal('window', { chrome: { webview: host } });
+    try {
+      const client = new PrivateComputeClient({
+        baseUrl: 'https://127.0.0.1:8443',
+        endpointId: 'worker-1',
+        hostLabel: 'Slow worker',
+        pairingToken: TOKEN,
+      });
+      await client.pair();
+      const report = await client.preflight('low');
+      expect(report.available).toBe(true);
+      const pair = posted.find((m) => m.command === 'nativeTlsRequest' && String(m.url).endsWith('/v1/pair'));
+      const preflight = posted.find((m) => m.command === 'nativeTlsRequest' && String(m.url).endsWith('/v1/preflight'));
+      expect(pair?.timeoutMs).toBe(30000);
+      expect(preflight?.timeoutMs).toBe(180000);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

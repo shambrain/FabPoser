@@ -1,0 +1,82 @@
+{
+  "generatedAt": "2026-12-21T12:29:34.5945382Z",
+  "passed": 15,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "native TLS accepts matching leaf pin and controlled chain",
+      "pass": true,
+      "detail": "status=200 pin=8322830200d3"
+    },
+    {
+      "name": "native TLS streams request body and allowlisted private-compute headers",
+      "pass": true,
+      "detail": "{\"bytes\":2071,\"authorized\":true,\"profile\":\"low\",\"endpointId\":\"test-worker\",\"jobId\":\"job-test-001\",\"requestId\":\"req-test-0001\",\"timestamp\":\"1700000000000\"}"
+    },
+    {
+      "name": "native TLS rejects changed certificate pin",
+      "pass": true,
+      "detail": "certificate-mismatch:Native TLS certificate validation failed (pin-mismatch)."
+    },
+    {
+      "name": "native TLS rejects certificate hostname mismatch",
+      "pass": true,
+      "detail": "certificate-mismatch:Native TLS certificate validation failed (hostname-mismatch)."
+    },
+    {
+      "name": "native TLS rejects expired certificate",
+      "pass": true,
+      "detail": "certificate-mismatch:Native TLS certificate validation failed (expired-or-not-yet-valid)."
+    },
+    {
+      "name": "native TLS rejects untrusted issuer",
+      "pass": true,
+      "detail": "certificate-mismatch:Native TLS certificate validation failed (untrusted-issuer)."
+    },
+    {
+      "name": "native TLS returns 401 for invalid credentials without requiring body read",
+      "pass": true,
+      "detail": "status=401"
+    },
+    {
+      "name": "native TLS cancellation aborts an in-flight request",
+      "pass": true,
+      "detail": "cancelled:Native TLS request was cancelled."
+    },
+    {
+      "name": "native TLS timeout aborts an in-flight request",
+      "pass": true,
+      "detail": "timeout:Native TLS request timed out."
+    },
+    {
+      "name": "native TLS bounds response bytes",
+      "pass": true,
+      "detail": "response-too-large:Native TLS response exceeds the configured byte limit."
+    },
+    {
+      "name": "native TLS refuses to follow redirects",
+      "pass": true,
+      "detail": "status=302"
+    },
+    {
+      "name": "native TLS refuses non-HTTPS URL",
+      "pass": true,
+      "detail": "invalid-request:Native TLS transport requires an absolute HTTPS URL."
+    },
+    {
+      "name": "atomic writer failure preserves previous project and removes temp file",
+      "pass": true,
+      "detail": "temp=0"
+    },
+    {
+      "name": "atomic writer replaces destination only after complete stream",
+      "pass": true,
+      "detail": "written=17"
+    },
+    {
+      "name": "atomic writer rejects truncated stream before replacing previous project",
+      "pass": true,
+      "detail": "temp=0"
+    }
+  ]
+}

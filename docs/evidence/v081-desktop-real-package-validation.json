@@ -1,0 +1,67 @@
+{
+  "startedAt": "2026-12-21T12:42:00.016Z",
+  "kind": "real-package-desktop-validation",
+  "project": "tests\\e2e-output\\real-inference\\ui-validation\\real-reconstruction-saved.fposer",
+  "projectSha256": "afebfb386d064c70265b014ded34bbcd4326d1b84732c80c3e13113803fb4d06",
+  "checks": [
+    {
+      "name": "desktop WebView2 diagnostic debugging port opens",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop host loads built app with native host bridge",
+      "pass": true,
+      "detail": "https://fabposer.local/index.html"
+    },
+    {
+      "name": "desktop can read the 392 MB real project through the same-origin host mapping",
+      "pass": true,
+      "detail": "{\"ok\":true,\"bytes\":392191530}"
+    },
+    {
+      "name": "desktop real saved project opens in Layer Edit with edited face alpha/depth asset hashes, provenance and transform x=5",
+      "pass": true,
+      "detail": "loadMs=9766 alpha=layer:seethrough-face:alpha:edited note=local pixel → world: rotate 0.0°, scale 1.00, translate (5.0, 0."
+    },
+    {
+      "name": "desktop real saved project exposes reconstruction group, 14 editable semantic layers and immutable source",
+      "pass": true,
+      "detail": "rows=14 group=1 source=1"
+    },
+    {
+      "name": "desktop edit + unified undo on real semantic layer works and remains editable",
+      "pass": true,
+      "detail": "5 -> 7 -> 5"
+    },
+    {
+      "name": "desktop camera/lock works on the real reconstructed scene",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop native streaming save writes the migrated binary container",
+      "pass": true,
+      "detail": "path=tests\\e2e-output\\real-inference\\ui-validation\\real-desktop-migrated.fabposer bytes=294155522"
+    },
+    {
+      "name": "desktop saved container is valid binary schema v5 with 14 reconstructed layers and no base64 manifest fields",
+      "pass": true,
+      "detail": "magic=FPOSBIN1 bytes=294155522 assets=34 layers=15"
+    }
+  ],
+  "screenshot": "tests\\e2e-output\\real-inference\\ui-validation\\desktop-real-reconstructed.png",
+  "loadMs": 9766,
+  "nativeSave": {
+    "path": "tests\\e2e-output\\real-inference\\ui-validation\\real-desktop-migrated.fabposer",
+    "bytes": 294155522,
+    "saveMs": 4216,
+    "assetCount": 34,
+    "manifestBytes": 31238
+  },
+  "finishedAt": "2026-12-21T12:42:21.715Z",
+  "summary": {
+    "total": 9,
+    "passed": 9
+  }
+}

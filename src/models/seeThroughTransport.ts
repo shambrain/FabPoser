@@ -14,6 +14,7 @@ export const SEETHROUGH_PRIVATE_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 export const SEETHROUGH_PRIVATE_HARD_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 export const SEETHROUGH_PRIVATE_MAX_UPLOAD_BYTES = 128 * 1024 * 1024;
 export const SEETHROUGH_PRIVATE_MAX_FILE_BYTES = 32 * 1024 * 1024;
+export const SEETHROUGH_PRIVATE_NATIVE_MAX_TIMEOUT_MS = 300_000;
 const PRIVATE_JOB_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$/;
 const PRIVATE_METHODS = ['GET', 'POST', 'DELETE'] as const;
 const PRIVATE_PROFILES = ['low', 'balanced', 'quality'] as const;
@@ -76,6 +77,8 @@ export interface PrivateComputeRequestOptions {
   /** Must actually verify the server certificate pin via a native TLS transport. */
   nativeCertificatePinVerifier?: NativeCertificatePinVerifier;
   maxResponseBytes?: number;
+  /** Native transport per-request timeout; defaults to 30 s and is capped at 300 s. */
+  timeoutMs?: number;
   /** Optional preflight profile selection header. */
   profile?: (typeof PRIVATE_PROFILES)[number];
   /** Optional event cursor header for /events polling. */
@@ -120,12 +123,21 @@ function mapTransportError(err: unknown, signal?: AbortSignal): PrivateComputeTr
   );
 }
 
-function nativeFetchFor(endpoint: PrivateComputeEndpoint, maxResponseBytes: number): typeof fetch {
+function nativeFetchFor(endpoint: PrivateComputeEndpoint, maxResponseBytes: number, timeoutMs?: number): typeof fetch {
   return ((input: RequestInfo | URL, init?: RequestInit) =>
     nativeTlsFetch(String(input), init ?? {}, {
       ...(endpoint.certificatePinSha256 ? { pinSha256: endpoint.certificatePinSha256 } : {}),
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       maxResponseBytes,
     })) as typeof fetch;
+}
+
+function normalizeNativeTimeoutMs(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 250 || value > SEETHROUGH_PRIVATE_NATIVE_MAX_TIMEOUT_MS) {
+    throw new PrivateComputeTransportError('invalid-request', 'Private compute request timeout is invalid.');
+  }
+  return Math.floor(value);
 }
 
 /** Validate the fixed path shape; arbitrary command or filesystem URLs are never allowed. */
@@ -277,6 +289,7 @@ export async function privateComputeRequest<T = unknown>(options: PrivateCompute
     }
     maxResponseBytes = Math.min(Math.floor(options.maxResponseBytes), SEETHROUGH_PRIVATE_HARD_MAX_RESPONSE_BYTES);
   }
+  const timeoutMs = normalizeNativeTimeoutMs(options.timeoutMs);
   let body: BodyInit | undefined;
   let contentType: string | undefined;
   if (options.body !== undefined) {
@@ -308,7 +321,7 @@ export async function privateComputeRequest<T = unknown>(options: PrivateCompute
     headers['X-FabPoser-After-Event'] = String(options.afterEvent);
   }
   if (contentType) headers['Content-Type'] = contentType;
-  const fetchImpl = options.fetchImpl ?? (nativeMode ? nativeFetchFor(endpoint, maxResponseBytes) : fetch);
+  const fetchImpl = options.fetchImpl ?? (nativeMode ? nativeFetchFor(endpoint, maxResponseBytes, timeoutMs) : fetch);
   let response: Response;
   try {
     response = await fetchImpl(`${endpoint.baseUrl}${path}`, {
@@ -390,7 +403,8 @@ export async function privateComputeBytes(
     }
     maxBytes = Math.min(Math.floor(options.maxBytes), SEETHROUGH_PRIVATE_MAX_FILE_BYTES);
   }
-  const fetchImpl = options.fetchImpl ?? (nativeMode ? nativeFetchFor(endpoint, maxBytes) : fetch);
+  const timeoutMs = normalizeNativeTimeoutMs(options.timeoutMs);
+  const fetchImpl = options.fetchImpl ?? (nativeMode ? nativeFetchFor(endpoint, maxBytes, timeoutMs) : fetch);
   let response: Response;
   try {
     response = await fetchImpl(`${endpoint.baseUrl}${path}`, {

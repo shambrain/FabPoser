@@ -1,0 +1,77 @@
+{
+  "startedAt": "2026-12-21T12:38:29.838Z",
+  "kind": "v081-legacy-json-boundary-desktop",
+  "configuredLegacyLimitBytes": 469762048,
+  "realProject": {
+    "path": "tests\\e2e-output\\real-inference\\ui-validation\\real-reconstruction-saved.fposer",
+    "bytes": 392191530,
+    "sha256": "afebfb386d064c70265b014ded34bbcd4326d1b84732c80c3e13113803fb4d06"
+  },
+  "checks": [
+    {
+      "name": "configured legacy JSON limit is below V8 max string length with headroom",
+      "pass": true,
+      "detail": "limit=469762048"
+    },
+    {
+      "name": "real 392 MB legacy v4 project opens in desktop WebView2",
+      "pass": true,
+      "detail": "{\"outcome\":\"accepted\",\"ms\":9461,\"peakMb\":5611.4,\"baselineMb\":1214}"
+    },
+    {
+      "name": "near-limit valid legacy JSON fixture size within configured limit",
+      "pass": true,
+      "detail": "bytes=461373440"
+    },
+    {
+      "name": "near-limit valid legacy JSON (440 MiB) opens in desktop WebView2",
+      "pass": true,
+      "detail": "{\"outcome\":\"accepted\",\"ms\":9895,\"peakMb\":5441.2,\"toast\":\"Project reopened. Source, mask, scene and depth hashes verified.×\"}"
+    },
+    {
+      "name": "over-limit legacy JSON fixture exceeds configured limit",
+      "pass": true,
+      "detail": "bytes=471859200"
+    },
+    {
+      "name": "over-limit legacy JSON (450 MiB) rejected before decode",
+      "pass": true,
+      "detail": "{\"outcome\":\"rejected\",\"ms\":356,\"peakMb\":0,\"toast\":\"Legacy JSON project exceeds the supported size limit.×\"}"
+    }
+  ],
+  "realProjectMeasurement": {
+    "bytes": 392191530,
+    "loadMs": 9461,
+    "baselineDesktopWebViewRssMb": 1214,
+    "peakDesktopWebViewRssMb": 5611.4,
+    "peakDeltaMb": 4397.4
+  },
+  "nearLimitMeasurement": {
+    "bytes": 461373440,
+    "loadMs": 9895,
+    "baselineDesktopWebViewRssMb": 1055.2,
+    "peakDesktopWebViewRssMb": 5441.2,
+    "peakDeltaMb": 4386
+  },
+  "overLimitMeasurement": {
+    "bytes": 471859200,
+    "rejectMs": 356,
+    "baselineDesktopWebViewRssMb": 971.1,
+    "peakDesktopWebViewRssMb": 0,
+    "toast": "Legacy JSON project exceeds the supported size limit.×"
+  },
+  "decision": {
+    "limitBytes": 469762048,
+    "limitMiB": 448,
+    "v8MaxStringLengthChars": 536870888,
+    "headroomBelowV8MaxChars": 67108840,
+    "realProjectBytes": 392191530,
+    "headroomOverRealProjectBytes": 77570518,
+    "rationale": "Original 512 MiB cap equals V8 max string length (536,870,912 > 536,870,888 chars), leaving no string headroom. Measured 392 MB real project and 440 MiB valid near-limit legacy JSON open in desktop WebView2; 448 MiB keeps 64 MiB string headroom and 74 MiB over the real project while rejecting larger legacy JSON before decode. Binary .fabposer remains the default save format."
+  },
+  "finishedAt": "2026-12-21T12:39:02.276Z",
+  "summary": {
+    "total": 6,
+    "passed": 6
+  }
+}

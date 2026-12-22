@@ -34,6 +34,7 @@ import {
 } from './seeThroughPackage';
 
 export const SEETHROUGH_PROTOCOL_VERSION = 1 as const;
+export const SEETHROUGH_PREFLIGHT_TIMEOUT_MS = 180_000;
 const JOB_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$/;
 const TOKEN_RE = /^[A-Za-z0-9._~+/=-]{24,256}$/;
 
@@ -282,6 +283,7 @@ export class PrivateComputeClient {
       path: '/v1/preflight',
       method: 'GET',
       jobId: requestJobId('preflight'),
+      timeoutMs: SEETHROUGH_PREFLIGHT_TIMEOUT_MS,
       ...(profile ? { profile } : {}),
       ...this.transport(),
     });
@@ -305,7 +307,7 @@ export class PrivateComputeClient {
     } as WorkerPreflight;
   }
 
-  async createJob(request: SeeThroughWorkerRequest): Promise<{ jobId: string; status: 'created' }> {
+  async createJob(request: SeeThroughWorkerRequest, options: { signal?: AbortSignal } = {}): Promise<{ jobId: string; status: 'created' }> {
     const endpoint = this.activeEndpoint();
     const normalized = validateSeeThroughWorkerRequest(request);
     assertJobId(normalized.jobId);
@@ -324,6 +326,7 @@ export class PrivateComputeClient {
       jobId: normalized.jobId,
       body: JSON.stringify(normalized),
       contentType: 'application/json',
+      signal: options.signal,
       ...this.transport(),
     });
     if (!isRecord(raw)) throw badResponse('Job creation response is not an object.');
@@ -338,6 +341,7 @@ export class PrivateComputeClient {
     jobId: string,
     bytes: Uint8Array,
     contentType = 'image/png',
+    options: { signal?: AbortSignal } = {},
   ): Promise<{ status: 'ready'; sourceSha256: string; bytes: number }> {
     assertJobId(jobId);
     const endpoint = this.activeEndpoint();
@@ -354,6 +358,7 @@ export class PrivateComputeClient {
       jobId,
       body: bytes,
       contentType,
+      signal: options.signal,
       ...this.transport(),
     });
     if (!isRecord(raw)) throw badResponse('Source upload response is not an object.');
@@ -365,7 +370,7 @@ export class PrivateComputeClient {
     return { status: 'ready', sourceSha256: raw.sourceSha256, bytes: bytes.length };
   }
 
-  async startJob(jobId: string): Promise<{ status: 'running' }> {
+  async startJob(jobId: string, options: { signal?: AbortSignal } = {}): Promise<{ status: 'running' }> {
     assertJobId(jobId);
     const endpoint = this.activeEndpoint();
     const raw = await privateComputeRequest<unknown>({
@@ -375,6 +380,7 @@ export class PrivateComputeClient {
       jobId,
       body: JSON.stringify({ action: 'start' }),
       contentType: 'application/json',
+      signal: options.signal,
       ...this.transport(),
     });
     if (!isRecord(raw) || raw.protocolVersion !== 1 || raw.jobId !== jobId || raw.status !== 'running') {
@@ -502,7 +508,7 @@ export class PrivateComputeClient {
   async downloadResults(
     jobId: string,
     status: SeeThroughWorkerResult,
-    options: { includeTags?: string[]; maxBytes?: number } = {},
+    options: { includeTags?: string[]; maxBytes?: number; signal?: AbortSignal } = {},
   ): Promise<DownloadedWorkerResults> {
     assertJobId(jobId);
     const endpoint = this.activeEndpoint();
@@ -510,12 +516,14 @@ export class PrivateComputeClient {
     if (result.status !== 'succeeded' || !result.packageManifest || !result.manifestSha256) {
       throw badResponse('Only successful worker jobs have downloadable results.');
     }
+    if (options.signal?.aborted) throw new PrivateComputeTransportError('cancelled', 'Result download was cancelled.');
     const manifestDownload = await privateComputeBytes({
       endpoint,
       path: privateComputeJobPath(jobId, '/manifest'),
       method: 'GET',
       jobId,
       maxBytes: 2 * 1024 * 1024,
+      signal: options.signal,
       ...this.transport(),
     });
     if (!(await verifySeeThroughManifestHash(manifestDownload.bytes, result.manifestSha256))) {
@@ -547,12 +555,14 @@ export class PrivateComputeClient {
           throw badResponse(`Worker manifest layer ${layer.tag} ${label} has no pinned SHA-256; refusing unverified download.`);
         }
         const path = `/v1/jobs/${jobId}/files/${rel}`;
+        if (options.signal?.aborted) throw new PrivateComputeTransportError('cancelled', 'Result download was cancelled.');
         const asset = await privateComputeBytes({
           endpoint,
           path,
           method: 'GET',
           jobId,
           maxBytes: Math.min(SEETHROUGH_PRIVATE_MAX_FILE_BYTES, SEETHROUGH_MAX_LAYER_FILE_BYTES),
+          signal: options.signal,
           ...this.transport(),
         });
         downloadedBytes += asset.bytes.length;

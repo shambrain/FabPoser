@@ -50,8 +50,12 @@ export const PROJECT_CONTAINER_MAX_ASSETS = 512;
 export const PROJECT_CONTAINER_MAX_ASSET_BYTES = 128 * 1024 * 1024;
 export const PROJECT_CONTAINER_MAX_TOTAL_ASSET_BYTES = 1024 * 1024 * 1024;
 export const PROJECT_CONTAINER_MAX_JSON_DEPTH = 32;
-/** Legacy JSON v1-v4 projects remain readable up to this bound (real 392 MB v4 project included). */
-export const PROJECT_LEGACY_JSON_MAX_BYTES = 512 * 1024 * 1024;
+/**
+ * Legacy JSON v1-v4 projects remain readable up to this bound (real 392 MB v4 project included).
+ * 448 MiB stays 64 MiB below V8's 536,870,888-char max string length and leaves ~74 MiB
+ * over the real 392 MB project while rejecting larger legacy inputs before decode.
+ */
+export const PROJECT_LEGACY_JSON_MAX_BYTES = 448 * 1024 * 1024;
 
 export interface BinaryProjectAssetDescriptor {
   sha256: string;

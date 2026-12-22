@@ -74,3 +74,21 @@ is answered by the native handler. Browser fallback downloads a Blob directly.
   scene payload cap); the container does not eliminate that product memory, only
   the JSON/base64 string and IPC limits. Compression and lazy asset paging remain
   future options.
+
+## v0.8.1 update: chunked WebView2 streaming save and bounded legacy JSON cap
+
+- A 3203x2212 15-layer real fixture (~561 MB binary) exposed that a single WebView2 XHR POST above
+  ~512 MB closed the renderer while streaming the request body. The desktop save path therefore uses
+  a bounded chunked protocol above 64 MiB (32 MiB chunks) on the same intercepted endpoint: the
+  native host keeps one `FileShare.None` temp file open across chunks, validates offset/declared
+  size/Content-Length, flushes and atomically moves only on the final chunk, and removes temp state
+  on cancel/failure/window close. Smaller saves retain the single-request streaming path. Verified
+  through the real desktop app with save, process termination, relaunch, reopen and byte-identical
+  exact-front PNG export (`docs/evidence/v081-large-project-desktop.md`).
+- `PROJECT_LEGACY_JSON_MAX_BYTES` was reduced from 512 MiB to **448 MiB**. 512 MiB (536,870,912
+  bytes) equals/exceeds V8's maximum string length on 64-bit (536,870,888 chars), leaving no headroom
+  for `blob.text()`; 448 MiB keeps 64 MiB string headroom and 74 MiB over the real 392 MB v4 project.
+  See `docs/evidence/v081-legacy-json-boundary.md`.
+- `ProjectFileWriter.CleanupOrphanedTemps` removes only strict crashed-writer temp names while
+  skipping locked active saves; permanent failure/crash tests are in
+  `docs/evidence/v081-project-writer-recovery.md`.

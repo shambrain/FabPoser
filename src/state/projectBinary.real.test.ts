@@ -6,6 +6,8 @@ import { decodePng } from '../lib/png';
 import { DEFAULT_ORBIT, parseProject } from './project';
 import { buildBinaryProject, parseBinaryProject, sourceFromBlob, type BinaryProjectBuildState } from './projectBinary';
 import { createDefaultScene, type LayerScene, type SceneLayer } from './editing';
+import { SEETHROUGH_MODEL_REVISIONS, SEETHROUGH_UPSTREAM_REPOSITORY, SEETHROUGH_UPSTREAM_REVISION } from '../models/seeThrough';
+import { layerAssetId, layerEffectiveAlpha, layerOriginalAlpha } from './layerEditing';
 import type { ParsedProject } from './project';
 
 const root = process.cwd();
@@ -13,7 +15,12 @@ const realSaved = join(root, 'tests', 'e2e-output', 'real-inference', 'ui-valida
 const redPackage = join(root, 'tests', 'e2e-output', 'real-inference', 'red-suit-512-s30', 'package');
 const redSource = join(process.env.TEMP ?? '', 'opencode', 'artwork', 'Red_suit_anime_girl.png');
 const reportPath = process.env.FABPOSER_BINARY_REPORT || '';
-const enabled = process.env.FABPOSER_REAL_BINARY_TEST === '1';
+// Genuinely data-dependent: requires git-ignored local real artifacts (392 MB legacy
+// project + real normalized red-suit package + local CC0 source). Auto-runs when the
+// artifacts are present; clean checkouts skip with this documented reason. Set
+// FABPOSER_REAL_BINARY_TEST=0 to explicitly opt out on a machine that has them.
+const artifactsAvailable = existsSync(realSaved) && existsSync(join(redPackage, 'manifest.json')) && existsSync(redSource);
+const enabled = artifactsAvailable && process.env.FABPOSER_REAL_BINARY_TEST !== '0';
 
 function concat(parts: Uint8Array[]): Uint8Array {
   const total = parts.reduce((s, p) => s + p.length, 0);
@@ -85,6 +92,7 @@ async function assertScenesEqual(a: LayerScene, b: LayerScene) {
     expect(lb.assetRefs).toEqual(la.assetRefs);
     expect(lb.seeThrough).toEqual(la.seeThrough);
     expect(lb.inferred).toBe(la.inferred);
+    expect(lb.userCorrected ?? false).toBe(la.userCorrected ?? false);
     const compare = async (label: string, x?: Uint8Array | null, y?: Uint8Array | null) => {
       if (x == null && y == null) return;
       expect(x == null).toBe(y == null);
@@ -163,7 +171,14 @@ describe.skipIf(!enabled)('real-data binary project verification', () => {
     expect(existsSync(join(redPackage, 'manifest.json'))).toBe(true);
     expect(existsSync(redSource)).toBe(true);
     const manifest = JSON.parse(readFileSync(join(redPackage, 'manifest.json'), 'utf8')) as {
-      source: { width: number; height: number };
+      source: { width: number; height: number; sha256: string };
+      job?: { id?: string };
+      upstream?: {
+        backend?: string;
+        revision?: string;
+        quantization?: string;
+        modelRevisions?: Record<string, string>;
+      };
       layers: Array<{ tag: string; displayName?: string; order: number; rgba: string; depth?: string }>;
     };
     const width = manifest.source.width;
@@ -171,7 +186,30 @@ describe.skipIf(!enabled)('real-data binary project verification', () => {
     const sourceBytes = new Uint8Array(readFileSync(redSource));
     const sourceSha = await sha256Hex(sourceBytes);
     const scene: LayerScene = createDefaultScene();
-    scene.groups = [{ id: 'seethrough-root', name: 'See-through Reconstruction', visible: true, locked: false, opacity: 1 }];
+    scene.groups = [
+      { id: 'seethrough-root', name: 'See-through Reconstruction', visible: true, locked: false, opacity: 1 },
+      {
+        id: 'seethrough-hair-group',
+        name: 'Hair & Headwear',
+        visible: true,
+        locked: false,
+        opacity: 0.92,
+        parentId: 'seethrough-root',
+        order: 1,
+      },
+      {
+        id: 'seethrough-face-group',
+        name: 'Face & Features',
+        visible: true,
+        locked: false,
+        opacity: 0.88,
+        parentId: 'seethrough-root',
+        order: 2,
+      },
+    ];
+    const hairTags = new Set(['back hair', 'front hair', 'headwear']);
+    const faceTags = new Set(['face', 'nose', 'mouth', 'eyewhite', 'irides', 'eyebrow', 'eyelash', 'ears']);
+    const expectedLayers: Array<Record<string, unknown>> = [];
     for (const meta of manifest.layers) {
       const rgbaPng = await decodePng(new Uint8Array(readFileSync(join(redPackage, meta.rgba))));
       expect(rgbaPng.width).toBe(width);
@@ -183,25 +221,119 @@ describe.skipIf(!enabled)('real-data binary project verification', () => {
         depth = new Uint8Array(width * height);
         for (let i = 0; i < depth.length; i++) depth[i] = dpng.rgba[i * 4];
       }
+      const id = `seethrough-${meta.tag.replace(/[^a-zA-Z0-9_-]+/g, '-')}`;
+      const groupId = hairTags.has(meta.tag)
+        ? 'seethrough-hair-group'
+        : faceTags.has(meta.tag)
+          ? 'seethrough-face-group'
+          : 'seethrough-root';
       const layer: SceneLayer = {
-        id: `seethrough-${meta.tag.replace(/[^a-zA-Z0-9_-]+/g, '-')}`,
+        id,
         name: meta.displayName ?? meta.tag,
         kind: 'cutout',
         nodeType: 'semantic-part',
-        editRevision: 0,
+        editRevision: meta.tag === 'face' ? 3 : 0,
         sourceAssetId: 'source',
-        visible: true,
+        visible: meta.tag !== 'nose',
         locked: false,
-        opacity: 1,
+        opacity: meta.tag === 'face' ? 0.9 : 1,
         mask: null,
-        transform: { x: 0, y: 0, rotation: 0, scale: 1, depthOffset: 0 },
+        transform: {
+          x: meta.tag === 'face' ? 7 : meta.tag === 'front-hair' ? -2 : 0,
+          y: meta.tag === 'face' ? -3 : 0,
+          rotation: meta.tag === 'face' ? 1.5 : 0,
+          scale: meta.tag === 'face' ? 1.02 : 1,
+          depthOffset: meta.tag === 'face' ? 0.08 : 0,
+        },
         provenance: 'ai-inferred',
-        groupId: 'seethrough-root',
+        groupId,
         inferred: false,
         derivedRgba: rgbaPng.rgba,
         layerDepth: depth,
+        seeThrough: {
+          jobId: manifest.job?.id ?? 'red-suit-512-s30',
+          tag: meta.tag,
+          displayName: meta.displayName ?? meta.tag,
+          order: meta.order,
+          sourceSha256: sourceSha,
+          upstreamRepository: SEETHROUGH_UPSTREAM_REPOSITORY,
+          upstreamRevision: SEETHROUGH_UPSTREAM_REVISION,
+          backend: manifest.upstream?.backend ?? 'local',
+          quantization: manifest.upstream?.quantization ?? 'nf4',
+          resolution: 512,
+          depthResolution: 512,
+          steps: 30,
+          seed: 42,
+          modelRevisions: [SEETHROUGH_MODEL_REVISIONS.nf4.layerdiff3d, SEETHROUGH_MODEL_REVISIONS.nf4.marigold],
+        },
       };
+      if (meta.tag === 'face') {
+        // Realistic edited history state: immutable raw mask/depth retained,
+        // user-corrected alpha/depth buffers differ, provenance origin remains ai-inferred.
+        const rawMask = new Uint8Array(width * height);
+        for (let i = 0; i < rawMask.length; i++) rawMask[i] = rgbaPng.rgba[i * 4 + 3];
+        const editedMask = rawMask.slice();
+        const x0 = Math.floor(width * 0.35);
+        const x1 = Math.floor(width * 0.45);
+        const y0 = Math.floor(height * 0.35);
+        const y1 = Math.floor(height * 0.45);
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) editedMask[y * width + x] = 0;
+        }
+        const rawLayerDepth = depth.slice();
+        const editedDepth = depth.slice();
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) editedDepth[y * width + x] = Math.min(255, editedDepth[y * width + x] + 12);
+        }
+        // Layer-local edits change the editable mask/depth; the derived RGBA image
+        // stays the immutable raw layer image while rawMask/rawLayerDepth retain the
+        // original alpha/depth buffers.
+        layer.mask = editedMask;
+        layer.rawMask = rawMask;
+        layer.layerDepth = editedDepth;
+        layer.rawLayerDepth = rawLayerDepth;
+        layer.userCorrected = true;
+        const originalAlpha = layerOriginalAlpha(layer, new Uint8Array(0), width, height);
+        const effectiveAlpha = layerEffectiveAlpha(layer, new Uint8Array(0), width, height);
+        layer.assetRefs = {
+          originalImage: { id: layerAssetId(id, 'image:original'), sha256: await sha256Hex(rgbaPng.rgba) },
+          originalAlpha: { id: layerAssetId(id, 'alpha:original'), sha256: await sha256Hex(originalAlpha) },
+          originalMask: { id: layerAssetId(id, 'mask:original'), sha256: await sha256Hex(rawMask) },
+          rawDepth: { id: layerAssetId(id, 'depth:raw'), sha256: await sha256Hex(rawLayerDepth) },
+          editedAlpha: { id: layerAssetId(id, 'alpha:edited'), sha256: await sha256Hex(effectiveAlpha) },
+          editedDepth: { id: layerAssetId(id, 'depth:edited'), sha256: await sha256Hex(editedDepth) },
+          alphaEdited: true,
+          depthEdited: true,
+          alphaRevision: 2,
+          depthRevision: 1,
+        };
+      }
       scene.layers.push(layer);
+      expectedLayers.push({
+        id,
+        name: layer.name,
+        tag: meta.tag,
+        groupId,
+        visible: layer.visible,
+        locked: layer.locked,
+        opacity: layer.opacity,
+        transform: layer.transform,
+        provenance: layer.provenance,
+        editRevision: layer.editRevision,
+        userCorrected: Boolean(layer.userCorrected),
+        derivedRgbaSha256: await sha256Hex(layer.derivedRgba!),
+        layerDepthSha256: await sha256Hex(layer.layerDepth!),
+        maskSha256: layer.mask ? await sha256Hex(layer.mask) : null,
+        rawMaskSha256: layer.rawMask ? await sha256Hex(layer.rawMask) : null,
+        rawLayerDepthSha256: layer.rawLayerDepth ? await sha256Hex(layer.rawLayerDepth) : null,
+      });
+    }
+    const globalDepth = new Uint8Array(width * height);
+    for (const layer of scene.layers) {
+      if (layer.kind !== 'cutout' || !layer.layerDepth || !layer.derivedRgba) continue;
+      for (let i = 0; i < globalDepth.length; i++) {
+        if (layer.derivedRgba[i * 4 + 3] >= 128) globalDepth[i] = layer.layerDepth[i];
+      }
     }
     const state: BinaryProjectBuildState = {
       name: 'Red suit 3203x2212 stress',
@@ -216,7 +348,26 @@ describe.skipIf(!enabled)('real-data binary project verification', () => {
         pngExact: false,
         byteLength: sourceBytes.length,
       },
-      depthRaw: null,
+      depthRaw: {
+        width,
+        height,
+        data: globalDepth,
+        rawFloat: null,
+        confidence: null,
+        metadata: {
+          source: 'model',
+          modelId: 'seethrough-layer-depth-composite',
+          modelSha256: null,
+          provider: null,
+          durationMs: null,
+          mapSize: 512,
+          colorMapConverted: false,
+          note: 'Composite depth derived from the real See-through layer depth maps for the large-project persistence fixture.',
+          family: null,
+          precision: 'uint8',
+          bitDepth: 8,
+        },
+      },
       rendererMode: 'orbit',
       exactFront: false,
       parallax: {
@@ -256,9 +407,26 @@ describe.skipIf(!enabled)('real-data binary project verification', () => {
     const buildMs = Date.now() - started;
     const outDir = join(root, 'tests', 'e2e-output', 'binary-verify');
     mkdirSync(outDir, { recursive: true });
-    const outPath = join(outDir, 'red-suit-3203x2212-stress.fabposer');
+    const outPath = join(outDir, 'large-3203x2212-15layer.fabposer');
     const bytes = concat(built.parts);
     writeFileSync(outPath, bytes);
+    writeFileSync(
+      join(outDir, 'large-3203x2212-15layer.metadata.json'),
+      JSON.stringify(
+        {
+          kind: 'large-3203x2212-15layer-fixture',
+          source: { width, height, bytes: sourceBytes.length, sha256: sourceSha },
+          layers: expectedLayers,
+          groups: scene.groups,
+          binaryBytes: bytes.length,
+          binarySha256: await sha256Hex(bytes),
+          manifestBytes: built.manifestBytes.length,
+          assetCount: built.assets.length,
+        },
+        null,
+        2,
+      ) + '\n',
+    );
     const parseStart = Date.now();
     const parsed = await parseBinaryProject(sourceFromBlob(new Blob([bytes as unknown as BlobPart])));
     const parseMs = Date.now() - parseStart;

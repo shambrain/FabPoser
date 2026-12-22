@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v081-agent-qualitative-visual-review",
+  "reviewMethod": "Qualitative visual inspection of generated 360px source-vs-composite contact sheets (tests/e2e-output/v081-contact/*.png) alongside fixed-threshold metrics, performed by the AI agent implementing v0.8.1 on 2026-12-21. This is NOT an independent human review or calibrated perceptual study; no human artist panel was available.",
+  "referenceMaskProvenance": {
+    "transparentPngAuthoredAlpha": "Artist-authored source alpha channel for PNGs with >=1% pixels below alpha 128 is used as an authored reference foreground mask. It is independent of the model but is not a manually painted pixel-perfect mask.",
+    "effectivelyOpaqueSources": "Sources with no transparent background (including red-suit temple, min alpha 243 and no pixels below 128; red-suit; red-suit-with-board; thinkchan) have mask metrics unavailable. No estimated mask is substituted as ground truth.",
+    "caveat": "Authored alpha measures retention of the authored transparent frame, not semantic correctness; a model can preserve alpha while hallucinating wrong content (e.g. slime girl clothing)."
+  },
+  "artworks": {
+    "publicdomainq-girl": {
+      "overall": "usable with visible artifacts",
+      "visibleDefects": [
+        "blue-grey shadow/ghost artifacts in ponytail hair",
+        "pale missing patches near neck/hand/hair edges",
+        "soft boundary"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [
+        "some hair/edge pixels"
+      ],
+      "backgroundHandling": "transparent background preserved; minor contamination low",
+      "notes": "Eyes and face remain recognizable; 14 layers, authored-alpha recall 0.879."
+    },
+    "sailor-fuku": {
+      "overall": "good",
+      "visibleDefects": [
+        "blue-grey blob artifact at left shoulder/hair",
+        "soft edges on stockings"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [
+        "small edge detail"
+      ],
+      "backgroundHandling": "transparent background preserved",
+      "notes": "16 layers; small disconnected foreground components detected; overall strong similarity."
+    },
+    "red-suit": {
+      "overall": "poor background/effect handling; usable character extraction only with correction",
+      "visibleDefects": [
+        "radial speed-line background classified as large wings layer",
+        "background removed (alpha recall against full frame irrelevant; opaque source has no reference mask)"
+      ],
+      "semanticLabelIssues": [
+        "speed lines mislabeled as wings"
+      ],
+      "missingStructures": [
+        "background speed lines dropped"
+      ],
+      "backgroundHandling": "opaque background dropped 69.7% of pixels",
+      "notes": "Genuine wings remain possible so no automatic suppression rule was applied; user must hide/reject the wings layer."
+    },
+    "corpus-angry-anime-girl": {
+      "overall": "poor",
+      "visibleDefects": [
+        "only ear, eyebrow, eyes and eyelash fragments reconstructed",
+        "face, mouth, hair, neck and clothing missing"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [
+        "most of character foreground"
+      ],
+      "backgroundHandling": "transparent background mostly empty",
+      "notes": "5 layers; authored-alpha recall 0.132; consistent severe under-segmentation at 512 baseline (the separate 768/512 run also failed)."
+    },
+    "corpus-chibi-st-francis": {
+      "overall": "good character with artifacts",
+      "visibleDefects": [
+        "color/halo artifacts around head and flower",
+        "soft/lost boundary detail on small figure"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [
+        "small edge detail"
+      ],
+      "backgroundHandling": "transparent background preserved; 1% contamination",
+      "notes": "13 layers; objects layer has depth map but only faint semi-transparent pixels (no pixels >=128 alpha); boundary F1 0.45 despite recall 0.945."
+    },
+    "corpus-cute-girl": {
+      "overall": "good except one eye",
+      "visibleDefects": [
+        "left eye rendered blank white / missing iris and eyewhite",
+        "minor outline softness"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [
+        "one eye interior"
+      ],
+      "backgroundHandling": "transparent background preserved",
+      "notes": "High overall similarity (RGB MAE 17) but a consequential localized facial error."
+    },
+    "corpus-dibujo-20-2": {
+      "overall": "partial/poor",
+      "visibleDefects": [
+        "lower body clothing and legs mostly missing/ghosted",
+        "eyes blank white",
+        "scarf/body fragmented"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [
+        "lower body/clothing",
+        "eye detail"
+      ],
+      "backgroundHandling": "transparent background preserved",
+      "notes": "9 layers; authored-alpha recall 0.629, thin-structure recall 0.152."
+    },
+    "corpus-girl-in-sailor-fuku-publicdomainq": {
+      "overall": "very good",
+      "visibleDefects": [
+        "minor softness at edges"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [],
+      "backgroundHandling": "transparent background preserved",
+      "notes": "14 layers; recall/precision 0.996/1.000; visually close to source."
+    },
+    "corpus-gopher-anime-schoolgirl-with-green-ball": {
+      "overall": "very good",
+      "visibleDefects": [
+        "minor outline softness"
+      ],
+      "semanticLabelIssues": [
+        "extra wings layer label present (small coverage) alongside real character parts and ball"
+      ],
+      "missingStructures": [],
+      "backgroundHandling": "transparent background preserved",
+      "notes": "16 layers; recall/precision 0.997/0.998; boundary F1 0.976."
+    },
+    "corpus-kuudere-girl": {
+      "overall": "very good",
+      "visibleDefects": [
+        "minor edge softness"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [],
+      "backgroundHandling": "transparent background preserved",
+      "notes": "13 layers; low-contrast flat artwork handled well; recall 0.993."
+    },
+    "corpus-mermaid-paulliu": {
+      "overall": "partial",
+      "visibleDefects": [
+        "large red mermaid tail not reconstructed",
+        "small striped object artifact at lower right instead of tail",
+        "some hair/face ghosting"
+      ],
+      "semanticLabelIssues": [
+        "tail region did not map to tail layer"
+      ],
+      "missingStructures": [
+        "mermaid tail silhouette"
+      ],
+      "backgroundHandling": "transparent background preserved",
+      "notes": "16 layers; recall 0.519; thin structures recall 0.347."
+    },
+    "corpus-red-suit-anime-girl-temple": {
+      "overall": "character extraction good; full-frame scene reconstruction lost",
+      "visibleDefects": [
+        "temple and background removed"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [
+        "temple/background scene"
+      ],
+      "backgroundHandling": "effectively opaque source; 74.5% alpha dropped (background removed)",
+      "notes": "No reference mask because source has no meaningful transparent background; authored alpha min 243 and no pixels below 128."
+    },
+    "corpus-red-suit-anime-girl-with-board": {
+      "overall": "good scene retention with partial background drop",
+      "visibleDefects": [
+        "white/background area partly removed and checkerboard shows through",
+        "soft halo around board edges"
+      ],
+      "semanticLabelIssues": [
+        "objects layer holds board/background props for human review"
+      ],
+      "missingStructures": [
+        "part of white background"
+      ],
+      "backgroundHandling": "opaque source; 23.2% alpha dropped",
+      "notes": "Board and character largely preserved; objects layer present."
+    },
+    "corpus-slime-girl": {
+      "overall": "partial with semantic hallucination",
+      "visibleDefects": [
+        "beige/brown clothing and white eye patches introduced on translucent slime character",
+        "color shift in lower body"
+      ],
+      "semanticLabelIssues": [
+        "objects layer large; hallucinated clothing regions"
+      ],
+      "missingStructures": [
+        "pure translucent slime appearance"
+      ],
+      "backgroundHandling": "transparent background preserved",
+      "notes": "High alpha recall (0.999) and RGB MAE 30.6 despite visually significant hallucinated clothing; shows why alpha IoU alone is not semantic accuracy."
+    },
+    "corpus-thinkchan": {
+      "overall": "partial",
+      "visibleDefects": [
+        "dark starry background dropped",
+        "face/eye white region simplified"
+      ],
+      "semanticLabelIssues": [],
+      "missingStructures": [
+        "dark background elements"
+      ],
+      "backgroundHandling": "opaque source; 42.5% alpha dropped",
+      "notes": "14 layers; character core plausible, full illustration background lost."
+    }
+  }
+}

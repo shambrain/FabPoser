@@ -526,6 +526,11 @@ describe('v0.6.1 private compute paired HTTPS transport (real mock worker + TLS 
     await expect(client.downloadResults('job-hash-001', result)).rejects.toThrow(/no pinned SHA-256/);
     const wrongResult = { ...result, manifestSha256: 'f'.repeat(64) };
     await expect(client.downloadResults('job-hash-001', wrongResult)).rejects.toThrow(/manifest SHA-256/i);
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(client.downloadResults('job-hash-001', result, { signal: aborted.signal })).rejects.toMatchObject({
+      code: 'cancelled',
+    });
   });
 
   it('rejects oversized streamed file responses and missing hash fields', async () => {

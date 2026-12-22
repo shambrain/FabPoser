@@ -13,6 +13,7 @@ import {
   type SeeThroughWorkerProgress,
 } from '../models/seeThroughProtocol';
 import { PrivateComputeClient, type WorkerPairing, type WorkerPreflight } from '../models/seeThroughClient';
+import { reviewReconstructionQuality, type ReconstructionQualityReview } from '../models/reconstructionReview';
 import {
   SEETHROUGH_MAX_LAYERS,
   SEETHROUGH_MAX_LAYER_FILE_BYTES,
@@ -35,6 +36,7 @@ interface CandidateReview {
   beforeUrl: string;
   afterUrl: string;
   fixtureOnly: boolean;
+  qualityReview?: ReconstructionQualityReview;
   imported?: { groupId: string; layerIds: string[]; groupName: string; tag: string };
 }
 
@@ -58,6 +60,22 @@ function rgbaToDataUrl(rgba: Uint8Array, width: number, height: number): string 
 
 function selectedRelativePath(file: File): string {
   return ((file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name).replace(/\\/g, '/');
+}
+
+/** Serialized remote-job cleanup with retries: cancel (if still active) then delete. */
+async function cleanupRemoteJob(client: PrivateComputeClient, jobId: string, attempts = 30): Promise<boolean> {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      await client.deleteJob(jobId);
+      return true;
+    } catch (err) {
+      const status = typeof err === 'object' && err !== null ? (err as { status?: unknown }).status : undefined;
+      if (status === 404) return true;
+      await client.cancelJob(jobId).catch(() => undefined);
+      if (i < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+  return false;
 }
 
 /**
@@ -154,14 +172,13 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     remoteJobAbortRef.current = null;
     const pending = pendingCleanupRef.current;
     pendingCleanupRef.current = null;
-    if (pending) {
-      void pending.client
-        .cancelJob(pending.jobId)
-        .catch(() => undefined)
-        .then(() => pending.client.deleteJob(pending.jobId))
-        .catch(() => undefined);
-    }
-    if (old) void old.unpair().catch(() => undefined);
+    // Serialize cleanup before session revocation: unpair (DELETE /v1/pair) only after
+    // cancel/delete have completed, otherwise the cleanup requests would receive 401
+    // and could leave a GPU job running on the worker.
+    void (async () => {
+      if (pending) await cleanupRemoteJob(pending.client, pending.jobId);
+      if (old) await old.unpair().catch(() => undefined);
+    })();
     setConsent(false);
     setConsentSnapshot(null);
     setEndpointState(null);
@@ -181,16 +198,12 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
       remoteJobAbortRef.current?.abort();
       const pending = pendingCleanupRef.current;
       pendingCleanupRef.current = null;
-      if (pending) {
-        void pending.client
-          .cancelJob(pending.jobId)
-          .catch(() => undefined)
-          .then(() => pending.client.deleteJob(pending.jobId))
-          .catch(() => undefined);
-      }
       const client = remoteClientRef.current;
       remoteClientRef.current = null;
-      if (client) void client.unpair().catch(() => undefined);
+      void (async () => {
+        if (pending) await cleanupRemoteJob(pending.client, pending.jobId);
+        if (client) await client.unpair().catch(() => undefined);
+      })();
     },
     [],
   );
@@ -248,7 +261,11 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
   };
 
   const handleConnectPrivate = async () => {
-    await cleanupPrivateJob();
+    const cleaned = await cleanupPrivateJob();
+    if (!cleaned) {
+      onToast('warning', 'Previous remote job cleanup is still pending; wait a moment and retry.');
+      return;
+    }
     setRemoteBusy(true);
     setRemoteBusyLabel('Checking worker identity and pairing…');
     setEndpointState(null);
@@ -331,8 +348,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     const pending = pendingCleanupRef.current;
     pendingCleanupRef.current = null;
     if (pending) {
-      await pending.client.cancelJob(pending.jobId).catch(() => undefined);
-      await pending.client.deleteJob(pending.jobId).catch(() => undefined);
+      await cleanupRemoteJob(pending.client, pending.jobId);
     }
     if (client) {
       try {
@@ -386,7 +402,11 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
       onToast('warning', 'Explicit per-job transfer confirmation is required for this exact source and endpoint.');
       return;
     }
-    await cleanupPrivateJob();
+    const cleaned = await cleanupPrivateJob();
+    if (!cleaned) {
+      onToast('warning', 'Previous remote job cleanup is still pending; wait a moment and retry.');
+      return;
+    }
     const endpoint = buildPrivateEndpoint();
     const confirmation = {
       explicitRemoteTransferConsent: true as const,
@@ -420,16 +440,17 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     pendingCleanupRef.current = { client, jobId };
     try {
       setRemoteBusyLabel('Creating isolated private job…');
-      await client.createJob(request);
+      await client.createJob(request, { signal: abort.signal });
       setRemoteJob((prev) => (prev ? { ...prev, status: 'uploading' } : prev));
       setRemoteBusyLabel('Transferring verified source bytes…');
       await client.uploadSource(
         jobId,
         source.bytes,
         source.mime === 'image/jpeg' ? 'image/jpeg' : source.mime === 'image/webp' ? 'image/webp' : 'image/png',
+        { signal: abort.signal },
       );
       setRemoteJob((prev) => (prev ? { ...prev, status: 'ready' } : prev));
-      await client.startJob(jobId);
+      await client.startJob(jobId, { signal: abort.signal });
       // Per-job consent is consumed once the confirmed job starts; retries/next jobs require re-confirmation.
       setConsent(false);
       setConsentSnapshot(null);
@@ -448,8 +469,8 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
           });
         },
       });
-      setRemoteJob((prev) => (prev ? { ...prev, status: result.status, error: result.error?.message ?? null } : prev));
       if (result.status !== 'succeeded') {
+        setRemoteJob((prev) => (prev ? { ...prev, status: result.status, error: result.error?.message ?? null } : prev));
         if (result.error?.code === 'cancelled')
           onToast('info', 'Private reconstruction job cancelled; temporary worker data is cleaned up.');
         else onToast('error', `Private worker failed: ${result.error?.message ?? result.status}`);
@@ -457,7 +478,8 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
         return;
       }
       setRemoteBusyLabel('Verifying result manifest and downloading selected layer assets…');
-      const downloaded = await client.downloadResults(jobId, result);
+      // Keep the job in a cancellable running state until download/review preparation completes.
+      const downloaded = await client.downloadResults(jobId, result, { signal: abort.signal });
       const importSource = { width: source.width, height: source.height, sha256: source.sha256, rgba: source.rgba };
       const full = await buildSeeThroughSceneFromPackage({
         scene: state.scene,
@@ -474,22 +496,30 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
         workingDepth: null,
         revisionKey: `st-before:${state.editRevision}`,
       });
-      const after = composeScene({
-        scene: full.scene,
+      const reviewComposite = composeScene({
+        scene: { ...full.scene, layers: full.scene.layers.filter((l) => l.id !== 'source') },
         sourceRgba: source.rgba,
         width: source.width,
         height: source.height,
         rawDepth: null,
         workingDepth: null,
-        revisionKey: `st-remote-after:${jobId}`,
+        revisionKey: `st-review-after:${jobId}`,
       });
       const fixtureOnly = downloaded.manifest.stats?.fixtureOnly === true || /fixture|mock/i.test(downloaded.manifest.upstream.backend);
+      const qualityReview = reviewReconstructionQuality({
+        sourceRgba: source.rgba,
+        compositeRgba: reviewComposite.rgba,
+        width: source.width,
+        height: source.height,
+        layers: downloaded.manifest.layers,
+      });
       setCandidate({
         manifest: downloaded.manifest,
         files: downloaded.files,
         beforeUrl: rgbaToDataUrl(before.rgba, source.width, source.height),
-        afterUrl: rgbaToDataUrl(after.rgba, source.width, source.height),
+        afterUrl: rgbaToDataUrl(reviewComposite.rgba, source.width, source.height),
         fixtureOnly,
+        qualityReview,
       });
       setSelectedTags(new Set(downloaded.manifest.layers.map((l) => l.tag)));
       setRemoteJob((prev) =>
@@ -523,9 +553,9 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
         abort.signal.aborted ? 'info' : 'error',
         abort.signal.aborted ? 'Private job wait cancelled; worker cleanup requested.' : `Private reconstruction failed: ${message}`,
       );
-      if (abort.signal.aborted) {
-        await client.cancelJob(jobId).catch(() => undefined);
-      }
+      // Cancel any active/failed job before retrying deletion so the worker stops GPU work
+      // and releases its job directory before the next job can start.
+      await client.cancelJob(jobId).catch(() => undefined);
       await cleanupPrivateJob();
     } finally {
       remoteJobAbortRef.current = null;
@@ -543,15 +573,12 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     }
   };
 
-  const cleanupPrivateJob = async () => {
+  const cleanupPrivateJob = async (): Promise<boolean> => {
     const pending = pendingCleanupRef.current;
-    if (!pending) return;
-    try {
-      await pending.client.deleteJob(pending.jobId);
-      if (pendingCleanupRef.current === pending) pendingCleanupRef.current = null;
-    } catch {
-      // Active jobs return 409; keep the captured client/job id for retry on next cleanup/unmount.
-    }
+    if (!pending) return true;
+    const cleared = await cleanupRemoteJob(pending.client, pending.jobId);
+    if (cleared && pendingCleanupRef.current === pending) pendingCleanupRef.current = null;
+    return cleared;
   };
 
   const jobLocked =
@@ -605,21 +632,29 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
         workingDepth: null,
         revisionKey: `st-before:${state.editRevision}`,
       });
-      const after = composeScene({
-        scene: full.scene,
+      const reviewComposite = composeScene({
+        scene: { ...full.scene, layers: full.scene.layers.filter((l) => l.id !== 'source') },
         sourceRgba: source.rgba,
         width: source.width,
         height: source.height,
         rawDepth: null,
         workingDepth: null,
-        revisionKey: 'st-after',
+        revisionKey: `st-review-after:${manifest.job.id}`,
+      });
+      const qualityReview = reviewReconstructionQuality({
+        sourceRgba: source.rgba,
+        compositeRgba: reviewComposite.rgba,
+        width: source.width,
+        height: source.height,
+        layers: manifest.layers,
       });
       setCandidate({
         manifest,
         files,
         beforeUrl: rgbaToDataUrl(before.rgba, source.width, source.height),
-        afterUrl: rgbaToDataUrl(after.rgba, source.width, source.height),
+        afterUrl: rgbaToDataUrl(reviewComposite.rgba, source.width, source.height),
         fixtureOnly,
+        qualityReview,
       });
       setSelectedTags(new Set(manifest.layers.map((l) => l.tag)));
       onToast(
@@ -875,9 +910,9 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
             />
           </label>
           <div className="hint-box">
-            Live pairing is explicit: FabPoser performs a liveness check, exchanges the session-only pairing token for a 30-minute in-memory
-            session and then retrieves the worker capability/hardware/model preflight report. No artwork is transferred until you confirm
-            the exact source hash, target endpoint and per-job consent below.
+            Live pairing is explicit: FabPoser performs a liveness check, exchanges the session-only pairing token for a 2-hour in-memory
+            session (matching the 120-minute maximum job wait window) and then retrieves the worker capability/hardware/model preflight
+            report. No artwork is transferred until you confirm the exact source hash, target endpoint and per-job consent below.
           </div>
           <label className="reconstruct-consent">
             <input
@@ -1293,6 +1328,40 @@ python worker/seethrough/worker.py run --request request.json --source <source.p
               <strong>Fixture-only contract test package ? NOT real See-through model inference.</strong> Backend:{' '}
               <code>{candidate.manifest.upstream.backend}</code>. This synthetic package exercises import/review behavior and says nothing
               about real artwork decomposition quality.
+            </div>
+          )}
+          {candidate.qualityReview && (
+            <div
+              className={`hint-box ${candidate.qualityReview.level === 'ok' ? 'success-box' : 'warning-box'}`}
+              data-testid="reconstruct-quality-review"
+              data-level={candidate.qualityReview.level}
+            >
+              <strong>
+                Quality review: {candidate.qualityReview.level === 'ok' ? 'no retention warnings' : candidate.qualityReview.level}
+              </strong>
+              {candidate.qualityReview.metrics.sourceTransparent && candidate.qualityReview.metrics.foregroundRecall !== null ? (
+                <div>
+                  Authored-source-alpha diagnostic (review only, not ground truth): foreground retained{' '}
+                  {Math.round(candidate.qualityReview.metrics.foregroundRecall * 100)}% · background contamination{' '}
+                  {Math.round((1 - (candidate.qualityReview.metrics.foregroundPrecision ?? 1)) * 100)}%
+                </div>
+              ) : candidate.qualityReview.metrics.opaqueSourceDroppedFraction !== null ? (
+                <div>
+                  Effectively opaque source diagnostic: {Math.round(candidate.qualityReview.metrics.opaqueSourceDroppedFraction * 100)}% of
+                  source pixels became transparent.
+                </div>
+              ) : null}
+              {candidate.qualityReview.warnings.length > 0 && (
+                <ul data-testid="reconstruct-quality-warnings">
+                  {candidate.qualityReview.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              )}
+              <div>
+                Review-only observations: reject, edit layer alpha/depth, or hide/delete problematic layers. No automatic class suppression
+                or source modification is applied.
+              </div>
             </div>
           )}
           <div className="hint-box">

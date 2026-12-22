@@ -684,3 +684,11 @@ unverified and are not claimed.** Evidence: `docs/evidence/v061-real-backend-val
 - **P1 native transport:** actual C# native TLS + WebView2 bridge tested with controlled certs (15/15 + 4/4); live paired compute UI and rotation exercise remain unverified.
 - **P1 CUDA/Linux:** static config fixed/reviewed; image build/NVIDIA/BF16 remain hardware-blocked with runbook.
 - **Remaining:** execute full corpus at 512/768 on capable hardware, validate CUDA/Linux/Docker/clean-machine/BF16, live paired private compute over native TLS, disk-full/process-kill native save tests.
+
+## v0.8.1 update (2026-12-21)
+
+- **Complete corpus baseline:** 15/15 real 512/512 30-step NF4 runs (13 new, 2 preserved baselines; 768 run retained separately as incomparable negative case); full metrics, qualitative review, failure-cause investigation and before/after guardrail evaluation documented.
+- **Quality improvement:** review-only quality guardrails implemented (no model behavior change/class suppression yet); any model-level improvement still requires a validated full-corpus before/after rerun.
+- **Native TLS real workflow:** live loopback UI-to-worker real inference workflow, cancellation during upload/inference/download, and security negatives executed/documented; production remote-host and second-machine validation remain unverified.
+- **Persistence closeout:** 3203?2212 15-layer desktop save/relaunch/reopen/exact-front validation passed with new chunked streaming save; writer crash/failure recovery 10/10; legacy JSON boundary measured and cap reduced to 448 MiB.
+- **Hardware:** CUDA/Linux/Docker/BF16 unverified; static audit + external-host runbook updated; AMD ROCm remains capability-validated-community.

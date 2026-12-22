@@ -793,3 +793,11 @@ unverified.** Evidence: `docs/evidence/v061-real-backend-validation.md`,
 - Quality evaluation now uses a 15-artwork CC0 corpus and fixed thresholds; authored source alpha is the only reference-mask provenance (no estimated ground truth). Opaque-background speed lines can still be classified as wings upstream; the app provides review/correction rather than suppressing genuine wings or inventing confidence scores.
 - Desktop private compute can use the native TLS transport with chain/hostname validation and leaf pin enforcement; browser pin is still refused without native verification. Live paired compute remains unverified.
 - CUDA/Linux/BF16 deployment and full 15-artwork inference benchmark remain unverified/blocked; see `v080-cuda-linux-runbook.md`.
+
+## v0.8.1 product update (2026-12-21)
+
+- Complete 15-artwork CC0 evaluation baseline at 512/512 30-step NF4 is recorded with per-artwork scorecards; authored source alpha is a reference mask only for meaningfully transparent sources, and no mask metrics are claimed for opaque sources. Qualitative review is labeled separately from automated metrics.
+- Candidate review now shows **review-only quality guardrails** (authored-alpha foreground retention/contamination, opaque-source alpha-drop heuristic, near-empty composite, low layer count, wings/objects review notices) before import; no automatic class suppression/deletion or source mutation occurs.
+- Large binary projects (>64 MiB) save over a bounded chunked native WebView2 streaming protocol because a single >512 MB request crashed the renderer; atomic temp/move semantics, failure cleanup and orphan cleanup are verified.
+- Legacy JSON compatibility is bounded to 448 MiB (64 MiB below V8 max string length; real 392 MB project supported); `.fabposer` binary remains the default save format.
+- Native TLS allowlist now covers the complete private-compute header contract; live loopback real job and cancellation/security negatives are documented. Production remote-host validation remains unverified.

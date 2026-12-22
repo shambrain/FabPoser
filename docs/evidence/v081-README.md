@@ -1,0 +1,21 @@
+# FabPoser v0.8.1 Evidence Index
+
+**Scope:** real-workflow validation and persistence closeout from local `main` `8cb0811`; branch `feat/v0.8.1-real-workflow-validation`; not pushed. All original artwork bytes, weights, certificates, large outputs and generated fixtures stay outside Git (ignored local paths under `tests/e2e-output/` and `%TEMP%/opencode/`).
+
+| Evidence | What it proves / limits |
+|---|---|
+| `v081-corpus-run-manifest.json` | All 15 CC0 artworks with real pinned upstream runs at the common 512/512, 30-step, seed 42, NF4 baseline; run IDs, configs, layer counts, package sizes, manifest/composite hashes; 2 preserved baselines + 13 recovered completed packages (peak RSS unavailable/estimated wall for recovered entries explicitly noted). |
+| `v081-baseline-audit.json`, `v081-baseline-audit.md` | Audit of the existing three v0.7/v0.8 runs, runtime/model/upstream provenance, package asset hash verification, settings comparison, and distinction of the incomparable 768/512 case. |
+| `v081-evaluation-results.json`, `v081-quality-scorecard.md`, `v081-qualitative-visual-review.json` | Complete per-artwork metrics, masks provenance, structure/edge/depth/semantic observations, corpus distributions/worst cases; qualitative visual review is **agent visual review, not an independent human panel**. |
+| `v081-reconstruction-quality.md` | Methodology, fixed thresholds, authored-alpha reference caveats, per-artwork results, failure-cause investigation in pinned upstream source, and limitations. |
+| `v081-quality-guardrails.json` | Before/after comparison for implemented review-only guardrails on the same 15 packages; 11/15 flagged for review without changing model output or suppressing classes; exact thresholds shared with TS. |
+| `v081-live-loopback-native-tls.json` (+ `.md`) | Real loopback single-machine integration **18/18**: built desktop/WebView2 + C# native TLS + real `server.py` real mode + actual pinned upstream inference on a CC0 benchmark (2,840.7 s, 12 layers, 2 raw PSDs); pairing, preflight, consent, upload, progress, download/hash verification, import, remote `DELETE` purge, binary v5 save and reopen. **Not production remote-host validation.** |
+| `v081-native-tls-security-and-altered-download.json`, `v081-native-tls-cancellation.json`, `v081-native-tls-security-and-cancellation.md` | Security negatives (wrong pin/host/expired/untrusted/interrupted/stale job/revoked pairing/altered download), cancellation during upload/real inference/download, and session-TTL fix found by the first live attempt. |
+| `v081-native-tls-csharp.json`, `v081-desktop-native-tls-bridge.json` (copies of final reruns) | Actual C# native transport + atomic writer 15/15 and actual WebView2 bridge 4/4 controlled-cert checks. |
+| `v081-large-project-desktop-validation.json`, `v081-large-project-desktop.md`, `v081-binary-container-node.json` | 3203×2212 15-layer fixture desktop save/close/relaunch/reopen/exact-front byte identity, asset hash verification, metrics; chunked save fix for >512 MB WebView2 request crash. |
+| `v081-project-writer-recovery.json`, `v081-project-writer-recovery.md` | Actual writer fault injection at temp-create/mid-stream/length/flush/replace, mid-stream read failure, child-process termination, active-save protection, orphan cleanup. Literal disk-full/power-loss not performed. |
+| `v081-legacy-json-boundary.json`, `v081-legacy-json-boundary.md` | WebView2 measurements for real 392 MB project, valid 440 MiB near-limit legacy JSON, and over-limit rejection; cap reduced to 448 MiB with V8 string headroom. |
+| `v081-skip-disposition.md` | Skipped test/file inspection and reason; real-data binary tests auto-run when local artifacts exist; 0 skipped in final host run. |
+| `v081-hardware-capability-matrix.md`, `v081-cuda-linux-runbook.md` | AMD ROCm capability-validated-community status; CUDA/Linux/Docker/BF16 remain hardware-unverified with static audit/runbook. |
+| `v081-independent-reviews.md` | Three independent read-only reviews, all High findings (plus one Medium doc error) and fixes; residual limitations. |
+| `v081-final-regression.md` | Final executed commands, pass/fail counts, skipped dispositions, restored historical evidence integrity, commit/merge state. |

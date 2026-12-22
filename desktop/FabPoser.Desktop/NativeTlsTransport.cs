@@ -56,6 +56,7 @@ public static class NativeTlsTransport
     private static readonly HashSet<string> AllowedHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
         "Authorization", "Accept", "Content-Type", "X-FabPoser-Profile", "X-FabPoser-After-Event",
+        "X-FabPoser-Endpoint-Id", "X-FabPoser-Job-Id", "X-FabPoser-Request-Id", "X-FabPoser-Timestamp",
     };
 
     public static async Task<NativeTlsResponse> SendAsync(

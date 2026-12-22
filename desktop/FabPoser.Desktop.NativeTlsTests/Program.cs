@@ -45,11 +45,30 @@ var echo = await NativeTlsTransport.SendAsync(new NativeTlsRequest
     Method = "POST",
     Body = body,
     PinSha256 = pin,
-    Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer test-secret-token", ["Content-Type"] = "application/octet-stream", ["X-FabPoser-Profile"] = "low" },
+    Headers = new Dictionary<string, string>
+    {
+        ["Authorization"] = "Bearer test-secret-token",
+        ["Content-Type"] = "application/octet-stream",
+        ["X-FabPoser-Profile"] = "low",
+        ["X-FabPoser-Endpoint-Id"] = "test-worker",
+        ["X-FabPoser-Job-Id"] = "job-test-001",
+        ["X-FabPoser-Request-Id"] = "req-test-0001",
+        ["X-FabPoser-Timestamp"] = "1700000000000",
+    },
     TimeoutMs = 10000,
 }, roots);
 var echoText = Encoding.UTF8.GetString(echo.Body);
-Check("native TLS streams request body and allowlisted headers", echo.StatusCode == 200 && echoText.Contains($"\"bytes\":{body.Length}") && echoText.Contains("\"authorized\":true") && echoText.Contains("\"profile\":\"low\""), echoText[..Math.Min(160, echoText.Length)]);
+Check(
+    "native TLS streams request body and allowlisted private-compute headers",
+    echo.StatusCode == 200 &&
+        echoText.Contains($"\"bytes\":{body.Length}") &&
+        echoText.Contains("\"authorized\":true") &&
+        echoText.Contains("\"profile\":\"low\"") &&
+        echoText.Contains("\"endpointId\":\"test-worker\"") &&
+        echoText.Contains("\"jobId\":\"job-test-001\"") &&
+        echoText.Contains("\"requestId\":\"req-test-0001\"") &&
+        echoText.Contains("\"timestamp\":\"1700000000000\""),
+    echoText[..Math.Min(220, echoText.Length)]);
 
 // 3. Wrong pin must fail in the TLS callback.
 var wrongPin = (pin[0] == 'f' ? '0' : 'f') + pin[1..];

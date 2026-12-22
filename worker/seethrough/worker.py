@@ -1156,6 +1156,14 @@ def run_job(
         job_dir = Path(job_dir).resolve()
     package_dir = Path(package_dir).resolve()
     own_job_dir = not passed_job_dir
+    deadline = time.monotonic() + max(1.0, float(timeout_s))
+
+    def check_cancel_or_timeout(message: str) -> None:
+        if cancel_event is not None and cancel_event.is_set():
+            raise WorkerError("cancelled", message)
+        if time.monotonic() > deadline:
+            raise WorkerError("timeout", "Job exceeded the allowed overall time budget.")
+
     try:
         if passed_job_dir:
             if job_dir.exists():
@@ -1208,6 +1216,7 @@ def run_job(
         except Exception as exc:  # noqa: BLE001
             raise WorkerError("invalid-source", f"Source image could not be decoded: {exc}") from exc
         emit(events, job_id, "validate-source", "completed", "Source verified.")
+        check_cancel_or_timeout("Job cancelled after source validation.")
         current_stage = "preflight"
         pre = preflight_environment(
             upstream_dir=upstream_dir,
@@ -1217,6 +1226,7 @@ def run_job(
         )
         if dry_run_preflight:
             return {"protocolVersion": 1, "jobId": job_id, "status": "preflight", "preflight": pre}
+        check_cancel_or_timeout("Job cancelled during preflight.")
         if not pre["available"]:
             raise WorkerError(
                 "backend-unavailable",
@@ -1225,8 +1235,6 @@ def run_job(
             )
         assert upstream_dir is not None
         assert models_dir is not None
-        if cancel_event is not None and cancel_event.is_set():
-            raise WorkerError("cancelled", "Job cancelled before model load.")
         source_stem = source_path.stem
         upstream_out = job_dir / "upstream"
         upstream_out.mkdir(parents=True, exist_ok=True)
@@ -1272,7 +1280,7 @@ def run_job(
             cwd=upstream_dir,
             env=env,
             cancel_event=cancel_event,
-            timeout_s=timeout_s,
+            timeout_s=max(0.1, deadline - time.monotonic()),
             on_line=on_line,
         )
         if proc_status == "cancelled":
@@ -1281,6 +1289,7 @@ def run_job(
             raise WorkerError("timeout", "Upstream inference exceeded the allowed time budget.")
         if code != 0:
             raise WorkerError("inference-failed", f"Upstream inference exited with code {code}. See isolated worker log.")
+        check_cancel_or_timeout("Job cancelled after upstream inference.")
         current_stage = "validate-outputs"
         emit(events, job_id, "validate-outputs", "started", "Normalizing and validating actual upstream outputs.")
         # Actual upstream output contract with --save_to_psd: <save_dir>/<stem>.psd + .psd.json.
@@ -1302,6 +1311,7 @@ def run_job(
             )
         except Exception as exc:  # noqa: BLE001
             raise WorkerError("invalid-output", f"Output normalization failed: {exc}") from exc
+        check_cancel_or_timeout("Job cancelled during output normalization.")
         try:
             validate_normalized_package(
                 staging_package,
@@ -1310,6 +1320,7 @@ def run_job(
             )
         except Exception as exc:  # noqa: BLE001
             raise WorkerError("invalid-output", f"Normalized package validation failed: {exc}") from exc
+        check_cancel_or_timeout("Job cancelled before publishing the normalized package.")
         manifest_bytes = (staging_package / "manifest.json").read_bytes()
         manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
         layer_count = len(manifest["layers"])
@@ -1363,6 +1374,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--upstream-dir", type=Path, default=None)
     p_run.add_argument("--models-dir", type=Path, default=None)
     p_run.add_argument("--job-dir", type=Path, default=None)
+    p_run.add_argument("--retain-job-dir", action="store_true", help="Retain the per-job directory for evidence inspection (default: clean up)")
     p_run.add_argument("--timeout", type=float, default=7200)
     args = parser.parse_args(argv)
     if args.command == "preflight":
@@ -1393,6 +1405,7 @@ def main(argv: list[str] | None = None) -> int:
             job_dir=args.job_dir,
             events=output_event,
             timeout_s=args.timeout,
+            retain_job_dir=args.retain_job_dir,
         )
         print(json.dumps(result, ensure_ascii=False), flush=True)
         return 0 if result.get("status") == "succeeded" else 1

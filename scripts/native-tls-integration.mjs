@@ -62,6 +62,10 @@ try {
             bytes: body.length,
             authorized: req.headers.authorization === 'Bearer test-secret-token',
             profile: req.headers['x-fabposer-profile'] ?? null,
+            endpointId: req.headers['x-fabposer-endpoint-id'] ?? null,
+            jobId: req.headers['x-fabposer-job-id'] ?? null,
+            requestId: req.headers['x-fabposer-request-id'] ?? null,
+            timestamp: req.headers['x-fabposer-timestamp'] ?? null,
           }),
         );
       });

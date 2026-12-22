@@ -1,0 +1,44 @@
+{
+  "kind": "real-v4-migration",
+  "legacyJsonBytes": 392191530,
+  "binaryBytes": 294155521,
+  "manifestBytes": 31237,
+  "assetCount": 34,
+  "legacyParseMs": 7634,
+  "binaryBuildMs": 266,
+  "binaryParseMs": 647,
+  "layers": 15,
+  "sourceSha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+  "binarySha256": "a8354968c4761ddf2408f741aef6e9bc39ce35f05f6ea8b2fab3bebdf37938ed",
+  "migration": {
+    "kind": "real-v4-migration",
+    "legacyJsonBytes": 392191530,
+    "binaryBytes": 294155521,
+    "manifestBytes": 31237,
+    "assetCount": 34,
+    "legacyParseMs": 7634,
+    "binaryBuildMs": 266,
+    "binaryParseMs": 647,
+    "layers": 15,
+    "sourceSha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+    "binarySha256": "a8354968c4761ddf2408f741aef6e9bc39ce35f05f6ea8b2fab3bebdf37938ed"
+  },
+  "stress": {
+    "kind": "stress-3203x2212-15-layers",
+    "source": {
+      "width": 3203,
+      "height": 2212,
+      "bytes": 1379351,
+      "sha256": "0a0264ce745f8a8004fcddb84dd408c6e8549d64c29e526a2536058bf4387fb3"
+    },
+    "layers": 15,
+    "estimatedOldJsonBytes": 772800512,
+    "binaryBytes": 561119721,
+    "manifestBytes": 22502,
+    "assetCount": 35,
+    "binaryBuildMs": 392,
+    "binaryParseMs": 746,
+    "binarySha256": "698c1a2a132ed9726eda564e7aa88975b01302906e2bcf23e4f8821d6eb1054b",
+    "nodeRssBytes": 2948808704
+  }
+}

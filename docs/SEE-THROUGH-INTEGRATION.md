@@ -354,7 +354,7 @@ artwork corpus is evaluated.
     configured PyPI index; controlled PSD tests used psd-tools 1.28.0 in a temporary target.
 - **Private compute transport (implemented, mock-worker TLS test verified; NOT real inference):**
   - `worker/seethrough/server.py` serves paired HTTPS v1: `/v1/health`, `/v1/pair` (explicit
-    pairing token exchanged for 30-minute in-memory session), `/v1/preflight`, `/v1/jobs`,
+    pairing token exchanged for a 2-hour in-memory session (matching the 120-minute job wait window), `/v1/preflight`, `/v1/jobs`,
     source upload/start/cancel/events/result/manifest/files, and `DELETE /v1/jobs/{id}` purge.
     Loopback bind by default; non-loopback requires explicit `--allow-non-loopback`. Request IDs +
     timestamps reject replays; sizes bounded (JSON 4 MB, source 128 MB, files 32 MB, response 2 MB);
@@ -399,3 +399,10 @@ artwork corpus is evaluated.
 - Evaluation corpus: 15 CC0 artworks (12 transparent/3 opaque), authored-alpha reference masks only for transparent sources; real v0.8 metrics in `v080-evaluation-results.json`; real 768/512 negative quality case documented; opaque-background wings confusion remains upstream model behavior, with user-corrected state now persisted (`USER-CORRECTED`).
 - Native TLS transport: C# chain/hostname + leaf pin enforcement tested 15/15 + WebView2 bridge 4/4; live paired real compute server remains unverified. See `v080-native-transport.md`.
 - CUDA/Linux image build/run/BF16 remain unverified; Dockerfile launcher copy fixed and acceptance runbook added (`v080-cuda-linux-runbook.md`).
+
+## v0.8.1 update: complete corpus, guardrails, live loopback and persistence (2026-12-21)
+
+- All 15 corpus artworks have real 512/512 30-step NF4 baseline runs; results and failure analysis (including upstream body tags without a background class, tail omission, translucency hallucination) are in `docs/evidence/v081-reconstruction-quality.md`.
+- Review-only quality guardrails were added to candidate review (`reconstruct-quality-review`) and evaluated unchanged across the same 15 packages (`v081-quality-guardrails.json`).
+- Real loopback native-TLS workflow, cancellation lifecycle and negative security/altered-download suites are recorded under `docs/evidence/v081-*`. Native transport allowlist was completed for all protocol headers.
+- 3203?2212 15-layer desktop save/reopen/export and writer recovery evidence is under `docs/evidence/v081-large-project-desktop.md` and `v081-project-writer-recovery.md`. Chunked save fixes >512 MB WebView2 request closure.

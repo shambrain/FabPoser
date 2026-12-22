@@ -30,8 +30,11 @@ public partial class MainWindow : Window
     private readonly object _pendingTlsLock = new();
     private const int MaxPendingTlsRequests = 32;
     private const long MaxPendingTlsBufferedBytes = 256L * 1024 * 1024;
+    private const long MaxPendingTlsResponseBytes = 64L * 1024 * 1024;
     private const int MaxTlsBodyChunkBase64Chars = ((512 * 1024 + 2) / 3) * 4;
     private long _pendingTlsBufferedBytes;
+    private long _pendingTlsResponseBytes;
+    private System.Windows.Threading.DispatcherTimer? _pendingTlsTimer;
     private bool _allowNavigationToDevUrl;
     private string? _devUrl;
 
@@ -54,6 +57,12 @@ public partial class MainWindow : Window
         _allowNavigationToDevUrl = !string.IsNullOrWhiteSpace(_devUrl);
         Log($"window-created baseDir={AppContext.BaseDirectory}");
         Loaded += OnLoaded;
+        Closed += (_, _) =>
+        {
+            _pendingTlsTimer?.Stop();
+            CleanupProjectUploads();
+            CleanupPendingTls();
+        };
     }
 
     private static string? GetArg(string[] args, string prefix)
@@ -147,6 +156,9 @@ public partial class MainWindow : Window
             core.WebMessageReceived += OnWebMessageReceived;
             core.NavigationStarting += OnNavigationStarting;
             core.NewWindowRequested += (_, args) => { args.Handled = true; };
+            _pendingTlsTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _pendingTlsTimer.Tick += (_, _) => ReapExpiredPendingTls();
+            _pendingTlsTimer.Start();
             // Bounded streaming local save endpoint. JS POSTs the binary project
             // container here; WebView2 hands the request body to native code as a
             // stream, avoiding base64/giant JSON messages. The host writes a temp
@@ -244,6 +256,8 @@ public partial class MainWindow : Window
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        // A navigation/reload drops any in-flight page-initiated native TLS requests.
+        CleanupPendingTls();
         var uri = e.Uri;
         var isLocal = uri.StartsWith($"https://{LocalHostName}/", StringComparison.OrdinalIgnoreCase);
         var isDev = _allowNavigationToDevUrl && _devUrl != null && uri.StartsWith(_devUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
@@ -267,6 +281,7 @@ public partial class MainWindow : Window
         public string? PinSha256 { get; set; }
         public int TimeoutMs { get; set; }
         public int MaxResponseBytes { get; set; }
+        public int? BodySize { get; set; }
         public string? ChunkBase64 { get; set; }
     }
 
@@ -275,10 +290,27 @@ public partial class MainWindow : Window
         public required NativeTlsRequest Request { get; init; }
         public required MemoryStream Body { get; init; }
         public required CancellationTokenSource Cts { get; init; }
+        public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
+        public int? DeclaredBodySize { get; init; }
         public bool BodyComplete { get; set; }
         public bool Sent { get; set; }
         public long ReservedBytes { get; set; }
     }
+
+    private sealed class PendingProjectUpload
+    {
+        public required string UploadId { get; init; }
+        public required string TempPath { get; init; }
+        public required string DestinationPath { get; init; }
+        public required long DeclaredSize { get; init; }
+        public required FileStream Output { get; init; }
+        public long Written { get; set; }
+    }
+
+    private readonly Dictionary<string, PendingProjectUpload> _projectUploads = new(StringComparer.Ordinal);
+    private readonly object _projectUploadsLock = new();
+    private const int MaxActiveProjectUploads = 4;
+    private const long MaxSaveChunkBytes = 64L * 1024 * 1024;
 
     private sealed class HostResponse
     {
@@ -394,6 +426,8 @@ public partial class MainWindow : Window
             return;
         Log($"stream-save-request method={e.Request.Method} path={uri.AbsolutePath}");
         var deferral = e.GetDeferral();
+        var query = ParseQuery(uri.Query);
+        string? activeUploadId = null;
         try
         {
             if (string.Equals(e.Request.Method, "OPTIONS", StringComparison.OrdinalIgnoreCase))
@@ -408,7 +442,13 @@ public partial class MainWindow : Window
                 RespondJson(e, 405, "Method Not Allowed", new HostResponse { Ok = false, Error = "Only POST is supported." });
                 return;
             }
-            var query = ParseQuery(uri.Query);
+            if (query.TryGetValue("cancel", out var cancelFlag) && cancelFlag == "1")
+            {
+                query.TryGetValue("uploadId", out var cancelUploadId);
+                AbortProjectUpload(cancelUploadId);
+                RespondJson(e, 200, "OK", new HostResponse { Ok = true });
+                return;
+            }
             query.TryGetValue("name", out var requestedName);
             query.TryGetValue("mime", out var requestedMime);
             query.TryGetValue("size", out var requestedSize);
@@ -417,34 +457,6 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Streaming save requires a valid declared size.");
             var suggested = SanitizeFileName(requestedName);
             var mime = string.IsNullOrWhiteSpace(requestedMime) ? "application/octet-stream" : requestedMime!;
-            string path;
-            if (!string.IsNullOrWhiteSpace(_smokeProjectSavePath))
-            {
-                path = Path.GetFullPath(_smokeProjectSavePath);
-            }
-            else
-            {
-                var isProjectSave = mime.Contains("octet-stream", StringComparison.OrdinalIgnoreCase) ||
-                    mime.Contains("json", StringComparison.OrdinalIgnoreCase) ||
-                    suggested.EndsWith(".fposer", StringComparison.OrdinalIgnoreCase) ||
-                    suggested.EndsWith(".fabposer", StringComparison.OrdinalIgnoreCase);
-                var dialog = new Microsoft.Win32.SaveFileDialog
-                {
-                    Title = "Save from FabPoser",
-                    FileName = suggested,
-                    DefaultExt = isProjectSave ? ".fabposer" : string.Empty,
-                    AddExtension = true,
-                    OverwritePrompt = true,
-                    Filter = BuildFilter(mime, suggested),
-                };
-                if (dialog.ShowDialog(this) != true)
-                {
-                    RespondJson(e, 200, "OK", new HostResponse { Ok = false, Cancelled = true });
-                    Log("stream-save-cancelled");
-                    return;
-                }
-                path = Path.GetFullPath(dialog.FileName);
-            }
             long expectedLength = -1;
             try
             {
@@ -452,19 +464,117 @@ public partial class MainWindow : Window
                     long.TryParse(e.Request.Headers.GetHeader("Content-Length"), out expectedLength);
             }
             catch { /* header may be absent */ }
+
+            if (query.TryGetValue("uploadId", out var uploadId) && !string.IsNullOrWhiteSpace(uploadId))
+            {
+                // Chunked streaming save for large projects: each request carries a bounded
+                // chunk (<= 64 MiB), so WebView2 never has to buffer a multi-hundred-MB
+                // request body in the renderer. The native temp file is opened with
+                // FileShare.None for the whole upload and replaced atomically on the final chunk.
+                activeUploadId = uploadId;
+                if (!System.Text.RegularExpressions.Regex.IsMatch(uploadId, "^[0-9a-f]{32}$"))
+                    throw new InvalidOperationException("Invalid upload id.");
+                if (!query.TryGetValue("offset", out var offsetRaw) || !long.TryParse(offsetRaw, out var offset) || offset < 0)
+                    throw new InvalidOperationException("Chunk offset is invalid.");
+                var isFinal = query.TryGetValue("final", out var finalRaw) && (finalRaw == "1" || string.Equals(finalRaw, "true", StringComparison.OrdinalIgnoreCase));
+                if (!query.TryGetValue("chunkSize", out var chunkSizeRaw) || !long.TryParse(chunkSizeRaw, out var chunkSize) || chunkSize <= 0 || chunkSize > MaxSaveChunkBytes)
+                    throw new InvalidOperationException("Chunk size is missing or exceeds the chunk limit.");
+                if (expectedLength > 0 && expectedLength != chunkSize)
+                    throw new InvalidOperationException("Chunk Content-Length does not match declared chunk size.");
+                if (offset + chunkSize > declaredSize)
+                    throw new IOException("Chunk exceeds the declared project size.");
+                PendingProjectUpload? upload;
+                lock (_projectUploadsLock) _projectUploads.TryGetValue(uploadId, out upload);
+                if (upload is null)
+                {
+                    if (offset != 0) throw new IOException("Chunked upload does not start at offset zero.");
+                    var path = ResolveSavePath(suggested, mime);
+                    if (path is null)
+                    {
+                        RespondJson(e, 200, "OK", new HostResponse { Ok = false, Cancelled = true });
+                        Log("stream-save-cancelled");
+                        return;
+                    }
+                    var dir = Path.GetDirectoryName(path) ?? throw new InvalidOperationException("Invalid destination folder.");
+                    if (!Directory.Exists(dir)) throw new IOException("Destination folder does not exist.");
+                    // Reclaim stale crash-orphan temps from earlier large saves (age-guarded so a
+                    // concurrent active writer or just-finalizing save cannot be deleted).
+                    ProjectFileWriter.CleanupOrphanedTemps(dir, ProjectFileWriter.AutoCleanupMinAge);
+                    lock (_projectUploadsLock)
+                    {
+                        if (_projectUploads.Count >= MaxActiveProjectUploads)
+                            throw new IOException("Too many concurrent project uploads.");
+                        var tempPath = Path.Combine(dir, $".{Path.GetFileName(path)}.{uploadId}.tmp");
+                        var output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 262144, FileOptions.SequentialScan);
+                        upload = new PendingProjectUpload
+                        {
+                            UploadId = uploadId,
+                            TempPath = tempPath,
+                            DestinationPath = path,
+                            DeclaredSize = declaredSize,
+                            Output = output,
+                        };
+                        _projectUploads[uploadId] = upload;
+                    }
+                }
+                else
+                {
+                    if (upload.DeclaredSize != declaredSize)
+                        throw new IOException("Chunked upload declared size changed.");
+                    if (offset != upload.Written)
+                        throw new IOException($"Chunked upload offset mismatch ({offset} != {upload.Written}).");
+                }
+                using var chunkContent = e.Request.Content ?? throw new InvalidOperationException("Empty save chunk.");
+                var chunkWritten = await Task.Run(() => CopySaveChunk(chunkContent, upload.Output, chunkSize, declaredSize - upload.Written));
+                upload.Written += chunkWritten;
+                if (isFinal)
+                {
+                    if (upload.Written != declaredSize)
+                        throw new IOException($"Save stream ended early ({upload.Written} of {declaredSize} bytes); previous file was preserved.");
+                    upload.Output.Flush(true);
+                    upload.Output.Dispose();
+                    File.Move(upload.TempPath, upload.DestinationPath, overwrite: true);
+                    lock (_projectUploadsLock) _projectUploads.Remove(uploadId);
+                    activeUploadId = null;
+                    RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = upload.DestinationPath });
+                    Log($"chunked-save-ok bytes={upload.Written} path={upload.DestinationPath}");
+                }
+                else
+                {
+                    RespondJson(e, 200, "OK", new HostResponse { Ok = true });
+                }
+                return;
+            }
+
+            string? destination;
+            if (!string.IsNullOrWhiteSpace(_smokeProjectSavePath))
+            {
+                destination = Path.GetFullPath(_smokeProjectSavePath);
+            }
+            else
+            {
+                destination = ResolveSavePath(suggested, mime);
+                if (destination is null)
+                {
+                    RespondJson(e, 200, "OK", new HostResponse { Ok = false, Cancelled = true });
+                    Log("stream-save-cancelled");
+                    return;
+                }
+            }
             using var content = e.Request.Content ?? throw new InvalidOperationException("Empty save payload.");
             // Read/copy on a background task so the WebView2 UI thread stays free to
             // deliver the remaining request stream bytes while the deferral is open.
-            var written = await ProjectFileWriter.WriteAtomicAsync(content, path, CancellationToken.None, declaredSize);
+            var written = await ProjectFileWriter.WriteAtomicAsync(content, destination, CancellationToken.None, declaredSize);
             if (expectedLength > 0 && expectedLength != declaredSize)
                 throw new IOException("Declared save size does not match Content-Length; previous file was preserved.");
             if (written != declaredSize)
                 throw new IOException($"Save stream ended early ({written} of {declaredSize} bytes); previous file was preserved.");
-            RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = path });
-            Log($"stream-save-ok bytes={written} path={path}");
+            RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = destination });
+            Log($"stream-save-ok bytes={written} path={destination}");
         }
         catch (IOException ex)
         {
+            if (activeUploadId is not null) AbortProjectUpload(activeUploadId);
             var diskFull = (ex.HResult & 0xFFFF) == 0x70 || (ex.HResult & 0xFFFF) == 0x27;
             RespondJson(e, diskFull ? 507 : 500, diskFull ? "Insufficient Storage" : "IO Error",
                 new HostResponse { Ok = false, Error = diskFull ? "Insufficient disk space; previous project file was preserved." : ex.Message });
@@ -472,6 +582,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            if (activeUploadId is not null) AbortProjectUpload(activeUploadId);
             RespondJson(e, 500, "Internal Server Error", new HostResponse { Ok = false, Error = ex.Message });
             Log($"stream-save-error={ex.Message}");
         }
@@ -479,6 +590,64 @@ public partial class MainWindow : Window
         {
             deferral.Complete();
         }
+    }
+
+    private string? ResolveSavePath(string suggested, string mime)
+    {
+        if (!string.IsNullOrWhiteSpace(_smokeProjectSavePath))
+            return Path.GetFullPath(_smokeProjectSavePath);
+        var isProjectSave = mime.Contains("octet-stream", StringComparison.OrdinalIgnoreCase) ||
+            mime.Contains("json", StringComparison.OrdinalIgnoreCase) ||
+            suggested.EndsWith(".fposer", StringComparison.OrdinalIgnoreCase) ||
+            suggested.EndsWith(".fabposer", StringComparison.OrdinalIgnoreCase);
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save from FabPoser",
+            FileName = suggested,
+            DefaultExt = isProjectSave ? ".fabposer" : string.Empty,
+            AddExtension = true,
+            OverwritePrompt = true,
+            Filter = BuildFilter(mime, suggested),
+        };
+        if (dialog.ShowDialog(this) != true) return null;
+        return Path.GetFullPath(dialog.FileName);
+    }
+
+    private static long CopySaveChunk(Stream input, FileStream output, long expectedLength, long remaining)
+    {
+        var buffer = new byte[262144];
+        long total = 0;
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            total += read;
+            if (total > expectedLength || total > remaining)
+                throw new IOException("Save chunk exceeds the declared project size.");
+            output.Write(buffer, 0, read);
+        }
+        if (total != expectedLength)
+            throw new IOException($"Save chunk ended early ({total} of {expectedLength} bytes); previous file was preserved.");
+        return total;
+    }
+
+    private void AbortProjectUpload(string? uploadId)
+    {
+        if (string.IsNullOrWhiteSpace(uploadId)) return;
+        PendingProjectUpload? upload = null;
+        lock (_projectUploadsLock)
+        {
+            if (_projectUploads.TryGetValue(uploadId, out upload)) _projectUploads.Remove(uploadId);
+        }
+        if (upload is null) return;
+        try { upload.Output.Dispose(); } catch { /* already disposed */ }
+        try { if (File.Exists(upload.TempPath)) File.Delete(upload.TempPath); } catch { /* best effort */ }
+    }
+
+    private void CleanupProjectUploads()
+    {
+        List<string> ids;
+        lock (_projectUploadsLock) ids = _projectUploads.Keys.ToList();
+        foreach (var id in ids) AbortProjectUpload(id);
     }
 
     private void RespondJson(CoreWebView2WebResourceRequestedEventArgs e, int status, string reason, object payload)
@@ -510,10 +679,14 @@ public partial class MainWindow : Window
         {
             if (request.Command == "nativeTlsRequest")
             {
+                var declaredBody = request.BodySize;
+                if (declaredBody is < 0 || declaredBody > NativeTlsTransport.MaxRequestBytes)
+                    throw new InvalidOperationException("Native TLS request body size is invalid or exceeds the upload limit.");
+                var reserve = declaredBody ?? 0;
                 lock (_pendingTlsLock)
                 {
                     if (_pendingTls.ContainsKey(id)) throw new InvalidOperationException("Duplicate native TLS request id.");
-                    if (_pendingTls.Count >= MaxPendingTlsRequests || _pendingTlsBufferedBytes >= MaxPendingTlsBufferedBytes)
+                    if (_pendingTls.Count >= MaxPendingTlsRequests || _pendingTlsBufferedBytes + reserve > MaxPendingTlsBufferedBytes)
                         throw new InvalidOperationException("Too many pending native TLS requests.");
                     var req = new NativeTlsRequest
                     {
@@ -524,7 +697,16 @@ public partial class MainWindow : Window
                         TimeoutMs = request.TimeoutMs <= 0 ? 30000 : request.TimeoutMs,
                         MaxResponseBytes = request.MaxResponseBytes <= 0 ? 2 * 1024 * 1024 : request.MaxResponseBytes,
                     };
-                    _pendingTls[id] = new PendingNativeTls { Request = req, Body = new MemoryStream(), Cts = new CancellationTokenSource() };
+                    var bodyStream = declaredBody is > 0 ? new MemoryStream(declaredBody.Value) : new MemoryStream();
+                    _pendingTls[id] = new PendingNativeTls
+                    {
+                        Request = req,
+                        Body = bodyStream,
+                        Cts = new CancellationTokenSource(),
+                        DeclaredBodySize = declaredBody,
+                        ReservedBytes = reserve,
+                    };
+                    _pendingTlsBufferedBytes += reserve;
                 }
                 return;
             }
@@ -544,12 +726,21 @@ public partial class MainWindow : Window
                     if (request.ChunkBase64.Length > MaxTlsBodyChunkBase64Chars)
                         throw new InvalidOperationException("Native TLS request chunk exceeds the upload limit.");
                     var chunk = Convert.FromBase64String(request.ChunkBase64);
-                    if (chunk.Length > 512 * 1024 || pending.Body.Length + chunk.Length > NativeTlsTransport.MaxRequestBytes ||
-                        _pendingTlsBufferedBytes + chunk.Length > MaxPendingTlsBufferedBytes)
-                        throw new InvalidOperationException("Native TLS request body exceeds the upload limit.");
+                    if (chunk.Length > 512 * 1024) throw new InvalidOperationException("Native TLS request chunk exceeds the upload limit.");
+                    if (pending.DeclaredBodySize is int declaredExact)
+                    {
+                        if (pending.Body.Length + chunk.Length > declaredExact)
+                            throw new InvalidOperationException("Native TLS request body exceeds the declared body size.");
+                    }
+                    else
+                    {
+                        if (pending.Body.Length + chunk.Length > NativeTlsTransport.MaxRequestBytes ||
+                            _pendingTlsBufferedBytes + chunk.Length > MaxPendingTlsBufferedBytes)
+                            throw new InvalidOperationException("Native TLS request body exceeds the upload limit.");
+                        pending.ReservedBytes += chunk.Length;
+                        _pendingTlsBufferedBytes += chunk.Length;
+                    }
                     pending.Body.Write(chunk, 0, chunk.Length);
-                    pending.ReservedBytes += chunk.Length;
-                    _pendingTlsBufferedBytes += chunk.Length;
                 }
                 return;
             }
@@ -570,21 +761,39 @@ public partial class MainWindow : Window
             if (request.Command == "nativeTlsBodyEnd")
             {
                 CancellationTokenSource cts;
+                MemoryStream bodyStream;
                 lock (_pendingTlsLock)
                 {
                     if (pending.BodyComplete || pending.Sent) throw new InvalidOperationException("Native TLS request body was already completed.");
+                    if (pending.DeclaredBodySize is int declaredExact && pending.Body.Length != declaredExact)
+                        throw new InvalidOperationException("Native TLS request body length does not match the declared size.");
                     pending.BodyComplete = true;
                     pending.Sent = true;
-                    pending.Request.Body = pending.Body.Length > 0 ? pending.Body.ToArray() : null;
-                    pending.Body.Dispose();
+                    bodyStream = pending.Body;
                     cts = pending.Cts;
                 }
                 var req = pending.Request;
                 _ = Task.Run(async () =>
                 {
+                    long responseReserved = 0;
                     try
                     {
+                        try
+                        {
+                            req.Body = bodyStream.Length > 0 ? bodyStream.ToArray() : null;
+                        }
+                        finally
+                        {
+                            bodyStream.Dispose();
+                        }
                         var response = await NativeTlsTransport.SendAsync(req, LoadTlsTestRoots(req.Url), cts.Token);
+                        lock (_pendingTlsLock)
+                        {
+                            if (_pendingTlsResponseBytes + response.Body.Length > MaxPendingTlsResponseBytes)
+                                throw new NativeTlsException("response-too-large", "Native TLS concurrent response memory exceeds the configured limit.");
+                            _pendingTlsResponseBytes += response.Body.Length;
+                            responseReserved = response.Body.Length;
+                        }
                         const int chunkSize = 192 * 1024;
                         for (var offset = 0; offset < response.Body.Length; offset += chunkSize)
                         {
@@ -607,7 +816,11 @@ public partial class MainWindow : Window
                     }
                     finally
                     {
-                        lock (_pendingTlsLock) RemovePendingLocked(id, pending);
+                        lock (_pendingTlsLock)
+                        {
+                            if (responseReserved > 0) _pendingTlsResponseBytes = Math.Max(0, _pendingTlsResponseBytes - responseReserved);
+                            RemovePendingLocked(id, pending);
+                        }
                         cts.Dispose();
                     }
                 });
@@ -635,6 +848,55 @@ public partial class MainWindow : Window
             _pendingTls.Remove(id);
             _pendingTlsBufferedBytes = Math.Max(0, _pendingTlsBufferedBytes - pending.ReservedBytes);
             pending.ReservedBytes = 0;
+        }
+    }
+
+    private void ReapExpiredPendingTls()
+    {
+        var now = DateTime.UtcNow;
+        var expired = new List<PendingNativeTls>();
+        lock (_pendingTlsLock)
+        {
+            foreach (var (id, pending) in _pendingTls.ToList())
+            {
+                var age = now - pending.CreatedAtUtc;
+                var stale = !pending.Sent ? age > TimeSpan.FromSeconds(60) : age > TimeSpan.FromMinutes(15);
+                if (!stale) continue;
+                _pendingTls.Remove(id);
+                _pendingTlsBufferedBytes = Math.Max(0, _pendingTlsBufferedBytes - pending.ReservedBytes);
+                pending.ReservedBytes = 0;
+                expired.Add(pending);
+            }
+        }
+        foreach (var pending in expired)
+        {
+            try { pending.Cts.Cancel(); } catch { /* ignore */ }
+            if (!pending.Sent)
+            {
+                try { pending.Cts.Dispose(); } catch { /* ignore */ }
+                try { pending.Body.Dispose(); } catch { /* ignore */ }
+            }
+        }
+    }
+
+    private void CleanupPendingTls()
+    {
+        List<PendingNativeTls> items;
+        lock (_pendingTlsLock)
+        {
+            items = _pendingTls.Values.ToList();
+            _pendingTls.Clear();
+            _pendingTlsBufferedBytes = 0;
+            foreach (var pending in items) pending.ReservedBytes = 0;
+        }
+        foreach (var pending in items)
+        {
+            try { pending.Cts.Cancel(); } catch { /* ignore */ }
+            if (!pending.Sent)
+            {
+                try { pending.Cts.Dispose(); } catch { /* ignore */ }
+                try { pending.Body.Dispose(); } catch { /* ignore */ }
+            }
         }
     }
 

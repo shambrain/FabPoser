@@ -7,8 +7,8 @@ Security model
   certificate SHA-256 with their own TLS stack before any job is sent.
 - Explicit operator-configured pairing file (mode 0600): endpoint id, worker
   name and a >=24 character pairing token. POST /v1/pair exchanges the token for
-  a short-lived (30 min) in-memory session token; no long-lived secret is ever
-  written to a project file.
+  a bounded in-memory session token (2 hours, matching the 120-minute maximum job
+  wait window); no long-lived secret is ever written to a project file.
 - Every authenticated request carries a unique X-FabPoser-Request-Id and a
   timestamp (validated for skew); replays are rejected.
 - Fixed API surface only. No shell, no arbitrary file paths, no public bind by
@@ -62,7 +62,7 @@ MAX_JSON_BODY = 4 * 1024 * 1024
 MAX_SOURCE_BYTES = 128 * 1024 * 1024
 MAX_FILE_BYTES = 32 * 1024 * 1024
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
-SESSION_TTL_S = 30 * 60
+SESSION_TTL_S = 2 * 60 * 60  # matches the client's 120-minute maximum job wait window
 REQUEST_MAX_AGE_MS = 5 * 60 * 1000
 JOB_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$")
 ENDPOINT_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
@@ -187,6 +187,8 @@ class WorkerState:
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(self.jobs_dir, 0o700)
         self.lock = threading.RLock()
+        self.request_log_path = Path(config.request_log).resolve() if getattr(config, "request_log", None) else None
+        self.request_log_lock = threading.Lock()
         self.sessions: dict[str, dict[str, Any]] = {}
         self.seen_requests: dict[str, float] = {}
         self.pair_failures: dict[str, tuple[int, float]] = {}
@@ -219,17 +221,20 @@ class WorkerState:
                 if now - ts > REQUEST_MAX_AGE_MS / 1000.0 * 2:
                     del self.seen_requests[key]
             abandon_seconds = max(30, int(getattr(self.config, "abandon_seconds", 900)))
+            cleanup_jobs: list[Job] = []
             for idx, job in list(self.jobs.items()):
                 if job.status in ("created", "ready") and job.thread is None and now - job.updated_at > abandon_seconds:
                     job.cancel_event.set()
                     job.result = {"protocolVersion": 1, "jobId": job.job_id, "status": "cancelled", "error": {"code": "abandoned", "message": "Job expired before completion."}}
                     job.status = "cancelled"
-                    self._cleanup_job_files(job)
+                    cleanup_jobs.append(job)
                     self.jobs.pop(idx, None)
                     continue
                 if job.cleanup_at is not None and job.cleanup_at <= now:
-                    self._cleanup_job_files(job)
+                    cleanup_jobs.append(job)
                     self.jobs.pop(idx, None)
+        for job in cleanup_jobs:
+            self._cleanup_job_files(job)
 
     def _cleanup_job_files(self, job: Job) -> None:
         try:
@@ -378,16 +383,19 @@ def build_job_runner(state: WorkerState, job: Job):
             job.add_event(event)
 
     def finish(result: dict[str, Any]) -> None:
+        cleanup_terminal = False
         with state.lock:
             job.result = result
             job.set_status(result.get("status", "failed"))
             if job.status in ("failed", "cancelled"):
-                state._cleanup_job_files(job)
+                cleanup_terminal = True
                 # Keep small terminal metadata briefly for result/cancel polling, then drop from memory.
                 job.cleanup_at = time.time() + 300.0
             else:
                 job.cleanup_at = time.time() + max(0, int(config.retention_seconds))
             job.updated_at = time.time()
+        if cleanup_terminal:
+            state._cleanup_job_files(job)
 
     def run_mock() -> None:
         delay = max(0.0, float(config.mock_delay_ms)) / 1000.0
@@ -523,6 +531,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if getattr(self.server.state.config, "verbose", False):
             sys.stderr.write("[worker] " + (fmt % args) + "\n")
 
+    def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+        # Optional metadata-only access log (method/path/status; never headers or tokens).
+        log_path = getattr(self.state, "request_log_path", None)
+        if log_path is not None:
+            try:
+                line = f"{now_iso()}\t{self.command}\t{self.path}\t{code}\n"
+                with self.state.request_log_lock:
+                    with log_path.open("a", encoding="utf-8") as fh:
+                        fh.write(line)
+            except Exception:  # noqa: BLE001
+                pass
+        if getattr(self.server.state.config, "verbose", False):
+            sys.stderr.write(f"[worker] {self.command} {self.path} {code}\n")
+
     @property
     def state(self) -> WorkerState:
         return self.server.state  # type: ignore[attr-defined]
@@ -551,7 +573,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
-        self.wfile.write(data)
+        delay_ms = int(getattr(self.state.config, "download_delay_ms", 0) or 0)
+        try:
+            if delay_ms > 0 and len(data) > 0:
+                for offset in range(0, len(data), 65536):
+                    if offset > 0:
+                        time.sleep(delay_ms / 1000.0)
+                    self.wfile.write(data[offset : offset + 65536])
+                    self.wfile.flush()
+            else:
+                self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _error(self, status: int, code: str, message: str) -> None:
         self._send_json(status, {"protocolVersion": PROTOCOL_VERSION, "error": {"code": code, "message": message[:400]}})
@@ -692,34 +725,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return
                 with self.state.lock:
                     result = job.result
-                    if job.status == "succeeded":
+                    status = job.status
+                    if status == "succeeded":
                         summary = {k: result.get(k) for k in ("packageManifest", "manifestSha256", "layerCount", "stats") if result and k in result}
-                    elif job.status in ("failed", "cancelled") and result:
+                    elif status in ("failed", "cancelled") and result:
                         summary = {"error": result.get("error")}
                     else:
                         summary = {}
-                    self._send_json(
-                        200,
-                        {
-                            "protocolVersion": PROTOCOL_VERSION,
-                            "jobId": job.job_id,
-                            "status": job.status,
-                            "createdAt": job.created_at,
-                            "updatedAt": job.updated_at,
-                            "eventCount": len(job.events),
-                            **summary,
-                        },
-                    )
+                    payload = {
+                        "protocolVersion": PROTOCOL_VERSION,
+                        "jobId": job.job_id,
+                        "status": status,
+                        "createdAt": job.created_at,
+                        "updatedAt": job.updated_at,
+                        "eventCount": len(job.events),
+                        **summary,
+                    }
+                self._send_json(200, payload)
                 return
             if len(parts) == 4 and parts[1] == "jobs" and parts[3] == "result":
                 job = self._job_for_request(parts[2])
                 if not job:
                     return
                 with self.state.lock:
-                    if job.status not in ("succeeded", "failed", "cancelled") or not job.result:
-                        self._error(409, "not-finished", "Job is not finished yet.")
-                        return
-                    self._send_json(200, job.result)
+                    status = job.status
+                    result = job.result
+                if status not in ("succeeded", "failed", "cancelled") or not result:
+                    self._error(409, "not-finished", "Job is not finished yet.")
+                    return
+                self._send_json(200, result)
                 return
             if len(parts) == 4 and parts[1] == "jobs" and parts[3] == "events":
                 job = self._job_for_request(parts[2])
@@ -735,7 +769,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return
                 with self.state.lock:
                     events = job.events[after:][:200]
-                    self._send_json(200, {"protocolVersion": 1, "jobId": job.job_id, "status": job.status, "events": events, "nextIndex": after + len(events)})
+                    page = {"protocolVersion": 1, "jobId": job.job_id, "status": job.status, "events": events, "nextIndex": after + len(events)}
+                self._send_json(200, page)
                 return
             if len(parts) >= 4 and parts[1] == "jobs" and parts[3] == "manifest":
                 self._download_manifest(parts[2], parts[4:] if len(parts) > 4 else [])
@@ -761,13 +796,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         with self.state.lock:
             if job.status != "succeeded" or not job.result:
-                self._error(409, "not-finished", "Job is not finished successfully.")
-                return
-            path = job.package_dir / "manifest.json"
-            if not path.is_file() or path.is_symlink():
-                self._error(404, "file-not-found", "Manifest is no longer retained.")
-                return
-            data = path.read_bytes()
+                status_error: tuple[int, str, str] | None = (409, "not-finished", "Job is not finished successfully.")
+            else:
+                status_error = None
+            manifest_path = job.package_dir / "manifest.json"
+        if status_error:
+            self._error(*status_error)
+            return
+        if not manifest_path.is_file() or manifest_path.is_symlink():
+            self._error(404, "file-not-found", "Manifest is no longer retained.")
+            return
+        try:
+            data = manifest_path.read_bytes()
+        except OSError:
+            self._error(404, "file-not-found", "Manifest is no longer retained.")
+            return
         if len(data) > MAX_RESPONSE_BYTES:
             self._error(500, "response-too-large", "Manifest exceeds limit.")
             return
@@ -785,11 +828,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         status_error: tuple[int, str, str] | None = None
         data: bytes | None = None
         ctype = "application/octet-stream"
+        target: Path | None = None
+        rel_str = rel_path.as_posix()
         with self.state.lock:
             if job.status != "succeeded" or not job.result:
                 status_error = (409, "not-finished", "Job is not finished successfully.")
             else:
-                manifest_path = job.package_dir / "manifest.json"
+                package_dir = job.package_dir
+                manifest_path = package_dir / "manifest.json"
                 if not manifest_path.is_file() or manifest_path.is_symlink():
                     status_error = (404, "file-not-found", "Job files are no longer retained.")
                 else:
@@ -806,17 +852,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                     allowed.add(layer[key])
                         if isinstance(manifest.get("composite"), str):
                             allowed.add(manifest["composite"])
-                        rel_str = rel_path.as_posix()
-                        target = (job.package_dir / rel_path).resolve()
+                        candidate = (package_dir / rel_path).resolve()
                         if rel_str not in allowed:
                             status_error = (404, "file-not-found", "Package file is not referenced by the normalized manifest.")
-                        elif job.package_dir not in target.parents or target.is_symlink() or not target.is_file():
+                        elif package_dir not in candidate.parents or candidate.is_symlink():
                             status_error = (404, "file-not-found", "Package file is missing.")
-                        elif target.stat().st_size > MAX_FILE_BYTES:
-                            status_error = (413, "response-too-large", "Package file exceeds the 32 MB limit.")
                         else:
-                            data = target.read_bytes()
-                            ctype = "image/png" if target.name.lower().endswith(".png") else "application/octet-stream"
+                            target = candidate
+        if status_error is None and target is not None:
+            try:
+                if not target.is_file():
+                    status_error = (404, "file-not-found", "Package file is missing.")
+                elif target.stat().st_size > MAX_FILE_BYTES:
+                    status_error = (413, "response-too-large", "Package file exceeds the 32 MB limit.")
+                else:
+                    data = target.read_bytes()
+                    tamp = getattr(self.state.config, "tamper_download_file", None)
+                    if tamp and rel_str == tamp:
+                        corrupted = bytearray(data)
+                        if corrupted:
+                            corrupted[len(corrupted) // 2] ^= 0xFF
+                        data = bytes(corrupted)
+                    ctype = "image/png" if target.name.lower().endswith(".png") else "application/octet-stream"
+            except OSError:
+                status_error = (404, "file-not-found", "Package file is missing.")
         if status_error:
             self._error(*status_error)
             return
@@ -852,13 +911,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if body.get("action") != "start":
                     self._error(400, "invalid-request", "Only {action:'start'} is allowed here.")
                     return
+                start_error: tuple[int, str, str] | None = None
                 with self.state.lock:
                     if job.status != "ready":
-                        self._error(409, "invalid-state", "Job already started.")
-                        return
-                    job.set_status("running")
-                    job.thread = threading.Thread(target=build_job_runner(self.state, job), daemon=True)
-                    job.thread.start()
+                        start_error = (409, "invalid-state", "Job already started.")
+                    else:
+                        job.set_status("running")
+                        job.thread = threading.Thread(target=build_job_runner(self.state, job), daemon=True)
+                        job.thread.start()
+                if start_error:
+                    self._error(*start_error)
+                    return
                 self._send_json(200, {"protocolVersion": 1, "jobId": job.job_id, "status": "running"})
                 return
             if len(parts) == 4 and parts[1] == "jobs" and parts[3] == "source":
@@ -897,13 +960,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 job = self._job_for_request(parts[2])
                 if not job:
                     return
+                delete_error: tuple[int, str, str] | None = None
                 with self.state.lock:
                     if job.status in ("created", "ready", "running", "cancelling"):
                         job.cancel_event.set()
                         if job.thread and job.thread.is_alive():
-                            self._error(409, "job-active", "Cancel the job and wait for it to stop before deleting.")
-                            return
-                    self.state.jobs.pop(job.job_id, None)
+                            delete_error = (409, "job-active", "Cancel the job and wait for it to stop before deleting.")
+                    if delete_error is None:
+                        self.state.jobs.pop(job.job_id, None)
+                if delete_error:
+                    self._error(*delete_error)
+                    return
                 self.state._cleanup_job_files(job)
                 self._send_json(200, {"protocolVersion": 1, "jobId": job.job_id, "deleted": True})
                 return
@@ -919,15 +986,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _pair(self) -> None:
         client_ip = self.client_address[0] if self.client_address else "unknown"
         now = time.time()
+        rate_limited = False
         with self.state.lock:
             failures, until = self.state.pair_failures.get(client_ip, (0, 0.0))
             if until > now:
-                self._error(429, "pairing-rate-limited", "Too many failed pairing attempts; try again later.")
-                return
-            if failures and until and now >= until:
+                rate_limited = True
+            elif failures and until and now >= until:
                 # Lockout window elapsed: reset cumulative failure count.
                 failures = 0
                 self.state.pair_failures[client_ip] = (0, 0.0)
+        if rate_limited:
+            self._error(429, "pairing-rate-limited", "Too many failed pairing attempts; try again later.")
+            return
         meta = self._request_metadata()
         if meta is None:
             return
@@ -1006,31 +1076,38 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._error(400, "wrong-endpoint", "Job confirmation endpointHost does not match this worker.")
             return
         job_id = request["jobId"]
+        create_error: tuple[int, str, str] | None = None
         with self.state.lock:
             if job_id in self.state.jobs:
-                self._error(409, "job-exists", "Job id already exists; ids are never reused.")
-                return
-            active = sum(1 for j in self.state.jobs.values() if j.status in ("created", "ready", "running", "cancelling"))
-            if active >= max(1, int(self.state.config.max_concurrent_jobs)):
-                self._error(429, "worker-busy", "Worker already has the maximum number of active jobs.")
-                return
-            job_root = self.state.jobs_dir / job_id
-            if job_root.exists():
-                self._error(409, "job-exists", "Job directory already exists.")
-                return
-            job_root.mkdir(mode=0o700)
-            job = Job(job_id, request, job_root)
-            self.state.jobs[job_id] = job
+                create_error = (409, "job-exists", "Job id already exists; ids are never reused.")
+            else:
+                active = sum(1 for j in self.state.jobs.values() if j.status in ("created", "ready", "running", "cancelling"))
+                if active >= max(1, int(self.state.config.max_concurrent_jobs)):
+                    create_error = (429, "worker-busy", "Worker already has the maximum number of active jobs.")
+                else:
+                    job_root = self.state.jobs_dir / job_id
+                    if job_root.exists():
+                        create_error = (409, "job-exists", "Job directory already exists.")
+                    else:
+                        job_root.mkdir(mode=0o700)
+                        job = Job(job_id, request, job_root)
+                        self.state.jobs[job_id] = job
+        if create_error:
+            self._error(*create_error)
+            return
         self._send_json(200, {"protocolVersion": 1, "jobId": job_id, "status": "created"})
 
     def _upload_source(self, sess: dict[str, Any], job_id: str) -> None:
         job = self._job_for_request(job_id)
         if not job:
             return
+        upload_state_error: tuple[int, str, str] | None = None
         with self.state.lock:
             if job.status != "created":
-                self._error(409, "invalid-state", f"Job is in state {job.status}; source upload is only valid before transfer completes.")
-                return
+                upload_state_error = (409, "invalid-state", f"Job is in state {job.status}; source upload is only valid before transfer completes.")
+        if upload_state_error:
+            self._error(*upload_state_error)
+            return
         length_raw = self.headers.get("Content-Length")
         if length_raw is None:
             self._error(411, "invalid-request", "Content-Length is required.")
@@ -1055,13 +1132,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             with upload_tmp.open("xb") as fh:
                 os.chmod(upload_tmp, 0o600)
+                upload_delay_ms = int(getattr(self.state.config, "upload_delay_ms", 0) or 0)
                 while received < length:
-                    chunk = self.rfile.read(min(1024 * 1024, length - received))
+                    if job.cancel_event.is_set() or job.status != "created":
+                        raise ValueError("Upload cancelled by client.")
+                    chunk = self.rfile.read(min(256 * 1024, length - received))
                     if not chunk:
                         break
                     received += len(chunk)
                     fh.write(chunk)
                     hasher.update(chunk)
+                    if upload_delay_ms > 0:
+                        time.sleep(upload_delay_ms / 1000.0)
                 fh.flush()
                 os.fsync(fh.fileno())
             if received != length:
@@ -1076,8 +1158,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     upload_tmp.unlink()
             except OSError:
                 pass
+            if job.cancel_event.is_set():
+                # Job was cancelled/deleted while upload was in flight; remove any
+                # partial job directory that could not be deleted while the temp
+                # upload file was still open.
+                self.state._cleanup_job_files(job)
             self._error(400, "upload-failed", f"Source transfer failed and was discarded: {exc}")
             return
+        publish_error: tuple[int, str, str] | None = None
         with self.state.lock:
             if job.status != "created":
                 # Never delete an already-published source from a concurrent winner; only clean our temp.
@@ -1086,35 +1174,42 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         final_path.unlink()
                     except OSError:
                         pass
-                self._error(409, "invalid-state", "Job state changed during upload.")
-                return
-            job.source_path = final_path
-            job.source_sha = expected_sha
-            job.set_status("ready")
+                publish_error = (409, "invalid-state", "Job state changed during upload.")
+            else:
+                job.source_path = final_path
+                job.source_sha = expected_sha
+                job.set_status("ready")
+        if publish_error:
+            self._error(*publish_error)
+            return
         self._send_json(200, {"protocolVersion": 1, "jobId": job_id, "status": "ready", "sourceSha256": expected_sha, "bytes": length})
 
     def _cancel_job(self, job_id: str) -> None:
         job = self._job_for_request(job_id)
         if not job:
             return
+        cleanup_now = False
         with self.state.lock:
             if job.status in ("succeeded", "failed", "cancelled"):
-                self._send_json(200, {"protocolVersion": 1, "jobId": job_id, "status": job.status})
-                return
-            job.cancel_event.set()
-            if job.status in ("created", "ready"):
-                job.set_status("cancelled")
-                job.result = {"protocolVersion": 1, "jobId": job_id, "status": "cancelled", "error": {"code": "cancelled", "message": "Job cancelled before inference."}}
-                job.cleanup_at = time.time() + 300.0
-                self.state._cleanup_job_files(job)
+                status = job.status
             else:
-                job.set_status("cancelling")
-                if job.thread is None:
+                job.cancel_event.set()
+                if job.status in ("created", "ready"):
                     job.set_status("cancelled")
-                    job.result = {"protocolVersion": 1, "jobId": job_id, "status": "cancelled", "error": {"code": "cancelled", "message": "Job cancelled."}}
+                    job.result = {"protocolVersion": 1, "jobId": job_id, "status": "cancelled", "error": {"code": "cancelled", "message": "Job cancelled before inference."}}
                     job.cleanup_at = time.time() + 300.0
-                    self.state._cleanup_job_files(job)
-        self._send_json(200, {"protocolVersion": 1, "jobId": job_id, "status": job.status})
+                    cleanup_now = True
+                else:
+                    job.set_status("cancelling")
+                    if job.thread is None:
+                        job.set_status("cancelled")
+                        job.result = {"protocolVersion": 1, "jobId": job_id, "status": "cancelled", "error": {"code": "cancelled", "message": "Job cancelled."}}
+                        job.cleanup_at = time.time() + 300.0
+                        cleanup_now = True
+                status = job.status
+        if cleanup_now:
+            self.state._cleanup_job_files(job)
+        self._send_json(200, {"protocolVersion": 1, "jobId": job_id, "status": status})
 
 
 def create_ssl_context(cert: str, key: str) -> ssl.SSLContext:
@@ -1149,6 +1244,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-connections", type=int, default=16)
     p.add_argument("--abandon-seconds", type=int, default=900, help="Cleanup abandoned created/ready jobs after this idle age")
     p.add_argument("--mock-delay-ms", type=int, default=120, help="Mock mode stage delay for tests")
+    p.add_argument("--upload-delay-ms", type=int, default=0, help="Diagnostic throttling for upload-cancellation tests (default 0)")
+    p.add_argument("--download-delay-ms", type=int, default=0, help="Diagnostic throttling for download-cancellation tests (default 0)")
+    p.add_argument("--tamper-download-file", default=None, help="Diagnostic negative test: corrupt one package file during download without changing manifest")
+    p.add_argument("--request-log", default=None, help="Optional metadata-only access log path (method/path/status; no tokens or headers)")
     p.add_argument("--verbose", action="store_true")
     sub.add_parser("health", help="Print worker script version")
     return parser

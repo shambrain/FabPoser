@@ -11,6 +11,7 @@ import {
   PROJECT_CONTAINER_HEADER_BYTES,
   PROJECT_CONTAINER_MAGIC,
   PROJECT_CONTAINER_VERSION,
+  PROJECT_LEGACY_JSON_MAX_BYTES,
   type BinaryProjectBuildState,
 } from './projectBinary';
 import { DEFAULT_ORBIT, serializeProject } from './project';
@@ -315,7 +316,7 @@ describe('binary project container v5', () => {
 
     // Legacy JSON inputs are bounded by declared size before any text decode.
     const oversizedLegacy = {
-      size: 600 * 1024 * 1024,
+      size: PROJECT_LEGACY_JSON_MAX_BYTES + 1024,
       slice: () => ({
         arrayBuffer: async () => new TextEncoder().encode('{"format":"not-a-binary-header"}').buffer,
       }),
@@ -324,5 +325,20 @@ describe('binary project container v5', () => {
       },
     } as unknown as Blob;
     await expect(parseProjectBlob(oversizedLegacy)).rejects.toMatchObject({ code: 'TOO_LARGE' });
+    // Exact configured boundary is accepted by the size gate (then fails normal JSON validation).
+    let boundaryError: unknown = null;
+    const boundaryLegacy = {
+      size: PROJECT_LEGACY_JSON_MAX_BYTES,
+      slice: () => ({
+        arrayBuffer: async () => new TextEncoder().encode('{"format":"not-a-binary-header"}').buffer,
+      }),
+      text: async () => '{}',
+    } as unknown as Blob;
+    try {
+      await parseProjectBlob(boundaryLegacy);
+    } catch (err) {
+      boundaryError = err;
+    }
+    expect((boundaryError as { code?: string } | null)?.code).not.toBe('TOO_LARGE');
   });
 });

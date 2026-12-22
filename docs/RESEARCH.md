@@ -601,7 +601,7 @@ recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
   external deployment prerequisite. `l2d_sam_iter2` full snapshot pins now recorded
   (checkpoint + LICENSE/NOTICE/README/.gitattributes).
 - **Private transport security research/design:** pre-shared pairing token mounted only as a secret
-  file, exchanged at `/v1/pair` for a 30-minute in-memory session token; fixed endpoint API, no
+  file, exchanged at `/v1/pair` for a 2-hour in-memory session (matching the 120-minute job wait window); fixed endpoint API, no
   shell/arbitrary paths, TLS 1.2+ with Node test pin+hostname verification, request id/timestamp
   replay rejection, bounded upload/download/JSON bodies, per-job private directories, atomic upload,
   cancellation via process-tree kill in worker, cleanup on cancel/failure, client DELETE purge and

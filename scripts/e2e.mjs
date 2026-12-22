@@ -2453,6 +2453,8 @@ async function main() {
     before: (document.querySelector('[data-testid=reconstruct-before]')?.getAttribute('src') || '').slice(0, 22),
     after: (document.querySelector('[data-testid=reconstruct-after]')?.getAttribute('src') || '').slice(0, 22),
     text: document.querySelector('[data-testid=reconstruct-review]')?.textContent || '',
+    qualityLevel: document.querySelector('[data-testid=reconstruct-quality-review]')?.getAttribute('data-level') || '',
+    qualityText: (document.querySelector('[data-testid=reconstruct-quality-review]')?.textContent || '').slice(0, 300),
   }));
   check(
     'Source-aligned normalized package decodes into before/after previews and four semantic layers',
@@ -2461,9 +2463,11 @@ async function main() {
       reviewState.after.startsWith('data:image/png') &&
       reviewState.text.includes('Back Hair') &&
       reviewState.text.includes('Front Hair') &&
+      ['ok', 'caution', 'warning'].includes(reviewState.qualityLevel) &&
+      reviewState.qualityText.includes('Quality review') &&
       (await lineOf(page, 'reconstruct-fixture-warning')).includes('NOT real See-through model inference') &&
       (await lineOf(page, 'reconstruct-fixture-warning')).includes('fixture-local-worker-contract-test'),
-    JSON.stringify({ layers: reviewState.layers, before: reviewState.before, after: reviewState.after }),
+    JSON.stringify({ layers: reviewState.layers, quality: reviewState.qualityLevel }),
   );
   await page.screenshot({ path: join(evDir, 'v06-reconstruction-review.png') });
   await page.click('[data-testid=reconstruct-reject-all]');

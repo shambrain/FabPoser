@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v081-baseline-audit",
+  "note": "Audit before/alongside v0.8.1 corpus completion. Existing v0.7/v0.8 runs preserved unchanged; new 13 runs use the same baseline config 512/512, 30 steps, seed 42, NF4, groupOffload+cpuOffload, maxLayers 23 through worker.py CLI.",
+  "runtime": {
+    "upstreamRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "upstreamClean": true,
+    "modelsReceiptSha256": "4c824c62b3aa35046cfb14d8086ce2af82457a7b22b97eabd735ccf252ab5361",
+    "modelPinsFileSha256": "1c4da778c643a044b1a423ac70b32bc089235e313ef36ed22d02863e30a49395",
+    "rocmProvenanceEvidence": "docs/evidence/v080-rocm-environment-provenance.json",
+    "runtimeVersions": {
+      "python": "3.12.10",
+      "torch": "2.14.0+rocm10.2.0",
+      "torchvision": "0.29.0+rocm10.2.0",
+      "hip": "7.17.26434",
+      "rocm": "10.2.0",
+      "bitsandbytes": "0.51.0",
+      "diffusers": "0.37.0",
+      "transformers": "5.0.0",
+      "psd-tools": "1.14.2",
+      "Pillow": "12.1.1",
+      "numpy": "2.2.6"
+    },
+    "gpu": {
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031",
+      "vramGiB": 12.0,
+      "classification": "capability-validated-community; not listed in AMD ROCm Windows support matrix"
+    }
+  },
+  "existingRunsAudit": [
+    {
+      "runId": "anime-girl-512-s30c",
+      "sourceSha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+      "sourceDimensions": [
+        1570,
+        2400
+      ],
+      "upstream": {
+        "backend": "local",
+        "depthResolution": 512,
+        "modelRevisions": {
+          "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        },
+        "quantization": "nf4",
+        "repository": "https://github.com/shitagaki-lab/see-through",
+        "resolution": 512,
+        "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "seed": 42,
+        "steps": 30
+      },
+      "layerCount": 14,
+      "manifestSha256": "cf7c61f70207631e50b5f42089d9a2bcb1743e1b47d124ccabe2beaee43fdc0e",
+      "compositeSha256": "bb089d62bd9bc142be71f3eccbfbfd65a4f9fa95f03d0e127a9193d7f049cf19",
+      "rawOutputHashes": {
+        "depthPsd": "8b142858317b88b24cfbc36c36a678c539920430b204ce5339de4b2eebd1e8a4",
+        "psd": "c5b39317cb862bada0a910547f8f82d8f1c02a18ba3c1733e4076df4c348bbc1",
+        "psdJson": "f9c891e78a44e4c6a9249fa9e3608f05c83e5871ee00c56a65692a287aea6dac"
+      },
+      "upstreamPsdFiles": 2,
+      "packageAssetHashesVerified": true,
+      "packageAssetFileCount": 28,
+      "wallSeconds": 723.43,
+      "peakVramGb": 4.524589538574219,
+      "sampledPeakProcessTreeRssMb": 2617.8,
+      "preserved": true
+    },
+    {
+      "runId": "red-suit-512-s30",
+      "sourceSha256": "0a0264ce745f8a8004fcddb84dd408c6e8549d64c29e526a2536058bf4387fb3",
+      "sourceDimensions": [
+        3203,
+        2212
+      ],
+      "upstream": {
+        "backend": "local",
+        "depthResolution": 512,
+        "modelRevisions": {
+          "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        },
+        "quantization": "nf4",
+        "repository": "https://github.com/shitagaki-lab/see-through",
+        "resolution": 512,
+        "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "seed": 42,
+        "steps": 30
+      },
+      "layerCount": 15,
+      "manifestSha256": "93f440f2cc4d1bda867d54cc91bdd23296808035678d54465acfac90eacb42e7",
+      "compositeSha256": "9604944e4eae21a45829a4fc37ea43a1f6230b57471c6b223e803b16b6a748f6",
+      "rawOutputHashes": {
+        "depthPsd": "62bba4e880328b56916768e21ba72b92f300f814c2c8a5e0b921afea58f7ce03",
+        "psd": "db79fcbfb2e2d4c9b81d0655dc3a408918ac6b9fd6180bae35b16297ce743023",
+        "psdJson": "08de4bfd4466a4dfd8974a92634af1a241006279706aa33d93a0b119dac571cb"
+      },
+      "upstreamPsdFiles": 2,
+      "packageAssetHashesVerified": true,
+      "packageAssetFileCount": 30,
+      "wallSeconds": 707.45,
+      "peakVramGb": 4.524589538574219,
+      "sampledPeakProcessTreeRssMb": 3038.9,
+      "preserved": true
+    },
+    {
+      "runId": "angry-girl-768-s30",
+      "sourceSha256": "509cd653351f0641b05420351d37e1a48314f1c329ebd99f6c302a8057e094f2",
+      "sourceDimensions": [
+        2400,
+        2206
+      ],
+      "upstream": {
+        "backend": "local",
+        "depthResolution": 512,
+        "modelRevisions": {
+          "layerdiff3d": "96f9311ff449dc86cfaba101ce4dfb4fd4958b80",
+          "marigold": "e53b344b5aa5beec7c141bd5601decaaff0898c9"
+        },
+        "quantization": "nf4",
+        "repository": "https://github.com/shitagaki-lab/see-through",
+        "resolution": 768,
+        "revision": "fc4440db7c076518e313f378e28b1504e9886a95",
+        "seed": 42,
+        "steps": 30
+      },
+      "layerCount": 3,
+      "manifestSha256": "7b35fdd9e28a24397f6b70d2a1627b3df3c7a8cbf45f887335739f800fc08e0e",
+      "compositeSha256": "e963fc6b335030060405b9683ec34328f19ed27c38ea0c8e2c2f9127c4a37aac",
+      "rawOutputHashes": {
+        "depthPsd": "3e1b9969ba3563b781654f759dc8b39fb4e097be9ca197acc761324a8b63874a",
+        "psd": "84d2220645d8939a4028c5b0df67dc72025260573a6979b8164753c2dc0957c0",
+        "psdJson": "ee4146bd54849be4600e390c3ce70d4b0b56ce938a91d4526b97e0201b847af2"
+      },
+      "upstreamPsdFiles": 2,
+      "packageAssetHashesVerified": true,
+      "packageAssetFileCount": 6,
+      "wallSeconds": 1519.66,
+      "peakVramGb": 6.280898571014404,
+      "sampledPeakProcessTreeRssMb": 2980.6,
+      "preserved": true
+    }
+  ],
+  "corpusIntegrity": {
+    "evaluatedRuns": 15,
+    "allPackageAssetHashesVerified": true,
+    "failedArtworks": [],
+    "missingDepthLayers": [],
+    "recoveredRunsPeakRssUnavailable": "The 13 new runs were recovered from completed worker packages after a runner monitor bug prevented result.json write; wallSeconds are estimated from started.json to package/log mtime and peak VRAM comes from real upstream stats.json. Peak process RSS is recorded only for the two preserved baseline runs; new-run RSS is explicitly marked unavailable.",
+    "comparableBaseline": "15/15 artworks have 512x512, 30-step, seed 42, NF4 baseline runs. The separate angry-girl-768-s30 run (768/512) is retained as an incomparable negative resolution case and is not included in baseline aggregation."
+  },
+  "methodologySettings": {
+    "resolution": 512,
+    "depthResolution": 512,
+    "steps": 30,
+    "seed": 42,
+    "quantization": "nf4",
+    "groupOffload": true,
+    "cpuOffload": true,
+    "maxLayers": 23,
+    "alignment": "source-aligned inverse center_square_pad_resize via Pillow bilinear (package normalizer)",
+    "preprocessing": "pinned upstream center_square_pad_resize; FabPoser compat clamps head-crop bounds; ROCm shims replace group/cpu offload with resident GPU + chunked SDPA",
+    "postprocessing": "pinned upstream PSD/depth assembly + FabPoser psd_normalizer validation"
+  }
+}

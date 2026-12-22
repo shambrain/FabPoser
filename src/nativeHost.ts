@@ -49,6 +49,115 @@ function abortError(): Error {
   return err;
 }
 
+const CHUNKED_SAVE_THRESHOLD_BYTES = 64 * 1024 * 1024;
+const SAVE_CHUNK_BYTES = 32 * 1024 * 1024;
+
+function randomUploadId(): string {
+  const bytes = new Uint8Array(16);
+  const c = (globalThis as { crypto?: { getRandomValues?: (arr: Uint8Array) => Uint8Array } }).crypto;
+  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function cancelChunkedUpload(uploadId: string): void {
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `https://fabposer-native.local/__fabposer/save?uploadId=${uploadId}&cancel=1`, true);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.send();
+  } catch {
+    // best effort; the native host also drops stale uploads on window close
+  }
+}
+
+function postSaveChunk(
+  url: string,
+  chunk: Blob,
+  signal: AbortSignal | undefined,
+  onProgress: ((loaded: number) => void) | undefined,
+): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+    const cleanup = () => signal?.removeEventListener('abort', onAbort);
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      xhr.abort();
+      reject(abortError());
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    xhr.open('POST', url, true);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable) onProgress?.(ev.loaded);
+    };
+    xhr.onerror = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('The desktop host could not be reached for the local save.'));
+    };
+    xhr.onabort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(abortError());
+    };
+    xhr.onload = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve({ status: xhr.status, text: xhr.responseText || '' });
+    };
+    xhr.send(chunk);
+  });
+}
+
+async function saveLocalBlobChunked(suggestedName: string, blob: Blob, mime: string, options: SaveTransferOptions): Promise<string | null> {
+  const uploadId = randomUploadId();
+  const total = blob.size;
+  let offset = 0;
+  try {
+    while (offset < total) {
+      if (options.signal?.aborted) throw abortError();
+      const end = Math.min(offset + SAVE_CHUNK_BYTES, total);
+      const isFinal = end >= total;
+      const chunk = blob.slice(offset, end);
+      const url =
+        `https://fabposer-native.local/__fabposer/save?name=${encodeURIComponent(suggestedName)}` +
+        `&mime=${encodeURIComponent(mime)}&size=${total}&uploadId=${uploadId}&offset=${offset}&chunkSize=${chunk.size}&final=${isFinal ? 1 : 0}`;
+      const response = await postSaveChunk(url, chunk, options.signal, (loaded) =>
+        options.onProgress?.(Math.min(total, offset + loaded), total),
+      );
+      let data: StreamSaveResponse | null = null;
+      try {
+        data = JSON.parse(response.text || '{}') as StreamSaveResponse;
+      } catch {
+        data = null;
+      }
+      if (data?.cancelled) return null;
+      if (response.status >= 200 && response.status < 300 && data?.ok) {
+        offset = end;
+        options.onProgress?.(offset, total);
+        if (isFinal) return data.path ?? suggestedName;
+      } else {
+        throw new Error(data?.error || `The desktop host could not save the file (HTTP ${response.status}).`);
+      }
+    }
+    return suggestedName;
+  } catch (err) {
+    cancelChunkedUpload(uploadId);
+    throw err;
+  }
+}
+
 /**
  * Save a Blob/byte parts locally. On the desktop host the container is POSTed
  * through WebView2's intercepted streaming WebResourceRequested endpoint so the
@@ -64,6 +173,7 @@ export async function saveLocalBlob(
 ): Promise<string | null> {
   if (options.signal?.aborted) throw abortError();
   if (getWebView()) {
+    if (blob.size > CHUNKED_SAVE_THRESHOLD_BYTES) return saveLocalBlobChunked(suggestedName, blob, mime, options);
     return new Promise<string | null>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       const url = `https://fabposer-native.local/__fabposer/save?name=${encodeURIComponent(suggestedName)}&mime=${encodeURIComponent(mime)}&size=${blob.size}`;
@@ -271,6 +381,7 @@ export async function nativeTlsFetch(url: string, init: RequestInit = {}, option
         method,
         url,
         headers,
+        bodySize: bodyBytes ? bodyBytes.length : 0,
         ...(options.pinSha256 ? { pinSha256: options.pinSha256 } : {}),
         timeoutMs: options.timeoutMs ?? 30000,
         maxResponseBytes: maxBytes,
@@ -284,6 +395,11 @@ export async function nativeTlsFetch(url: string, init: RequestInit = {}, option
       }
       host.postMessage({ id, command: 'nativeTlsBodyEnd' });
     } catch (err) {
+      try {
+        host.postMessage({ id, command: 'nativeTlsCancel' });
+      } catch {
+        // ignore cancel delivery failure
+      }
       finish(() => reject(err instanceof Error ? err : new Error('Failed to contact the desktop host.')));
     }
   });

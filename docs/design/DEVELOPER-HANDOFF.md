@@ -174,3 +174,9 @@ Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented
 - Layer Edit / Layers panels now show `USER-CORRECTED` (AI-inferred origin retained) after layer-local corrections, distinguishing original source, uncorrected AI-inferred and user-corrected reconstruction.
 - Reconstruction panel allows certificate-pin pairing on the Windows desktop native TLS transport; browser still refuses pins without native verification.
 - Real 768/512 inference quality degradation and opaque-background wings confusion are documented product findings; user review/correction is the supported path, not automatic class suppression.
+
+## v0.8.1 handoff update (2026-12-21)
+
+- Reconstruction review candidate panel now includes a review-only quality guardrail block (`data-testid=reconstruct-quality-review`) warning about low authored-alpha retention, background contamination, opaque-source alpha drop, low layer count and wings/objects review notices; no automatic layer deletion/suppression.
+- Save flow: desktop `saveLocalBlob` uses bounded 32 MiB chunked POSTs above 64 MiB to avoid WebView2 renderer closure on very large projects; native host temp cleanup and validation are covered by `scripts/project-writer-crash-test.mjs` and `scripts/desktop-large-project-test.mjs`.
+- Worker-server diagnostics (`--request-log`, `--upload-delay-ms`, `--download-delay-ms`, `--tamper-download-file`) exist for integration/negative tests; defaults are off/0 and no secrets are logged.

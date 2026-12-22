@@ -1,0 +1,19 @@
+# v0.8.1 Hardware and Deployment Capability Matrix
+
+**Date:** 2026-12-22  
+**Host:** Windows 10 19045, AMD Ryzen 5 7600X, 31.1 GiB RAM, AMD Radeon RX 6700 XT 12 GiB (gfx1031) + Raphael iGPU (gfx1036).
+
+| Capability | Status | Evidence / blocker |
+|---|---|---|
+| AMD ROCm Windows NF4 512/512 30-step real inference | **Real inference verified** | 15/15 baseline corpus packages via pinned upstream through `worker.py` CLI; preflight probes passed; peak VRAM 4.52 GB at 512; validation class remains `capability-validated-community` because Windows 10 / RX 6700 XT are not in AMD's published ROCm Windows matrix. |
+| AMD ROCm Windows 768/512 NF4 inference | **Real inference verified with negative quality result** | Preserved `angry-girl-768-s30`: exit 0, wall 1519.66 s, peak VRAM 6.28 GB, but only 3 layers / foreground recall 0.066. Not extrapolated to other resolutions. |
+| AMD ROCm Windows 1024/768 NF4 low-profile UI job | **Real loopback UI workflow verified** | `v081-live-loopback-native-tls.json`: actual UI-driven job `ui-mxyaespj-rfzr50` completed in 2840.7 s at 1024/768 NF4 30 steps, producing a 12-layer package and 2 raw PSDs; one intermediate attempt hit a host AMD display-driver reset (Windows Display event 4101), and the final rerun passed 18/18 checks. Not a broad resolution-quality generalization. |
+| BF16 (`quantization none`) | **Not validated** | No BF16 model execution or compatible high-VRAM CUDA/Linux host was available. The 20 GiB VRAM threshold in the installer policy is unverified policy, not benchmark evidence. |
+| NVIDIA CUDA 12.8 Linux Docker worker | **Static configuration only; not executed** | No Docker CLI, no NVIDIA GPU, no Linux/WSL/Docker host on this machine. Dockerfile/compose/install scripts statically inspected; image build/run, CUDA/torch 2.8.0+cu128, bitsandbytes 0.49.2, GPU visibility, BF16 and clean-machine install remain **hardware-unverified**. Runbook: `v081-cuda-linux-runbook.md`. |
+| Native WebView2 TLS transport (C#) | **Real native transport verified** | 15/15 C# controlled-certificate/atomic-writer tests + 4/4 desktop WebView2 bridge tests + v0.8.1 security negatives + live loopback UI real job 18/18 (`v081-live-loopback-native-tls.json`). |
+| Production remote-host paired compute | **Not validated** | Only loopback single-machine integration and controlled certificates were executed. No second physical machine, public/LAN network, or production certificate rotation was tested. |
+| Private-compute real UI job over native TLS | **Real loopback integration verified** | Actual built desktop + C# native TLS + real `server.py` real mode + actual pinned upstream inference on CC0 artwork (12 layers, 2840.7 s); remote job purge, binary save and reopen verified in the same run; explicitly labeled loopback, not production remote-host validation. |
+| Cancellation lifecycle | **Real loopback integration verified** | Upload and real-inference cancellation on real-mode server; download cancellation on mock protocol server with diagnostic throttling; remote job directories/temp files and upstream process cleanup checked. |
+| Binary `.fabposer` 3203×2212 15-layer persistence | **Real desktop verified** | 561 MB fixture → 568 MB saved binary (app adds derived source-alpha mask asset); close/relaunch/reopen; exact-front PNG byte-identical; chunked native streaming save added because single 561 MB WebView2 request crashed the renderer. |
+| Native writer crash/write-failure recovery | **Simulated/controlled faults verified** | Stage injection, truncated stream, failing stream, child-process kill during active save, active-save protection, orphan temp cleanup. Literal OS disk-full is simulated write failure, not literal disk-full validation. |
+| Legacy JSON boundary | **Real desktop verified** | Real 392 MB v4 project, near-limit padded valid JSON and over-limit rejection measured in WebView2; cap reduced from 512 MiB (which equaled V8 max string length) to 448 MiB. |
