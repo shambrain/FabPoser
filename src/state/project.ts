@@ -19,7 +19,7 @@ import {
   type SeeThroughQuantizationMode,
 } from '../models/seeThrough';
 
-export const APP_VERSION = '0.8.1';
+export const APP_VERSION = '0.9.0';
 export const PROJECT_FORMAT = 'fabposer-project';
 export const PROJECT_SCHEMA_VERSION = 4;
 export type ShaderMode = 'tiefling-compat' | 'enhanced';

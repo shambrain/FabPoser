@@ -14,6 +14,7 @@ import { DepthPanel } from './components/DepthPanel';
 import { LayersPanel } from './components/LayersPanel';
 import { LayerEditPanel } from './components/LayerEditPanel';
 import { ReconstructionPanel } from './components/ReconstructionPanel';
+import { FirstRunDialog } from './components/FirstRunDialog';
 import { editorReducer, initialEditorState, type EditorState } from './state/editorReducer';
 import { DEFAULT_PARALLAX, ProjectFormatError, VIEW_ZOOM_LIMITS, type DepthAsset, type SourceAsset, type ThemeMode } from './state/project';
 import { clampZoom } from './lib/zoom';
@@ -22,11 +23,18 @@ import { depthDiffRGBA, depthFromRGBA, depthToGrayscaleRGBA, expandDepth, smooth
 import { encodePng } from './lib/png';
 import { buildDepthExport, buildGlb2_5D } from './lib/exportFormats';
 import { DepthClient, DepthJobCancelledError, DepthJobError } from './worker/depthClient';
-import { getModel } from './models/registry';
+import { getModel, INTEGRATED_MODELS } from './models/registry';
+import {
+  classifyHardwareCapabilities,
+  hardwareInputFromSignals,
+  probeBrowserGraphics,
+  type BrowserGraphicsProbe,
+  type HardwareWorkerSignal,
+} from './models/hardwareCapability';
 import { ViewportEngine } from './renderer/ViewportEngine';
 import { DEFAULT_ORBIT, ORBIT_LIMITS, applyOrbitPreset, type OrbitPreset } from './renderer/orbitCamera';
 import { stereoOutputDimensions, type StereoDisplayMode } from './renderer/stereo';
-import { isNativeHost, saveLocalBlob, saveLocalFile } from './nativeHost';
+import { getHostEnvironment, isNativeHost, saveLocalBlob, saveLocalFile, type HostEnvironmentInfo } from './nativeHost';
 import { buildBinaryProject, parseProjectBlob } from './state/projectBinary';
 import { composeScene } from './lib/compositor';
 import { buildOpenRaster } from './lib/openRaster';
@@ -83,6 +91,17 @@ function initialBackdrop(): BackdropPrefs {
   }
 }
 
+const FIRST_RUN_KEY = 'fabposer-first-run-v090';
+
+function initialFirstRunPending(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(FIRST_RUN_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
+
 export default function App() {
   const [state, dispatch] = useReducer(editorReducer, undefined, () => initialEditorState(initialTheme()));
   const stateRef = useRef(state);
@@ -111,36 +130,113 @@ export default function App() {
   const sourceRef = useRef<SourceAsset | null>(null);
   const projectSaveAbortRef = useRef<AbortController | null>(null);
   const [projectTransfer, setProjectTransfer] = useState<{ kind: 'save' | 'open'; progress: number | null; message: string } | null>(null);
+  const [hostInfo, setHostInfo] = useState<HostEnvironmentInfo | null>(null);
+  const [graphicsProbe, setGraphicsProbe] = useState<BrowserGraphicsProbe>({
+    webglAvailable: false,
+    webgpuAdapterAvailable: false,
+    webgpuReason: 'Browser graphics probe pending.',
+    onnxWasmAvailable: true,
+    onnxWebgpuAvailable: false,
+  });
+  const [setupReady, setSetupReady] = useState(false);
+  const [webgpuValidated, setWebgpuValidated] = useState(false);
+  const [workerCapability, setWorkerCapability] = useState<HardwareWorkerSignal | undefined>(undefined);
+  const [firstRunPending, setFirstRunPending] = useState<boolean>(initialFirstRunPending);
+  const [modelManagerOpen, setModelManagerOpen] = useState(false);
 
-  // Poll the local installed.json (written by `npm run fetch:model`) so the
-  // model manager reflects CLI installs and can retry a queued automatic depth
-  // request once a previously missing model becomes available.
+  // Poll the local installed.json (served from the dev dist or the desktop host
+  // user model cache) so the model manager and auto-retry stay current.
+  const modelsBaseUrl = hostInfo?.modelsBaseUrl ?? './models/';
+  const refreshInstalledModels = useCallback(async () => {
+    let next: Record<string, boolean> = {};
+    try {
+      const res = await fetch(`${modelsBaseUrl}installed.json`, { cache: 'no-store' });
+      if (res.ok) {
+        const json = (await res.json()) as { models?: Record<string, unknown> };
+        next = Object.fromEntries(Object.keys(json.models ?? {}).map((id) => [id, true]));
+      }
+    } catch {
+      next = {};
+    }
+    prevInstalledRef.current = installedModelsRef.current;
+    installedModelsRef.current = next;
+    setInstalledModels(next);
+  }, [modelsBaseUrl]);
   useEffect(() => {
     let cancelled = false;
-    const refresh = async () => {
-      let next: Record<string, boolean> = {};
-      try {
-        const res = await fetch('./models/installed.json', { cache: 'no-store' });
-        if (res.ok) {
-          const json = (await res.json()) as { models?: Record<string, unknown> };
-          next = Object.fromEntries(Object.keys(json.models ?? {}).map((id) => [id, true]));
-        }
-      } catch {
-        next = {};
-      }
-      if (cancelled) return;
-      prevInstalledRef.current = installedModelsRef.current;
-      installedModelsRef.current = next;
-      setInstalledModels(next);
+    const refresh = () => {
+      if (!cancelled) void refreshInstalledModels();
     };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 4000);
+    refresh();
+    const timer = window.setInterval(refresh, 4000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [refreshInstalledModels]);
   installedModelsRef.current = installedModels;
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      let host: HostEnvironmentInfo | null = null;
+      try {
+        host = await Promise.race([getHostEnvironment(), new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000))]);
+      } catch {
+        host = null;
+      }
+      let probe: BrowserGraphicsProbe = {
+        webglAvailable: false,
+        webgpuAdapterAvailable: false,
+        webgpuReason: 'Browser graphics probe failed.',
+        onnxWasmAvailable: true,
+        onnxWebgpuAvailable: false,
+      };
+      try {
+        probe = await probeBrowserGraphics();
+      } catch {
+        // keep conservative probe values
+      }
+      if (cancelled) return;
+      setHostInfo(host);
+      setGraphicsProbe(probe);
+      setSetupReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const capabilityReport = useMemo(() => {
+    const nav = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { deviceMemory?: number });
+    return classifyHardwareCapabilities(
+      hardwareInputFromSignals(hostInfo, {
+        probe: graphicsProbe,
+        modelInstalled: Object.keys(installedModels).length > 0,
+        ...(workerCapability ? { worker: workerCapability } : {}),
+        webgpuValidated,
+        browserHints: {
+          platform: nav?.platform,
+          hardwareConcurrency: nav?.hardwareConcurrency,
+          deviceMemoryGiB: typeof nav?.deviceMemory === 'number' ? nav.deviceMemory : undefined,
+        },
+      }),
+    );
+  }, [hostInfo, graphicsProbe, installedModels, workerCapability, webgpuValidated]);
+
+  const dismissFirstRun = useCallback((openModels: boolean) => {
+    try {
+      window.localStorage.setItem(FIRST_RUN_KEY, '1');
+    } catch {
+      // storage may be unavailable; keep dialog dismissible for this session
+    }
+    setFirstRunPending(false);
+    if (openModels) setModelManagerOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (state.source && firstRunPending) dismissFirstRun(false);
+  }, [state.source, firstRunPending, dismissFirstRun]);
 
   const toast = useCallback((tone: 'info' | 'success' | 'warning' | 'error', message: string) => {
     dispatch({ type: 'SET_TOAST', toast: { tone, message } });
@@ -239,15 +335,15 @@ export default function App() {
     };
   }, [zoomActiveView]);
 
-  // Depth worker client lifecycle (cleaned up on unmount).
+  // Depth worker client lifecycle (cleaned up on unmount or model cache root change).
   useEffect(() => {
-    const client = new DepthClient();
+    const client = new DepthClient(hostInfo?.modelsBaseUrl ? { modelBaseUrl: hostInfo.modelsBaseUrl } : {});
     depthClientRef.current = client;
     return () => {
       client.dispose();
       depthClientRef.current = null;
     };
-  }, []);
+  }, [hostInfo?.modelsBaseUrl]);
 
   // Auto-dismiss toast.
   useEffect(() => {
@@ -496,6 +592,7 @@ export default function App() {
           if (depthJobIdRef.current !== res.jobId) return;
           depthJobIdRef.current = null;
           const info = res.info;
+          if (info.provider === 'webgpu') setWebgpuValidated(true);
           const depth: DepthAsset = {
             width: res.width,
             height: res.height,
@@ -1051,6 +1148,11 @@ export default function App() {
             onGenerateDepth={handleGenerateDepth}
             onCancelDepth={handleCancelDepth}
             installedModels={installedModels}
+            hostInfo={hostInfo}
+            capabilityReport={capabilityReport}
+            modelManagerOpen={modelManagerOpen}
+            onModelManagerOpenChange={setModelManagerOpen}
+            onModelsChanged={() => void refreshInstalledModels()}
             onModelPresetChange={(preset) => {
               dispatch({ type: 'SET_MODEL_PRESET', preset });
               const modelName = preset === 'balanced' ? 'Depth Anything 3 Small' : 'Depth Anything V2 Small';
@@ -1158,7 +1260,7 @@ export default function App() {
           ) : state.editorMode === 'layers' ? (
             <LayersPanel state={state} dispatch={dispatch} onToast={toast} />
           ) : state.editorMode === 'reconstruct' ? (
-            <ReconstructionPanel state={state} dispatch={dispatch} onToast={toast} />
+            <ReconstructionPanel state={state} dispatch={dispatch} onToast={toast} onWorkerCapabilityChange={setWorkerCapability} />
           ) : state.editorMode === 'layer' ? (
             <LayerEditPanel state={state} dispatch={dispatch} onToast={toast} />
           ) : (
@@ -1250,6 +1352,17 @@ export default function App() {
           onBackdropChange={updateBackdrop}
           onClose={() => dispatch({ type: 'UI_SET_SETTINGS_OPEN', open: false })}
           initialTab={settingsTab}
+        />
+      )}
+
+      {setupReady && firstRunPending && !state.source && (
+        <FirstRunDialog
+          hostInfo={hostInfo}
+          capability={capabilityReport}
+          installedModels={installedModels}
+          integratedModelIds={INTEGRATED_MODELS.map((m) => m.id)}
+          onContinueManual={() => dismissFirstRun(false)}
+          onContinueToModels={() => dismissFirstRun(true)}
         />
       )}
 

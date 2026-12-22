@@ -96,6 +96,23 @@ async function openInDesktop(port, servedName, filePath, displayName, waitToast,
     if (!page) throw new Error('page not found');
     page.setDefaultTimeout(timeoutMs);
     await page.waitForSelector('[data-testid=empty-dropzone]', { timeout: 120000 });
+
+    // Dismiss the optional v0.9 first-run setup dialog for pre-existing regression suites.
+    await page
+      .waitForFunction(
+        () =>
+          window.localStorage.getItem('fabposer-first-run-v090') !== null ||
+          Boolean(document.querySelector('[data-testid="first-run-continue"]')),
+        null,
+        { timeout: 15000 },
+      )
+      .catch(() => undefined);
+    const firstRunButton = page.locator('[data-testid=first-run-continue]');
+    if (await firstRunButton.count()) {
+      await firstRunButton.click();
+      await page.waitForSelector('[data-testid=first-run-dialog]', { state: 'detached', timeout: 15000 }).catch(() => undefined);
+    }
+
     const baseline = memMb();
     const sampler = new Sampler();
     const start = Date.now();

@@ -401,6 +401,13 @@ async function main() {
     args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'],
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  await context.addInitScript(() => {
+    try {
+      window.localStorage.setItem('fabposer-first-run-v090', '1');
+    } catch {
+      // ignore storage failures
+    }
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(25000);
   const pageErrors = [];

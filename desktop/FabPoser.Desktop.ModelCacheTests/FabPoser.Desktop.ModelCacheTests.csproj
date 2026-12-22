@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>FabPoser.Desktop.ModelCacheTests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\FabPoser.Desktop\HostEnvironmentInfo.cs" Link="HostEnvironmentInfo.cs" />
+    <Compile Include="..\FabPoser.Desktop\ModelCacheManager.cs" Link="ModelCacheManager.cs" />
+  </ItemGroup>
+</Project>

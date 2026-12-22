@@ -291,6 +291,196 @@ function nativeTlsError(message: string, code: string, status?: number): Error {
  * validation and leaf certificate pin enforcement happen in C#; JavaScript only
  * exchanges bounded 192 KiB base64 chunks (never a giant JSON message).
  */
+export interface HostGpuInfo {
+  name: string;
+  vendor?: string;
+  driverVersion?: string;
+  adapterRamBytes?: number;
+}
+
+export interface HostEnvironmentInfo {
+  platform: string;
+  appVersion: string;
+  osDescription: string;
+  osVersion: string;
+  osArchitecture: string;
+  cpuName: string;
+  logicalProcessors: number;
+  cpuFeatures: string[];
+  totalRamBytes: number;
+  freeDiskBytes: number;
+  webView2Version: string;
+  modelsBaseUrl: string;
+  appRoot: string;
+  webRoot: string;
+  dataRoot: string;
+  modelsRoot: string;
+  packaged: boolean;
+  gpus: HostGpuInfo[];
+}
+
+export interface ModelDownloadProgress {
+  loaded: number;
+  total: number;
+}
+
+export interface ModelInstallFile {
+  file: string;
+  sha256: string;
+  bytes: number;
+}
+
+interface HostMessageReply {
+  id?: string;
+  ok?: boolean;
+  error?: string;
+  code?: string;
+  info?: HostEnvironmentInfo;
+  event?: string;
+  loaded?: number;
+  total?: number;
+  path?: string;
+  bytes?: number;
+  resumedFromBytes?: number;
+}
+
+function hostCommandError(message: string, code = 'native-host-error'): Error {
+  const err = new Error(message) as Error & { code?: string };
+  err.code = code;
+  return err;
+}
+
+function abortModelError(): Error {
+  const err = new Error('Model download was cancelled.') as Error & { name?: string };
+  err.name = 'AbortError';
+  return err;
+}
+
+function waitForHostReply(
+  host: WebViewHost,
+  payload: Record<string, unknown>,
+  onEvent?: (message: HostMessageReply) => void,
+  signal?: AbortSignal,
+): Promise<HostMessageReply> {
+  return new Promise((resolve, reject) => {
+    const id = String(payload.id);
+    let settled = false;
+    const cleanup = () => {
+      host.removeEventListener('message', onMessage);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(abortModelError());
+    };
+    const onMessage = (event: { data: unknown }) => {
+      const data = event.data as HostMessageReply | null;
+      if (!data || data.id !== id || settled) return;
+      if (data.event && onEvent) {
+        onEvent(data);
+        return;
+      }
+      settled = true;
+      cleanup();
+      if (data.ok === true) resolve(data);
+      else if (data.code === 'cancelled') reject(abortModelError());
+      else reject(hostCommandError(data.error || 'Desktop host command failed.', data.code || 'native-host-error'));
+    };
+    host.addEventListener('message', onMessage);
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+    try {
+      host.postMessage(payload);
+    } catch (err) {
+      settled = true;
+      cleanup();
+      reject(err instanceof Error ? err : hostCommandError('Failed to contact the desktop host.'));
+    }
+  });
+}
+
+/** Return desktop host/runtime facts, or null in a plain browser. */
+export async function getHostEnvironment(): Promise<HostEnvironmentInfo | null> {
+  const host = getWebView();
+  if (!host) return null;
+  const reply = await waitForHostReply(host, { id: `host-info-${++seq}-${Date.now()}`, command: 'getHostInfo' });
+  return reply.info ?? null;
+}
+
+export async function downloadModelFile(
+  input: { url: string; fileName: string; sha256: string; expectedBytes: number; modelId?: string },
+  options: { onProgress?: (progress: ModelDownloadProgress) => void; signal?: AbortSignal } = {},
+): Promise<{ fileName: string; bytes: number; resumedFromBytes: number }> {
+  const host = getWebView();
+  if (!host) throw hostCommandError('Model downloads require the FabPoser desktop host.', 'invalid-request');
+  if (options.signal?.aborted) throw abortModelError();
+  const id = `model-download-${++seq}-${Date.now()}`;
+  const onAbort = () => {
+    try {
+      host.postMessage({ id: `${id}-cancel`, command: 'modelCancel', targetId: id });
+    } catch {
+      // host may be closing
+    }
+  };
+  options.signal?.addEventListener('abort', onAbort, { once: true });
+  try {
+    const reply = await waitForHostReply(
+      host,
+      {
+        id,
+        command: 'modelDownload',
+        url: input.url,
+        fileName: input.fileName,
+        sha256: input.sha256,
+        expectedBytes: input.expectedBytes,
+        ...(input.modelId ? { modelId: input.modelId } : {}),
+      },
+      (event) => {
+        if (event.event === 'progress' && typeof event.loaded === 'number' && typeof event.total === 'number') {
+          options.onProgress?.({ loaded: event.loaded, total: event.total });
+        }
+      },
+      options.signal,
+    );
+    if (options.signal?.aborted) throw abortModelError();
+    return {
+      fileName: reply.path ?? input.fileName,
+      bytes: reply.bytes ?? input.expectedBytes,
+      resumedFromBytes: reply.resumedFromBytes ?? 0,
+    };
+  } finally {
+    options.signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+export async function completeModelInstall(modelId: string, revision: string, license: string, files: ModelInstallFile[]): Promise<void> {
+  const host = getWebView();
+  if (!host) throw hostCommandError('Model installation finalization requires the desktop host.', 'invalid-request');
+  await waitForHostReply(host, {
+    id: `model-complete-${++seq}-${Date.now()}`,
+    command: 'modelComplete',
+    modelId,
+    revision,
+    license,
+    modelFiles: files,
+  });
+}
+
+export async function deleteModelFileSet(modelId: string): Promise<void> {
+  const host = getWebView();
+  if (!host) throw hostCommandError('Model deletion requires the desktop host.', 'invalid-request');
+  await waitForHostReply(host, {
+    id: `model-delete-${++seq}-${Date.now()}`,
+    command: 'modelDelete',
+    modelId,
+  });
+}
+
 export async function nativeTlsFetch(url: string, init: RequestInit = {}, options: NativeTlsFetchOptions = {}): Promise<Response> {
   const host = getWebView();
   if (!host) throw nativeTlsError('Native TLS transport is only available in the desktop host.', 'invalid-request');

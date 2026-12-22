@@ -1,7 +1,17 @@
+import { useEffect, useRef, useState } from 'react';
 import type { EditorAction, EditorState, ModelPreset } from '../state/editorReducer';
 import { DepthThumb } from './DepthThumb';
 import { Badge, PanelHeader, Segmented } from './ui';
 import { DEPTH_MODELS, INTEGRATED_MODELS, getModel } from '../models/registry';
+import { completeModelInstall, deleteModelFileSet, downloadModelFile, isNativeHost, type HostEnvironmentInfo } from '../nativeHost';
+import {
+  formatModelBytes,
+  modelDiskRequirementBytes,
+  modelDownloadPreflight,
+  modelFilesForNative,
+  modelInstallState,
+} from '../models/modelManager';
+import type { HardwareCapabilityReport } from '../models/hardwareCapability';
 
 export interface DepthPreviews {
   raw: Uint8Array | null;
@@ -14,6 +24,11 @@ interface Props {
   dispatch: React.Dispatch<EditorAction>;
   previews: DepthPreviews;
   installedModels: Record<string, boolean>;
+  hostInfo?: HostEnvironmentInfo | null;
+  capabilityReport?: HardwareCapabilityReport | null;
+  modelManagerOpen?: boolean;
+  onModelManagerOpenChange?: (open: boolean) => void;
+  onModelsChanged?: () => void;
   onOpenImage: () => void;
   onImportDepth: () => void;
   onGenerateDepth: () => void;
@@ -27,6 +42,11 @@ export function LeftPanel({
   dispatch,
   previews,
   installedModels,
+  hostInfo,
+  capabilityReport,
+  modelManagerOpen,
+  onModelManagerOpenChange,
+  onModelsChanged,
   onOpenImage,
   onImportDepth,
   onGenerateDepth,
@@ -39,6 +59,73 @@ export function LeftPanel({
   const previewMode = parallax.depthPreview;
   const converted = depthRaw?.metadata.colorMapConverted;
   const md = depthRaw?.metadata;
+  const [modelDownload, setModelDownload] = useState<{ modelId: string; loaded: number; total: number } | null>(null);
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const downloadAbortRef = useRef<AbortController | null>(null);
+  const nativeHost = typeof window !== 'undefined' && isNativeHost();
+
+  useEffect(
+    () => () => {
+      downloadAbortRef.current?.abort();
+    },
+    [],
+  );
+
+  const installModel = async (modelId: string) => {
+    const model = getModel(modelId);
+    if (!model) return;
+    setModelError(null);
+    const preflight = modelDownloadPreflight(model, {
+      nativeHost,
+      online: typeof navigator === 'undefined' ? true : navigator.onLine,
+      freeDiskBytes: hostInfo?.freeDiskBytes ?? null,
+    });
+    if (!preflight.ok) {
+      setModelError(preflight.message);
+      return;
+    }
+    const controller = new AbortController();
+    downloadAbortRef.current = controller;
+    const total = modelDiskRequirementBytes(model);
+    let done = 0;
+    try {
+      setModelDownload({ modelId, loaded: 0, total });
+      for (const file of model.files) {
+        await downloadModelFile(
+          { url: file.url, fileName: file.file, sha256: file.sha256, expectedBytes: file.bytes, modelId },
+          {
+            signal: controller.signal,
+            onProgress: (progress) => setModelDownload({ modelId, loaded: Math.min(total, done + progress.loaded), total }),
+          },
+        );
+        done += file.bytes;
+        setModelDownload({ modelId, loaded: done, total });
+      }
+      await completeModelInstall(model.id, model.revision, model.weightsLicense, modelFilesForNative(model));
+      onModelsChanged?.();
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        setModelError('Model download cancelled; partial file kept for resume.');
+      } else {
+        setModelError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (downloadAbortRef.current === controller) downloadAbortRef.current = null;
+      setModelDownload(null);
+    }
+  };
+
+  const removeModel = async (modelId: string) => {
+    setModelError(null);
+    try {
+      await deleteModelFileSet(modelId);
+      setConfirmDeleteId(null);
+      onModelsChanged?.();
+    } catch (err) {
+      setModelError(err instanceof Error ? err.message : String(err));
+    }
+  };
   const sourceLabel = source
     ? `${source.width} × ${source.height} · ${source.mime.replace('image/', '').toUpperCase()} · ${source.pngExact ? 'RGBA exact' : 'decoded'}`
     : 'No image loaded';
@@ -411,11 +498,34 @@ export function LeftPanel({
             </button>
           </div>
 
-          <details className="model-manager" data-testid="model-manager">
+          <details
+            className="model-manager"
+            data-testid="model-manager"
+            open={Boolean(modelManagerOpen)}
+            onToggle={(e) => onModelManagerOpenChange?.(e.currentTarget.open)}
+          >
             <summary>Model manager &amp; evaluated candidates</summary>
             <div className="model-list">
+              {capabilityReport && (
+                <div className="card-meta" data-testid="model-manager-hardware">
+                  Hardware profile:{' '}
+                  {capabilityReport.profiles
+                    .filter((p) => p.active)
+                    .map((p) => p.label)
+                    .join(' · ') || 'manual mode'}{' '}
+                  · AI: {capabilityReport.ai.label}
+                </div>
+              )}
+              {modelError && (
+                <div className="card-meta model-manager-error" role="alert" data-testid="model-manager-error">
+                  {modelError}
+                </div>
+              )}
               {DEPTH_MODELS.map((m) => {
-                const available = m.evaluationStatus === 'integrated' && Boolean(installedModels[m.id]);
+                const state = modelInstallState(m, installedModels);
+                const available = state === 'installed';
+                const activeDownload = modelDownload?.modelId === m.id;
+                const downloadDisabled = modelDownload !== null && !activeDownload;
                 return (
                   <div
                     key={m.id}
@@ -426,13 +536,7 @@ export function LeftPanel({
                       <strong>{m.name}</strong>
                       <Badge
                         tone={
-                          m.evaluationStatus === 'integrated'
-                            ? available
-                              ? 'green'
-                              : 'amber'
-                            : m.evaluationStatus === 'excluded'
-                              ? 'red'
-                              : 'neutral'
+                          state === 'installed' ? 'green' : state === 'downloadable' ? 'amber' : state === 'excluded' ? 'red' : 'neutral'
                         }
                       >
                         {m.evaluationStatus === 'integrated'
@@ -443,15 +547,92 @@ export function LeftPanel({
                       </Badge>
                     </div>
                     <div className="card-meta">
-                      {m.variant} · {m.precision} · ~{m.approxDownloadMB} MB · {m.providers.join('/') || 'n/a'} · revision{' '}
-                      {m.revision.slice(0, 12)}
+                      {m.variant} · {m.precision} · {formatModelBytes(modelDiskRequirementBytes(m))} · {m.providers.join('/') || 'n/a'} ·
+                      revision {m.revision}
+                    </div>
+                    <div className="card-meta">
+                      {m.files.length > 0
+                        ? `${m.files.length} pinned file${m.files.length === 1 ? '' : 's'} · SHA-256 ${m.files[0].sha256.slice(0, 12)}…`
+                        : `Approx. ${formatModelBytes(modelDiskRequirementBytes(m))} · no validated artifact`}
                     </div>
                     <div className="card-meta">Weights: {m.weightsLicense}</div>
-                    {m.evaluationStatus === 'integrated' && !available && (
+                    {state === 'downloadable' && !nativeHost && (
                       <code className="fetch-hint">
                         {m.id === 'da3-small-onnx' ? 'npm run fetch:model -- da3-small-onnx' : `npm run fetch:model -- ${m.id}`}
                       </code>
                     )}
+                    {state === 'downloadable' && nativeHost && (
+                      <div className="model-actions">
+                        {activeDownload ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              data-testid={`model-cancel-${m.id}`}
+                              onClick={() => downloadAbortRef.current?.abort()}
+                            >
+                              Cancel download
+                            </button>
+                            <progress
+                              data-testid={`model-progress-${m.id}`}
+                              max={Math.max(1, modelDownload.total)}
+                              value={modelDownload.loaded}
+                            />
+                            <span className="card-meta">
+                              {Math.round((modelDownload.loaded / Math.max(1, modelDownload.total)) * 100)}% ·{' '}
+                              {formatModelBytes(modelDownload.loaded)} / {formatModelBytes(modelDownload.total)}
+                            </span>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            data-testid={`model-install-${m.id}`}
+                            disabled={downloadDisabled}
+                            onClick={() => void installModel(m.id)}
+                          >
+                            Install verified ({formatModelBytes(modelDiskRequirementBytes(m))})
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {state === 'installed' &&
+                      (nativeHost ? (
+                        <div className="model-actions">
+                          {confirmDeleteId === m.id ? (
+                            <>
+                              <span className="card-meta">Delete cached weights? Saved projects keep their depth assets.</span>
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                data-testid={`model-delete-confirm-${m.id}`}
+                                onClick={() => void removeModel(m.id)}
+                              >
+                                Confirm delete
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                data-testid={`model-delete-cancel-${m.id}`}
+                                onClick={() => setConfirmDeleteId(null)}
+                              >
+                                Keep model
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              data-testid={`model-delete-${m.id}`}
+                              onClick={() => setConfirmDeleteId(m.id)}
+                            >
+                              Delete cached model…
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <code className="fetch-hint">npm run fetch:model -- --remove {m.id}</code>
+                      ))}
                     {(m.evaluationReason || m.limitations.length > 0) && (
                       <div className="card-meta">{m.evaluationReason ?? m.limitations.join(' ')}</div>
                     )}
@@ -460,8 +641,9 @@ export function LeftPanel({
               })}
             </div>
             <div className="card-meta">
-              Integrated downloadable: {INTEGRATED_MODELS.map((m) => m.id).join(', ')}. Downloads are explicit (`npm run fetch:model` / `--
-              all`), hash-verified and never started silently.
+              Integrated downloadable: {INTEGRATED_MODELS.map((m) => m.id).join(', ')}. Downloads are explicit, resumable, SHA-256 verified
+              and never started silently. Desktop installs keep models in the user model cache; CLI parity: `npm run fetch:model --
+              --models-dir &lt;dir&gt;`.
             </div>
           </details>
         </div>

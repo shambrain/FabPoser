@@ -65,12 +65,13 @@ interface ActiveJob {
 }
 
 function absoluteModelUrl(file: string, base?: string): string {
-  const rel = `models/${file}`;
   try {
+    if (base && base.endsWith('/')) return new URL(file, base).href;
+    const rel = `models/${file}`;
     const anchor = base ?? (typeof document !== 'undefined' ? document.baseURI : self.location.href);
     return new URL(rel, anchor).href;
   } catch {
-    return `./${rel}`;
+    return `./models/${file}`;
   }
 }
 

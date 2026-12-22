@@ -262,6 +262,10 @@ describe('DepthClient v3 worker lifecycle', () => {
     expect(arts.map((a) => a.role)).toEqual(['model', 'external-data']);
     expect(arts[1].externalPath).toBe('model.onnx_data');
     expect(arts.every((a) => a.url.startsWith('https://fabposer.local/models/'))).toBe(true);
+    const da2 = getModel('da2-vits-fp16')!;
+    expect(artifactsForModel(da2, 'https://fabposer-models.local/')[0].url).toBe(
+      'https://fabposer-models.local/depthanythingv2_model_fp16.onnx',
+    );
     client.dispose();
   });
 });

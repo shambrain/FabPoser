@@ -170,6 +170,22 @@ try {
   });
   await page.waitForSelector('[data-testid=empty-dropzone]', { timeout: 120000 });
 
+  // Dismiss the optional v0.9 first-run setup dialog for pre-existing regression suites.
+  await page
+    .waitForFunction(
+      () =>
+        window.localStorage.getItem('fabposer-first-run-v090') !== null ||
+        Boolean(document.querySelector('[data-testid="first-run-continue"]')),
+      null,
+      { timeout: 15000 },
+    )
+    .catch(() => undefined);
+  const firstRunButton = page.locator('[data-testid=first-run-continue]');
+  if (await firstRunButton.count()) {
+    await firstRunButton.click();
+    await page.waitForSelector('[data-testid=first-run-dialog]', { state: 'detached', timeout: 15000 }).catch(() => undefined);
+  }
+
   const servedSource = '__cancel_source.png';
   copyFileSync(paddedPng, join(root, 'dist', servedSource));
   await page.evaluate(

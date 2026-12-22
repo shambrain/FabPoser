@@ -78,6 +78,23 @@ try {
   if (!page) throw new Error('FabPoser WebView2 page not found');
   page.setDefaultTimeout(240000);
   await page.waitForSelector('[data-testid=empty-dropzone]', { timeout: 240000 });
+
+  // Dismiss the optional v0.9 first-run setup dialog for pre-existing regression suites.
+  await page
+    .waitForFunction(
+      () =>
+        window.localStorage.getItem('fabposer-first-run-v090') !== null ||
+        Boolean(document.querySelector('[data-testid="first-run-continue"]')),
+      null,
+      { timeout: 15000 },
+    )
+    .catch(() => undefined);
+  const firstRunButton = page.locator('[data-testid=first-run-continue]');
+  if (await firstRunButton.count()) {
+    await firstRunButton.click();
+    await page.waitForSelector('[data-testid=first-run-dialog]', { state: 'detached', timeout: 15000 }).catch(() => undefined);
+  }
+
   const bridge = await page.evaluate(() => typeof window.chrome?.webview?.postMessage === 'function');
   check('desktop host loads built app with native host bridge', bridge, page.url());
 

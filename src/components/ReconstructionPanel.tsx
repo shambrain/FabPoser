@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorAction, EditorState } from '../state/editorReducer';
 import { isNativeHost } from '../nativeHost';
 import { Badge, PanelHeader, SectionTitle } from './ui';
+import type { HardwareWorkerSignal } from '../models/hardwareCapability';
 import { composeScene } from '../lib/compositor';
 import { CURRENT_ENVIRONMENT, SEETHROUGH_BACKEND, SEETHROUGH_MODEL_PROVENANCE, preflightSeeThrough } from '../models/seeThrough';
 import { SEETHROUGH_MODEL_REGISTRY } from '../models/registry';
@@ -28,6 +29,40 @@ interface Props {
   state: EditorState;
   dispatch: React.Dispatch<EditorAction>;
   onToast: (tone: 'info' | 'success' | 'warning' | 'error', message: string) => void;
+  onWorkerCapabilityChange?: (worker: HardwareWorkerSignal | undefined) => void;
+}
+
+function workerCapabilityFromReport(report: WorkerPreflight, mock: boolean): HardwareWorkerSignal | undefined {
+  if (mock || !report.available) return undefined;
+  const raw = report as Record<string, unknown>;
+  const accelerator =
+    typeof raw.accelerator === 'object' && raw.accelerator !== null
+      ? (raw.accelerator as { backend?: unknown; deviceName?: unknown; vendorListed?: unknown })
+      : undefined;
+  const evidenceText = JSON.stringify(raw);
+  const backend =
+    raw.backend === 'rocm' || accelerator?.backend === 'rocm'
+      ? 'rocm'
+      : raw.backend === 'xpu' || accelerator?.backend === 'xpu'
+        ? 'xpu'
+        : /cuda/i.test(evidenceText)
+          ? 'cuda'
+          : undefined;
+  if (!backend) return undefined;
+  const deviceName =
+    typeof accelerator?.deviceName === 'string'
+      ? accelerator.deviceName
+      : typeof raw.gpu === 'object' && raw.gpu !== null && typeof (raw.gpu as { name?: unknown }).name === 'string'
+        ? (raw.gpu as { name: string }).name
+        : undefined;
+  return {
+    available: true,
+    backend,
+    evidence: 'real-probe',
+    ...(deviceName ? { deviceName } : {}),
+    ...(typeof accelerator?.vendorListed === 'boolean' ? { vendorListed: accelerator.vendorListed } : {}),
+    ...(typeof raw.quantization === 'string' ? { quantization: raw.quantization } : {}),
+  };
 }
 
 interface CandidateReview {
@@ -115,7 +150,7 @@ function planPackageFileReads(fileList: FileList): SelectedPackageFile[] {
   return planned;
 }
 
-export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
+export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabilityChange }: Props) {
   const source = state.source;
   const inputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
@@ -185,8 +220,9 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     setPairing(null);
     setPairConsent(false);
     setRemotePreflight(null);
+    onWorkerCapabilityChange?.(undefined);
     setRemoteJob((prev) => (prev && ['running', 'created', 'ready', 'cancelling'].includes(prev.status) ? prev : null));
-  }, [endpointFieldsKey]);
+  }, [endpointFieldsKey, onWorkerCapabilityChange]);
   useEffect(() => {
     // Consent is bound to the exact source hash/dimensions as well as the endpoint; a new
     // artwork requires fresh per-job confirmation.
@@ -270,6 +306,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     setRemoteBusyLabel('Checking worker identity and pairing…');
     setEndpointState(null);
     setRemotePreflight(null);
+    onWorkerCapabilityChange?.(undefined);
     setRemoteJob(null);
     try {
       if (!pairConsent) throw new Error('Confirm that you trust this exact endpoint before pairing.');
@@ -295,6 +332,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
       setRemoteBusyLabel('Running worker hardware/model preflight…');
       const report = await client.preflight(profile);
       setRemotePreflight(report);
+      onWorkerCapabilityChange?.(workerCapabilityFromReport(report, paired.mockMode));
       onToast(
         report.available ? 'success' : 'warning',
         report.available
@@ -307,6 +345,8 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
       const message = err instanceof Error ? err.message : String(err);
       remoteClientRef.current = null;
       setPairing(null);
+      setRemotePreflight(null);
+      onWorkerCapabilityChange?.(undefined);
       setEndpointState({ ok: false, message });
       onToast('error', `Private worker connection failed: ${message}`);
     } finally {
@@ -326,6 +366,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     try {
       const report = await client.preflight(nextProfile);
       setRemotePreflight(report);
+      onWorkerCapabilityChange?.(workerCapabilityFromReport(report, client.pairing()?.mockMode === true));
       onToast(
         report.available ? 'success' : 'warning',
         report.available ? 'Worker preflight passed.' : (report.reason ?? 'Worker preflight blocked.'),
@@ -333,6 +374,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setRemotePreflight(null);
+      onWorkerCapabilityChange?.(undefined);
       onToast('error', `Worker preflight failed: ${message}`);
     } finally {
       setRemoteBusy(false);
@@ -368,6 +410,7 @@ export function ReconstructionPanel({ state, dispatch, onToast }: Props) {
     setEndpointState(null);
     setPairing(null);
     setRemotePreflight(null);
+    onWorkerCapabilityChange?.(undefined);
     setRemoteJob(null);
     onToast('info', 'Private endpoint session revoked/cleared. Pairing secrets were never stored in project files.');
   };

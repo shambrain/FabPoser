@@ -25,7 +25,17 @@ public partial class MainWindow : Window
     private readonly string? _smokeProjectSavePath;
     private readonly string? _remoteDebuggingPort;
     private readonly string? _tlsTestRootPath;
+    private readonly string? _explicitModelsDir;
+    private readonly string _dataRoot;
+    private readonly bool _packaged;
     private string? _webRoot;
+    private string? _modelsRoot;
+    private HostEnvironmentInfo? _hostInfo;
+    private ModelCacheManager? _modelCache;
+    private string _webView2Version = string.Empty;
+    private readonly Dictionary<string, CancellationTokenSource> _modelDownloads = new(StringComparer.Ordinal);
+    private readonly object _modelDownloadsLock = new();
+    private const int MaxActiveModelDownloads = 4;
     private readonly Dictionary<string, PendingNativeTls> _pendingTls = new(StringComparer.Ordinal);
     private readonly object _pendingTlsLock = new();
     private const int MaxPendingTlsRequests = 32;
@@ -55,6 +65,9 @@ public partial class MainWindow : Window
         _tlsTestRootPath = GetArg(args, "--tls-test-root=");
         _devUrl = GetArg(args, "--url=");
         _allowNavigationToDevUrl = !string.IsNullOrWhiteSpace(_devUrl);
+        _explicitModelsDir = GetArg(args, "--models-dir=");
+        _dataRoot = HostEnvironmentInfo.ResolveDataRoot(GetArg(args, "--data-root="));
+        _packaged = args.Any(a => string.Equals(a, "--packaged", StringComparison.OrdinalIgnoreCase));
         Log($"window-created baseDir={AppContext.BaseDirectory}");
         Loaded += OnLoaded;
         Closed += (_, _) =>
@@ -62,6 +75,7 @@ public partial class MainWindow : Window
             _pendingTlsTimer?.Stop();
             CleanupProjectUploads();
             CleanupPendingTls();
+            CleanupModelDownloads();
         };
     }
 
@@ -128,7 +142,7 @@ public partial class MainWindow : Window
             Left = SystemParameters.WorkArea.Left + (SystemParameters.WorkArea.Width - Width) / 2;
             Top = SystemParameters.WorkArea.Top + (SystemParameters.WorkArea.Height - Height) / 2;
             Log($"window=${Width}x${Height} workarea={SystemParameters.WorkArea.Width}x{SystemParameters.WorkArea.Height}");
-            var userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FabPoser", "WebView2");
+            var userData = Path.Combine(_dataRoot, "WebView2");
             Directory.CreateDirectory(userData);
             // Explicit diagnostics flag (used by automated desktop validation); the
             // WebView2 runtime does not reliably inherit additional browser args from
@@ -140,6 +154,7 @@ public partial class MainWindow : Window
             if (options != null) Log($"remote-debugging-port={_remoteDebuggingPort}");
             var env = await CoreWebView2Environment.CreateAsync(null, userData, options);
             var runtimeVersion = CoreWebView2Environment.GetAvailableBrowserVersionString();
+            _webView2Version = runtimeVersion;
             Log($"webview2-runtime={runtimeVersion}");
             await WebView.EnsureCoreWebView2Async(env);
 
@@ -156,6 +171,7 @@ public partial class MainWindow : Window
             core.WebMessageReceived += OnWebMessageReceived;
             core.NavigationStarting += OnNavigationStarting;
             core.NewWindowRequested += (_, args) => { args.Handled = true; };
+            core.WindowCloseRequested += (_, _) => Close();
             _pendingTlsTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             _pendingTlsTimer.Tick += (_, _) => ReapExpiredPendingTls();
             _pendingTlsTimer.Start();
@@ -236,7 +252,14 @@ public partial class MainWindow : Window
                         "Build the frontend with `npm run build` (dist/) or pass --web-root=<dir> to the desktop host.");
                     return;
                 }
+                _modelsRoot = HostEnvironmentInfo.ResolveModelsRoot(_webRoot, _dataRoot, _explicitModelsDir, _packaged);
+                Directory.CreateDirectory(_modelsRoot);
+                _modelCache = new ModelCacheManager(_modelsRoot);
+                try { _modelCache.CleanupStalePartials(TimeSpan.FromDays(7)); } catch { /* best effort cleanup */ }
+                _hostInfo = HostEnvironmentInfo.Collect(_webRoot, _dataRoot, _modelsRoot, _webView2Version, _packaged);
+                Log($"data-root={_dataRoot} models-root={_modelsRoot} packaged={_packaged}");
                 core.SetVirtualHostNameToFolderMapping(LocalHostName, _webRoot, CoreWebView2HostResourceAccessKind.DenyCors);
+                core.SetVirtualHostNameToFolderMapping(HostEnvironmentInfo.ModelsHostName, _modelsRoot, CoreWebView2HostResourceAccessKind.Allow);
                 var url = $"https://{LocalHostName}/index.html";
                 Log($"web-root={_webRoot} navigate={url}");
                 core.Navigate(url);
@@ -258,6 +281,7 @@ public partial class MainWindow : Window
     {
         // A navigation/reload drops any in-flight page-initiated native TLS requests.
         CleanupPendingTls();
+        CleanupModelDownloads();
         var uri = e.Uri;
         var isLocal = uri.StartsWith($"https://{LocalHostName}/", StringComparison.OrdinalIgnoreCase);
         var isDev = _allowNavigationToDevUrl && _devUrl != null && uri.StartsWith(_devUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
@@ -283,6 +307,14 @@ public partial class MainWindow : Window
         public int MaxResponseBytes { get; set; }
         public int? BodySize { get; set; }
         public string? ChunkBase64 { get; set; }
+        public string? FileName { get; set; }
+        public string? Sha256 { get; set; }
+        public long? ExpectedBytes { get; set; }
+        public string? ModelId { get; set; }
+        public string? Revision { get; set; }
+        public string? License { get; set; }
+        public List<ModelFileSpec>? ModelFiles { get; set; }
+        public string? TargetId { get; set; }
     }
 
     private sealed class PendingNativeTls
@@ -319,6 +351,16 @@ public partial class MainWindow : Window
         public bool Cancelled { get; set; }
         public string? Path { get; set; }
         public string? Error { get; set; }
+        public string? Code { get; set; }
+        public long? Bytes { get; set; }
+        public long? ResumedFromBytes { get; set; }
+        public HostEnvironmentInfo? Info { get; set; }
+    }
+
+    private void PostJson(object payload)
+    {
+        var json = JsonSerializer.Serialize(payload, JsonOptions);
+        WebView.CoreWebView2.PostWebMessageAsJson(json);
     }
 
     private void Reply(HostResponse response)
@@ -327,7 +369,137 @@ public partial class MainWindow : Window
         WebView.CoreWebView2.PostWebMessageAsJson(json);
     }
 
-    private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    private async Task HandleModelCommandAsync(SaveRequest request)
+    {
+        var id = request.Id!;
+        try
+        {
+            if (_modelCache is null)
+            {
+                Reply(new HostResponse { Id = id, Ok = false, Code = "host-not-ready", Error = "Desktop model cache is not ready." });
+                return;
+            }
+            if (request.Command == "modelCancel")
+            {
+                var target = request.TargetId ?? string.Empty;
+                CancellationTokenSource? cts;
+                lock (_modelDownloadsLock) _modelDownloads.TryGetValue(target, out cts);
+                if (cts is null)
+                {
+                    Reply(new HostResponse { Id = id, Ok = false, Code = "not-found", Error = "Model download was not active." });
+                    return;
+                }
+                cts.Cancel();
+                Reply(new HostResponse { Id = id, Ok = true });
+                return;
+            }
+            if (request.Command == "modelDelete")
+            {
+                var deleted = await Task.Run(() => _modelCache!.DeleteModel(request.ModelId ?? string.Empty));
+                Log($"model-deleted id={deleted.ModelId} files={deleted.RemovedFiles.Count}");
+                Reply(new HostResponse { Id = id, Ok = true, Code = deleted.ModelId });
+                return;
+            }
+            if (request.Command == "modelComplete")
+            {
+                var record = await _modelCache.CompleteModelAsync(
+                    request.ModelId ?? string.Empty,
+                    request.Revision ?? string.Empty,
+                    request.ModelFiles ?? new List<ModelFileSpec>(),
+                    request.License);
+                Log($"model-installed id={record.ModelId} revision={record.Revision} files={record.Files.Count}");
+                Reply(new HostResponse { Id = id, Ok = true, Code = record.ModelId });
+                return;
+            }
+            if (request.Command == "modelDownload")
+            {
+                if (string.IsNullOrWhiteSpace(request.Url) || string.IsNullOrWhiteSpace(request.FileName) ||
+                    string.IsNullOrWhiteSpace(request.Sha256) || request.ExpectedBytes is not > 0)
+                {
+                    Reply(new HostResponse { Id = id, Ok = false, Code = "invalid-request", Error = "Model download request is incomplete." });
+                    return;
+                }
+                var cts = new CancellationTokenSource();
+                lock (_modelDownloadsLock)
+                {
+                    if (_modelDownloads.Count >= MaxActiveModelDownloads)
+                    {
+                        cts.Dispose();
+                        Reply(new HostResponse { Id = id, Ok = false, Code = "busy", Error = "Too many active model downloads." });
+                        return;
+                    }
+                    _modelDownloads[id] = cts;
+                }
+                try
+                {
+                    var lastReport = Environment.TickCount64;
+                    var result = await _modelCache.DownloadAsync(
+                        request.Url,
+                        request.FileName,
+                        request.Sha256,
+                        request.ExpectedBytes.Value,
+                        request.ModelId,
+                        progress =>
+                        {
+                            var now = Environment.TickCount64;
+                            if (now - lastReport < 250 && progress.Loaded < progress.Total) return;
+                            lastReport = now;
+                            try
+                            {
+                                PostJson(new { id, @event = "progress", loaded = progress.Loaded, total = progress.Total });
+                            }
+                            catch
+                            {
+                                // page may have navigated; cancellation is handled by navigation cleanup
+                            }
+                        },
+                        cts.Token);
+                    Log($"model-downloaded file={result.FileName} bytes={result.Bytes} resumedFrom={result.ResumedFromBytes}");
+                    Reply(new HostResponse
+                    {
+                        Id = id,
+                        Ok = true,
+                        Path = result.FileName,
+                        Bytes = result.Bytes,
+                        ResumedFromBytes = result.ResumedFromBytes,
+                    });
+                }
+                finally
+                {
+                    lock (_modelDownloadsLock) _modelDownloads.Remove(id);
+                    cts.Dispose();
+                }
+                return;
+            }
+            Reply(new HostResponse { Id = id, Ok = false, Error = "Unsupported model command." });
+        }
+        catch (ModelCacheException ex)
+        {
+            Log($"model-command-error command={request.Command} code={ex.Code} message={ex.Message}");
+            Reply(new HostResponse { Id = id, Ok = false, Code = ex.Code, Error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            Log($"model-command-error command={request.Command} message={ex.Message}");
+            Reply(new HostResponse { Id = id, Ok = false, Code = "internal-error", Error = "Desktop model command failed." });
+        }
+    }
+
+    private void CleanupModelDownloads()
+    {
+        List<CancellationTokenSource> items;
+        lock (_modelDownloadsLock)
+        {
+            items = _modelDownloads.Values.ToList();
+            _modelDownloads.Clear();
+        }
+        foreach (var cts in items)
+        {
+            try { cts.Cancel(); } catch { /* ignore */ }
+        }
+    }
+
+    private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         SaveRequest? request;
         try
@@ -343,6 +515,19 @@ public partial class MainWindow : Window
         if (request.Command is "nativeTlsRequest" or "nativeTlsBodyChunk" or "nativeTlsBodyEnd" or "nativeTlsCancel")
         {
             HandleNativeTlsMessage(request);
+            return;
+        }
+        if (request.Command == "getHostInfo")
+        {
+            if (_hostInfo is null)
+                Reply(new HostResponse { Id = request.Id, Ok = false, Code = "host-not-ready", Error = "Desktop host environment is not ready." });
+            else
+                Reply(new HostResponse { Id = request.Id, Ok = true, Info = _hostInfo });
+            return;
+        }
+        if (request.Command is "modelDownload" or "modelComplete" or "modelDelete" or "modelCancel")
+        {
+            await HandleModelCommandAsync(request);
             return;
         }
         if (!string.Equals(request.Command, "saveFile", StringComparison.Ordinal))
