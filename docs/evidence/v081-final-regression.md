@@ -1,7 +1,7 @@
 # v0.8.1 Final Regression Report
 
 **Date:** 2026-12-22  
-**Branch:** `feat/v0.8.1-real-workflow-validation` (fast-forwarded to local `main` after gates; not pushed)  
+**Branch:** `feat/v0.8.1-real-workflow-validation` (fast-forwarded to `main` and pushed to `origin/main`; implementation commit `676f7f0`)
 **Base:** local `main` `8cb0811` (before v0.8.1 commits). Pre-existing untracked user files preserved byte-for-byte.
 
 | Gate | Command | Result |

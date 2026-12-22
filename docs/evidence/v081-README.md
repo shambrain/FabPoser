@@ -1,6 +1,6 @@
 # FabPoser v0.8.1 Evidence Index
 
-**Scope:** real-workflow validation and persistence closeout from local `main` `8cb0811`; branch `feat/v0.8.1-real-workflow-validation`; not pushed. All original artwork bytes, weights, certificates, large outputs and generated fixtures stay outside Git (ignored local paths under `tests/e2e-output/` and `%TEMP%/opencode/`).
+**Scope:** real-workflow validation and persistence closeout from local `main` `8cb0811`; branch `feat/v0.8.1-real-workflow-validation`; pushed to `origin/main` (implementation commit `676f7f0`). All original artwork bytes, weights, certificates, large outputs and generated fixtures stay outside Git (ignored local paths under `tests/e2e-output/` and `%TEMP%/opencode/`).
 
 | Evidence | What it proves / limits |
 |---|---|
