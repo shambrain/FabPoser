@@ -143,6 +143,9 @@ export default function App() {
   const [workerCapability, setWorkerCapability] = useState<HardwareWorkerSignal | undefined>(undefined);
   const [firstRunPending, setFirstRunPending] = useState<boolean>(initialFirstRunPending);
   const [modelManagerOpen, setModelManagerOpen] = useState(false);
+  const [launchProjectPending, setLaunchProjectPending] = useState(false);
+  const [launchProjectSettled, setLaunchProjectSettled] = useState(false);
+  const launchOnboardingSuppressedRef = useRef(false);
 
   // Poll the local installed.json (served from the dev dist or the desktop host
   // user model cache) so the model manager and auto-retry stay current.
@@ -235,7 +238,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (state.source && firstRunPending) dismissFirstRun(false);
+    if (state.source && firstRunPending && !launchOnboardingSuppressedRef.current) dismissFirstRun(false);
   }, [state.source, firstRunPending, dismissFirstRun]);
 
   const toast = useCallback((tone: 'info' | 'success' | 'warning' | 'error', message: string) => {
@@ -510,6 +513,11 @@ export default function App() {
         });
         const m = parsed.manifest;
         const decoded = await decodeSourceImage({ bytes: m.source.bytes, name: m.source.name, mime: m.source.mime });
+        if (decoded.width !== m.source.width || decoded.height !== m.source.height) {
+          throw new Error(
+            `Embedded source image is ${decoded.width}×${decoded.height}, which does not match project source dimensions ${m.source.width}×${m.source.height}.`,
+          );
+        }
         const source: SourceAsset = {
           name: m.source.name,
           mime: decoded.mime,
@@ -554,6 +562,39 @@ export default function App() {
     },
     [cancelActiveDepthJob, toast],
   );
+
+  const launchProjectHandledRef = useRef(false);
+  useEffect(() => {
+    if (launchProjectHandledRef.current || !hostInfo) return;
+    const requested = Boolean(hostInfo.launchProjectRequested || hostInfo.launchProjectName || hostInfo.launchProjectErrorCode);
+    if (!requested) return;
+    launchProjectHandledRef.current = true;
+    launchOnboardingSuppressedRef.current = true;
+    if (!hostInfo.launchProjectName) {
+      setLaunchProjectSettled(true);
+      launchOnboardingSuppressedRef.current = false;
+      toast('error', `Could not open associated project: ${hostInfo.launchProjectError || 'the file is unavailable.'}`);
+      return;
+    }
+    setLaunchProjectPending(true);
+    void (async () => {
+      try {
+        const res = await fetch('https://fabposer-native.local/__fabposer/launch-project', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`Desktop project association read failed (HTTP ${res.status}).`);
+        const blob = await res.blob();
+        const file = new File([blob], hostInfo.launchProjectName!, { type: 'application/octet-stream' });
+        await loadProjectFile(file);
+        // If loading failed, do not suppress onboarding persistence for later manual use.
+        if (!stateRef.current.source) launchOnboardingSuppressedRef.current = false;
+      } catch (err) {
+        launchOnboardingSuppressedRef.current = false;
+        toast('error', `Could not open associated project: ${errorMessage(err)}`);
+      } finally {
+        setLaunchProjectPending(false);
+        setLaunchProjectSettled(true);
+      }
+    })();
+  }, [hostInfo, loadProjectFile, toast]);
 
   // ---------------- depth generation ----------------
 
@@ -1355,16 +1396,23 @@ export default function App() {
         />
       )}
 
-      {setupReady && firstRunPending && !state.source && (
-        <FirstRunDialog
-          hostInfo={hostInfo}
-          capability={capabilityReport}
-          installedModels={installedModels}
-          integratedModelIds={INTEGRATED_MODELS.map((m) => m.id)}
-          onContinueManual={() => dismissFirstRun(false)}
-          onContinueToModels={() => dismissFirstRun(true)}
-        />
-      )}
+      {setupReady &&
+        firstRunPending &&
+        !state.source &&
+        !(
+          hostInfo &&
+          (hostInfo.launchProjectRequested || hostInfo.launchProjectName || hostInfo.launchProjectErrorCode) &&
+          (!launchProjectSettled || launchProjectPending)
+        ) && (
+          <FirstRunDialog
+            hostInfo={hostInfo}
+            capability={capabilityReport}
+            installedModels={installedModels}
+            integratedModelIds={INTEGRATED_MODELS.map((m) => m.id)}
+            onContinueManual={() => dismissFirstRun(false)}
+            onContinueToModels={() => dismissFirstRun(true)}
+          />
+        )}
 
       {state.toast && (
         <div className={`toast toast-${state.toast.tone}`} role="status" data-testid="toast">

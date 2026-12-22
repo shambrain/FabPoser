@@ -22,6 +22,7 @@ const ALLOWED_PATHS = [
   /^\/v1\/health$/,
   /^\/v1\/pair$/,
   /^\/v1\/preflight$/,
+  /^\/v1\/trust\/rotation$/,
   /^\/v1\/jobs$/,
   /^\/v1\/jobs\/([a-zA-Z0-9][a-zA-Z0-9._-]{1,79})$/,
   /^\/v1\/jobs\/([a-zA-Z0-9][a-zA-Z0-9._-]{1,79})\/(?:source|cancel|result|events|manifest)$/,
@@ -70,6 +71,8 @@ export interface PrivateComputeRequestOptions {
   path: string;
   method: 'GET' | 'POST' | 'DELETE';
   jobId: string;
+  /** Explicit unauthenticated probe (only used for /v1/health): omits Authorization. */
+  unauthenticated?: boolean;
   body?: Uint8Array | string;
   contentType?: string;
   signal?: AbortSignal;
@@ -308,6 +311,7 @@ export async function privateComputeRequest<T = unknown>(options: PrivateCompute
   const headers: Record<string, string> = {
     ...privateComputeHeaders(endpoint, options.jobId),
   };
+  if (options.unauthenticated === true) delete headers.Authorization;
   if (options.profile !== undefined) {
     if (!(PRIVATE_PROFILES as readonly string[]).includes(options.profile)) {
       throw new PrivateComputeTransportError('invalid-request', 'Private compute profile is invalid.');

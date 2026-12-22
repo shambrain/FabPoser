@@ -44,6 +44,40 @@ for (let i = 0; i < argv.length; i++) {
 mkdirSync(outDir, { recursive: true });
 const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 const MAX_MODEL_FILE_BYTES = 512 * 1024 * 1024;
+const PINNED_HOSTS = new Set([
+  'raw.githubusercontent.com',
+  'github.com',
+  'huggingface.co',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+]);
+function isAllowedModelUrl(raw) {
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || u.fragment) return false;
+  const host = u.hostname.toLowerCase();
+  return PINNED_HOSTS.has(host) || host.endsWith('.huggingface.co') || host.endsWith('.hf.co') || host.endsWith('.githubusercontent.com');
+}
+async function fetchAllowedModel(url, headers) {
+  let current = url;
+  if (!isAllowedModelUrl(current)) throw new Error('Model URL is not an allowlisted pinned HTTPS source.');
+  for (let redirects = 0; ; redirects++) {
+    const res = await fetch(current, { redirect: 'manual', headers });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      res.body?.cancel?.().catch(() => undefined);
+      if (!loc || redirects >= 5) throw new Error('Model download redirected too many times.');
+      current = new URL(loc, current).href;
+      if (!isAllowedModelUrl(current)) throw new Error('Model download redirected outside allowlisted HTTPS hosts.');
+      continue;
+    }
+    return res;
+  }
+}
 
 function sha256File(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -132,7 +166,7 @@ async function downloadVerified(ref) {
   let res;
   try {
     const headers = existing > 0 ? { Range: `bytes=${existing}-` } : undefined;
-    res = await fetch(ref.url, { redirect: 'follow', headers });
+    res = await fetchAllowedModel(ref.url, headers);
   } catch (err) {
     throw new Error(`Download failed for ${ref.file} (partial kept for resume): ${err instanceof Error ? err.message : String(err)}`);
   }

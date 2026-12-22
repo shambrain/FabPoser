@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v090-review-guardrails-before-after",
+  "sameBaseline": {
+    "backend": "local",
+    "upstreamRepository": "https://github.com/shitagaki-lab/see-through",
+    "upstreamRevision": "fc4440db7c076518e313f378e28b1504e9886a95",
+    "quantization": "nf4",
+    "resolution": 512,
+    "depthResolution": 512,
+    "steps": 30,
+    "seed": 42,
+    "groupOffload": true,
+    "cpuOffload": true,
+    "maxLayers": 23,
+    "outputFormat": "fabposer-seethrough-package",
+    "outputSchemaVersion": 1
+  },
+  "implementedChange": {
+    "module": "src/models/reconstructionReview.ts",
+    "uiSurface": "ReconstructionPanel candidate review (data-testid=reconstruct-quality-review); evaluated on the AI-only reconstructed composite (source layer excluded from the review composite, matching the normalized package/corpus evaluation)",
+    "behavior": "Review-only warnings computed from authored source alpha and AI reconstructed composite; no model output is altered, no semantic class is suppressed or deleted automatically.",
+    "thresholds": {
+      "foregroundAlpha": 128,
+      "opaqueAlphaBelow": 250,
+      "foregroundRecallMin": 0.75,
+      "backgroundContaminationMax": 0.05,
+      "opaqueSourceDroppedMax": 0.15,
+      "edgeColorMaeMax": 80.0,
+      "minLayerCount": 4
+    }
+  },
+  "before": {
+    "description": "v0.8.1 review guardrails covered retention/contamination/opaque-drop/wings/objects but did not explain opaque-source background uncertainty or transparent-edge color distortion.",
+    "automatedGuardrailFlagsInUi": null
+  },
+  "after": {
+    "description": "v0.9.0 review guardrails computed for the exact same immutable 15 baseline packages without rerunning or changing the model; adds review-only opaque-source background caution and transparent-edge color distortion warnings.",
+    "flaggedCount": 11,
+    "evaluatedCount": 15,
+    "flaggedArtworkIds": [
+      "corpus-angry-anime-girl",
+      "corpus-chibi-st-francis",
+      "corpus-dibujo-20-2",
+      "corpus-gopher-anime-schoolgirl-with-green-ball",
+      "corpus-mermaid-paulliu",
+      "corpus-red-suit-anime-girl-temple",
+      "corpus-red-suit-anime-girl-with-board",
+      "corpus-slime-girl",
+      "corpus-thinkchan",
+      "red-suit",
+      "sailor-fuku"
+    ],
+    "perArtwork": [
+      {
+        "artworkId": "corpus-angry-anime-girl",
+        "runId": "corpus-corpus-angry-anime-girl-512-s30",
+        "level": "warning",
+        "warnings": [
+          "Only 13% of the authored foreground is retained (review threshold 75%); large parts of the character may be missing."
+        ],
+        "qualitativeOverall": "poor"
+      },
+      {
+        "artworkId": "corpus-chibi-st-francis",
+        "runId": "corpus-corpus-chibi-st-francis-512-s30",
+        "level": "warning",
+        "warnings": [
+          "Transparent edge color differs from the authored source by 82/255 on average; matte edge colors or halos may be distorted.",
+          "An objects layer is present; review whether it contains real props or background/effect regions before keeping it."
+        ],
+        "qualitativeOverall": "good character with artifacts"
+      },
+      {
+        "artworkId": "corpus-cute-girl",
+        "runId": "corpus-corpus-cute-girl-512-s30",
+        "level": "ok",
+        "warnings": [],
+        "qualitativeOverall": "good except one eye"
+      },
+      {
+        "artworkId": "corpus-dibujo-20-2",
+        "runId": "corpus-corpus-dibujo-20-2-512-s30",
+        "level": "warning",
+        "warnings": [
+          "Only 63% of the authored foreground is retained (review threshold 75%); large parts of the character may be missing."
+        ],
+        "qualitativeOverall": "partial/poor"
+      },
+      {
+        "artworkId": "corpus-girl-in-sailor-fuku-publicdomainq",
+        "runId": "corpus-corpus-girl-in-sailor-fuku-publicdomainq-512-s30",
+        "level": "ok",
+        "warnings": [],
+        "qualitativeOverall": "very good"
+      },
+      {
+        "artworkId": "corpus-gopher-anime-schoolgirl-with-green-ball",
+        "runId": "corpus-corpus-gopher-anime-schoolgirl-with-green-ball-512-s30",
+        "level": "caution",
+        "warnings": [
+          "An objects layer is present; review whether it contains real props or background/effect regions before keeping it."
+        ],
+        "qualitativeOverall": "very good"
+      },
+      {
+        "artworkId": "corpus-kuudere-girl",
+        "runId": "corpus-corpus-kuudere-girl-512-s30",
+        "level": "ok",
+        "warnings": [],
+        "qualitativeOverall": "very good"
+      },
+      {
+        "artworkId": "corpus-mermaid-paulliu",
+        "runId": "corpus-corpus-mermaid-paulliu-512-s30",
+        "level": "warning",
+        "warnings": [
+          "Only 52% of the authored foreground is retained (review threshold 75%); large parts of the character may be missing."
+        ],
+        "qualitativeOverall": "partial"
+      },
+      {
+        "artworkId": "corpus-red-suit-anime-girl-temple",
+        "runId": "corpus-corpus-red-suit-anime-girl-temple-512-s30",
+        "level": "warning",
+        "warnings": [
+          "74% of the effectively opaque source became transparent; opaque backgrounds or scene elements were removed or reclassified.",
+          "The source is effectively opaque; authored alpha cannot verify background separation. Review background/effect leftovers and mislabeled wings/objects layers (no automatic suppression is applied)."
+        ],
+        "qualitativeOverall": "character extraction good; full-frame scene reconstruction lost"
+      },
+      {
+        "artworkId": "corpus-red-suit-anime-girl-with-board",
+        "runId": "corpus-corpus-red-suit-anime-girl-with-board-512-s30",
+        "level": "warning",
+        "warnings": [
+          "23% of the effectively opaque source became transparent; opaque backgrounds or scene elements were removed or reclassified.",
+          "The source is effectively opaque; authored alpha cannot verify background separation. Review background/effect leftovers and mislabeled wings/objects layers (no automatic suppression is applied).",
+          "An objects layer is present; review whether it contains real props or background/effect regions before keeping it."
+        ],
+        "qualitativeOverall": "good scene retention with partial background drop"
+      },
+      {
+        "artworkId": "corpus-slime-girl",
+        "runId": "corpus-corpus-slime-girl-512-s30",
+        "level": "caution",
+        "warnings": [
+          "An objects layer is present; review whether it contains real props or background/effect regions before keeping it."
+        ],
+        "qualitativeOverall": "partial with semantic hallucination"
+      },
+      {
+        "artworkId": "corpus-thinkchan",
+        "runId": "corpus-corpus-thinkchan-512-s30",
+        "level": "warning",
+        "warnings": [
+          "43% of the effectively opaque source became transparent; opaque backgrounds or scene elements were removed or reclassified.",
+          "The source is effectively opaque; authored alpha cannot verify background separation. Review background/effect leftovers and mislabeled wings/objects layers (no automatic suppression is applied)."
+        ],
+        "qualitativeOverall": "partial"
+      },
+      {
+        "artworkId": "publicdomainq-girl",
+        "runId": "anime-girl-512-s30c",
+        "level": "ok",
+        "warnings": [],
+        "qualitativeOverall": "usable with visible artifacts"
+      },
+      {
+        "artworkId": "red-suit",
+        "runId": "red-suit-512-s30",
+        "level": "warning",
+        "warnings": [
+          "70% of the effectively opaque source became transparent; opaque backgrounds or scene elements were removed or reclassified.",
+          "The source is effectively opaque; authored alpha cannot verify background separation. Review background/effect leftovers and mislabeled wings/objects layers (no automatic suppression is applied).",
+          "A wings layer was inferred from an effectively opaque source; verify whether it is genuine character anatomy or background/effect misclassification (no automatic suppression is applied)."
+        ],
+        "qualitativeOverall": "poor background/effect handling; usable character extraction only with correction"
+      },
+      {
+        "artworkId": "sailor-fuku",
+        "runId": "corpus-sailor-fuku-512-s30",
+        "level": "warning",
+        "warnings": [
+          "Transparent edge color differs from the authored source by 90/255 on average; matte edge colors or halos may be distorted.",
+          "An objects layer is present; review whether it contains real props or background/effect regions before keeping it."
+        ],
+        "qualitativeOverall": "good"
+      }
+    ]
+  },
+  "observedGuardrailLimits": [
+    "Guardrails are review aids, not ground truth or calibrated confidence scores.",
+    "They detect major alpha retention loss, background contamination, opaque background removal, transparent-edge color distortion, opaque-source background uncertainty, and wings/objects layer presence; they do not detect every localized defect (for example cute-girl's single missing eye or chibi's soft boundary) - those remain visible in the review preview and qualitative visual review.",
+    "Opaque-source packages have no reference mask; the opaque-drop warning is a heuristic about alpha loss, not semantic accuracy."
+  ]
+}

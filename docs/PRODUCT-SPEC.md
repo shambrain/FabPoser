@@ -801,3 +801,13 @@ unverified.** Evidence: `docs/evidence/v061-real-backend-validation.md`,
 - Large binary projects (>64 MiB) save over a bounded chunked native WebView2 streaming protocol because a single >512 MB request crashed the renderer; atomic temp/move semantics, failure cleanup and orphan cleanup are verified.
 - Legacy JSON compatibility is bounded to 448 MiB (64 MiB below V8 max string length; real 392 MB project supported); `.fabposer` binary remains the default save format.
 - Native TLS allowlist now covers the complete private-compute header contract; live loopback real job and cancellation/security negatives are documented. Production remote-host validation remains unverified.
+
+## v0.9.0 product update (2026-12-22)
+
+- Windows distribution is a per-user self-contained .NET 10 win-x64 + Inno Setup 6 installer (no admin required) with WebView2 Runtime detection/evergreen bootstrapper fallback, per-user `.fposer`/`.fabposer` associations, upgrade-safe AppId, uninstaller, and preserved user project/model-cache data under `%LOCALAPPDATA%\FabPoser`. Code signing and clean-VM validation remain pending.
+- First-run setup shows component/build/WebView2/disk/hardware/model checks and offers manual/CPU mode or explicit Model Manager; the full manual editor works without a model or validated GPU.
+- Hardware capabilities are classified from real probes; vendor name alone never claims GPU acceleration. The AMD RX 6700 XT Windows 10 ROCm route remains capability-validated-community. Supported local model downloads use a separate user cache with resumable verified downloads, host-side pinned catalog validation, progress/cancel, disk-space preflight and explicit delete confirmation.
+- Review-only reconstruction guardrails now include transparent-edge color warning and opaque-source background caution; no destructive class suppression is added. Independent human artist review remains pending.
+- Binary schema v5 save/open is symmetric (builder enforces strict parser limits/validation); embedded source image decode is dimension/bomb bounded; chunked upload handles are navigation/stale/race guarded. Legacy JSON remains capped at 448 MiB.
+- Native TLS rotation is explicit and authenticated (`/v1/trust/rotation` advertised over the pinned session, client adoption only via user action, prepared pin cleared on pair/revoke/expiry); shipped desktop licenses and See-through notices are included with the installer.
+- Honest pending scope: clean-machine VM, second-PC/production remote TLS, human panel, NVIDIA/Linux/CUDA/BF16, literal VHD disk-full/electrical power loss, code signing.

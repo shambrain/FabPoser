@@ -180,3 +180,24 @@ Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented
 - Reconstruction review candidate panel now includes a review-only quality guardrail block (`data-testid=reconstruct-quality-review`) warning about low authored-alpha retention, background contamination, opaque-source alpha drop, low layer count and wings/objects review notices; no automatic layer deletion/suppression.
 - Save flow: desktop `saveLocalBlob` uses bounded 32 MiB chunked POSTs above 64 MiB to avoid WebView2 renderer closure on very large projects; native host temp cleanup and validation are covered by `scripts/project-writer-crash-test.mjs` and `scripts/desktop-large-project-test.mjs`.
 - Worker-server diagnostics (`--request-log`, `--upload-delay-ms`, `--download-delay-ms`, `--tamper-download-file`) exist for integration/negative tests; defaults are off/0 and no secrets are logged.
+
+## v0.9.0 production qualification UI handoff (2026-12-22)
+
+- **First-run dialog** (`FirstRunDialog.tsx`, test hook `first-run-dialog`): component checks
+  (build version, native host/WebView2, free disk, installed model count), hardware facts and
+  capability profiles, explicit AI status, warnings, and two actions ? *Continue in manual / CPU
+  mode* and *Continue & open Model Manager*. Shown once per profile; suppressed while an
+  associated project launch is resolving; association open does not persist completion.
+- **Model Manager** (reuses settings/reconstruction tokens): model variant/precision, size,
+  revision, SHA-256 prefix, license, disk-space preflight, explicit *Install verified*, resumable
+  progress/cancel, delete confirmation explaining saved projects keep embedded depth assets, and
+  browser-mode CLI commands.
+- **Private Worker rotation card**: pairing/consent/preflight/job states retained; adds pending
+  next-certificate pin with fetch/adopt/discard actions and explicit warning that adoption
+  changes trust for the next reconnect.
+- **Capability/fallback** surfaces use existing badges/notices: validated vs
+  capability-validated-community vs unvalidated accelerator, CPU WASM/manual fallback, low-memory
+  and no-inference-runtime states.
+- **Installer** ships the same built web UI plus `licenses/` and `docs/third-party/see-through/`
+  acknowledgement texts. No new visual theme or component primitives were introduced; actual
+  built-desktop screenshots/evidence are under `docs/evidence/v090-*`.

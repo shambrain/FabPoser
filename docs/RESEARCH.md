@@ -640,3 +640,10 @@ recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
   live native certificate-pin private transport, and full-resolution very-large (e.g. 3203x2212
   15-layer, ~737 MB JSON) single-file project persistence. Details:
   `docs/evidence/v061-real-backend-validation.md`, `v061-real-artwork-evaluation.md`.
+
+## v0.9.0 qualification update (2026-12-22)
+
+- Windows distribution research settled on self-contained .NET 10 win-x64 + Inno Setup 6.7.3 per-user install (no admin), WebView2 Evergreen detection with bundled official bootstrapper (pinned SHA-256 + Microsoft Authenticode signer), file associations, upgrade-safe AppId and preserved user data/model cache. Disposable clean-VM and code-signing validation remain pending.
+- Capability evidence is operation-probe based; vendor names do not prove acceleration. AMD RX 6700 XT Windows 10 ROCm remains capability-validated-community; NVIDIA/Linux/CUDA 12.8/Docker/BF16 remain unexecuted with static prerequisites documented in `docs/evidence/v090-cuda-linux-status.md`.
+- Blind human qualitative review package generated (15 anonymized artworks, pending reviewers); review-only guardrails extended with disclosed heuristic limits. No destructive class suppression.
+- Persistence stress measured 737,047,368-byte 3694x2320 15-layer container with warm-cache I/O timings and whole-process RSS baseline/peak; literal VHD disk-full/electrical power loss not performed. Native TLS certificate rotation, security hardening and five independent reviews recorded under `docs/evidence/v090-*`.

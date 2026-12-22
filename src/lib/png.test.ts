@@ -107,6 +107,41 @@ describe('PNG codec', () => {
     await expect(decodePng(new Uint8Array([1, 2, 3]))).rejects.toThrow();
   });
 
+  it('rejects a PNG whose compressed stream expands beyond the declared dimensions', async () => {
+    const crcTable = new Uint32Array(256).map((_, n) => {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      return c >>> 0;
+    });
+    const crc = (buf: Uint8Array) => {
+      let c = 0xffffffff;
+      for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    };
+    const out: number[] = [137, 80, 78, 71, 13, 10, 26, 10];
+    const chunk = (type: string, data: Uint8Array) => {
+      const len = data.length;
+      const typeAndData = new Uint8Array(4 + len);
+      for (let i = 0; i < 4; i++) typeAndData[i] = type.charCodeAt(i);
+      typeAndData.set(data, 4);
+      out.push((len >>> 24) & 255, (len >>> 16) & 255, (len >>> 8) & 255, len & 255);
+      out.push(...typeAndData);
+      const c = crc(typeAndData);
+      out.push((c >>> 24) & 255, (c >>> 16) & 255, (c >>> 8) & 255, c & 255);
+    };
+    const ihdr = new Uint8Array(13);
+    const dv = new DataView(ihdr.buffer);
+    dv.setUint32(0, 1, false);
+    dv.setUint32(4, 1, false);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    chunk('IHDR', ihdr);
+    // 1x1 RGBA expects 5 inflated bytes; this stream inflates to 4096 bytes.
+    chunk('IDAT', new Uint8Array(deflateSync(new Uint8Array(4096))));
+    chunk('IEND', new Uint8Array(0));
+    await expect(decodePng(new Uint8Array(out))).rejects.toThrow(/declared dimensions|does not match/i);
+  });
+
   it('base64 helpers round-trip large binary buffers', () => {
     const bytes = new Uint8Array(200_000);
     for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 31) & 255;

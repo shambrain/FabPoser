@@ -69,6 +69,61 @@ describe('reviewReconstructionQuality', () => {
     expect(review.level).toBe('warning');
   });
 
+  it('warns on opaque sources that background separation cannot be verified without authored alpha', () => {
+    const w = 6;
+    const h = 6;
+    const source = rgba(w, h, 255);
+    const composite = source.slice();
+    composite[(2 * w + 2) * 4] = 180;
+    composite[(2 * w + 2) * 4 + 1] = 120;
+    composite[(2 * w + 2) * 4 + 2] = 60;
+    const review = reviewReconstructionQuality({
+      sourceRgba: source,
+      compositeRgba: composite,
+      width: w,
+      height: h,
+      layers: [{ tag: 'face' }, { tag: 'front hair' }, { tag: 'back hair' }, { tag: 'topwear' }],
+    });
+    expect(review.warnings.some((x) => /effectively opaque/i.test(x) && /background/i.test(x))).toBe(true);
+    expect(review.level).toBe('caution');
+  });
+
+  it('warns when transparent-source edge colors differ strongly from the authored source', () => {
+    const w = 12;
+    const h = 12;
+    const source = rgba(w, h, 0, 30);
+    const composite = rgba(w, h, 0, 30);
+    for (let y = 2; y < 10; y++) {
+      for (let x = 2; x < 10; x++) {
+        const i = (y * w + x) * 4;
+        source[i] = source[i + 1] = source[i + 2] = 80;
+        source[i + 3] = 255;
+        composite[i] = composite[i + 1] = composite[i + 2] = 80;
+        composite[i + 3] = 255;
+      }
+    }
+    // Create a half-transparent edge ring in the source with very different colors in the composite.
+    for (let x = 2; x < 10; x++) {
+      for (const y of [1, 10]) {
+        const i = (y * w + x) * 4;
+        source[i] = source[i + 1] = source[i + 2] = 200;
+        source[i + 3] = 128;
+        composite[i] = composite[i + 1] = composite[i + 2] = 10;
+        composite[i + 3] = 128;
+      }
+    }
+    const review = reviewReconstructionQuality({
+      sourceRgba: source,
+      compositeRgba: composite,
+      width: w,
+      height: h,
+      layers: [{ tag: 'face' }, { tag: 'front hair' }, { tag: 'back hair' }, { tag: 'topwear' }],
+    });
+    expect(review.metrics.edgeColorMae).toBeGreaterThan(80);
+    expect(review.warnings.some((x) => /edge color/i.test(x))).toBe(true);
+    expect(review.level).toBe('warning');
+  });
+
   it('treats a source with no transparent pixels as opaque and flags tiny layer counts', () => {
     const w = 6;
     const h = 6;

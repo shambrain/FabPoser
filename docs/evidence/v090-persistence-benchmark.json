@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v090-persistence-benchmark",
+  "generatedAt": "2026-12-22T10:39:51Z",
+  "benchmarks": [
+    {
+      "name": "real-ui-reconstruction-74mb",
+      "sourceEvidence": "docs/evidence/v081-live-loopback-native-tls.json",
+      "containerBytes": 74662766,
+      "compression": "none (content-addressed raw assets; binary/legacy ratio not measured for this artifact)",
+      "sceneLayers": 13,
+      "manifestBytes": 26910,
+      "saveMsDesktopChunked": 1462,
+      "openMsDesktop": null,
+      "openNote": "Reopen verified in desktop (source + 12 derived layers + group restored) but no separate open latency or exact-front hash was measured for this artifact in v0.8.1/v0.9.",
+      "peakMemoryNote": "not separately sampled",
+      "exactFrontVerified": false
+    },
+    {
+      "name": "historical-v4-392mb-to-binary",
+      "sourceEvidence": "docs/evidence/v081-binary-container-node.json",
+      "legacyJsonBytes": 392191530,
+      "containerBytes": 294155521,
+      "binaryToLegacyRatio": 0.75,
+      "compression": "none (raw content-addressed binary vs base64 legacy JSON)",
+      "layers": 15,
+      "assets": 34,
+      "legacyParseMs": 7634,
+      "binaryBuildMs": 266,
+      "binaryParseMs": 647,
+      "desktopOpenMs": 9766,
+      "desktopNativeSaveBytes": 294155522,
+      "desktopOpenSource": "docs/evidence/v081-desktop-real-package-validation.json",
+      "peakMemoryNote": "Legacy boundary desktop/WebView2 aggregate peak 5,611.4 MB measured in v081-legacy-json-boundary.json; binary desktop peak not separately sampled",
+      "exactFrontVerified": true,
+      "exactFrontEvidence": "v081 real-package workflow and v0.9 installed/manual and stress reopen checks; stress composite is flat composeScene, not WebGL viewport",
+      "comparisonNote": "projectBinary.real.test.ts verifies layers, transforms, buffers, asset refs, See-through metadata and source hash/bytes; it does not assert full byte equality of every manifest field or selectedNodeIds/editRevision, so wording is narrowed from 'identical scene/edit state'."
+    },
+    {
+      "name": "stress-737mb-representative-binary",
+      "sourceEvidence": "docs/evidence/v090-persistence-stress.json",
+      "dimensions": [3694, 2320],
+      "sceneLayers": 16,
+      "insertedLayers": 15,
+      "assets": 38,
+      "manifestBytes": 15461,
+      "containerBytes": 737047368,
+      "compression": "none (raw content-addressed raw assets; ratio vs raw asset payload = 1.0)",
+      "buildMs": 635,
+      "fileWriteMs": 446,
+      "fileReadMs": 312,
+      "parseMs": 1014,
+      "fileWriteCacheAffectedMBps": 1654.1,
+      "fileReadCacheAffectedMBps": 2364.1,
+      "ioNote": "writeFileSync/readFileSync wall timings on warm OS page cache; not fsync-durable or cold-disk throughput; CPU time not separately instrumented.",
+      "rssBaselineMb": 63.9,
+      "peakProcessRssMb": 3849.8,
+      "rssNote": "Whole Node test-process RSS including test-harness copies (input buffers, concatenated container, parsed assets and composites); not an isolated persistence-pipeline figure.",
+      "cpuTimeMs": null,
+      "cpuTimeNote": "not separately instrumented; SHA-256 verification and exact PNG source decode included in buildMs/parseMs",
+      "sceneGraphDigestSha256": "3d7b1554e3cc0f37cbe0e1f7cf3b8bdf315bffb271ef500c8232bf36879c7315",
+      "flatCompositeRgbaSha256": "54ebf901ed5c9a014b378673981ad9a107a3ea6d110ce40165e518b9382822f8",
+      "exactFrontVerified": false,
+      "compositePath": "composeScene flat 2D compositor from reopened source decoded via exact PNG decoder (not WebGL ViewportEngine exact-front export)",
+      "class": "synthetic deterministic realistic-buffer stress scene, not an AI inference run",
+      "environment": {
+        "node": "v26.12.1",
+        "platform": "win32",
+        "release": "10.0.19045",
+        "arch": "x64",
+        "cpu": "AMD Ryzen 5 7600X 6-Core Processor",
+        "totalMemGb": 31.1
+      }
+    }
+  ],
+  "deduplication": {
+    "coveredBy": "src/state/projectBinary.test.ts content-addressed dedupe test",
+    "stressUniqueAssets": 38
+  },
+  "notPerformed": [
+    "Literal constrained-VHD disk-full installation/save (non-admin host without disposable volume); native writer simulates input-stream ERROR_DISK_FULL, real locked-destination move failure and process termination instead.",
+    "Electrical power-loss validation in a disposable VM.",
+    "Separate CPU-time instrumentation for build/parse beyond wall-clock timings.",
+    "PID-scoped desktop memory sampling for the legacy 440/450 MiB boundary probe."
+  ]
+}

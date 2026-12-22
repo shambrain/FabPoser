@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DEPTH_MODELS,
@@ -20,12 +20,27 @@ describe('model registry', () => {
       expect(m.files.length).toBeGreaterThan(0);
       for (const f of m.files) {
         expect(f.url).toMatch(/^https:\/\//);
+        expect(f.url).toContain(m.revision);
         expect(f.bytes).toBeGreaterThan(1000);
         expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
       }
       expect(m.weightsLicense.length).toBeGreaterThan(3);
       expect(m.codeLicense.length).toBeGreaterThan(3);
       expect(m.revision.length).toBeGreaterThan(5);
+    }
+  });
+
+  it('keeps the host-side pinned native download catalog in sync with the TypeScript registry', () => {
+    const catalog = JSON.parse(readFileSync(join(process.cwd(), 'desktop', 'FabPoser.Desktop', 'model-catalog.json'), 'utf8')) as {
+      models: Record<string, { revision: string; files: Array<{ file: string; url: string; bytes: number; sha256: string }> }>;
+    };
+    expect(Object.keys(catalog.models).sort()).toEqual([...DOWNLOADABLE_MODEL_IDS].sort());
+    for (const id of DOWNLOADABLE_MODEL_IDS) {
+      const model = getModel(id)!;
+      expect(catalog.models[id].revision).toBe(model.revision);
+      expect(catalog.models[id].files.map((f) => ({ file: f.file, url: f.url, bytes: f.bytes, sha256: f.sha256 }))).toEqual(
+        model.files.map((f) => ({ file: f.file, url: f.url, bytes: f.bytes, sha256: f.sha256 })),
+      );
     }
   });
 

@@ -1,0 +1,87 @@
+{
+  "startedAt": "2026-12-22T10:39:38.492Z",
+  "kind": "fabposer-v090-native-tls-certificate-rotation",
+  "scopeNote": "Actual built desktop/WebView2 + C# NativeTlsTransport + actual worker server.py in mock protocol mode with controlled single-host certificates. Not production remote-host, public-CA or second-machine validation.",
+  "checks": [
+    {
+      "name": "desktop WebView2 diagnostic port opens",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "valid initial certificate pairs over native TLS and yields a short-lived session",
+      "pass": true,
+      "detail": "{\"protocolVersion\":1,\"endpointId\":\"rotation-worker\",\"workerName\":\"Rotation Test Worker\",\"workerVersion\":\"0.6.1\",\"sessionToken\":\"<redacted>\",\"expire"
+    },
+    {
+      "name": "unauthenticated certificate-rotation request is rejected",
+      "pass": true,
+      "detail": "{\"protocolVersion\": 1, \"error\": {\"code\": \"unauthenticated\", \"message\": \"Pairing session is missing, invalid or expired.\"}}"
+    },
+    {
+      "name": "authenticated session retrieves the operator-configured next certificate pin",
+      "pass": true,
+      "detail": "{\"protocolVersion\":1,\"currentPinSha256\":\"9f59a0b01078f503854f3e81b514251995a15ceb6fea05772eeb1940fd153ab7\",\"nextPinSha256\":\"2366a44f13032df59fd55bae1608266e2c21ec7b2d066f4cbf54e6d44c27998e\"}"
+    },
+    {
+      "name": "replayed rotation request is rejected",
+      "pass": true,
+      "detail": "{\"protocolVersion\": 1, \"error\": {\"code\": \"replayed-request\", \"message\": \"Request was replayed or is outside the allowed timestamp window.\"}}"
+    },
+    {
+      "name": "rotation request with changed client pin is rejected as certificate-mismatch",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (pin-mismatch).\"}"
+    },
+    {
+      "name": "interrupted rotation leaves current pin/session valid and next pin unchanged",
+      "pass": true,
+      "detail": "{\"protocolVersion\":1,\"currentPinSha256\":\"9f59a0b01078f503854f3e81b514251995a15ceb6fea05772eeb1940fd153ab7\",\"nextPinSha256\":\"2366a44f13032df59fd55bae1608266e2c21ec7b2d066f4cbf54e6d4"
+    },
+    {
+      "name": "wrong-hostname certificate is rejected with actionable hostname mismatch",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (hostname-mismatch).\"}"
+    },
+    {
+      "name": "expired certificate is rejected with actionable expiry error",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (expired-or-not-yet-valid).\"}"
+    },
+    {
+      "name": "untrusted issuer certificate is rejected",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (untrusted-issuer).\"}"
+    },
+    {
+      "name": "changed server certificate is rejected while trusting only the old pin",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (pin-mismatch).\"}"
+    },
+    {
+      "name": "valid replacement certificate works once its pin is trusted",
+      "pass": true,
+      "detail": "{\"protocolVersion\":1,\"endpointId\":\"rotation-worker\",\"workerName\":\"Rotation Test Worker\",\"workerVersion\":\"0.6.1\",\"sessionToken\":\"<redacted>\",\"expire"
+    },
+    {
+      "name": "old pin is rejected after server certificate replacement",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (pin-mismatch).\"}"
+    },
+    {
+      "name": "revoked pairing rejects subsequent authenticated rotation access",
+      "pass": true,
+      "detail": "{\"protocolVersion\": 1, \"revoked\": true} | {\"protocolVersion\": 1, \"error\": {\"code\": \"unauthenticated\", \"message\": \"Pairing session is missing, invalid or expired.\""
+    },
+    {
+      "name": "expired pairing session is rejected with unauthenticated error",
+      "pass": true,
+      "detail": "{\"protocolVersion\": 1, \"error\": {\"code\": \"unauthenticated\", \"message\": \"Pairing session is missing, invalid or expired.\"}}"
+    }
+  ],
+  "finishedAt": "2026-12-22T10:39:45.614Z",
+  "summary": {
+    "total": 15,
+    "passed": 15
+  }
+}

@@ -70,14 +70,87 @@ public sealed class ModelCacheManager
         "raw.githubusercontent.com",
         "github.com",
         "huggingface.co",
-        "machinelearning.apple.com",
         "objects.githubusercontent.com",
         "release-assets.githubusercontent.com",
     };
+    private static readonly Regex UrlPinRegex = new("/resolve/[0-9a-f]{40}/", RegexOptions.Compiled);
+
+    private sealed class PinnedCatalogFile
+    {
+        public string File { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
+        public long Bytes { get; set; }
+        public string Sha256 { get; set; } = string.Empty;
+    }
+
+    private sealed class PinnedCatalogModel
+    {
+        public string Revision { get; set; } = string.Empty;
+        public string ModelName { get; set; } = string.Empty;
+        public string License { get; set; } = string.Empty;
+        public List<PinnedCatalogFile> Files { get; set; } = new();
+    }
+
+    private sealed class PinnedCatalogRoot
+    {
+        public Dictionary<string, PinnedCatalogModel> Models { get; set; } = new(StringComparer.Ordinal);
+    }
+
+    private static readonly Lazy<PinnedCatalogRoot> PinnedCatalog = new(LoadPinnedCatalog);
+
+    private static PinnedCatalogRoot LoadPinnedCatalog()
+    {
+        var assembly = typeof(ModelCacheManager).Assembly;
+        using var stream = assembly.GetManifestResourceStream("FabPoser.Desktop.model-catalog.json")
+            ?? assembly.GetManifestResourceNames().Select(n => assembly.GetManifestResourceStream(n))
+                .FirstOrDefault(s => s is not null)
+            ?? throw new ModelCacheException("catalog-missing", "Pinned model catalog resource is missing from the desktop host.");
+        var root = JsonSerializer.Deserialize<PinnedCatalogRoot>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            ?? throw new ModelCacheException("catalog-missing", "Pinned model catalog is invalid.");
+        return root;
+    }
+
+    public static void ValidatePinnedDownload(string? modelId, string url, string fileName, long expectedBytes, string expectedSha256)
+    {
+        if (string.IsNullOrWhiteSpace(modelId) || !ModelIdRegex.IsMatch(modelId))
+            throw new ModelCacheException("invalid-request", "A pinned model id is required for desktop downloads.");
+        if (!PinnedCatalog.Value.Models.TryGetValue(modelId, out var model))
+            throw new ModelCacheException("invalid-request", "Model id is not in the pinned catalog.");
+        if (!UrlPinRegex.IsMatch(url))
+            throw new ModelCacheException("invalid-url", "Model download URL must reference a pinned revision.");
+        var match = model.Files.FirstOrDefault(f =>
+            string.Equals(f.Url, url, StringComparison.Ordinal) &&
+            string.Equals(f.File, fileName, StringComparison.Ordinal) &&
+            f.Bytes == expectedBytes &&
+            string.Equals(f.Sha256, expectedSha256, StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+            throw new ModelCacheException("invalid-request", "Download request does not match the pinned catalog entry for this model.");
+    }
+
+    public static string ValidatePinnedCompletion(string? modelId, string revision, IReadOnlyList<ModelFileSpec> files)
+    {
+        if (string.IsNullOrWhiteSpace(modelId) || !ModelIdRegex.IsMatch(modelId) ||
+            !PinnedCatalog.Value.Models.TryGetValue(modelId, out var model))
+            throw new ModelCacheException("invalid-request", "Model id is not in the pinned catalog.");
+        if (!string.Equals(model.Revision, revision, StringComparison.Ordinal))
+            throw new ModelCacheException("invalid-request", "Model revision does not match the pinned catalog.");
+        if (files.Count != model.Files.Count)
+            throw new ModelCacheException("invalid-request", "Model file list does not match the pinned catalog.");
+        foreach (var pinned in model.Files)
+        {
+            if (!files.Any(f =>
+                string.Equals(f.File, pinned.File, StringComparison.Ordinal) &&
+                f.Bytes == pinned.Bytes &&
+                string.Equals(f.Sha256, pinned.Sha256, StringComparison.OrdinalIgnoreCase)))
+                throw new ModelCacheException("invalid-request", "Model file metadata does not match the pinned catalog.");
+        }
+        return model.License;
+    }
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public string ModelsRoot { get; }
     public bool AllowLoopbackHttpForTests { get; }
+    private readonly SemaphoreSlim _mutationGate = new(1, 1);
 
     public ModelCacheManager(string modelsRoot, bool allowLoopbackHttpForTests = false)
     {
@@ -362,68 +435,84 @@ public sealed class ModelCacheManager
             throw new ModelCacheException("invalid-request", "Model revision is invalid.");
         if (files is null || files.Count == 0 || files.Count > 16)
             throw new ModelCacheException("invalid-request", "Model file list is missing or too large.");
-        var verified = new List<ModelFileSpec>();
-        foreach (var spec in files)
+        await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            ValidateHash(spec.Sha256);
-            if (spec.Bytes <= 0 || spec.Bytes > MaxModelFileBytes)
-                throw new ModelCacheException("invalid-request", "Model file size is invalid.");
-            var path = ResolveFilePath(spec.File);
-            if (!File.Exists(path))
-                throw new ModelCacheException("not-found", $"Model file {spec.File} is not present in the cache.");
-            var info = new FileInfo(path);
-            if (info.Length != spec.Bytes)
-                throw new ModelCacheException("size-mismatch", $"Model file {spec.File} size does not match metadata.");
-            var hash = ComputeSha256(path);
-            if (!string.Equals(hash, spec.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new ModelCacheException("hash-mismatch", $"Model file {spec.File} failed SHA-256 verification.");
-            verified.Add(new ModelFileSpec { File = spec.File, Sha256 = hash, Bytes = spec.Bytes });
-            cancellationToken.ThrowIfCancellationRequested();
+            var verified = new List<ModelFileSpec>();
+            foreach (var spec in files)
+            {
+                ValidateHash(spec.Sha256);
+                if (spec.Bytes <= 0 || spec.Bytes > MaxModelFileBytes)
+                    throw new ModelCacheException("invalid-request", "Model file size is invalid.");
+                var path = ResolveFilePath(spec.File);
+                if (!File.Exists(path))
+                    throw new ModelCacheException("not-found", $"Model file {spec.File} is not present in the cache.");
+                var info = new FileInfo(path);
+                if (info.Length != spec.Bytes)
+                    throw new ModelCacheException("size-mismatch", $"Model file {spec.File} size does not match metadata.");
+                var hash = ComputeSha256(path);
+                if (!string.Equals(hash, spec.Sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new ModelCacheException("hash-mismatch", $"Model file {spec.File} failed SHA-256 verification.");
+                verified.Add(new ModelFileSpec { File = spec.File, Sha256 = hash, Bytes = spec.Bytes });
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            var installedAt = DateTime.UtcNow.ToString("O");
+            var root = ReadInstalledRoot();
+            var models = (JsonObject)root["models"]!;
+            var entry = JsonSerializer.SerializeToNode(new { revision, installedAt, license, files = verified }, JsonOptions) as JsonObject
+                ?? throw new ModelCacheException("invalid-request", "Could not encode model metadata.");
+            models[modelId] = entry;
+            WriteInstalledRoot(root);
+            return new InstalledModelRecord { ModelId = modelId, Revision = revision, InstalledAt = installedAt, License = license, Files = verified };
         }
-        var installedAt = DateTime.UtcNow.ToString("O");
-        var root = ReadInstalledRoot();
-        var models = (JsonObject)root["models"]!;
-        var entry = JsonSerializer.SerializeToNode(new { revision, installedAt, license, files = verified }, JsonOptions) as JsonObject
-            ?? throw new ModelCacheException("invalid-request", "Could not encode model metadata.");
-        models[modelId] = entry;
-        WriteInstalledRoot(root);
-        return new InstalledModelRecord { ModelId = modelId, Revision = revision, InstalledAt = installedAt, License = license, Files = verified };
+        finally
+        {
+            _mutationGate.Release();
+        }
     }
 
     public ModelDeleteResult DeleteModel(string modelId)
     {
         if (string.IsNullOrWhiteSpace(modelId) || !ModelIdRegex.IsMatch(modelId))
             throw new ModelCacheException("invalid-request", "Model id is invalid.");
-        var root = ReadInstalledRoot();
-        var models = (JsonObject)root["models"]!;
-        if (models[modelId] is not JsonObject entry)
-            throw new ModelCacheException("not-found", "Model is not installed in this cache.");
-        var files = new List<string>();
-        if (entry["files"] is JsonArray fileArray)
+        _mutationGate.Wait();
+        try
         {
-            foreach (var node in fileArray)
+            var root = ReadInstalledRoot();
+            var models = (JsonObject)root["models"]!;
+            if (models[modelId] is not JsonObject entry)
+                throw new ModelCacheException("not-found", "Model is not installed in this cache.");
+            var files = new List<string>();
+            if (entry["files"] is JsonArray fileArray)
             {
-                var file = node?["file"]?.GetValue<string>();
-                if (string.IsNullOrWhiteSpace(file)) throw new ModelCacheException("invalid-request", "Installed model metadata contains an invalid file entry.");
-                // Validate every path before removing anything.
-                ResolveFilePath(file);
-                files.Add(file);
+                foreach (var node in fileArray)
+                {
+                    var file = node?["file"]?.GetValue<string>();
+                    if (string.IsNullOrWhiteSpace(file)) throw new ModelCacheException("invalid-request", "Installed model metadata contains an invalid file entry.");
+                    // Validate every path before removing anything.
+                    ResolveFilePath(file);
+                    files.Add(file);
+                }
             }
+            var removed = new List<string>();
+            foreach (var file in files)
+            {
+                var path = ResolveFilePath(file);
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                    removed.Add(file);
+                }
+                TryDelete(path + ".part");
+            }
+            models.Remove(modelId);
+            WriteInstalledRoot(root);
+            return new ModelDeleteResult { ModelId = modelId, RemovedFiles = removed };
         }
-        var removed = new List<string>();
-        foreach (var file in files)
+        finally
         {
-            var path = ResolveFilePath(file);
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-                removed.Add(file);
-            }
-            TryDelete(path + ".part");
+            _mutationGate.Release();
         }
-        models.Remove(modelId);
-        WriteInstalledRoot(root);
-        return new ModelDeleteResult { ModelId = modelId, RemovedFiles = removed };
     }
 
     public List<string> CleanupStalePartials(TimeSpan maxAge)

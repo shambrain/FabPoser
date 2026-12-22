@@ -88,3 +88,12 @@ Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented
 ## v0.6.1 per-layer editing & private compute (2026-12-20)
 
 Page 09 adds `v061-layer-alpha-editor`, `v061-layer-depth-editor` and `v061-private-worker-paired` frames (exports under `docs/design/v061-*.png`; handoff in `docs/design/DEVELOPER-HANDOFF.md`). Per-layer alpha/local-depth editing and private worker pairing/preflight/job/review states are implemented as real React controls, not screenshots. **2026-12-21 update:** real pinned NF4 inference via a capability-probed ROCm worker route, real 14/15-layer packages, built-app real-package workflow 16/16 and real desktop reopen 7/7 are now verified; Linux/CUDA/Docker/BF16/native-pin transport remain unverified (see `docs/evidence/v061-real-backend-validation.md`).
+
+## v0.9.0 production qualification handoff (2026-12-22)
+
+The v0.9 implementation adds first-run setup (component/hardware/model readiness with manual/CPU
+mode), Model Manager (explicit verified installs, progress/cancel, delete confirmation), capability
+badges/fallback states, hardware-aware unsupported-accelerator messaging and the Private Worker
+rotation card (fetch next pin / adopt next pin / discard). These established components and
+tokens are reused from existing panels; human-readable handoff is in
+`docs/design/DEVELOPER-HANDOFF.md` and evidence in `docs/evidence/v090-README.md`.

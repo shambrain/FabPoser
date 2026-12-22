@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v090-windows-installer-build",
+  "startedAt": "2026-12-22T10:40:02.925Z",
+  "finishedAt": "2026-12-22T10:40:39.679Z",
+  "version": "0.9.0",
+  "numericVersion": "0.9.0.0",
+  "artifact": {
+    "relativePath": "dist/installer/FabPoser-Setup-0.9.0-x64.exe",
+    "bytes": 64082679,
+    "sha256": "c07a4154a706131bcd1f72fe6d280cad134ba5b4a167fe335573f1b23b42acbf",
+    "codeSigned": false
+  },
+  "staging": {
+    "appFileCount": 271,
+    "appBytes": 246203985,
+    "webFileCount": 18,
+    "webBytes": 105534009,
+    "webView2Bootstrapper": {
+      "url": "https://go.microsoft.com/fwlink/p/?LinkId=2124703",
+      "resolvedUrl": null,
+      "sha256": "8d44f412d5e751fa5b8c894c4454897f575a9be2872d6a50a50df41bf9639309",
+      "bytes": 2001120,
+      "cachedBeforeBuild": true,
+      "retrievedAt": null,
+      "retrievedAtNote": "pre-existing verified cache entry; original retrieval time not recorded",
+      "authenticode": {
+        "status": "Valid",
+        "subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+        "thumbprint": "1C74821BF8D0EC04326C05EAED18ADB3841B44F9"
+      },
+      "hashPinOrigin": "Recorded from the official Microsoft WebView2 Evergreen bootstrapper fwlink on this qualification host; verify signer and hash together before updating."
+    },
+    "modelsOrWeightsIncluded": false,
+    "secretsOrCertsIncluded": false,
+    "licenseFiles": [
+      "Microsoft.Web.WebView2.LICENSE.txt",
+      "Microsoft.Web.WebView2.NOTICE.txt",
+      "dotnet-runtime.LICENSE.txt",
+      "dotnet-runtime.ThirdPartyNotices.txt",
+      "onnxruntime-web.LICENSE.txt",
+      "react-dom.LICENSE.txt",
+      "react.LICENSE.txt",
+      "scheduler.LICENSE.txt",
+      "three.LICENSE.txt"
+    ],
+    "thirdPartyCapturedFiles": [
+      "24yearsold__l2d_sam_iter2_0b0608310fb7a89e32ecd7397147a249540cf1e7_LICENSE",
+      "24yearsold__l2d_sam_iter2_0b0608310fb7a89e32ecd7397147a249540cf1e7_NOTICE",
+      "24yearsold__seethroughv0.0.1_marigold_nf4_e53b344b5aa5beec7c141bd5601decaaff0898c9_LICENSE",
+      "24yearsold__seethroughv0.0.1_marigold_nf4_e53b344b5aa5beec7c141bd5601decaaff0898c9_NOTICE",
+      "24yearsold__seethroughv0.0.2_layerdiff3d_nf4_96f9311ff449dc86cfaba101ce4dfb4fd4958b80_LICENSE",
+      "24yearsold__seethroughv0.0.2_layerdiff3d_nf4_96f9311ff449dc86cfaba101ce4dfb4fd4958b80_NOTICE",
+      "layerdifforg__seethroughv0.0.1_marigold_4f4ffc46050b6feb764b628859968a26e76e6b6a_LICENSE",
+      "layerdifforg__seethroughv0.0.1_marigold_4f4ffc46050b6feb764b628859968a26e76e6b6a_NOTICE",
+      "layerdifforg__seethroughv0.0.2_layerdiff3d_4477e6ce529bc6a141732e1a55a4932176db3b89_LICENSE",
+      "layerdifforg__seethroughv0.0.2_layerdiff3d_4477e6ce529bc6a141732e1a55a4932176db3b89_NOTICE",
+      "shitagaki-lab__see-through_fc4440db7c076518e313f378e28b1504e9886a95_LICENSE"
+    ],
+    "workerFiles": [
+      "README.md",
+      "install_models.py",
+      "model_pins.json",
+      "package_normalizer.py",
+      "psd_normalizer.py",
+      "run_upstream_quantized.py",
+      "server.py",
+      "worker.py"
+    ],
+    "workerDeployFiles": [
+      "Dockerfile",
+      "docker-compose.yml",
+      "install-worker.sh",
+      "requirements-rocm102-win.txt",
+      "requirements-torch-cu128.txt",
+      "upstream-requirements-inference-bnb.txt",
+      "upstream-requirements.txt"
+    ],
+    "selfContainedDotnet": true,
+    "runtimeIdentifier": "win-x64",
+    "tooling": {
+      "iscc": "<localappdata>\\Programs\\Inno Setup 6\\ISCC.exe",
+      "innoSetupMajor": 6,
+      "dotnetSdk": "11.0.100"
+    }
+  },
+  "scopeNote": "Installer built and host lifecycle-tested locally. Code signing and disposable clean-VM clean-machine validation were not available on this host and remain pending."
+}

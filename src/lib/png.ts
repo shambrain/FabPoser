@@ -178,21 +178,34 @@ export interface DecodedPng {
   rgba: Uint8Array;
 }
 
-async function inflateZlib(data: Uint8Array): Promise<Uint8Array> {
+async function inflateZlib(data: Uint8Array, maxBytes: number): Promise<Uint8Array> {
   const ds = new DecompressionStream('deflate');
   const writer = ds.writable.getWriter();
   // Copy to an owned ArrayBuffer to satisfy stream typing.
   const copy = new Uint8Array(data.length);
   copy.set(data);
-  const writePromise = writer.write(copy).then(() => writer.close());
+  const writePromise = writer
+    .write(copy)
+    .then(() => writer.close())
+    .catch(() => undefined);
   const reader = ds.readable.getReader();
   const parts: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    total += value.length;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new PngUnsupportedError('PNG image data expands beyond the declared dimensions');
+      }
+      parts.push(value);
+    }
+  } catch (err) {
+    await reader.cancel().catch(() => undefined);
+    await writePromise;
+    throw err;
   }
   await writePromise;
   const out = new Uint8Array(total);
@@ -263,7 +276,8 @@ export async function decodePng(bytes: Uint8Array): Promise<DecodedPng> {
     p = dataEnd + 4;
   }
   if (!sawIhdr || !sawIend || idatParts.length === 0) throw new PngUnsupportedError('Incomplete PNG');
-  if (width <= 0 || height <= 0 || width > 16384 || height > 16384) throw new PngUnsupportedError('Unsupported PNG dimensions');
+  if (width <= 0 || height <= 0 || width > 8192 || height > 8192 || width * height > 32_000_000)
+    throw new PngUnsupportedError('Unsupported PNG dimensions');
   if (bitDepth !== 8) throw new PngUnsupportedError(`Unsupported PNG bit depth ${bitDepth}`);
   if (interlace !== 0) throw new PngUnsupportedError('Interlaced PNG is not supported by the exact decoder');
   const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 3 ? 1 : colorType === 4 ? 2 : colorType === 6 ? 4 : 0;
@@ -278,11 +292,11 @@ export async function decodePng(bytes: Uint8Array): Promise<DecodedPng> {
     compressed.set(part, cp);
     cp += part.length;
   }
-  const raw = await inflateZlib(compressed);
   const bpp = channels;
   const rowBytes = width * bpp;
   const expected = (rowBytes + 1) * height;
-  if (raw.length < expected) throw new PngUnsupportedError('Truncated PNG image data');
+  const raw = await inflateZlib(compressed, expected);
+  if (raw.length !== expected) throw new PngUnsupportedError('PNG image data does not match the declared dimensions');
   const pixels = new Uint8Array(rowBytes * height);
   let prev = new Uint8Array(rowBytes);
   for (let y = 0; y < height; y++) {

@@ -217,6 +217,24 @@ describe('binary project container v5', () => {
     expect(a.assets.length).toBe(shasA.length);
   });
 
+  it('rejects scenes on build that the strict reload path would refuse', async () => {
+    const fixture = await makeState();
+    const scene = fixture.state.scene!;
+    const duplicate = scene.layers[1];
+    scene.layers.push({ ...duplicate });
+    await expect(buildBinaryProject(fixture.state)).rejects.toMatchObject({ code: 'INVALID_ASSET' });
+
+    const fixture2 = await makeState();
+    const scene2 = fixture2.state.scene!;
+    for (let i = 0; i < 300; i++) {
+      scene2.layers.push({
+        ...scene2.layers[1],
+        id: `extra-${i}`,
+      });
+    }
+    await expect(buildBinaryProject(fixture2.state)).rejects.toMatchObject({ code: 'INVALID_ASSET' });
+  });
+
   it('opens legacy JSON v4 projects transparently via parseProjectBlob', async () => {
     const fixture = await makeState();
     const legacyText = await serializeProject({
@@ -340,5 +358,77 @@ describe('binary project container v5', () => {
       boundaryError = err;
     }
     expect((boundaryError as { code?: string } | null)?.code).not.toBe('TOO_LARGE');
+  });
+
+  it('rejects corrupted manifests, duplicate/oversized asset entries, traversal references and compression flags', async () => {
+    const fixture = await makeState();
+    const built = await buildBinaryProject(fixture.state);
+    const manifest = JSON.parse(new TextDecoder().decode(built.manifestBytes));
+
+    // Corrupted manifest JSON (valid header/length, invalid UTF-8 / JSON body).
+    const corruptHeader = built.header.slice();
+    const badJson = new TextEncoder().encode('{"format":' + ' '.repeat(Math.max(0, built.manifestBytes.length - 10)));
+    if (badJson.length !== built.manifestBytes.length) badJson.fill(0x20, badJson.length - 1);
+    const corruptContainer = concat([corruptHeader, badJson, ...built.assets.map((a) => a.bytes)]);
+    await expect(parseBinaryProject(sourceFromBytes(corruptContainer))).rejects.toMatchObject({ code: 'INVALID_JSON' });
+
+    const invalidUtf8 = new Uint8Array(built.manifestBytes.length).fill(0xff);
+    await expect(
+      parseBinaryProject(sourceFromBytes(concat([corruptHeader, invalidUtf8, ...built.assets.map((a) => a.bytes)]))),
+    ).rejects.toMatchObject({ code: 'INVALID_MANIFEST' });
+
+    // Duplicate asset IDs in the asset table are rejected before decoding payloads.
+    const duplicate = structuredClone(manifest);
+    duplicate.assets.push({ ...duplicate.assets[0] });
+    await expect(
+      parseBinaryProject(sourceFromBytes(rebuildContainer(duplicate, [...built.assets.map((a) => a.bytes), new Uint8Array([0])]))),
+    ).rejects.toMatchObject({ code: 'INVALID_MANIFEST' });
+
+    // Unsupported compression metadata/flags are rejected (v5 is uncompressed by design).
+    const compressed = built.parts.length ? concat(built.parts).slice() : concat([]);
+    new DataView(compressed.buffer).setUint32(12, 1, true);
+    await expect(parseBinaryProject(sourceFromBytes(compressed))).rejects.toMatchObject({ code: 'INVALID_MANIFEST' });
+
+    // Oversized per-asset descriptor rejected before allocation.
+    const oversized = structuredClone(manifest);
+    oversized.assets[0].bytes = 128 * 1024 * 1024 + 1;
+    await expect(
+      parseBinaryProject(
+        sourceFromBytes(
+          rebuildContainer(
+            oversized,
+            built.assets.map((a) => a.bytes),
+          ),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_ASSET' });
+
+    // Path-like asset references must be rejected as malformed SHA references, never resolved as filesystem paths.
+    const traversal = structuredClone(manifest);
+    traversal.editing.scene.layers[1].derivedRgbaAsset = '../outside/secret.png';
+    await expect(
+      parseBinaryProject(
+        sourceFromBytes(
+          rebuildContainer(
+            traversal,
+            built.assets.map((a) => a.bytes),
+          ),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_MANIFEST' });
+
+    // Missing declared asset payload bytes are rejected as truncated before allocating asset buffers.
+    const missingPayload = structuredClone(manifest);
+    missingPayload.assets.push({ sha256: 'e'.repeat(64), bytes: 4 });
+    await expect(
+      parseBinaryProject(
+        sourceFromBytes(
+          rebuildContainer(
+            missingPayload,
+            built.assets.map((a) => a.bytes),
+          ),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_ASSET' });
   });
 });

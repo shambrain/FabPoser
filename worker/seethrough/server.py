@@ -65,6 +65,25 @@ MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 SESSION_TTL_S = 2 * 60 * 60  # matches the client's 120-minute maximum job wait window
 REQUEST_MAX_AGE_MS = 5 * 60 * 1000
 JOB_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$")
+JOB_MARKER = ".fabposer-job"
+
+
+def purge_orphan_jobs(jobs_dir: Path) -> int:
+    """Delete only worker-owned job directories (marker file required)."""
+    removed = 0
+    try:
+        for child in jobs_dir.iterdir():
+            if (
+                child.is_dir()
+                and not child.is_symlink()
+                and JOB_ID_RE.match(child.name)
+                and (child / JOB_MARKER).is_file()
+            ):
+                shutil.rmtree(child, ignore_errors=True)
+                removed += 1
+    except Exception:  # noqa: BLE001
+        pass
+    return removed
 ENDPOINT_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 SAFE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,80}$")
@@ -181,6 +200,8 @@ class WorkerState:
     def __init__(self, config: argparse.Namespace):
         self.config = config
         self.pairing = load_pairing(Path(config.pairing_file))
+        self.current_cert_pin = certificate_pin(config.cert)
+        self.next_cert_pin = certificate_pin(config.next_cert) if getattr(config, "next_cert", None) else None
         self.jobs_dir = Path(config.jobs_dir).expanduser().resolve()
         self.models_dir = Path(config.models_dir).expanduser().resolve() if config.models_dir else None
         self.upstream_dir = Path(config.upstream_dir).expanduser().resolve() if config.upstream_dir else None
@@ -200,12 +221,7 @@ class WorkerState:
         self._reaper.start()
 
     def _purge_orphans(self) -> None:
-        try:
-            for child in self.jobs_dir.iterdir():
-                if child.is_dir() and JOB_ID_RE.match(child.name) and not child.is_symlink():
-                    shutil.rmtree(child, ignore_errors=True)
-        except Exception:  # noqa: BLE001
-            pass
+        purge_orphan_jobs(self.jobs_dir)
 
     def _reap_loop(self) -> None:
         while not self.stop_event.wait(1.0):
@@ -692,6 +708,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if sess is None:
                 return
             parts = path.strip("/").split("/")
+            if path == "/v1/trust/rotation":
+                if not self.state.next_cert_pin:
+                    self._error(404, "rotation-unavailable", "No authenticated certificate rotation is configured.")
+                    return
+                self._send_json(
+                    200,
+                    {
+                        "protocolVersion": PROTOCOL_VERSION,
+                        "currentPinSha256": self.state.current_cert_pin,
+                        "nextPinSha256": self.state.next_cert_pin,
+                    },
+                )
+                return
             if path == "/v1/preflight":
                 if self.state.config.mode == "mock":
                     report = {
@@ -1021,7 +1050,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._error(400, "invalid-request", "clientName is invalid.")
             return
         session_token = secrets.token_urlsafe(32)
-        expires_at = time.time() + SESSION_TTL_S
+        ttl_seconds = float(getattr(self.state.config, "session_ttl_seconds", SESSION_TTL_S) or SESSION_TTL_S)
+        expires_at = time.time() + max(1.0, min(ttl_seconds, 24 * 60 * 60.0))
         with self.state.lock:
             self.state.sessions[sha256_bytes(session_token.encode("utf-8"))] = {
                 "endpointId": pairing["endpointId"],
@@ -1090,6 +1120,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         create_error = (409, "job-exists", "Job directory already exists.")
                     else:
                         job_root.mkdir(mode=0o700)
+                        (job_root / JOB_MARKER).write_text("fabposer-job-v1\n", encoding="utf-8")
                         job = Job(job_id, request, job_root)
                         self.state.jobs[job_id] = job
         if create_error:
@@ -1212,7 +1243,34 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self._send_json(200, {"protocolVersion": 1, "jobId": job_id, "status": status})
 
 
+CERT_PEM_RE = re.compile(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", re.DOTALL)
+
+
+def certificate_pin(cert_path: str | Path) -> str:
+    """Return the lowercase SHA-256 of the first PEM certificate's DER encoding."""
+    try:
+        text = Path(cert_path).read_text(encoding="ascii")
+        match = CERT_PEM_RE.search(text)
+        if not match:
+            raise ValueError("no PEM certificate block found")
+        der = ssl.PEM_cert_to_DER_cert(match.group(0))
+        if not der:
+            raise ValueError("empty certificate DER")
+        return sha256_bytes(der)
+    except ServerConfigError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise ServerConfigError(f"Could not read TLS certificate for pinning: {exc}") from exc
+
+
 def create_ssl_context(cert: str, key: str) -> ssl.SSLContext:
+    if os.name != "nt":
+        try:
+            mode = os.stat(key).st_mode & 0o777
+        except OSError as exc:
+            raise ServerConfigError(f"Could not inspect TLS private key permissions: {exc}") from exc
+        if mode & 0o077:
+            raise ServerConfigError(f"TLS private key {key} must be owner-only (mode 0600; found {oct(mode)}).")
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.options |= ssl.OP_NO_COMPRESSION
@@ -1232,6 +1290,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--port", type=int, default=8443)
     p.add_argument("--cert", required=True, help="PEM TLS certificate (leaf chain, not private key)")
     p.add_argument("--key", required=True, help="PEM TLS private key (mode 0600)")
+    p.add_argument(
+        "--next-cert",
+        default=None,
+        help="Optional next leaf certificate PEM whose SHA-256 pin is advertised only over an authenticated pinned session",
+    )
     p.add_argument("--pairing-file", default="/run/secrets/pairing.json", help="JSON pairing file mounted mode 0600")
     p.add_argument("--upstream-dir", default=None)
     p.add_argument("--models-dir", default=None)
@@ -1239,6 +1302,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=["real", "mock"], default="real", help="mock = protocol/TLS tests only (no inference)")
     p.add_argument("--profile", choices=["low", "balanced", "quality"], default="balanced")
     p.add_argument("--retention-seconds", type=int, default=900, help="Retention for successful job data before automatic deletion (client DELETE purges immediately)")
+    p.add_argument("--session-ttl-seconds", type=float, default=SESSION_TTL_S, help="Pairing-session lifetime (default 2 hours; bounded 1 second..24 hours)")
     p.add_argument("--timeout-seconds", type=float, default=7200)
     p.add_argument("--max-concurrent-jobs", type=int, default=1)
     p.add_argument("--max-connections", type=int, default=16)

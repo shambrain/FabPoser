@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v090-human-review-package",
+  "generatedAt": "2026-12-22T08:55:06.241054Z",
+  "baselineEvidence": "docs/evidence/v081-evaluation-results.json",
+  "blindDesign": {
+    "anonymizedIds": "art-01..art-15",
+    "randomizationSeed": 20261222,
+    "presentationOrder": [
+      "art-01",
+      "art-02",
+      "art-03",
+      "art-04",
+      "art-05",
+      "art-06",
+      "art-07",
+      "art-08",
+      "art-09",
+      "art-10",
+      "art-11",
+      "art-12",
+      "art-13",
+      "art-14",
+      "art-15"
+    ],
+    "organizerKeyLocation": "tests/e2e-output/human-review-v090/organizer-key.json (ignored local file; withheld from reviewers)",
+    "modelSettingsWithheldFromReviewers": true,
+    "sourceArtworkIdentifiersWithheldFromReviewers": true
+  },
+  "packageLocationLocal": "tests/e2e-output/human-review-v090/package (ignored; not committed)",
+  "artworks": [
+    {
+      "anonymizedId": "art-01",
+      "sourceSha256": "4e8c29378064ee648d8413b7007ea8f69a33c92572cbde5d8da45ab0e46f73e1",
+      "compositeSha256": "e899a2f1e3709b4e83a0f98a7586af0d86c667fb69c0cbf513cd06a49645ee81",
+      "layerCount": 14,
+      "referenceMaskAvailable": false,
+      "fileCount": 36,
+      "totalBytes": 1954422,
+      "treeDigestSha256": "eb87b38e3b9fc9ad8b73a135b733e798d4f2d92ce33dde36d7a004147ea9c444"
+    },
+    {
+      "anonymizedId": "art-02",
+      "sourceSha256": "683c3dcd6c5a3bd7de35e07fcdfd7ce40f3d4fedfb732346bcc12073554e0f45",
+      "compositeSha256": "5bc5c3e6c2e8c1b745391080126e7741fbe1ba8ef47466eb5e929b4814561a1c",
+      "layerCount": 14,
+      "referenceMaskAvailable": true,
+      "fileCount": 36,
+      "totalBytes": 4650740,
+      "treeDigestSha256": "58fd8194f445371ac1b61d88e6bf96d752cacaeec1efcec65ada419bf37f071b"
+    },
+    {
+      "anonymizedId": "art-03",
+      "sourceSha256": "a0a800352f5777707ea8c39100de48b7f4612f7cad5689571d570cb8b27ee3f7",
+      "compositeSha256": "ad798b84ca53e71731e55b6dad6561fc151ab3dfb5b2aeb7d8721b25997be39f",
+      "layerCount": 13,
+      "referenceMaskAvailable": true,
+      "fileCount": 34,
+      "totalBytes": 2309926,
+      "treeDigestSha256": "f0054171e56565a214dfba25110fbcee1c54278e02e47ff1a16728b18c9d92e7"
+    },
+    {
+      "anonymizedId": "art-04",
+      "sourceSha256": "d51fea3bef4cce76b07755a67de454a288be47d81a6fb87f29723ccbf8a765e2",
+      "compositeSha256": "bb089d62bd9bc142be71f3eccbfbfd65a4f9fa95f03d0e127a9193d7f049cf19",
+      "layerCount": 14,
+      "referenceMaskAvailable": true,
+      "fileCount": 36,
+      "totalBytes": 8027458,
+      "treeDigestSha256": "58862233c208bf1e2b677300fe2f9bac176cf3e6b3d32b9aaba915eda61d49f3"
+    },
+    {
+      "anonymizedId": "art-05",
+      "sourceSha256": "509cd653351f0641b05420351d37e1a48314f1c329ebd99f6c302a8057e094f2",
+      "compositeSha256": "6a731b51007f4b3f2f7bcd361cdbacb2193c18c91b891efcde709a57e1140f0c",
+      "layerCount": 5,
+      "referenceMaskAvailable": true,
+      "fileCount": 18,
+      "totalBytes": 2693694,
+      "treeDigestSha256": "6b9bb1db091f4f413ae4bada3eec14d8ec0070851144015cc6f71ed5fc2f31f5"
+    },
+    {
+      "anonymizedId": "art-06",
+      "sourceSha256": "63932bc9aebf3d60468d2ae08dc6a35e9d4aa8062441d1ecd696cc397fc9b0bf",
+      "compositeSha256": "43c3f02cef2f127b091178184f9c157397d27c546b2c38e3f7605bf9576acd82",
+      "layerCount": 18,
+      "referenceMaskAvailable": true,
+      "fileCount": 44,
+      "totalBytes": 5267211,
+      "treeDigestSha256": "e1b01846393e628e1d2e15a95115cf7e886bfa394502de5df5dcbf3075de0975"
+    },
+    {
+      "anonymizedId": "art-07",
+      "sourceSha256": "ed4fa967bc0838efc8f5029ee038fe9d9c88aa617c2f2aa3bd4615cb0d16e0c3",
+      "compositeSha256": "8b20ff7f57d8d688fc26fead12eba21ce4118fb8116324fe8a781818f84ef393",
+      "layerCount": 16,
+      "referenceMaskAvailable": true,
+      "fileCount": 40,
+      "totalBytes": 1917828,
+      "treeDigestSha256": "3db15487764b98ae02f74761055f56e9a6863aa1bda4bc2c5994ff24e345e900"
+    },
+    {
+      "anonymizedId": "art-08",
+      "sourceSha256": "93edfe9b7223589f026472ba46d2e8cc533a14771ae944b015610bccf8339f1d",
+      "compositeSha256": "3d963b44f9ca34611cdee86956ba218504633ef4b674262c9750c11937265e66",
+      "layerCount": 13,
+      "referenceMaskAvailable": true,
+      "fileCount": 34,
+      "totalBytes": 810117,
+      "treeDigestSha256": "a493e6f25759cb1eb64567d56bee1b0102263c38e478b620bf93fa3f9f00f9b9"
+    },
+    {
+      "anonymizedId": "art-09",
+      "sourceSha256": "bfb885fddb00e6d45be28816be9740f4794a6f087bd4d317fd439ba3c9bae02f",
+      "compositeSha256": "77172146d0eb7c2182e26de120a302a2b11400b243cda1c7680c8591b3775220",
+      "layerCount": 14,
+      "referenceMaskAvailable": false,
+      "fileCount": 36,
+      "totalBytes": 3118946,
+      "treeDigestSha256": "8e6256fbacc346978f12c1dcc1fe8a637ee3c1a1edae6b938ad02ad9c5ecdb0a"
+    },
+    {
+      "anonymizedId": "art-10",
+      "sourceSha256": "fe645a3e0de47138a511f10d6c9cb5a51baac4bd32b7b06eb87600f25973f4f3",
+      "compositeSha256": "8490c5bb898fb35f361100b92c3b0d516b38eea755f48c146594684443548a98",
+      "layerCount": 16,
+      "referenceMaskAvailable": true,
+      "fileCount": 40,
+      "totalBytes": 13797669,
+      "treeDigestSha256": "092b6c16e83b2a098dcf01217c803d1a88a873ba004f78ce57f6c2c7842a0f47"
+    },
+    {
+      "anonymizedId": "art-11",
+      "sourceSha256": "0a0264ce745f8a8004fcddb84dd408c6e8549d64c29e526a2536058bf4387fb3",
+      "compositeSha256": "9604944e4eae21a45829a4fc37ea43a1f6230b57471c6b223e803b16b6a748f6",
+      "layerCount": 15,
+      "referenceMaskAvailable": false,
+      "fileCount": 38,
+      "totalBytes": 12393703,
+      "treeDigestSha256": "b95a5eb77874037e341bc2b5547c67903733f238cf8523823f365991148892ba"
+    },
+    {
+      "anonymizedId": "art-12",
+      "sourceSha256": "bed14e7f759699adbe8466c0c67f0f8001d01a95e860786905a14424bf2582e4",
+      "compositeSha256": "9b343400cf93e6f0359e2dc13f4549e82e7302eaef35270cee0a3107c424033f",
+      "layerCount": 13,
+      "referenceMaskAvailable": false,
+      "fileCount": 34,
+      "totalBytes": 2273792,
+      "treeDigestSha256": "dfe25459eb7934a0b21edc50bdbe84c34c0daf05b47442c69f0f4c6a6f092276"
+    },
+    {
+      "anonymizedId": "art-13",
+      "sourceSha256": "13421add6eeb0851874518da6fb18a12b486dcd97406ac648a3b07d3589804e3",
+      "compositeSha256": "57e8b0813a8e89dad439211f62a4b505eace73b8a257e683aedbc1f2636859c1",
+      "layerCount": 13,
+      "referenceMaskAvailable": true,
+      "fileCount": 34,
+      "totalBytes": 6715551,
+      "treeDigestSha256": "898e136a1bb5f7e41f9f8f2d243825a9c597d3469299b0918e2ecea780549f6b"
+    },
+    {
+      "anonymizedId": "art-14",
+      "sourceSha256": "1d9d11bfea2a497f10d14bd2b415c7bf7b15786580756afd9426a43555f88bae",
+      "compositeSha256": "610d32c91f53eb6cb34cec18e9cd163dcd147d33bfac5ab3379379586dc069bd",
+      "layerCount": 9,
+      "referenceMaskAvailable": true,
+      "fileCount": 26,
+      "totalBytes": 2883930,
+      "treeDigestSha256": "1057d66d5220289d8e27e3dbe53e2162c0aa9acb924e67491933e3bdaf45f4b3"
+    },
+    {
+      "anonymizedId": "art-15",
+      "sourceSha256": "b696fb9e5e13ee73da75fd7f0ffc7315e3d03f469aa7d735d8f43945d6f0deec",
+      "compositeSha256": "457d74c11d777778e17ba678565fac92ef879cd90dc9084d7f37b196b6021217",
+      "layerCount": 16,
+      "referenceMaskAvailable": true,
+      "fileCount": 40,
+      "totalBytes": 3277886,
+      "treeDigestSha256": "eb45e410f9cc02ecc100409ad7afb04e8eaf95aa5b83aeb28e744090b6ca4506"
+    }
+  ],
+  "reviewerFormTemplate": "docs/evidence/v090-human-review-form.json",
+  "humanReviewStatus": "pending-no-independent-human-reviewers-available",
+  "reviewerCountRequired": 2,
+  "reviewerCountCompleted": 0,
+  "notes": [
+    "The package contains original CC0 source bytes and generated outputs; it remains under ignored local output and is not committed.",
+    "No human artist reviewers were available in this environment; no panel size, consensus or professional credentials are fabricated.",
+    "Automated metrics and agent visual observations remain separate in v081 evidence and are not a substitute for human review."
+  ]
+}

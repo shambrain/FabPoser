@@ -79,8 +79,11 @@ def main() -> int:
         .sign(unrelated_key, hashes.SHA256())
     )
     untrusted_pin = leaf("untrusted", "127.0.0.1", good_sans, now - datetime.timedelta(minutes=5), now + datetime.timedelta(days=2), unrelated_cert, unrelated_key)
+    # Valid replacement leaf signed by the same controlled CA for authenticated certificate-rotation tests.
+    replacement_pin = leaf("replacement", "127.0.0.1", good_sans, now - datetime.timedelta(minutes=5), now + datetime.timedelta(days=2))
     print(json.dumps({
         "dir": str(out), "caPem": str(out / "ca.pem"), "pin": leaf_pin,
+        "replacement": {"cert": str(out / "replacement.pem"), "key": str(out / "replacement.key"), "pin": replacement_pin},
         "wrongHost": {"cert": str(out / "wronghost.pem"), "key": str(out / "wronghost.key"), "pin": wrong_pin},
         "expired": {"cert": str(out / "expired.pem"), "key": str(out / "expired.key"), "pin": expired_pin},
         "untrusted": {"cert": str(out / "untrusted.pem"), "key": str(out / "untrusted.key"), "pin": untrusted_pin},

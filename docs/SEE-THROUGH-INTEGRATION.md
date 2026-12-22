@@ -406,3 +406,11 @@ artwork corpus is evaluated.
 - Review-only quality guardrails were added to candidate review (`reconstruct-quality-review`) and evaluated unchanged across the same 15 packages (`v081-quality-guardrails.json`).
 - Real loopback native-TLS workflow, cancellation lifecycle and negative security/altered-download suites are recorded under `docs/evidence/v081-*`. Native transport allowlist was completed for all protocol headers.
 - 3203?2212 15-layer desktop save/reopen/export and writer recovery evidence is under `docs/evidence/v081-large-project-desktop.md` and `v081-project-writer-recovery.md`. Chunked save fixes >512 MB WebView2 request closure.
+
+## v0.9.0 update: capability fallback, rotation, licensing and review package (2026-12-22)
+
+- First-run and model manager now make local/remote capability, model installation, explicit downloads and manual/no-model fallback visible; vendor strings never imply supported GPU acceleration.
+- Authenticated rotation: worker advertises optional next certificate DER SHA-256 via pinned authenticated `/v1/trust/rotation`; client fetches, checks `currentPinSha256`, stores pending pin, and only changes trust when the user adopts it. Prepared pin is cleared on pair/revoke/expiry; controlled native TLS suite passes 15/15. Second-machine/production validation remains pending.
+- Worker hardening: `/v1/health` omits Authorization; startup orphan purge deletes only directories containing `.fabposer-job` and matching job IDs; POSIX private keys must be mode 0600. Windows ACL checks remain operator responsibility.
+- Quality review remains review-only: transparent-edge color and opaque-source background cautions added; immutable 15-run baseline preserved; blind package/form ready; human panel pending. Captured See-through LICENSE/NOTICE texts and `v06-model-manifest.json` now ship with the installer; no weights are bundled.
+- All five independent read-only reviews found no Critical issues; High findings (installer licenses/notices/WebView2 extraction, writer/parser symmetry, PNG bomb bounds) fixed and regression-tested. See `docs/evidence/v090-README.md`.

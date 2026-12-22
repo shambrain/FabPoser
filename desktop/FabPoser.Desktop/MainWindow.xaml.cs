@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly string? _remoteDebuggingPort;
     private readonly string? _tlsTestRootPath;
     private readonly string? _explicitModelsDir;
+    private readonly string? _launchProjectPath;
     private readonly string _dataRoot;
     private readonly bool _packaged;
     private string? _webRoot;
@@ -45,38 +46,73 @@ public partial class MainWindow : Window
     private long _pendingTlsBufferedBytes;
     private long _pendingTlsResponseBytes;
     private System.Windows.Threading.DispatcherTimer? _pendingTlsTimer;
+    private System.Windows.Threading.DispatcherTimer? _projectUploadTimer;
     private bool _allowNavigationToDevUrl;
     private string? _devUrl;
+    private readonly bool _testDiagnostics;
+    private Uri? _devOrigin;
 
     public MainWindow()
     {
         InitializeComponent();
         var args = Environment.GetCommandLineArgs();
+        _packaged = args.Any(a => string.Equals(a, "--packaged", StringComparison.OrdinalIgnoreCase));
+        _testDiagnostics = args.Any(a => string.Equals(a, "--test-diagnostics", StringComparison.OrdinalIgnoreCase));
         _logPath = GetArg(args, "--log=");
         _screenshotPath = GetArg(args, "--screenshot=");
         _exitAfterScreenshot = args.Any(a => string.Equals(a, "--exit-after-screenshot", StringComparison.OrdinalIgnoreCase));
         _smokeSavePath = GetArg(args, "--smoke-save-path=");
         _smokeProjectSavePath = GetArg(args, "--smoke-project-save-path=");
         var remotePort = GetArg(args, "--remote-debugging-port=");
-        _remoteDebuggingPort = int.TryParse(remotePort, out var parsedPort) && parsedPort >= 1024 && parsedPort <= 65535
+        _remoteDebuggingPort = (!_packaged || _testDiagnostics) &&
+            int.TryParse(remotePort, out var parsedPort) && parsedPort >= 1024 && parsedPort <= 65535
             ? parsedPort.ToString()
             : null;
         _webRoot = GetArg(args, "--web-root=");
         _tlsTestRootPath = GetArg(args, "--tls-test-root=");
-        _devUrl = GetArg(args, "--url=");
-        _allowNavigationToDevUrl = !string.IsNullOrWhiteSpace(_devUrl);
+        var rawDevUrl = GetArg(args, "--url=");
+        if (!string.IsNullOrWhiteSpace(rawDevUrl) && (!_packaged || _testDiagnostics) &&
+            Uri.TryCreate(rawDevUrl, UriKind.Absolute, out var parsedDev) && parsedDev.IsLoopback &&
+            (parsedDev.Scheme == Uri.UriSchemeHttp || parsedDev.Scheme == Uri.UriSchemeHttps))
+        {
+            _devUrl = parsedDev.GetLeftPart(UriPartial.Authority);
+            _devOrigin = new Uri(_devUrl);
+        }
+        else if (!string.IsNullOrWhiteSpace(rawDevUrl))
+        {
+            Log($"rejected-dev-url={rawDevUrl}");
+        }
+        _allowNavigationToDevUrl = _devOrigin is not null;
         _explicitModelsDir = GetArg(args, "--models-dir=");
+        _launchProjectPath = GetArg(args, "--project-file=");
         _dataRoot = HostEnvironmentInfo.ResolveDataRoot(GetArg(args, "--data-root="));
-        _packaged = args.Any(a => string.Equals(a, "--packaged", StringComparison.OrdinalIgnoreCase));
         Log($"window-created baseDir={AppContext.BaseDirectory}");
         Loaded += OnLoaded;
         Closed += (_, _) =>
         {
             _pendingTlsTimer?.Stop();
+            _projectUploadTimer?.Stop();
             CleanupProjectUploads();
             CleanupPendingTls();
             CleanupModelDownloads();
         };
+    }
+
+    private bool IsAllowedOriginUri(string? candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate)) return false;
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri)) return false;
+        if (!string.IsNullOrEmpty(uri.UserInfo)) return false;
+        if (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(uri.Host, LocalHostName, StringComparison.OrdinalIgnoreCase) &&
+            uri.Port == 443)
+            return true;
+        if (_devOrigin is not null &&
+            string.Equals(uri.Scheme, _devOrigin.Scheme, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(uri.Host, _devOrigin.Host, StringComparison.OrdinalIgnoreCase) &&
+            uri.Port == _devOrigin.Port)
+            return true;
+        return false;
     }
 
     private static string? GetArg(string[] args, string prefix)
@@ -150,7 +186,7 @@ public partial class MainWindow : Window
             var options = string.IsNullOrWhiteSpace(_remoteDebuggingPort)
                 ? null
                 : new CoreWebView2EnvironmentOptions(
-                    $"--remote-debugging-port={_remoteDebuggingPort} --remote-allow-origins=*");
+                    $"--remote-debugging-port={_remoteDebuggingPort} --remote-allow-origins=http://127.0.0.1:{_remoteDebuggingPort},http://localhost:{_remoteDebuggingPort}");
             if (options != null) Log($"remote-debugging-port={_remoteDebuggingPort}");
             var env = await CoreWebView2Environment.CreateAsync(null, userData, options);
             var runtimeVersion = CoreWebView2Environment.GetAvailableBrowserVersionString();
@@ -170,16 +206,28 @@ public partial class MainWindow : Window
             core.Settings.AreDevToolsEnabled = string.Equals(Environment.GetEnvironmentVariable("FABPOSER_DEVTOOLS"), "1", StringComparison.Ordinal);
             core.WebMessageReceived += OnWebMessageReceived;
             core.NavigationStarting += OnNavigationStarting;
+            core.FrameNavigationStarting += (_, args) =>
+            {
+                if (!string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase) && !IsAllowedOriginUri(args.Uri))
+                {
+                    args.Cancel = true;
+                    Log($"blocked-frame-navigation={args.Uri}");
+                }
+            };
             core.NewWindowRequested += (_, args) => { args.Handled = true; };
             core.WindowCloseRequested += (_, _) => Close();
             _pendingTlsTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             _pendingTlsTimer.Tick += (_, _) => ReapExpiredPendingTls();
             _pendingTlsTimer.Start();
+            _projectUploadTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            _projectUploadTimer.Tick += (_, _) => ReapStaleProjectUploads();
+            _projectUploadTimer.Start();
             // Bounded streaming local save endpoint. JS POSTs the binary project
             // container here; WebView2 hands the request body to native code as a
             // stream, avoiding base64/giant JSON messages. The host writes a temp
             // file and atomically replaces the destination after a full flush.
             core.AddWebResourceRequestedFilter($"https://{NativeHostName}/__fabposer/save*", CoreWebView2WebResourceContext.All);
+            core.AddWebResourceRequestedFilter($"https://{NativeHostName}/__fabposer/launch-project", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += OnWebResourceRequested;
 
             WebView.NavigationCompleted += async (_, args) =>
@@ -256,7 +304,7 @@ public partial class MainWindow : Window
                 Directory.CreateDirectory(_modelsRoot);
                 _modelCache = new ModelCacheManager(_modelsRoot);
                 try { _modelCache.CleanupStalePartials(TimeSpan.FromDays(7)); } catch { /* best effort cleanup */ }
-                _hostInfo = HostEnvironmentInfo.Collect(_webRoot, _dataRoot, _modelsRoot, _webView2Version, _packaged);
+                _hostInfo = HostEnvironmentInfo.Collect(_webRoot, _dataRoot, _modelsRoot, _webView2Version, _packaged, launchProjectPath: _launchProjectPath);
                 Log($"data-root={_dataRoot} models-root={_modelsRoot} packaged={_packaged}");
                 core.SetVirtualHostNameToFolderMapping(LocalHostName, _webRoot, CoreWebView2HostResourceAccessKind.DenyCors);
                 core.SetVirtualHostNameToFolderMapping(HostEnvironmentInfo.ModelsHostName, _modelsRoot, CoreWebView2HostResourceAccessKind.Allow);
@@ -279,13 +327,13 @@ public partial class MainWindow : Window
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
-        // A navigation/reload drops any in-flight page-initiated native TLS requests.
+        // A navigation/reload drops any in-flight page-initiated native TLS requests
+        // and abandons any unfinished chunked project upload temp stream.
         CleanupPendingTls();
         CleanupModelDownloads();
+        CleanupProjectUploads();
         var uri = e.Uri;
-        var isLocal = uri.StartsWith($"https://{LocalHostName}/", StringComparison.OrdinalIgnoreCase);
-        var isDev = _allowNavigationToDevUrl && _devUrl != null && uri.StartsWith(_devUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
-        if (!isLocal && !isDev)
+        if (!IsAllowedOriginUri(uri))
         {
             e.Cancel = true;
             Log($"blocked-navigation={uri}");
@@ -336,7 +384,10 @@ public partial class MainWindow : Window
         public required string DestinationPath { get; init; }
         public required long DeclaredSize { get; init; }
         public required FileStream Output { get; init; }
+        public SemaphoreSlim Gate { get; } = new(1, 1);
         public long Written { get; set; }
+        public DateTime LastActivityUtc { get; set; } = DateTime.UtcNow;
+        public bool Finished { get; set; }
     }
 
     private readonly Dictionary<string, PendingProjectUpload> _projectUploads = new(StringComparer.Ordinal);
@@ -402,11 +453,15 @@ public partial class MainWindow : Window
             }
             if (request.Command == "modelComplete")
             {
-                var record = await _modelCache.CompleteModelAsync(
+                var files = request.ModelFiles ?? new List<ModelFileSpec>();
+                var pinnedLicense = ModelCacheManager.ValidatePinnedCompletion(request.ModelId, request.Revision ?? string.Empty, files);
+                using var completeCts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+                var record = await Task.Run(() => _modelCache.CompleteModelAsync(
                     request.ModelId ?? string.Empty,
                     request.Revision ?? string.Empty,
-                    request.ModelFiles ?? new List<ModelFileSpec>(),
-                    request.License);
+                    files,
+                    pinnedLicense ?? request.License,
+                    completeCts.Token), completeCts.Token);
                 Log($"model-installed id={record.ModelId} revision={record.Revision} files={record.Files.Count}");
                 Reply(new HostResponse { Id = id, Ok = true, Code = record.ModelId });
                 return;
@@ -419,6 +474,8 @@ public partial class MainWindow : Window
                     Reply(new HostResponse { Id = id, Ok = false, Code = "invalid-request", Error = "Model download request is incomplete." });
                     return;
                 }
+                ModelCacheManager.ValidatePinnedDownload(
+                    request.ModelId, request.Url, request.FileName, request.ExpectedBytes.Value, request.Sha256);
                 var cts = new CancellationTokenSource();
                 lock (_modelDownloadsLock)
                 {
@@ -501,6 +558,11 @@ public partial class MainWindow : Window
 
     private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        if (!IsAllowedOriginUri(e.Source))
+        {
+            Log($"blocked-message-source={e.Source}");
+            return;
+        }
         SaveRequest? request;
         try
         {
@@ -606,8 +668,22 @@ public partial class MainWindow : Window
         Uri? uri;
         try { uri = new Uri(e.Request.Uri); }
         catch { return; }
-        if (!string.Equals(uri.Host, NativeHostName, StringComparison.OrdinalIgnoreCase) ||
-            !uri.AbsolutePath.StartsWith("/__fabposer/save", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(uri.Host, NativeHostName, StringComparison.OrdinalIgnoreCase))
+            return;
+        var originHeader = e.Request.Headers.Contains("Origin") ? e.Request.Headers.GetHeader("Origin") : null;
+        if (!IsAllowedOriginUri(originHeader))
+        {
+            e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
+                null, 403, "Forbidden", "Cache-Control: no-store\r\n");
+            Log($"blocked-native-request origin={originHeader}");
+            return;
+        }
+        if (string.Equals(uri.AbsolutePath, "/__fabposer/launch-project", StringComparison.OrdinalIgnoreCase))
+        {
+            RespondLaunchProject(e);
+            return;
+        }
+        if (!uri.AbsolutePath.StartsWith("/__fabposer/save", StringComparison.OrdinalIgnoreCase))
             return;
         Log($"stream-save-request method={e.Request.Method} path={uri.AbsolutePath}");
         var deferral = e.GetDeferral();
@@ -668,6 +744,7 @@ public partial class MainWindow : Window
                     throw new InvalidOperationException("Chunk Content-Length does not match declared chunk size.");
                 if (offset + chunkSize > declaredSize)
                     throw new IOException("Chunk exceeds the declared project size.");
+                ReapStaleProjectUploads();
                 PendingProjectUpload? upload;
                 lock (_projectUploadsLock) _projectUploads.TryGetValue(uploadId, out upload);
                 if (upload is null)
@@ -702,31 +779,43 @@ public partial class MainWindow : Window
                         _projectUploads[uploadId] = upload;
                     }
                 }
-                else
+                await upload.Gate.WaitAsync();
+                try
                 {
+                    if (upload.Finished) throw new IOException("Chunked upload was cancelled or expired.");
+                    upload.LastActivityUtc = DateTime.UtcNow;
                     if (upload.DeclaredSize != declaredSize)
                         throw new IOException("Chunked upload declared size changed.");
                     if (offset != upload.Written)
                         throw new IOException($"Chunked upload offset mismatch ({offset} != {upload.Written}).");
+                    using var chunkContent = e.Request.Content ?? throw new InvalidOperationException("Empty save chunk.");
+                    var chunkWritten = await Task.Run(() => CopySaveChunk(chunkContent, upload.Output, chunkSize, declaredSize - upload.Written));
+                    upload.Written += chunkWritten;
+                    upload.LastActivityUtc = DateTime.UtcNow;
+                    if (isFinal)
+                    {
+                        if (upload.Written != declaredSize)
+                            throw new IOException($"Save stream ended early ({upload.Written} of {declaredSize} bytes); previous file was preserved.");
+                        upload.Output.Flush(true);
+                        upload.Output.Dispose();
+                        File.Move(upload.TempPath, upload.DestinationPath, overwrite: true);
+                        lock (_projectUploadsLock)
+                        {
+                            upload.Finished = true;
+                            _projectUploads.Remove(uploadId);
+                        }
+                        activeUploadId = null;
+                        RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = upload.DestinationPath });
+                        Log($"chunked-save-ok bytes={upload.Written} path={upload.DestinationPath}");
+                    }
+                    else
+                    {
+                        RespondJson(e, 200, "OK", new HostResponse { Ok = true });
+                    }
                 }
-                using var chunkContent = e.Request.Content ?? throw new InvalidOperationException("Empty save chunk.");
-                var chunkWritten = await Task.Run(() => CopySaveChunk(chunkContent, upload.Output, chunkSize, declaredSize - upload.Written));
-                upload.Written += chunkWritten;
-                if (isFinal)
+                finally
                 {
-                    if (upload.Written != declaredSize)
-                        throw new IOException($"Save stream ended early ({upload.Written} of {declaredSize} bytes); previous file was preserved.");
-                    upload.Output.Flush(true);
-                    upload.Output.Dispose();
-                    File.Move(upload.TempPath, upload.DestinationPath, overwrite: true);
-                    lock (_projectUploadsLock) _projectUploads.Remove(uploadId);
-                    activeUploadId = null;
-                    RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = upload.DestinationPath });
-                    Log($"chunked-save-ok bytes={upload.Written} path={upload.DestinationPath}");
-                }
-                else
-                {
-                    RespondJson(e, 200, "OK", new HostResponse { Ok = true });
+                    upload.Gate.Release();
                 }
                 return;
             }
@@ -747,11 +836,13 @@ public partial class MainWindow : Window
                 }
             }
             using var content = e.Request.Content ?? throw new InvalidOperationException("Empty save payload.");
+            // Validate Content-Length before touching the destination: WriteAtomicAsync
+            // replaces the destination once the full declared byte count is flushed.
+            if (expectedLength > 0 && expectedLength != declaredSize)
+                throw new IOException("Declared save size does not match Content-Length; no file was written.");
             // Read/copy on a background task so the WebView2 UI thread stays free to
             // deliver the remaining request stream bytes while the deferral is open.
             var written = await ProjectFileWriter.WriteAtomicAsync(content, destination, CancellationToken.None, declaredSize);
-            if (expectedLength > 0 && expectedLength != declaredSize)
-                throw new IOException("Declared save size does not match Content-Length; previous file was preserved.");
             if (written != declaredSize)
                 throw new IOException($"Save stream ended early ({written} of {declaredSize} bytes); previous file was preserved.");
             RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = destination });
@@ -821,11 +912,30 @@ public partial class MainWindow : Window
         PendingProjectUpload? upload = null;
         lock (_projectUploadsLock)
         {
-            if (_projectUploads.TryGetValue(uploadId, out upload)) _projectUploads.Remove(uploadId);
+            if (_projectUploads.TryGetValue(uploadId, out upload))
+            {
+                upload.Finished = true;
+                _projectUploads.Remove(uploadId);
+            }
         }
         if (upload is null) return;
         try { upload.Output.Dispose(); } catch { /* already disposed */ }
         try { if (File.Exists(upload.TempPath)) File.Delete(upload.TempPath); } catch { /* best effort */ }
+    }
+
+    private void ReapStaleProjectUploads()
+    {
+        var cutoff = DateTime.UtcNow.AddMinutes(-15);
+        List<string> stale;
+        lock (_projectUploadsLock)
+        {
+            stale = _projectUploads.Where(kv => kv.Value.LastActivityUtc < cutoff).Select(kv => kv.Key).ToList();
+        }
+        foreach (var id in stale)
+        {
+            Log($"project-upload-expired={id}");
+            AbortProjectUpload(id);
+        }
     }
 
     private void CleanupProjectUploads()
@@ -833,6 +943,44 @@ public partial class MainWindow : Window
         List<string> ids;
         lock (_projectUploadsLock) ids = _projectUploads.Keys.ToList();
         foreach (var id in ids) AbortProjectUpload(id);
+    }
+
+    private void RespondLaunchProject(CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_launchProjectPath) || !File.Exists(_launchProjectPath))
+            {
+                e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
+                    null, 404, "Not Found", $"Cache-Control: no-store\r\nAccess-Control-Allow-Origin: https://{LocalHostName}\r\n");
+                return;
+            }
+            var full = Path.GetFullPath(_launchProjectPath);
+            var info = new FileInfo(full);
+            if (info.Length <= 0 || info.Length > ProjectFileWriter.MaxBytes)
+            {
+                e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
+                    null, 413, "Payload Too Large", $"Cache-Control: no-store\r\nAccess-Control-Allow-Origin: https://{LocalHostName}\r\n");
+                return;
+            }
+            var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, 262144, FileOptions.SequentialScan);
+            e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
+                stream,
+                200,
+                "OK",
+                $"Content-Type: application/octet-stream\r\nContent-Length: {info.Length}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: https://{LocalHostName}\r\n");
+        }
+        catch
+        {
+            try
+            {
+                e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(null, 500, "Internal Server Error", "Cache-Control: no-store\r\n");
+            }
+            catch
+            {
+                // WebView may be closing
+            }
+        }
     }
 
     private void RespondJson(CoreWebView2WebResourceRequestedEventArgs e, int status, string reason, object payload)

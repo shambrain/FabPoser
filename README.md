@@ -2,151 +2,110 @@
 
 **Move the camera. Keep the artwork.**
 
-FabPoser is a local-first Windows desktop editor that turns an existing 2D character
-illustration into a controllable 2.5D scene. The original source image is immutable:
-depth maps, expanded depth maps and camera views are derived assets, and moving the camera
-renders from those assets instead of regenerating the character.
+FabPoser is a local-first Windows desktop editor that turns an existing 2D character illustration into a controllable 2.5D scene. The original source image is immutable: depth maps, masks, semantic layers, camera views and exports are derived assets, and camera motion renders from those assets instead of regenerating the character.
 
-Current implementation (v0.6.1 + real-backend validation: per-layer alpha/local-depth editing, deployable isolated worker/private transport, and **real pinned See-through inference verified locally on this Windows 10 + AMD RX 6700 XT host through a capability-probed ROCm 10.2 worker route** - 30-step 512 px CC0 runs produced genuine 14/15-layer packages, `worker.py preflight` exits 0, real `worker.py run` succeeded, and the built app imported/edited/saved/reopened/exported a real 14-layer package; see `docs/evidence/v061-real-backend-validation.md`):
+## Current release: v0.9.0 production qualification
 
-- **Tiefling Parallax** — fast cursor-driven shader displacement over a dense textured depth
-  mesh. Adapted from [Tiefling](https://github.com/combatwombat/tiefling) at revision
-  `90095524e6f7b7b806e67a7379054c66d1b64a44` (MIT, Copyright (c) 2024 Robert Gerlach).
-- **Orbitable 2.5D** — separate renderer using a real bounded perspective camera orbiting an
-  explicit pivot over the same image/depth assets, with gap diagnostics and range warnings.
-- **Exact Front** — untouched source pixels with pixel-identical front export.
-- **Depth Anything V2 Small** via ONNX Runtime Web in a dedicated worker: WebGPU is attempted
-  only after a real adapter probe + validated inference; WASM is the fallback. Missing model,
-  failure, cancelled and stale jobs are handled without blocking the editor.
-- Custom grayscale or Turbo-palette depth-map import, improved depth expansion, raw/expanded/
-  diff previews, versioned `.fposer` projects with hash verification, transparent or solid
-  PNG export, dark/light themes, clean preview, undo/redo, keyboard shortcuts.
-- Thin Windows desktop host in `.NET 10 WPF + WebView2` (`desktop/FabPoser.Desktop`).
+v0.9.0 turns the verified v0.8.1 implementation into a distributable Windows release:
 
-Product intent and constraints live in [docs/PRODUCT-SPEC.md](docs/PRODUCT-SPEC.md),
-[docs/TIEFLING-ADAPTATION.md](docs/TIEFLING-ADAPTATION.md),
-[docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) and the ADRs in `docs/adr/`.
-Current verification evidence is recorded in [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md)
-and `docs/evidence/`.
+- **Windows installer:** self-contained .NET 10 win-x64 + Inno Setup 6 per-user installer (no administrator required), WebView2 Runtime detection with official Evergreen bootstrapper fallback, per-user `.fposer`/`.fabposer` associations, Start Menu/optional Desktop shortcuts, upgrade-safe stable AppId, uninstaller, user-data/model-cache preservation. Build with `node scripts/build-installer.mjs` -> ignored `dist/installer/FabPoser-Setup-0.9.0-x64.exe`. **Code signing and disposable clean-VM validation remain pending.**
+- **Cross-PC capability and fallback:** central hardware capability registry (OS/CPU/RAM/disk/GPU/WebGPU probe/ONNX providers/worker probe) with explicit profiles: validated NVIDIA/AMD/Intel GPU, CPU-only, low-memory, unsupported/unvalidated accelerator, remote compute and no-inference-runtime fallback. Vendor name alone never claims GPU support. The AMD RX 6700 XT / Windows 10 ROCm 10.2 route remains **capability-validated community**, not vendor-certified.
+- **First-run and model manager:** first-run component/hardware/model checks, explicit manual/CPU mode, separate user model cache under `%LOCALAPPDATA%\FabPoser\Models` (no weights in installer), resumable hash-verified desktop model downloads, progress/cancel, disk-space preflight, model revision/SHA display, explicit delete confirmation and partial cleanup. The full manual editor works without a model or validated GPU.
+- **Reconstruction review:** review-only guardrails now also flag transparent-edge color distortion and opaque-source background separation uncertainty; no destructive class suppression. The immutable 15-artwork real CC0 baseline (512/512 NF4, 30 steps, seed 42) remains under `docs/evidence/v081-*`. A deterministic blind human-review package is prepared; **no independent human artist panel was available and human review is pending**.
+- **Secure remote compute:** native C# WebView2 TLS transport with chain/hostname/expiry/leaf-SHA-256 pin enforcement, 2-hour short-lived sessions, request replay protection, cancellation/cleanup and controlled certificate rotation (`--next-cert` advertised only over the authenticated pinned session; explicit client adoption). **Full remote-host second-machine validation and live production certificate rotation remain pending.**
+- **Persistence and recovery:** binary `FPOSBIN1` schema v5 content-addressed container with chunked native desktop save. New 737,047,368-byte 3694x2320 stress scene reopens with identical scene graph and exact-front RGBA hash; writer fault injection, process termination, simulated disk-full and restarted-writer recovery pass. Legacy JSON remains bounded at 448 MiB. **Literal constrained-VHD disk-full and electrical power-loss tests remain pending.**
+- **Hardware-gated not validated:** NVIDIA/Linux/CUDA/BF16 execution is unverified - no compatible NVIDIA/Linux host was available. No macOS/Linux desktop installer is claimed.
+- **Verified local host:** Windows 10 Pro 19045, AMD Ryzen 5 7600X, 31.1 GiB RAM, AMD Radeon RX 6700 XT 12 GiB (gfx1031), WebView2 159.0.4402.72. Real pinned See-through inference, PSD normalization, desktop import/edit/save/reopen and live loopback native-TLS workflow were verified in v0.8.1; v0.9 adds installer/capability/rotation/persistence qualification. See `docs/evidence/v090-README.md` and `docs/EXECUTION-STATE.md`.
 
-## Quick start (Windows, clean clone)
+Core capabilities retained from earlier milestones:
 
-Prerequisites: Node.js 22+ (verified with 26.12), npm; .NET 10 SDK and the WebView2 Runtime for
-the desktop host; Chrome/Edge for end-to-end tests.
+- **Tiefling Parallax** - fast cursor-driven shader displacement over a dense textured depth mesh. Adapted from [Tiefling](https://github.com/combatwombat/tiefling) at revision `90095524e6f7b7b806e67a7379054c66d1b64a44` (MIT, Copyright (c) 2024 Robert Gerlach).
+- **Orbitable 2.5D** - bounded perspective camera around a pivot over the same image/depth assets, with gap diagnostics and range warnings.
+- **Exact Front** - untouched source pixels with pixel-identical front export.
+- **Depth Anything V2/V3 ONNX** in a worker: WebGPU only after real adapter/operation validation, WASM fallback; custom grayscale/Turbo depth import always works.
+- **See-through anime reconstruction** - pinned upstream/models, isolated Python worker, normalized PSD packages, editable AI-inferred semantic layers, per-layer alpha/depth editing, `USER-CORRECTED` provenance and user review/correction.
+- **Projects and export** - `.fposer` binary schema v5 and bounded legacy JSON compatibility, PNG/JPEG/WebP/Depth16/GLB/stereo/OpenRaster exports, dark/light themes, clean preview, undo/redo.
+- **Windows desktop host** - .NET 10 WPF + WebView2 with native file dialogs, atomic streaming save, native TLS and user model cache.
+
+Product intent and constraints live in [docs/PRODUCT-SPEC.md](docs/PRODUCT-SPEC.md), [docs/TIEFLING-ADAPTATION.md](docs/TIEFLING-ADAPTATION.md), [docs/IMPLEMENTATION-ROADMAP.md](docs/IMPLEMENTATION-ROADMAP.md) and the ADRs in `docs/adr/`. Current verification evidence is in [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md) and `docs/evidence/`.
+
+## Quick start (development, Windows)
+
+Prerequisites: Node.js 22+ (verified with 26.12), npm; .NET 10 SDK; WebView2 Runtime for the desktop host; Chrome/Edge for E2E. Inno Setup 6.7.x is needed only to build the installer.
 
 ```powershell
 npm install                 # also copies ONNX Runtime Web files into public/ort
-npm run fetch:model         # optional: downloads + verifies the 27 MB Depth Anything V2 Small ONNX model
+npm run fetch:model         # optional explicit model download; or:
+npm run fetch:model -- --models-dir "$env:LOCALAPPDATA\FabPoser\Models" da2-vits-quant
 npm run dev                 # browser dev server at http://localhost:5173
-# or build and run the Windows desktop host:
 npm run build
 npm run desktop:build
-.\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\FabPoser.Desktop.exe
+.\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\FabPoser.Desktop.exe --packaged
 ```
 
-The model is **not committed** (git-ignored). Without it, the app still imports custom depth maps,
-renders both modes and exports. `npm run fetch:model` downloads only the pinned Tiefling upstream
-URL and verifies SHA-256 `df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcda8a87c4c22`.
+The desktop app opens a first-run setup dialog on a fresh user profile; choose **Continue in manual / CPU mode** to edit without a model, or open the Model Manager to install verified models explicitly. Models are never bundled or downloaded silently. The CLI supports `--models-dir <dir>`, `--remove <id>`, HTTP Range resume and SHA-256 verification.
+
+## Build the Windows installer
+
+```powershell
+npm run build
+node scripts/build-installer.mjs
+# Artifact: dist/installer/FabPoser-Setup-0.9.0-x64.exe (ignored, not committed)
+node scripts/installer-lifecycle-test.mjs
+```
 
 ## Verification commands
 
 ```powershell
-npm run typecheck           # strict TypeScript, no emit
-npm run test                # Vitest unit suite (25 files / 206 tests)
-npm run build               # tsc + Vite production build (dist/)
-npm run fixtures            # regenerate synthetic test images (git-ignored)
+npm run format:check
+npm run typecheck
+npm run test                # Vitest unit/contract tests, including 737 MB persistence stress
+npm run build
 npm run preview             # serve dist/ at http://localhost:4173 (needed for e2e)
-npm run e2e                 # Playwright-core against built app (163 checks incl. v0.6/v0.6.1 workflows)
-npm run format:check        # Prettier check
-npm run desktop:build       # dotnet build -c Release
+npm run e2e
+npm run desktop:build
+
+node scripts/desktop-v09-test.mjs            # first-run, hardware probe, model cache/delete, manual save/reopen
+node scripts/native-tls-rotation-suite.mjs   # authenticated certificate rotation/security negatives
+node scripts/project-writer-crash-test.mjs --evidence docs/evidence/v090-project-writer-recovery.json
+node scripts/installer-lifecycle-test.mjs    # real install/upgrade/uninstall on this host
 ```
 
-Real-backend evidence: `docs/evidence/v061-real-backend-validation.md`, `v061-real-preflight.json`,
-`v061-real-inference-results.json`, `v061-real-artwork-evaluation.md`, `v061-real-ui-validation.json`
-and `v061-real-desktop-validation.json` (real 392 MB project reopened on the WebView2 desktop host).
-The real-package built-app check can be rerun against an existing source + normalized package with
-`node scripts/real-package-e2e.mjs --source <CC0 image> --package <package dir>` (preview server required;
-outputs default to ignored `tests/e2e-output/real-inference/ui-validation`). Original CC0 artwork bytes
-and large real outputs are not committed.
+Existing regression suites remain: `scripts/desktop-v06-test.mjs`, `desktop-real-package-test.mjs`, `desktop-large-project-test.mjs`, `desktop-legacy-boundary-test.mjs`, `desktop-native-tls-test.mjs`, `native-tls-security-suite.mjs`, `live-native-tls-cancel.mjs`, `live-native-tls-workflow.mjs`, and isolated `python -m unittest discover -s worker/seethrough -p "test_*.py"`.
 
-E2E writes screenshots and JSON results to `docs/evidence/v06-*` (latest) and `benchmark.json`. The script expects
-`http://localhost:4173/` and Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe`
-(override with `FABPOSER_URL` / `CHROME_PATH`). It also expects the model file to be present for
-the inference checks.
+E2E expects `http://localhost:4173/` and Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe` (override `FABPOSER_URL`/`CHROME_PATH`). Original artwork/model weights/certificates/large outputs stay git-ignored.
 
 ## Desktop host
 
-`desktop/FabPoser.Desktop` loads the built `dist/` through a scoped WebView2 virtual host
-(`https://fabposer.local`, CORS denied), blocks navigation outside local content, and handles
-`saveFile` web messages with a native Save dialog and atomic temp-file replacement for projects
-and PNG exports. In a browser, saving falls back to a local download; no network upload occurs.
-See [docs/adr/0002-desktop-host-dotnet-webview2.md](docs/adr/0002-desktop-host-dotnet-webview2.md)
-for the measured Tauri vs .NET host comparison (Rust toolchain absent in the recorded environment).
+`desktop/FabPoser.Desktop` loads the built web app through a scoped WebView2 virtual host, blocks external navigation, serves the separate user model cache through `https://fabposer-models.local`, handles atomic/chunked project saves, enforces native TLS chain/hostname/pin validation, supports `--packaged`, `--data-root=<dir>`, `--models-dir=<dir>`, `--project-file=<path>` (registered associations) and `--log` diagnostics. Model/source/project data stay under `%LOCALAPPDATA%\FabPoser` by default.
 
-Diagnostics flags: `--log=<file>`, `--screenshot=<png> --exit-after-screenshot`,
-`--smoke-save-path=<png>`, `--web-root=<dir>`, `--url=<dev server>`, and test-only
-`--remote-debugging-port=<1024-65535>` (explicit loopback CDP for automated desktop validation;
-not set by default). Set `FABPOSER_DEVTOOLS=1` to enable WebView2 DevTools.
+Diagnostics flags: `--log=<file>`, `--screenshot=<png> --exit-after-screenshot`, `--smoke-save-path=<png>`, `--smoke-project-save-path=<file>`, `--web-root=<dir>`, `--url=<dev server>`, test-only `--remote-debugging-port=<1024-65535>` and loopback-restricted `--tls-test-root=<ca.pem>`. `FABPOSER_DEVTOOLS=1` enables WebView2 DevTools.
 
 ## Architecture (short)
 
 | Area | Path |
 |---|---|
-| React workspace, title bar, panels, dialogs | `src/App.tsx`, `src/components/` |
+| React workspace, first-run, panels, dialogs | `src/App.tsx`, `src/components/FirstRunDialog.tsx`, `src/components/` |
+| Hardware capability registry + model-manager policy | `src/models/hardwareCapability.ts`, `src/models/modelManager.ts` |
 | Pure state reducer, history, stale-job rejection | `src/state/editorReducer.ts` |
-| Versioned project manifest + validation | `src/state/project.ts` |
-| PNG codec (exact 8-bit RGBA encode/decode) | `src/lib/png.ts` |
-| Image/depth import, Turbo conversion, expansion, smoothing | `src/lib/image.ts`, `src/lib/depth.ts` |
-| Model preprocessing/postprocessing | `src/lib/preprocess.ts` |
-| Tiefling-compatible shader + math (pure, tested) | `src/renderer/tiefling-compat/` |
-| Dense depth mesh builder (typed arrays) | `src/renderer/depthMesh.ts` |
-| Three.js viewport (Tiefling, Orbit, flat, export, disposal) | `src/renderer/ViewportEngine.ts` |
-| Orbit camera math (pure, tested) | `src/renderer/orbitCamera.ts` |
-| ONNX Runtime Web worker + job client (protocol v3 lifecycle) | `src/worker/depthWorker.ts`, `src/worker/depthClient.ts` |
-| Mask/depth editors, tiled history, unified reducer history | `src/lib/maskEditor.ts`, `src/lib/depthEditor.ts`, `src/state/editing.ts`, `src/state/editorReducer.ts` |
-| Layered scene compositor + OpenRaster export | `src/lib/compositor.ts`, `src/lib/openRaster.ts` |
-| See-through pinned provenance, preflight and model registry | `src/models/seeThrough.ts`, `src/models/registry.ts` |
-| See-through normalized package importer + scene persistence | `src/models/seeThroughPackage.ts`, `src/state/editing.ts`, `src/state/project.ts` |
-| See-through worker protocol / private-compute transport contract | `src/models/seeThroughProtocol.ts`, `src/models/seeThroughTransport.ts` |
-| Isolated Python worker + PSD normalizer + snapshot pins + fixture tests | `worker/seethrough/` |
-| Anime Reconstruction review UI (mode 5) | `src/components/ReconstructionPanel.tsx` |
-| Mask/Depth/Layers panels + 2D editor canvas | `src/components/{MaskPanel,DepthPanel,LayersPanel,EditorCanvas}.tsx` |
-| Pinned model registry + fetch script | `src/models/depthAnything.ts`, `scripts/fetch-model.mjs` |
-| Desktop host | `desktop/FabPoser.Desktop/` |
+| Binary v5 project + legacy JSON + stress tests | `src/state/projectBinary.ts`, `project.ts` |
+| PNG/image/depth/export/compositor/OpenRaster | `src/lib/` |
+| Tiefling/Orbit renderer + meshes | `src/renderer/` |
+| ONNX depth worker/client | `src/worker/` |
+| See-through provenance/package/transport/client | `src/models/seeThrough*.ts`, `src/models/registry.ts` |
+| Desktop host (save, TLS, model cache, launch file) | `desktop/FabPoser.Desktop/` |
+| Native C# tests | `desktop/FabPoser.Desktop.{NativeTlsTests,ProjectWriterTests,ModelCacheTests}/` |
+| Isolated Python worker + normalizer + tests | `worker/seethrough/` |
+| Windows installer | `installer/FabPoser.iss`, `scripts/build-installer.mjs` |
 | FigCraft design source + handoff | `design/FabPoser.figcraft`, `docs/design/` |
-| Evidence (screenshots, benchmark, desktop log) | `docs/evidence/` |
+| Evidence | `docs/evidence/v090-README.md` and historical `v0*` evidence |
 
 ## Known limitations (honest scope)
 
-- A single image + depth map is a 2.5D surface. Orbit mode cannot reveal hidden sides or the back;
-  movement is bounded with warnings and amber gap diagnostics. It is not a 3D model.
-- See-through anime reconstruction is implemented (pinned provenance/license gate, isolated worker
-  protocol + compatibility launcher + source-aligned normalized package importer, editable
-  `ai-inferred` semantic layers, mode 5 review UI, schema v4 derived persistence, OpenRaster
-  export) and **real local pinned inference is verified on this host through the capability-probed
-  Windows AMD ROCm 10.2 NF4 route** (`worker/seethrough/deploy/requirements-rocm102-win.txt`).
-  Linux x86_64 NVIDIA CUDA 12.8 artifacts remain implemented but unverified here; Docker/compose/
-  install script and clean-machine/Windows 11 vendor-listed tests were not executed. BF16 quality
-  profile was not run (weight download partial; needs 20 GiB VRAM). Real 30-step evaluation shows
-  usable semantic decomposition on transparent CC0 anime art with defects and failed background
-  separation on an opaque speed-line artwork (classified as a `wings` layer) - see
-  `docs/evidence/v061-real-artwork-evaluation.md`; this is not lossless ground-truth layer
-  recovery. Decoded package budget is 768 MiB; project JSON is capped at 480 MiB (very large
-  3203x2212 15-layer saves exceed the browser single-string project cap and fail clearly).
-  PSD import/export and EXR are still not implemented. OpenRaster (.ora) is the layered export
-  format; PSD round-trip was not validated.
-- Manual mask/depth edits, layer transforms and cutouts operate on the source-size 2D canvas and
-  the deterministic 2.5D compositor; moving a cutout reveals transparency and an amber gap
-  diagnostic instead of inventing hidden pixels.
-- Native DirectML/CUDA inference is not implemented; the only automatic depth path is ONNX
-  Runtime Web (WebGPU validated, WASM fallback).
-- The desktop host capture in `docs/evidence/desktop-app.png` shows DPI-scaled cropping in the
-  remote 125% session; browser E2E verifies layout at 1440×900.
-- Photoshop-style full TIFF/PSD import and EXIF orientation handling are not implemented; PNG,
-  JPEG and WebP are supported with pixel limits (8192 px side, 32 MP).
-
-See [docs/EXECUTION-STATE.md](docs/EXECUTION-STATE.md) for observed commands, results and hashes.
-
+- A single image + depth map is a 2.5D surface; orbit mode cannot reveal hidden sides/back and bounds motion with warnings and amber diagnostics. It is not full 3D reconstruction.
+- See-through upstream has no background semantic class; opaque backgrounds/effects can be dropped or mislabeled as `wings`/`objects`, and semantic omissions/translucency hallucinations occur. Review-only warnings and user correction are provided; no destructive class suppression or safe corpus-wide model fix is claimed.
+- Only the AMD RX 6700 XT / Windows 10 ROCm 10.2 route is capability-validated community; NVIDIA/Linux/CUDA/Docker/BF16 remain unexecuted with static audit/runbook only. macOS/Linux desktop installers are not provided.
+- Clean-machine/VM validation, production remote-host/second-machine TLS validation, live production certificate rotation, independent human artist panel, code signing, literal constrained-volume disk-full and electrical power-loss testing remain pending. Simulated fault/process-kill and controlled single-host integration are not substituted as those validations.
 
 ## v0.4.0 update (2026-12-17)
 

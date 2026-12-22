@@ -1,0 +1,102 @@
+{
+  "startedAt": "2026-12-22T10:41:18.408Z",
+  "kind": "fabposer-v090-windows-installer-lifecycle",
+  "scopeNote": "Actual non-admin per-user Inno Setup install/upgrade/uninstall on the development Windows 10 host with isolated install/data directories. Not a disposable clean-VM/clean-machine test; code signing and WebView2-missing bootstrapper execution were not exercised.",
+  "upgradeFixtureNote": "The 0.8.9 installer fixture uses the current verified payload with installer/registry version metadata 0.8.9; it validates Inno Setup upgrade mechanics and version transition, not a historical v0.8.1 file-layout migration.",
+  "checks": [
+    {
+      "name": "lifecycle validation runs without administrator privileges",
+      "pass": true,
+      "detail": "isAdmin=false"
+    },
+    {
+      "name": "host WebView2 Runtime detected by installer prerequisite check",
+      "pass": true,
+      "detail": "159.0.4402.72"
+    },
+    {
+      "name": "silent per-user install of 0.8.9 fixture succeeds without elevation",
+      "pass": true,
+      "detail": "exit=0 stderr="
+    },
+    {
+      "name": "installed payload contains no model weights; model cache and user data stay outside the install directory",
+      "pass": true,
+      "detail": "files=311 forbidden=0"
+    },
+    {
+      "name": "uninstall registry metadata records 0.8.9 and per-user install location",
+      "pass": true,
+      "detail": "DisplayVersion=0.8.9 InstallLocation=<repo>\\tests\\e2e-output\\installer\\lifecycle\\install UninstallString=\"<repo>\\tests\\e2e-output\\installer\\lifecycle\\install\\unins000.exe\""
+    },
+    {
+      "name": "project file associations .fposer/.fabposer and exact quoted open command registered per-user",
+      "pass": true,
+      "detail": "fposer=FabPoser.Project command=\"<repo>\\tests\\e2e-output\\installer\\lifecycle\\install\\FabPoser.Desktop.exe\" --packaged --project-file=\"%1\" expected=\"<repo>\\tests\\e2e-output\\installer\\lifecycle\\install\\FabPoser.Desktop.exe\" --packaged --project-file=\"%1\""
+    },
+    {
+      "name": "Start Menu and optional Desktop shortcuts created",
+      "pass": true,
+      "detail": "start=<user>\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\FabPoser\\FabPoser.lnk desktop=<user>\\Desktop\\FabPoser.lnk"
+    },
+    {
+      "name": "installed app starts, resolves installed web content and shows first-run setup",
+      "pass": true,
+      "detail": "https://fabposer.local/index.html"
+    },
+    {
+      "name": "installed manual/CPU workflow imports image, opens layer workspace and saves binary v5 project",
+      "pass": true,
+      "detail": "{\"bytes\":281763,\"magic\":\"FPOSBIN1\"}"
+    },
+    {
+      "name": "registered project association command opens the saved project in the installed app",
+      "pass": true,
+      "detail": "{\"source\":\"synthetic-character.png\",\"firstRun\":false,\"toast\":\"Project reopened. Source, mask, scene and depth hashes verified.×\"}"
+    },
+    {
+      "name": "in-place upgrade to 0.9.0 succeeds and updates installed files",
+      "pass": true,
+      "detail": "exit=0 DisplayVersion=0.9.0"
+    },
+    {
+      "name": "upgrade preserves file associations, shortcuts and user model/project sentinels",
+      "pass": true,
+      "detail": "assoc=FabPoser.Project"
+    },
+    {
+      "name": "upgraded installed app launches with persisted onboarding state",
+      "pass": true,
+      "detail": "{\"firstRun\":false,\"title\":\"FabPoser — Move the camera. Keep the artwork.\"}"
+    },
+    {
+      "name": "silent uninstall removes installed executable, web content, worker/license payload and uninstaller files",
+      "pass": true,
+      "detail": "exit=0 leftovers=none"
+    },
+    {
+      "name": "uninstall removes per-user associations, ProgID, capabilities, registration and shortcuts",
+      "pass": true,
+      "detail": "uninstallKey=false assoc=null progId=false caps=false"
+    },
+    {
+      "name": "uninstall preserves user projects and model cache outside the install directory",
+      "pass": true,
+      "detail": "modelPreserved=true projectPreserved=true"
+    }
+  ],
+  "webView2RuntimePv": "159.0.4402.72",
+  "userDataSentinels": {
+    "modelRelative": "Models/v090-lifecycle-cache-1797936078742-db37b63f.onnx",
+    "projectRelative": "Projects/v090-lifecycle-project-1797936078742-db37b63f.fabposer"
+  },
+  "installedManualSave": {
+    "bytes": 281763,
+    "magic": "FPOSBIN1"
+  },
+  "finishedAt": "2026-12-22T10:41:53.574Z",
+  "summary": {
+    "total": 16,
+    "passed": 16
+  }
+}

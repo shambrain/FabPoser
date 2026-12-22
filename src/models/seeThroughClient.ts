@@ -164,6 +164,7 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 export class PrivateComputeClient {
   private baseEndpoint: PrivateComputeEndpoint;
   private session: { token: string; expiresAt: number; workerName: string; workerVersion: string; mockMode: boolean } | null = null;
+  private preparedRotationPin: string | null = null;
   private readonly options: PrivateWorkerClientOptions;
 
   constructor(endpoint: PrivateComputeEndpoint, options: PrivateWorkerClientOptions = {}) {
@@ -184,6 +185,7 @@ export class PrivateComputeClient {
       throw new PrivateComputeTransportError('unauthenticated', 'Pair with the worker before making authenticated requests.');
     if (Date.now() >= this.session.expiresAt) {
       this.session = null;
+      this.preparedRotationPin = null;
       throw new PrivateComputeTransportError('unauthenticated', 'Paired session expired; pair again.');
     }
     return { ...this.baseEndpoint, sessionToken: this.session.token };
@@ -205,7 +207,7 @@ export class PrivateComputeClient {
     };
   }
 
-  /** Unauthenticated liveness + protocol compatibility probe. Sends no artwork. */
+  /** Unauthenticated liveness + protocol compatibility probe. Sends no artwork or credentials. */
   async health(): Promise<WorkerHealth> {
     const endpoint =
       this.session && Date.now() < this.session.expiresAt ? { ...this.baseEndpoint, sessionToken: this.session.token } : this.baseEndpoint;
@@ -214,6 +216,7 @@ export class PrivateComputeClient {
       path: '/v1/health',
       method: 'GET',
       jobId: requestJobId('health'),
+      unauthenticated: true,
       ...this.transport(),
     });
     if (!isRecord(raw)) throw badResponse('Worker health response is not an object.');
@@ -230,6 +233,7 @@ export class PrivateComputeClient {
 
   /** Explicit confirmation of a trusted worker: exchange pairing token for a short-lived session. */
   async pair(clientName = 'FabPoser desktop'): Promise<WorkerPairing> {
+    this.preparedRotationPin = null;
     const raw = await privateComputeRequest<unknown>({
       endpoint: this.baseEndpoint, // always pairing token, not a stale session
       path: '/v1/pair',
@@ -259,6 +263,54 @@ export class PrivateComputeClient {
     return this.pairing()!;
   }
 
+  /**
+   * Fetch the operator-advertised next leaf certificate pin over the current
+   * pinned and authenticated session. The active pin is NOT changed here; an
+   * interrupted rotation can be discarded without changing trust.
+   */
+  async prepareCertificateRotation(): Promise<{ nextPinSha256: string }> {
+    const endpoint = this.activeEndpoint();
+    this.preparedRotationPin = null;
+    const raw = await privateComputeRequest<unknown>({
+      endpoint,
+      path: '/v1/trust/rotation',
+      method: 'GET',
+      jobId: requestJobId('rotation'),
+      ...this.transport(),
+    });
+    if (!isRecord(raw)) throw badResponse('Certificate rotation response is not an object.');
+    if (raw.protocolVersion !== SEETHROUGH_PROTOCOL_VERSION) throw badResponse('Certificate rotation protocol version is incompatible.');
+    if (
+      !this.baseEndpoint.certificatePinSha256 ||
+      typeof raw.currentPinSha256 !== 'string' ||
+      raw.currentPinSha256 !== this.baseEndpoint.certificatePinSha256
+    ) {
+      throw badResponse('Certificate rotation response does not match the active pinned certificate.');
+    }
+    if (typeof raw.nextPinSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(raw.nextPinSha256)) {
+      throw badResponse('Certificate rotation response does not contain a valid next certificate pin.');
+    }
+    this.preparedRotationPin = raw.nextPinSha256;
+    return { nextPinSha256: raw.nextPinSha256 };
+  }
+
+  preparedCertificatePin(): string | null {
+    return this.preparedRotationPin;
+  }
+
+  /** Adopt a pin obtained only through prepareCertificateRotation(); null if none prepared. */
+  adoptPreparedCertificatePin(): string | null {
+    if (!this.preparedRotationPin) return null;
+    const nextPin = this.preparedRotationPin;
+    this.baseEndpoint = { ...this.baseEndpoint, certificatePinSha256: nextPin };
+    this.preparedRotationPin = null;
+    return nextPin;
+  }
+
+  clearPreparedCertificateRotation(): void {
+    this.preparedRotationPin = null;
+  }
+
   /** Revoke the active session and drop local credentials. */
   async revoke(): Promise<void> {
     if (!this.session) return;
@@ -273,6 +325,7 @@ export class PrivateComputeClient {
       });
     } finally {
       this.session = null;
+      this.preparedRotationPin = null;
     }
   }
 
@@ -402,7 +455,7 @@ export class PrivateComputeClient {
     return parseJobProbe(raw, jobId);
   }
 
-  async events(jobId: string, after = 0): Promise<WorkerEventsPage> {
+  async events(jobId: string, after = 0, signal?: AbortSignal): Promise<WorkerEventsPage> {
     assertJobId(jobId);
     const endpoint = this.activeEndpoint();
     const raw = await privateComputeRequest<unknown>({
@@ -411,6 +464,7 @@ export class PrivateComputeClient {
       method: 'GET',
       jobId,
       afterEvent: after,
+      ...(signal ? { signal } : {}),
       ...this.transport(),
     });
     if (!isRecord(raw) || raw.protocolVersion !== 1 || raw.jobId !== jobId) throw badResponse('Worker events response is invalid.');
@@ -428,7 +482,7 @@ export class PrivateComputeClient {
     return { protocolVersion: 1, jobId, status: probe.status, events, nextIndex };
   }
 
-  async cancelJob(jobId: string): Promise<void> {
+  async cancelJob(jobId: string, options: { timeoutMs?: number } = {}): Promise<void> {
     assertJobId(jobId);
     const endpoint = this.activeEndpoint();
     const raw = await privateComputeRequest<unknown>({
@@ -436,6 +490,7 @@ export class PrivateComputeClient {
       path: privateComputeJobPath(jobId, '/cancel'),
       method: 'POST',
       jobId,
+      timeoutMs: options.timeoutMs ?? 5000,
       ...this.transport(),
     });
     if (!isRecord(raw) || raw.protocolVersion !== 1 || raw.jobId !== jobId) throw badResponse('Worker cancel response is invalid.');
@@ -459,35 +514,41 @@ export class PrivateComputeClient {
     const deadline = Date.now() + (options.timeoutMs ?? this.options.resultTimeoutMs ?? 120 * 60 * 1000);
     let after = 0;
     let status: WorkerJobStatus = 'running';
+    let cancelAttempted = false;
+    const cancelOnce = async () => {
+      if (cancelAttempted) return;
+      cancelAttempted = true;
+      await this.cancelJob(jobId, { timeoutMs: 5000 }).catch(() => undefined);
+    };
     try {
       for (;;) {
         if (options.signal?.aborted) {
-          await this.cancelJob(jobId).catch(() => undefined);
+          await cancelOnce();
           throw new PrivateComputeTransportError('cancelled', 'Waiting for worker result was cancelled.');
         }
-        const page = await this.events(jobId, after);
+        const page = await this.events(jobId, after, options.signal);
         after = page.nextIndex;
         status = page.status;
         for (const event of page.events) options.onEvent?.(event);
         if (status === 'succeeded' || status === 'failed' || status === 'cancelled') break;
         if (Date.now() > deadline) {
-          await this.cancelJob(jobId).catch(() => undefined);
+          await cancelOnce();
           throw new PrivateComputeTransportError('network-error', 'Timed out waiting for the worker result.');
         }
         await delay(poll, options.signal);
       }
     } catch (err) {
       if (options.signal?.aborted) {
-        await this.cancelJob(jobId).catch(() => undefined);
+        await cancelOnce();
         throw new PrivateComputeTransportError('cancelled', 'Waiting for worker result was cancelled.');
       }
       throw err;
     }
-    const result = await this.result(jobId);
+    const result = await this.result(jobId, options.signal);
     return validateSeeThroughWorkerResultForJob(result, jobId);
   }
 
-  async result(jobId: string): Promise<SeeThroughWorkerResult> {
+  async result(jobId: string, signal?: AbortSignal): Promise<SeeThroughWorkerResult> {
     assertJobId(jobId);
     const endpoint = this.activeEndpoint();
     const raw = await privateComputeRequest<unknown>({
@@ -495,6 +556,7 @@ export class PrivateComputeClient {
       path: privateComputeJobPath(jobId, '/result'),
       method: 'GET',
       jobId,
+      ...(signal ? { signal } : {}),
       ...this.transport(),
     });
     return validateSeeThroughWorkerResultForJob(raw, jobId);
@@ -522,6 +584,7 @@ export class PrivateComputeClient {
       path: privateComputeJobPath(jobId, '/manifest'),
       method: 'GET',
       jobId,
+      timeoutMs: 60000,
       maxBytes: 2 * 1024 * 1024,
       signal: options.signal,
       ...this.transport(),
@@ -561,6 +624,7 @@ export class PrivateComputeClient {
           path,
           method: 'GET',
           jobId,
+          timeoutMs: 180000,
           maxBytes: Math.min(SEETHROUGH_PRIVATE_MAX_FILE_BYTES, SEETHROUGH_MAX_LAYER_FILE_BYTES),
           signal: options.signal,
           ...this.transport(),

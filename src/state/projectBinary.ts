@@ -10,7 +10,9 @@
 //
 // The manifest references assets by SHA-256 only. Binary payloads (source
 // bytes, depth, masks, scene RGBA/depth buffers) are stored independently and
-// deduplicated by content hash. There is no compressed expansion risk.
+// deduplicated by content hash. Containers contain no compressed payloads; the
+// embedded source image is decoded separately with a bounded inflater and its
+// decoded dimensions must match the manifest.
 import { sha256Hex } from '../lib/sha256';
 import { sanitizeTheme } from '../theme/themes';
 import type { OrbitSettings } from '../renderer/orbitCamera';
@@ -298,6 +300,22 @@ export async function buildBinaryProject(
   };
 
   onProgress?.({ stage: 'build', completed: 0, total: 1, message: 'Hashing source and scene assets.' });
+  const width = state.source.width;
+  const height = state.source.height;
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    width > 8192 ||
+    height > 8192 ||
+    width * height > 32_000_000
+  ) {
+    throw new ProjectFormatError('INVALID_ASSET', 'Source dimensions are invalid or exceed limits.');
+  }
+  if (state.source.bytes.length === 0 || state.source.bytes.length > 128 * 1024 * 1024) {
+    throw new ProjectFormatError('TOO_LARGE', 'Source image exceeds the supported size limit.');
+  }
   const sourceSha = await addAsset(state.source.bytes, 'source image');
   if (sourceSha !== state.source.sha256) {
     throw new ProjectFormatError('HASH_MISMATCH', 'Current source image hash does not match the immutable source metadata.');
@@ -326,6 +344,13 @@ export async function buildBinaryProject(
   const maskSha = state.maskEdited ? await addAsset(state.maskEdited, 'edited mask') : null;
   const workingDepthSha = state.workingDepth ? await addAsset(state.workingDepth, 'working depth') : null;
   const sceneMeta = await serializeSceneBinary(state.scene ?? createDefaultScene(), addAsset);
+  let validatedScene: LayerScene;
+  try {
+    validatedScene = sanitizeScene(sceneMeta, width, height, { strict: true, assets: assetMap });
+  } catch (err) {
+    throw new ProjectFormatError('INVALID_ASSET', `Project scene graph is invalid: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  await verifySceneAssetsAndProvenance(validatedScene, state.source.bytes, sourceSha, width, height);
   const sceneSha = await sha256Hex(new TextEncoder().encode(JSON.stringify(sceneMeta)));
 
   // Deterministic asset order by content hash; data section follows this order.

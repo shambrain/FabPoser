@@ -67,9 +67,9 @@ MIT License text:
   redistributed by the MIT-licensed Tiefling project). The repository's own code license is not
   treated as the weight license. Commercial/acceptable-use terms should be reviewed against the
   official Depth Anything V2 model card before redistribution.
-- Download path: `npm run fetch:model` (`scripts/fetch-model.mjs`) downloads only this pinned URL,
-  verifies the SHA-256 and writes the file locally. The app starts offline with custom depth maps
-  when the model file is absent and never uploads source art.
+- Download path: `npm run fetch:model` (`scripts/fetch-model.mjs`) downloads the pinned registry file(s)
+  (see the v0.9 artifact table below), verifies byte size and SHA-256, and writes them locally. The app
+  starts offline with custom depth maps when the model files are absent and never uploads source art.
 - Model input/output contract observed at runtime: input `image` float32 `[1,3,H,W]` RGB 0..1,
   output `depth` float32 normalized min/max; dynamic exports may return a square tensor smaller
   than the requested input (handled by inverse-letterbox resampling).
@@ -94,8 +94,46 @@ ONNX Runtime Web runtime files are copied from `node_modules/onnxruntime-web/dis
 ## Desktop host
 
 - Microsoft.Web.WebView2 SDK `1.0.4402.50` (NuGet, Microsoft) in `desktop/FabPoser.Desktop`; uses the
-  installed Evergreen WebView2 Runtime (Microsoft terms apply to the runtime). The SDK license is
-  provided by the NuGet package and should be included in distribution notices.
+  installed Evergreen WebView2 Runtime (Microsoft terms apply to the runtime). The SDK license and
+  notice are shipped verbatim as `licenses/Microsoft.Web.WebView2.LICENSE.txt` and
+  `licenses/Microsoft.Web.WebView2.NOTICE.txt`.
+- The self-contained .NET 10 runtime shipped by the installer is covered by
+  `licenses/dotnet-runtime.LICENSE.txt` and `licenses/dotnet-runtime.ThirdPartyNotices.txt`.
+- Bundled frontend runtime notices are shipped verbatim under `licenses/`:
+  `onnxruntime-web.LICENSE.txt` (ONNX Runtime, MIT, v1.31.1), `three.LICENSE.txt` (three.js, MIT,
+  0.187.0), `react.LICENSE.txt`, `react-dom.LICENSE.txt`, `scheduler.LICENSE.txt` (React 19.3.1, MIT).
+  The installer places `licenses/`, captured See-through `docs/third-party/see-through/` notices and
+  `docs/evidence/v06-model-manifest.json` under the installed `docs/`/`licenses/` folders.
+
+## v0.9.0 integrated model artifacts (separate weight licenses; no weights bundled)
+
+| Artifact | Source URL / revision | Size (bytes) | SHA-256 | Recorded license |
+|---|---|---:|---|---|
+| Depth Anything V2 Small FP16 ONNX (`depthanythingv2_model_fp16.onnx`) | `https://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2_model_fp16.onnx` | 49,642,442 | `2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04` | MIT (Tiefling adaptation) / Apache-2.0 (Depth Anything V2 Small weights) |
+| Depth Anything V2 Small dynamic INT8 ONNX (`depthanythingv2-vits-dynamic-quant.onnx`) | `https://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2-vits-dynamic-quant.onnx` | 27,084,785 | `df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcda8a87c4c22` | MIT (Tiefling adaptation) / Apache-2.0 (Depth Anything V2 Small weights) |
+| Depth Anything 3 Small community ONNX export `model.onnx` | `https://huggingface.co/onnx-community/depth-anything-v3-small/resolve/0b6a7f3bf5595f9950b91389e0da3a0de130324c/onnx/model.onnx` | 640,691 | `396008798244a074297fd88e450433b1357fc687f534939375c804ded86e7b2a` | Apache-2.0 (community export metadata at pinned revision; upstream Depth Anything 3 Apache-2.0) |
+| Depth Anything 3 Small community ONNX export `model.onnx_data` | `https://huggingface.co/onnx-community/depth-anything-v3-small/resolve/0b6a7f3bf5595f9950b91389e0da3a0de130324c/onnx/model.onnx_data` | 104,702,464 | `802bb24741e67f5bb2b369fc64d40afe11439cc895d676d658d65cfb75c9860f` | Apache-2.0 (same community export) |
+
+Depth Anything V2 model card: `https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf`
+(license metadata `apache-2.0`). Depth Anything 3 community export model card at the pinned revision
+declares `license: apache-2.0`; its card was inspected via
+`https://huggingface.co/onnx-community/depth-anything-v3-small/raw/0b6a7f3bf5595f9950b91389e0da3a0de130324c/README.md`.
+The desktop host validates every download/install request against
+`desktop/FabPoser.Desktop/model-catalog.json` (mirrored and test-locked to
+`src/models/registry.ts`). Model weights remain explicit user downloads and are never bundled.
+See-through captured license texts are shipped under `docs/third-party/see-through/` (source files:
+`shitagaki-lab__see-through_fc4440db7c076518e313f378e28b1504e9886a95_LICENSE` and the paired
+`*_LICENSE`/`*_NOTICE` files for the pinned model repositories), with the v0.6 model manifest at
+`docs/evidence/v06-model-manifest.json`.
+
+## v0.9.0 WebView2 bootstrapper
+
+The installer bundles the official Microsoft Edge WebView2 Evergreen Bootstrapper downloaded from
+`https://go.microsoft.com/fwlink/p/?LinkId=2124703`, verified at build time against SHA-256
+`8d44f412d5e751fa5b8c894c4454897f575a9be2872d6a50a50df41bf9639309` and checked for a Microsoft
+Authenticode signer. The bootstrapper is extracted temporarily only when the WebView2 Runtime is
+absent; it is not part of the FabPoser license. See `docs/evidence/v090-installer-build.json` for
+resolved URL, hash, and signer metadata recorded at build time.
 
 ## Turbo colormap polynomial
 

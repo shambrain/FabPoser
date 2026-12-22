@@ -169,6 +169,7 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
   const [hostLabel, setHostLabel] = useState('');
   const [pairingToken, setPairingToken] = useState('');
   const [certPin, setCertPin] = useState('');
+  const [preparedRotationPin, setPreparedRotationPin] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [consentSnapshot, setConsentSnapshot] = useState<string | null>(null);
   const [endpointState, setEndpointState] = useState<{ ok: boolean; message: string; endpoint?: PrivateComputeEndpoint } | null>(null);
@@ -220,6 +221,7 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
     setPairing(null);
     setPairConsent(false);
     setRemotePreflight(null);
+    setPreparedRotationPin(null);
     onWorkerCapabilityChange?.(undefined);
     setRemoteJob((prev) => (prev && ['running', 'created', 'ready', 'cancelling'].includes(prev.status) ? prev : null));
   }, [endpointFieldsKey, onWorkerCapabilityChange]);
@@ -306,6 +308,7 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
     setRemoteBusyLabel('Checking worker identity and pairing…');
     setEndpointState(null);
     setRemotePreflight(null);
+    setPreparedRotationPin(null);
     onWorkerCapabilityChange?.(undefined);
     setRemoteJob(null);
     try {
@@ -382,6 +385,53 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
     }
   };
 
+  const prepareCertificateRotation = async () => {
+    const client = remoteClientRef.current;
+    if (!client || !client.isPaired()) {
+      onToast('warning', 'Connect and pair a private worker before requesting a rotation pin.');
+      return;
+    }
+    setRemoteBusy(true);
+    setRemoteBusyLabel('Requesting authenticated next certificate pin…');
+    try {
+      const result = await client.prepareCertificateRotation();
+      setPreparedRotationPin(result.nextPinSha256);
+      onToast(
+        'info',
+        'Next certificate pin received over the authenticated pinned session. Current trust is unchanged until you explicitly adopt it.',
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setPreparedRotationPin(null);
+      onToast('error', `Certificate rotation request failed: ${message}`);
+    } finally {
+      setRemoteBusy(false);
+      setRemoteBusyLabel('');
+    }
+  };
+
+  const adoptPreparedCertificateRotation = () => {
+    const client = remoteClientRef.current;
+    const adopted = client?.adoptPreparedCertificatePin() ?? null;
+    if (!adopted) {
+      onToast('warning', 'No authenticated next certificate pin has been prepared.');
+      return;
+    }
+    remoteClientRef.current = null;
+    setPreparedRotationPin(null);
+    setCertPin(adopted);
+    setPairing(null);
+    setRemotePreflight(null);
+    setPairConsent(false);
+    setRemoteJob(null);
+    onWorkerCapabilityChange?.(undefined);
+    setEndpointState({
+      ok: true,
+      message: `Adopted the authenticated next certificate pin (${adopted.slice(0, 12)}…). Reconnect after the operator switches the worker certificate; the previous pin is no longer trusted by this form.`,
+    });
+    onToast('info', 'Next certificate pin adopted for reconnect. Current session was cleared.');
+  };
+
   const clearEndpointUnpair = async () => {
     const client = remoteClientRef.current;
     remoteClientRef.current = null;
@@ -407,6 +457,7 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
     setConsent(false);
     setConsentSnapshot(null);
     setPairConsent(false);
+    setPreparedRotationPin(null);
     setEndpointState(null);
     setPairing(null);
     setRemotePreflight(null);
@@ -1028,6 +1079,45 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
                   This host is a synthetic protocol-test worker. Its output is explicitly labelled fixture/mock and is not See-through
                   inference.
                 </div>
+              )}
+            </div>
+          )}
+          {pairing && (
+            <div className="reconstruct-card" data-testid="reconstruct-rotation-card">
+              <div className="reconstruct-status-line">
+                <strong>Certificate rotation</strong>
+                <Badge tone={preparedRotationPin ? 'amber' : 'neutral'}>{preparedRotationPin ? 'next pin prepared' : 'not prepared'}</Badge>
+              </div>
+              <div className="card-meta">
+                A replacement pin is accepted only from the operator-authenticated pinned session. Fetching never changes current trust;
+                adopt explicitly, then reconnect after the worker switches certificates.
+              </div>
+              <div className="btn-grid">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  data-testid="reconstruct-prepare-rotation"
+                  disabled={remoteBusy || !pairing}
+                  onClick={() => void prepareCertificateRotation()}
+                >
+                  Fetch next certificate pin
+                </button>
+                {preparedRotationPin && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    data-testid="reconstruct-adopt-rotation"
+                    disabled={remoteBusy || !pairing}
+                    onClick={adoptPreparedCertificateRotation}
+                  >
+                    Adopt next pin for reconnect
+                  </button>
+                )}
+              </div>
+              {preparedRotationPin && (
+                <code className="fetch-hint" data-testid="reconstruct-next-cert-pin">
+                  {preparedRotationPin}
+                </code>
               )}
             </div>
           )}

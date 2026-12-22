@@ -27,9 +27,15 @@ public sealed class HostEnvironmentInfo
     public long TotalRamBytes { get; init; }
     public long FreeDiskBytes { get; init; }
     public const string ModelsHostName = "fabposer-models.local";
+    private const long MaxLaunchProjectBytes = 1088L * 1024 * 1024;
     public string WebView2Version { get; init; } = string.Empty;
     public string ModelsBaseUrl { get; init; } = $"https://{ModelsHostName}/";
     public string AppRoot { get; init; } = string.Empty;
+    public string? LaunchProjectName { get; init; }
+    public long? LaunchProjectBytes { get; init; }
+    public bool LaunchProjectRequested { get; init; }
+    public string? LaunchProjectErrorCode { get; init; }
+    public string? LaunchProjectError { get; init; }
     public string WebRoot { get; init; } = string.Empty;
     public string DataRoot { get; init; } = string.Empty;
     public string ModelsRoot { get; init; } = string.Empty;
@@ -66,7 +72,8 @@ public sealed class HostEnvironmentInfo
         string modelsRoot,
         string? webView2Version,
         bool packaged,
-        string? appVersionOverride = null)
+        string? appVersionOverride = null,
+        string? launchProjectPath = null)
     {
         var (productName, displayVersion, build) = ReadWindowsVersion();
         var osVersion = string.IsNullOrWhiteSpace(displayVersion) ? build : $"{displayVersion} (build {build})";
@@ -88,6 +95,47 @@ public sealed class HostEnvironmentInfo
             // disk free is best effort on unusual paths
         }
         var features = new List<string>();
+        string? launchName = null;
+        long? launchBytes = null;
+        string? launchErrorCode = null;
+        string? launchError = null;
+        var launchRequested = !string.IsNullOrWhiteSpace(launchProjectPath);
+        if (launchRequested)
+        {
+            try
+            {
+                var full = Path.GetFullPath(launchProjectPath!);
+                if (!File.Exists(full))
+                {
+                    launchErrorCode = "missing";
+                    launchError = "The associated project file could not be found.";
+                }
+                else
+                {
+                    var info = new FileInfo(full);
+                    if (info.Length <= 0)
+                    {
+                        launchErrorCode = "empty";
+                        launchError = "The associated project file is empty.";
+                    }
+                    else if (info.Length > MaxLaunchProjectBytes)
+                    {
+                        launchErrorCode = "too-large";
+                        launchError = "The associated project file exceeds the supported project size limit.";
+                    }
+                    else
+                    {
+                        launchName = Path.GetFileName(full);
+                        launchBytes = info.Length;
+                    }
+                }
+            }
+            catch
+            {
+                launchErrorCode = "unreadable";
+                launchError = "The associated project path is unreadable.";
+            }
+        }
         if (RuntimeInformation.ProcessArchitecture == Architecture.X64) features.Add("x64");
         if (Sse42.IsSupported) features.Add("sse4.2");
         if (Avx.IsSupported) features.Add("avx");
@@ -106,6 +154,11 @@ public sealed class HostEnvironmentInfo
             FreeDiskBytes = freeDisk,
             WebView2Version = webView2Version ?? string.Empty,
             AppRoot = AppContext.BaseDirectory,
+            LaunchProjectName = launchName,
+            LaunchProjectBytes = launchBytes,
+            LaunchProjectRequested = launchRequested,
+            LaunchProjectErrorCode = launchErrorCode,
+            LaunchProjectError = launchError,
             WebRoot = string.IsNullOrWhiteSpace(webRoot) ? string.Empty : Path.GetFullPath(webRoot),
             DataRoot = Path.GetFullPath(dataRoot),
             ModelsRoot = modelsFull,

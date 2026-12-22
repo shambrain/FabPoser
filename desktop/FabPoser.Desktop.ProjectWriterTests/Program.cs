@@ -220,6 +220,65 @@ try
             removedDuring == 0 && tempStillThere && destStillPrevious && exit == 0 && finalBytes.Length == childBytes && Temps(dir).Length == 0,
             $"removedDuring={removedDuring} tempStill={tempStillThere} exit={exit} finalBytes={finalBytes.Length}");
     }
+
+    // 7. Real File.Move replacement failure (destination held open with FileShare.None):
+    // temp must be cleaned and the locked destination remains untouched.
+    {
+        var dest = Path.Combine(root, "replace-failure.fabposer");
+        await File.WriteAllBytesAsync(dest, previous);
+        var threw = false;
+        using (var held = new FileStream(dest, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            try
+            {
+                await ProjectFileWriter.WriteAtomicAsync(new MemoryStream(newBytes), dest, default, expectedBytes: newBytes.Length);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                threw = true;
+            }
+        }
+        var after = await File.ReadAllBytesAsync(dest);
+        Check(
+            "real destination replacement failure preserves previous project and removes temp",
+            threw && Sha(after) == previousSha && Temps(root).Length == 0,
+            $"threw={threw} temp={Temps(root).Length}");
+    }
+
+    // 8. Simulated disk-full fault injected on the input stream (IOException
+    // ERROR_DISK_FULL) preserves the previous project; a restarted writer process
+    // can then atomically replace it. This is input-side fault injection, not a
+    // literal full-volume test or an output FileStream write failure.
+    {
+        var dest = Path.Combine(root, "disk-full.fabposer");
+        await File.WriteAllBytesAsync(dest, previous);
+        const int diskFullHResult = unchecked((int)0x80070070);
+        var threw = false;
+        var sawDiskFull = false;
+        try
+        {
+            await ProjectFileWriter.WriteAtomicAsync(
+                new FailingStream(Encoding.UTF8.GetBytes("new-data-before-disk-full"), diskFullHResult),
+                dest);
+        }
+        catch (IOException ex)
+        {
+            threw = true;
+            sawDiskFull = (ex.HResult & 0xFFFF) == 0x70;
+        }
+        var afterFailure = await File.ReadAllBytesAsync(dest);
+        var tempAfterFailure = Temps(root).Length;
+        var childBytes = 512 * 1024;
+        using var child = StartChild(dest, childBytes, 5);
+        await child.WaitForExitAsync();
+        var afterRecovery = await File.ReadAllBytesAsync(dest);
+        var tempAfterRecovery = Temps(root).Length;
+        Check(
+            "simulated input-stream disk-full fault preserves previous project; restarted writer recovers atomically",
+            threw && sawDiskFull && Sha(afterFailure) == previousSha && tempAfterFailure == 0 &&
+                child.ExitCode == 0 && afterRecovery.Length == childBytes && Sha(afterRecovery) != previousSha && tempAfterRecovery == 0,
+            $"threw={threw} diskFull={sawDiskFull} tempBefore={tempAfterFailure} childExit={child.ExitCode} finalBytes={afterRecovery.Length} tempAfter={tempAfterRecovery}");
+    }
 }
 finally
 {
@@ -274,8 +333,13 @@ sealed class SlowStream : Stream
 sealed class FailingStream : Stream
 {
     private readonly byte[] _data;
+    private readonly int _hresult;
     private int _pos;
-    public FailingStream(byte[] data) => _data = data;
+    public FailingStream(byte[] data, int? hresult = null)
+    {
+        _data = data;
+        _hresult = hresult ?? unchecked((int)0x8007001F); // generic I/O failure unless a specific failure is injected
+    }
     public override bool CanRead => true;
     public override bool CanSeek => false;
     public override bool CanWrite => false;
@@ -284,7 +348,7 @@ sealed class FailingStream : Stream
     public override void Flush() { }
     public override int Read(byte[] buffer, int offset, int count)
     {
-        if (_pos >= _data.Length) throw new IOException("Simulated mid-stream disk/source failure.");
+        if (_pos >= _data.Length) throw new IOException("Simulated mid-stream disk/source failure.", _hresult);
         var n = Math.Min(count, _data.Length - _pos);
         Array.Copy(_data, _pos, buffer, offset, n);
         _pos += n;
@@ -292,7 +356,7 @@ sealed class FailingStream : Stream
     }
     public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        if (_pos >= _data.Length) throw new IOException("Simulated mid-stream disk/source failure.");
+        if (_pos >= _data.Length) throw new IOException("Simulated mid-stream disk/source failure.", _hresult);
         var n = Math.Min(buffer.Length, _data.Length - _pos);
         _data.AsSpan(_pos, n).CopyTo(buffer.Span);
         _pos += n;

@@ -414,6 +414,7 @@ export function sanitizeScene(
   }
   const raw = input as { version?: unknown; layers?: unknown; groups?: unknown };
   if (raw.version !== undefined && raw.version !== 1) throw new Error('Unsupported scene graph version.');
+  if (strict && !Array.isArray(raw.layers)) throw new Error('Scene graph layers must be an array.');
   const arr = Array.isArray(raw.layers) ? raw.layers : [];
   if (strict && arr.length > MAX_SCENE_LAYERS) throw new Error(`Scene graph exceeds the ${MAX_SCENE_LAYERS}-layer limit.`);
   const seen = new Set<string>();
@@ -422,14 +423,29 @@ export function sanitizeScene(
   let totalPayloadBytes = 0;
   for (const item of arr) {
     if (layers.length >= MAX_SCENE_LAYERS) break;
-    if (typeof item !== 'object' || item === null) continue;
+    if (typeof item !== 'object' || item === null) {
+      if (strict) throw new Error('Scene layer entry is invalid.');
+      continue;
+    }
     const o = item as Record<string, unknown>;
+    if (strict && (typeof o.id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(o.id))) {
+      throw new Error('Scene layer id is invalid.');
+    }
     const id = typeof o.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(o.id) ? o.id : `layer-${layers.length + 1}`;
-    if (seen.has(id)) continue;
+    if (seen.has(id)) {
+      if (strict) throw new Error(`Scene layer id "${id}" is duplicated.`);
+      continue;
+    }
     seen.add(id);
-    if (o.sourceAssetId !== 'source') continue; // unknown asset references are rejected safely
+    if (o.sourceAssetId !== 'source') {
+      if (strict) throw new Error(`Scene layer "${id}" references an unknown source asset.`);
+      continue; // unknown asset references are rejected safely
+    }
     const kind = o.kind === 'source' ? 'source' : 'cutout';
-    if (kind === 'source' && id !== 'source') continue;
+    if (kind === 'source' && id !== 'source') {
+      if (strict) throw new Error('Scene source layer id must be "source".');
+      continue;
+    }
     const binaryScene = binaryAssets !== undefined;
     const binaryField = (assetKey: string): boolean => (binaryScene ? Object.prototype.hasOwnProperty.call(o, assetKey) : false);
     let mask: Uint8Array | null = null;
@@ -545,17 +561,30 @@ export function sanitizeScene(
       ...(kind !== 'source' && o.userCorrected === true ? { userCorrected: true } : {}),
     });
   }
-  if (!layers.some((l) => l.id === 'source')) layers.unshift(createDefaultScene().layers[0]);
+  if (!layers.some((l) => l.id === 'source')) {
+    if (strict) throw new Error('Scene graph is missing the immutable source layer.');
+    layers.unshift(createDefaultScene().layers[0]);
+  }
   const groups: SceneGroup[] = [];
+  if (strict && raw.groups !== undefined && !Array.isArray(raw.groups)) throw new Error('Scene graph groups must be an array.');
   const rawGroups = Array.isArray(raw.groups) ? raw.groups : [];
   if (strict && rawGroups.length > MAX_SCENE_GROUPS) throw new Error(`Scene graph exceeds the ${MAX_SCENE_GROUPS}-group limit.`);
   for (let i = 0; i < rawGroups.length; i++) {
     if (groups.length >= MAX_SCENE_GROUPS) break;
     const g = rawGroups[i];
-    if (typeof g !== 'object' || g === null) continue;
+    if (typeof g !== 'object' || g === null) {
+      if (strict) throw new Error('Scene group entry is invalid.');
+      continue;
+    }
     const o = g as Record<string, unknown>;
+    if (strict && (typeof o.id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(o.id))) {
+      throw new Error('Scene group id is invalid.');
+    }
     const id = typeof o.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(o.id) ? o.id : `group-${i + 1}`;
-    if (groups.some((x) => x.id === id)) continue;
+    if (groups.some((x) => x.id === id)) {
+      if (strict) throw new Error(`Scene group id "${id}" is duplicated.`);
+      continue;
+    }
     let opacity = 1;
     if (o.opacity !== undefined) {
       if (typeof o.opacity !== 'number' || !Number.isFinite(o.opacity) || o.opacity < 0 || o.opacity > 1) {
@@ -589,6 +618,7 @@ export function sanitizeScene(
   for (const g of groups) {
     if (!g.parentId) continue;
     if (!groupIds.has(g.parentId)) {
+      if (strict) throw new Error('Scene group references a missing parent group.');
       delete g.parentId;
       continue;
     }
@@ -603,10 +633,18 @@ export function sanitizeScene(
       seen.add(cur);
       cur = groups.find((x) => x.id === cur)?.parentId ?? null;
     }
-    if (!valid) delete g.parentId;
+    if (!valid) {
+      if (strict) throw new Error('Scene group hierarchy contains a cycle.');
+      delete g.parentId;
+    }
   }
-  // Drop dangling group references safely.
-  for (const l of layers) if (l.groupId && !groupIds.has(l.groupId)) l.groupId = null;
+  // Drop dangling group references safely (strict mode rejects them instead).
+  for (const l of layers) {
+    if (l.groupId && !groupIds.has(l.groupId)) {
+      if (strict) throw new Error(`Scene layer "${l.id}" references a missing group.`);
+      l.groupId = null;
+    }
+  }
   return { version: 1, layers, groups };
 }
 

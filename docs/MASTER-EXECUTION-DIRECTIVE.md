@@ -380,3 +380,15 @@ pm run fetch:model CLI (hash-verified); no automatic downloads. GLB validated wi
   `worker.py preflight` exit 0, run real inference on authorized art and record raw PSD/asset
   hashes/timings/peak RAM+VRAM; validate real PSD through `psd_normalizer`/importer; then wire a
   native pinned-TLS bridge if certificate pinning is required.
+
+## v0.9.0 production qualification directive update (2026-12-22)
+
+v0.9 completes the distributable Windows release path on top of v0.8.1:
+
+- Build a real self-contained .NET 10 win-x64 + Inno Setup per-user installer with WebView2 prerequisite handling, associations, shortcuts, upgrade/uninstall and preserved user data/model cache; ship license and See-through notice texts.
+- Add capability-aware first-run/setup and user model-cache manager; never claim GPU support from vendor names, never bundle or silently download weights, and keep the full manual editor usable without AI.
+- Extend review-only quality guardrails and prepare a blind human-review package without fabricating human results.
+- Harden native TLS certificate rotation and security; verify controlled rotation on the built desktop.
+- Stress binary persistence, enforce writer/parser symmetry and bounded source decode, and document literal disk-full/power-loss limits honestly.
+- Run five independent read-only reviews (quality, native security, persistence, installer, licensing); fix all Critical/High findings and rerun affected suites.
+- Publish only after actual gates: feature branch commit, fast-forward local main, normal fast-forward push to origin, remote verification; tag only when actual gates pass and pending items (clean VM, second PC, human panel, CUDA/Linux/BF16, literal VHD/power-loss, code signing) are clearly marked pending.

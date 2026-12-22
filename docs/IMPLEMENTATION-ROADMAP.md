@@ -692,3 +692,12 @@ unverified and are not claimed.** Evidence: `docs/evidence/v061-real-backend-val
 - **Native TLS real workflow:** live loopback UI-to-worker real inference workflow, cancellation during upload/inference/download, and security negatives executed/documented; production remote-host and second-machine validation remain unverified.
 - **Persistence closeout:** 3203?2212 15-layer desktop save/relaunch/reopen/exact-front validation passed with new chunked streaming save; writer crash/failure recovery 10/10; legacy JSON boundary measured and cap reduced to 448 MiB.
 - **Hardware:** CUDA/Linux/Docker/BF16 unverified; static audit + external-host runbook updated; AMD ROCm remains capability-validated-community.
+
+## v0.9.0 update (2026-12-22)
+
+- **Distribution:** real self-contained .NET 10 win-x64 Inno Setup 6 per-user installer with WebView2 bootstrapper fallback extraction, file associations, shortcuts, upgrade/uninstall, shipped license/worker/docs payload; host lifecycle 16/16. Pending: disposable clean VM, missing-runtime bootstrapper run, code signing.
+- **Capability/fallback:** hardware capability registry + first-run/manual mode + host environment probe + model manager with separate user cache and host-pinned catalog; desktop first-run/manual validation 13/13.
+- **Secure compute:** authenticated certificate-rotation advertisement/controlled replacement suite 15/15; rotation pin hygiene, health-auth omission, cancellation timeouts, worker purge ownership marker. Pending: second-machine/production host.
+- **Persistence/recovery:** 737 MB 3694?2320 stress reopen with scene/flat-composite equality; writer recovery 12/12 (inputs-side simulated disk-full, real locked-destination failure); strict writer validation symmetry, PNG bomb/dimension checks, chunked upload hardening. Pending: literal VHD disk-full/electrical power loss.
+- **Quality/evidence:** review-only guardrail warnings + deterministic blind human-review package; human panel pending. Five independent read-only reviews: all Critical/High fixed; remaining Medium/evidence caveats disclosed in `docs/evidence/v090-independent-reviews.md`.
+- **Hardware:** NVIDIA/Linux/CUDA/Docker/BF16 still blocked/unverified (static status + deployment procedure only).

@@ -311,6 +311,11 @@ export interface HostEnvironmentInfo {
   freeDiskBytes: number;
   webView2Version: string;
   modelsBaseUrl: string;
+  launchProjectName?: string | null;
+  launchProjectBytes?: number | null;
+  launchProjectRequested?: boolean;
+  launchProjectErrorCode?: string | null;
+  launchProjectError?: string | null;
   appRoot: string;
   webRoot: string;
   dataRoot: string;
@@ -555,7 +560,12 @@ export async function nativeTlsFetch(url: string, init: RequestInit = {}, option
           }
         }
         const body = new Blob(chunks as BlobPart[]);
-        finish(() => resolve(new Response(body, { status, headers: responseHeaders })));
+        try {
+          const response = new Response(body, { status, headers: responseHeaders });
+          finish(() => resolve(response));
+        } catch (err) {
+          finish(() => reject(err instanceof Error ? err : new Error('Could not construct native TLS response.')));
+        }
         return;
       }
       if (data.event === 'error') {
@@ -579,11 +589,12 @@ export async function nativeTlsFetch(url: string, init: RequestInit = {}, option
       if (bodyBytes) {
         const chunkSize = 192 * 1024;
         for (let offset = 0; offset < bodyBytes.length; offset += chunkSize) {
+          if (settled || signal?.aborted) break;
           const slice = bodyBytes.subarray(offset, Math.min(bodyBytes.length, offset + chunkSize));
           host.postMessage({ id, command: 'nativeTlsBodyChunk', chunkBase64: bytesToBase64(slice) });
         }
       }
-      host.postMessage({ id, command: 'nativeTlsBodyEnd' });
+      if (!settled && !signal?.aborted) host.postMessage({ id, command: 'nativeTlsBodyEnd' });
     } catch (err) {
       try {
         host.postMessage({ id, command: 'nativeTlsCancel' });

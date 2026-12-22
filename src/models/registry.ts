@@ -140,14 +140,14 @@ export const DEPTH_MODELS: DepthModelDescriptor[] = [
     files: [
       {
         file: 'model.onnx',
-        url: 'https://huggingface.co/onnx-community/depth-anything-v3-small/resolve/main/onnx/model.onnx',
+        url: 'https://huggingface.co/onnx-community/depth-anything-v3-small/resolve/0b6a7f3bf5595f9950b91389e0da3a0de130324c/onnx/model.onnx',
         bytes: 640691,
         sha256: '396008798244a074297fd88e450433b1357fc687f534939375c804ded86e7b2a',
         role: 'model',
       },
       {
         file: 'model.onnx_data',
-        url: 'https://huggingface.co/onnx-community/depth-anything-v3-small/resolve/main/onnx/model.onnx_data',
+        url: 'https://huggingface.co/onnx-community/depth-anything-v3-small/resolve/0b6a7f3bf5595f9950b91389e0da3a0de130324c/onnx/model.onnx_data',
         bytes: 104702464,
         sha256: '802bb24741e67f5bb2b369fc64d40afe11439cc895d676d658d65cfb75c9860f',
         role: 'external-data',
