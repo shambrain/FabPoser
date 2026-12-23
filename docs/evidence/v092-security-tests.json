@@ -1,0 +1,81 @@
+{
+  "passed": 15,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "TLS budget reserves within limit and rejects overflow",
+      "pass": true,
+      "detail": "reserved=100"
+    },
+    {
+      "name": "TLS budget releases exact bytes",
+      "pass": true,
+      "detail": "reserved=100"
+    },
+    {
+      "name": "TLS budget release cannot underflow / double release",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "TLS budget rejects negative reservations/releases",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "TLS budget concurrency admits exactly the bounded number of requests",
+      "pass": true,
+      "detail": "success=10 reserved=5000"
+    },
+    {
+      "name": "TLS budget concurrent releases return to zero",
+      "pass": true,
+      "detail": "reserved=0"
+    },
+    {
+      "name": "native TLS SendAsync reserves actual response growth \u002B encoding and releases to zero",
+      "pass": true,
+      "detail": "reserved=1013920 body=180000 remaining=0"
+    },
+    {
+      "name": "native TLS SendAsync rejects responses exceeding aggregate budget and leaks no reservation",
+      "pass": true,
+      "detail": "rejected=True remaining=0"
+    },
+    {
+      "name": "Windows private directory ACL removes inherited broad access and remains usable",
+      "pass": true,
+      "detail": "protected=True rules=3 broad=0"
+    },
+    {
+      "name": "Windows private directory fails closed when path is a file",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "path safety resolves flat contained file names",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "path safety rejects traversal, absolute paths, ADS and invalid names",
+      "pass": true,
+      "detail": "cases=12"
+    },
+    {
+      "name": "path safety rejects a directory where a managed file is expected",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "user-selected destination rejects ADS and existing directories",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "path safety refuses paths through a reparse-point junction",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

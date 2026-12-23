@@ -52,6 +52,67 @@ public sealed class ModelDeleteResult
     public List<string> RemovedFiles { get; init; } = new();
 }
 
+public sealed class InstalledModelFileInfo
+{
+    public string File { get; init; } = string.Empty;
+    public string Path { get; init; } = string.Empty;
+    public long ExpectedBytes { get; init; }
+    public long ActualBytes { get; init; }
+    public bool Exists { get; init; }
+    public string Sha256 { get; init; } = string.Empty;
+}
+
+public sealed class InstalledModelInfo
+{
+    public string ModelId { get; init; } = string.Empty;
+    public string Revision { get; init; } = string.Empty;
+    public string InstalledAt { get; init; } = string.Empty;
+    public string License { get; init; } = string.Empty;
+    public long TotalInstalledBytes { get; init; }
+    public List<InstalledModelFileInfo> Files { get; init; } = new();
+}
+
+public sealed class PartialModelInfo
+{
+    public string File { get; init; } = string.Empty;
+    public string Path { get; init; } = string.Empty;
+    public long Bytes { get; init; }
+    public bool HasVerifiedSidecar { get; init; }
+    public long VerifiedBytes { get; init; }
+}
+
+public sealed class ModelLibraryInfo
+{
+    public string ModelsRoot { get; init; } = string.Empty;
+    public string InstalledManifestPath { get; init; } = string.Empty;
+    public long FreeDiskBytes { get; init; }
+    public long TotalInstalledBytes { get; init; }
+    public List<InstalledModelInfo> Models { get; init; } = new();
+    public List<PartialModelInfo> Partials { get; init; } = new();
+    public List<string> MetadataErrors { get; init; } = new();
+}
+
+public sealed class ModelVerificationFile
+{
+    public string File { get; init; } = string.Empty;
+    public string Path { get; init; } = string.Empty;
+    public string ExpectedSha256 { get; init; } = string.Empty;
+    public string ActualSha256 { get; init; } = string.Empty;
+    public long ExpectedBytes { get; init; }
+    public long ActualBytes { get; init; }
+    public bool Ok { get; init; }
+    public string Error { get; init; } = string.Empty;
+}
+
+public sealed class ModelVerificationResult
+{
+    public string ModelId { get; init; } = string.Empty;
+    public bool Ok { get; init; }
+    public string VerifiedAt { get; init; } = string.Empty;
+    public List<ModelVerificationFile> Files { get; init; } = new();
+    public List<string> Errors { get; init; } = new();
+}
+
 public sealed class PartialDownloadMeta
 {
     public string ExpectedSha256 { get; set; } = string.Empty;
@@ -168,6 +229,7 @@ public sealed class ModelCacheManager
 
     public string ModelsRoot { get; }
     public bool AllowLoopbackHttpForTests { get; }
+    private readonly bool _enforcePinnedCatalog;
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
     private readonly object _activeDownloadsLock = new();
     private readonly HashSet<string> _activeDownloads = new(StringComparer.Ordinal);
@@ -295,25 +357,50 @@ public sealed class ModelCacheManager
 
     private static bool IsPermanentHttpFailure(int status) => status >= 400 && status < 500 && status != 408 && status != 429;
 
-    public ModelCacheManager(string modelsRoot, bool allowLoopbackHttpForTests = false)
+    public ModelCacheManager(string modelsRoot, bool allowLoopbackHttpForTests = false, bool enforcePinnedCatalog = true)
     {
         if (string.IsNullOrWhiteSpace(modelsRoot)) throw new ModelCacheException("invalid-request", "Models directory is missing.");
-        ModelsRoot = Path.GetFullPath(modelsRoot);
+        ModelsRoot = NativePathSafety.NormalizeRoot(modelsRoot);
         AllowLoopbackHttpForTests = allowLoopbackHttpForTests;
-        Directory.CreateDirectory(ModelsRoot);
+        _enforcePinnedCatalog = enforcePinnedCatalog;
+        try
+        {
+            WindowsAcl.EnsurePrivateDirectory(ModelsRoot);
+        }
+        catch (Exception ex)
+        {
+            throw new ModelCacheException("cache-security", ex.Message);
+        }
     }
 
-    private string InstalledPath => Path.Combine(ModelsRoot, "installed.json");
+    private string InstalledPath => ResolveFilePath("installed.json");
 
     private string ResolveFilePath(string fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName) || !FileNameRegex.IsMatch(fileName) || fileName.Contains("..", StringComparison.Ordinal))
             throw new ModelCacheException("invalid-request", "Model file name is invalid.");
-        var full = Path.GetFullPath(Path.Combine(ModelsRoot, fileName));
-        var prefix = ModelsRoot.EndsWith(Path.DirectorySeparatorChar) ? ModelsRoot : ModelsRoot + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            throw new ModelCacheException("invalid-request", "Model file path escapes the model cache.");
-        return full;
+        try
+        {
+            return NativePathSafety.ResolveContainedFile(ModelsRoot, fileName, flatName: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            throw new ModelCacheException("invalid-request", ex.Message);
+        }
+    }
+
+    private string ResolveSidecarPath(string basePath, string suffix)
+    {
+        try
+        {
+            var path = NativePathSafety.NormalizeFullPath(basePath + suffix);
+            NativePathSafety.EnsureNoReparsePoint(ModelsRoot, path);
+            return path;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            throw new ModelCacheException("invalid-request", ex.Message);
+        }
     }
 
     private static void ValidateHash(string sha256)
@@ -360,8 +447,8 @@ public sealed class ModelCacheManager
         if (!string.IsNullOrWhiteSpace(modelId) && !ModelIdRegex.IsMatch(modelId))
             throw new ModelCacheException("invalid-request", "Model id is invalid.");
 
-        var partPath = targetPath + ".part";
-        var metaPath = PartialMetaPath(partPath);
+        var partPath = ResolveSidecarPath(targetPath, ".part");
+        var metaPath = ResolveSidecarPath(partPath, ".meta");
         var activeKey = string.IsNullOrWhiteSpace(modelId) ? null : modelId!;
         var activeRegistered = false;
         long existing;
@@ -667,6 +754,7 @@ public sealed class ModelCacheManager
             throw new ModelCacheException("invalid-request", "Model revision is invalid.");
         if (files is null || files.Count == 0 || files.Count > 16)
             throw new ModelCacheException("invalid-request", "Model file list is missing or too large.");
+        if (_enforcePinnedCatalog) ValidatePinnedCompletion(modelId, revision, files);
         await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -708,6 +796,240 @@ public sealed class ModelCacheManager
         }
     }
 
+    private static (string Revision, List<ModelFileSpec> Specs) ParsePinnedEntry(string modelId, JsonObject entry)
+    {
+        var revision = entry["revision"]?.GetValue<string>() ?? string.Empty;
+        var specs = new List<ModelFileSpec>();
+        if (entry["files"] is JsonArray fileArray)
+        {
+            foreach (var node in fileArray)
+            {
+                var file = node?["file"]?.GetValue<string>();
+                var sha256 = node?["sha256"]?.GetValue<string>();
+                var bytes = node?["bytes"]?.GetValue<long>() ?? 0;
+                if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(sha256) || bytes <= 0)
+                    throw new ModelCacheException("invalid-request", "Installed model metadata contains an invalid file entry.");
+                specs.Add(new ModelFileSpec { File = file, Sha256 = sha256, Bytes = bytes });
+            }
+        }
+        if (specs.Count == 0)
+            throw new ModelCacheException("invalid-request", "Installed model metadata is missing file entries.");
+        ModelCacheManager.ValidatePinnedCompletion(modelId, revision, specs);
+        return (revision, specs);
+    }
+
+    private static bool TryValidatePartialSidecar(string path, FileInfo info, out long verifiedBytes)
+    {
+        verifiedBytes = 0;
+        try
+        {
+            var directory = Path.GetDirectoryName(path) ?? string.Empty;
+            NativePathSafety.EnsureNoReparsePoint(directory, path, includeRoot: false);
+            var metaPath = path + ".meta";
+            NativePathSafety.EnsureNoReparsePoint(directory, metaPath, includeRoot: false);
+            if (!File.Exists(metaPath)) return false;
+            var metaInfo = new FileInfo(metaPath);
+            if (metaInfo.Length <= 0 || metaInfo.Length > 16 * 1024) return false;
+            var meta = JsonSerializer.Deserialize<PartialDownloadMeta>(File.ReadAllText(metaPath), MetaJsonOptions);
+            if (meta is null || meta.VerifiedBytes <= 0 || meta.VerifiedBytes > info.Length || meta.ExpectedBytes <= 0 ||
+                meta.VerifiedBytes > meta.ExpectedBytes || meta.PrefixSha256.Length != 64 || meta.ExpectedSha256.Length != 64)
+                return false;
+            var stem = Path.GetFileName(path);
+            if (stem.EndsWith(".part", StringComparison.OrdinalIgnoreCase)) stem = stem[..^5];
+            var pinned = PinnedCatalog.Value.Models.Values
+                .SelectMany(model => model.Files)
+                .Any(file =>
+                    string.Equals(file.File, stem, StringComparison.Ordinal) &&
+                    file.Bytes == meta.ExpectedBytes &&
+                    string.Equals(file.Sha256, meta.ExpectedSha256, StringComparison.OrdinalIgnoreCase));
+            if (!pinned) return false;
+            PartialHashPrefix(path, meta.VerifiedBytes, out var actualPrefix);
+            if (actualPrefix.Length != 64 || !string.Equals(actualPrefix, meta.PrefixSha256, StringComparison.OrdinalIgnoreCase))
+                return false;
+            verifiedBytes = meta.VerifiedBytes;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public ModelLibraryInfo GetLibraryInfo()
+    {
+        _mutationGate.Wait();
+        try
+        {
+            var root = ReadInstalledRoot();
+            var models = root["models"] as JsonObject ?? new JsonObject();
+            var entries = new List<InstalledModelInfo>();
+            var errors = new List<string>();
+            long totalBytes = 0;
+            foreach (var pair in models)
+            {
+                var modelId = pair.Key;
+                if (pair.Value is not JsonObject entry)
+                {
+                    errors.Add($"{modelId}: installed metadata entry is invalid.");
+                    continue;
+                }
+                try
+                {
+                    var (revision, specs) = ParsePinnedEntry(modelId, entry);
+                    var files = new List<InstalledModelFileInfo>();
+                    long modelBytes = 0;
+                    foreach (var spec in specs)
+                    {
+                        var path = ResolveFilePath(spec.File);
+                        var exists = File.Exists(path);
+                        var actualBytes = exists ? new FileInfo(path).Length : 0;
+                        if (exists) modelBytes += actualBytes;
+                        files.Add(new InstalledModelFileInfo
+                        {
+                            File = spec.File,
+                            Path = path,
+                            ExpectedBytes = spec.Bytes,
+                            ActualBytes = actualBytes,
+                            Exists = exists,
+                            Sha256 = spec.Sha256,
+                        });
+                    }
+                    totalBytes += modelBytes;
+                    var pinnedLicense = PinnedCatalog.Value.Models.TryGetValue(modelId, out var pinned) ? pinned.License : string.Empty;
+                    entries.Add(new InstalledModelInfo
+                    {
+                        ModelId = modelId,
+                        Revision = revision,
+                        InstalledAt = entry["installedAt"]?.GetValue<string>() ?? string.Empty,
+                        License = entry["license"]?.GetValue<string>() ?? pinnedLicense,
+                        TotalInstalledBytes = modelBytes,
+                        Files = files,
+                    });
+                }
+                catch (ModelCacheException ex)
+                {
+                    errors.Add($"{modelId}: {ex.Message}");
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+                {
+                    errors.Add($"{modelId}: installed metadata is invalid.");
+                }
+            }
+            var partials = new List<PartialModelInfo>();
+            foreach (var path in Directory.EnumerateFiles(ModelsRoot, "*.part", SearchOption.TopDirectoryOnly))
+            {
+                var file = Path.GetFileName(path);
+                if (!FileNameRegex.IsMatch(file) || file.Contains("..", StringComparison.Ordinal)) continue;
+                try
+                {
+                    NativePathSafety.EnsureNoReparsePoint(ModelsRoot, path);
+                }
+                catch
+                {
+                    continue;
+                }
+                var info = new FileInfo(path);
+                var hasSidecar = TryValidatePartialSidecar(path, info, out var verified);
+                partials.Add(new PartialModelInfo
+                {
+                    File = file,
+                    Path = path,
+                    Bytes = info.Length,
+                    HasVerifiedSidecar = hasSidecar,
+                    VerifiedBytes = hasSidecar ? verified : 0,
+                });
+            }
+            long freeBytes = 0;
+            try
+            {
+                var volumeRoot = Path.GetPathRoot(ModelsRoot);
+                if (!string.IsNullOrWhiteSpace(volumeRoot)) freeBytes = new DriveInfo(volumeRoot).AvailableFreeSpace;
+            }
+            catch
+            {
+                // free-space reporting is best effort
+            }
+            return new ModelLibraryInfo
+            {
+                ModelsRoot = ModelsRoot,
+                InstalledManifestPath = InstalledPath,
+                FreeDiskBytes = freeBytes,
+                TotalInstalledBytes = totalBytes,
+                Models = entries,
+                Partials = partials,
+                MetadataErrors = errors,
+            };
+        }
+        finally
+        {
+            _mutationGate.Release();
+        }
+    }
+
+    public ModelVerificationResult VerifyModelInstall(string modelId)
+    {
+        if (string.IsNullOrWhiteSpace(modelId) || !ModelIdRegex.IsMatch(modelId))
+            throw new ModelCacheException("invalid-request", "Model id is invalid.");
+        _mutationGate.Wait();
+        try
+        {
+            var root = ReadInstalledRoot();
+            var models = root["models"] as JsonObject ?? new JsonObject();
+            if (models[modelId] is not JsonObject entry)
+                throw new ModelCacheException("not-found", "Model is not installed in this cache.");
+            var (_, specs) = ParsePinnedEntry(modelId, entry);
+            var files = new List<ModelVerificationFile>();
+            var errors = new List<string>();
+            foreach (var spec in specs)
+            {
+                var path = ResolveFilePath(spec.File);
+                var exists = File.Exists(path);
+                var actualBytes = exists ? new FileInfo(path).Length : 0;
+                var actualSha = string.Empty;
+                var error = string.Empty;
+                if (!exists)
+                {
+                    error = "Installed file is missing.";
+                }
+                else if (actualBytes != spec.Bytes)
+                {
+                    error = $"File size mismatch ({actualBytes} bytes, expected {spec.Bytes}).";
+                }
+                else
+                {
+                    actualSha = ComputeSha256(path);
+                    if (!string.Equals(actualSha, spec.Sha256, StringComparison.OrdinalIgnoreCase))
+                        error = "SHA-256 mismatch; installed file is corrupt or modified.";
+                }
+                var ok = string.IsNullOrEmpty(error);
+                if (!ok) errors.Add($"{spec.File}: {error}");
+                files.Add(new ModelVerificationFile
+                {
+                    File = spec.File,
+                    Path = path,
+                    ExpectedSha256 = spec.Sha256,
+                    ActualSha256 = actualSha,
+                    ExpectedBytes = spec.Bytes,
+                    ActualBytes = actualBytes,
+                    Ok = ok,
+                    Error = error,
+                });
+            }
+            return new ModelVerificationResult
+            {
+                ModelId = modelId,
+                Ok = errors.Count == 0,
+                VerifiedAt = DateTime.UtcNow.ToString("O"),
+                Files = files,
+                Errors = errors,
+            };
+        }
+        finally
+        {
+            _mutationGate.Release();
+        }
+    }
+
     public ModelDeleteResult DeleteModel(string modelId)
     {
         if (string.IsNullOrWhiteSpace(modelId) || !ModelIdRegex.IsMatch(modelId))
@@ -728,25 +1050,8 @@ public sealed class ModelCacheManager
             List<ModelFileSpec> specs;
             try
             {
-                var revision = entry["revision"]?.GetValue<string>() ?? string.Empty;
-                specs = new List<ModelFileSpec>();
-                if (entry["files"] is JsonArray fileArray)
-                {
-                    foreach (var node in fileArray)
-                    {
-                        var file = node?["file"]?.GetValue<string>();
-                        var sha256 = node?["sha256"]?.GetValue<string>();
-                        var bytes = node?["bytes"]?.GetValue<long>() ?? 0;
-                        if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(sha256) || bytes <= 0)
-                            throw new ModelCacheException("invalid-request", "Installed model metadata contains an invalid file entry.");
-                        // Validate every path before removing anything.
-                        ResolveFilePath(file);
-                        specs.Add(new ModelFileSpec { File = file, Sha256 = sha256, Bytes = bytes });
-                    }
-                }
-                if (specs.Count == 0)
-                    throw new ModelCacheException("invalid-request", "Installed model metadata is missing file entries.");
-                ModelCacheManager.ValidatePinnedCompletion(modelId, revision, specs);
+                (_, specs) = ParsePinnedEntry(modelId, entry);
+                foreach (var spec in specs) ResolveFilePath(spec.File);
             }
             catch (ModelCacheException)
             {
@@ -777,8 +1082,8 @@ public sealed class ModelCacheManager
                     File.Delete(path);
                     removed.Add(file);
                 }
-                TryDelete(path + ".part");
-                TryDelete(PartialMetaPath(path + ".part"));
+                TryDelete(ResolveSidecarPath(path, ".part"));
+                TryDelete(ResolveSidecarPath(path, ".part.meta"));
             }
             models.Remove(modelId);
             WriteInstalledRoot(root);
@@ -792,40 +1097,50 @@ public sealed class ModelCacheManager
 
     public List<string> CleanupStalePartials(TimeSpan maxAge)
     {
-        var removed = new List<string>();
         if (maxAge < TimeSpan.Zero) throw new ModelCacheException("invalid-request", "Partial cleanup age is invalid.");
         var cutoff = DateTime.UtcNow - maxAge;
-        foreach (var path in Directory.EnumerateFiles(ModelsRoot, "*.part", SearchOption.TopDirectoryOnly))
+        _mutationGate.Wait();
+        try
         {
-            try
+            var removed = new List<string>();
+            foreach (var path in Directory.EnumerateFiles(ModelsRoot, "*.part", SearchOption.TopDirectoryOnly))
             {
-                if (File.GetLastWriteTimeUtc(path) < cutoff)
+                try
                 {
-                    File.Delete(path);
-                    TryDelete(PartialMetaPath(path));
-                    removed.Add(System.IO.Path.GetFileName(path));
+                    NativePathSafety.EnsureNoReparsePoint(ModelsRoot, path);
+                    if (File.GetLastWriteTimeUtc(path) < cutoff)
+                    {
+                        File.Delete(path);
+                        TryDelete(ResolveSidecarPath(path, ".meta"));
+                        removed.Add(System.IO.Path.GetFileName(path));
+                    }
+                }
+                catch
+                {
+                    // best effort cleanup; unsafe reparse paths are never followed
                 }
             }
-            catch
+            foreach (var metaPath in Directory.EnumerateFiles(ModelsRoot, "*.part.meta", SearchOption.TopDirectoryOnly))
             {
-                // best effort cleanup
-            }
-        }
-        foreach (var metaPath in Directory.EnumerateFiles(ModelsRoot, "*.part.meta", SearchOption.TopDirectoryOnly))
-        {
-            try
-            {
-                if (File.GetLastWriteTimeUtc(metaPath) < cutoff && !File.Exists(metaPath[..^5]))
+                try
                 {
-                    File.Delete(metaPath);
+                    NativePathSafety.EnsureNoReparsePoint(ModelsRoot, metaPath);
+                    if (File.GetLastWriteTimeUtc(metaPath) < cutoff && !File.Exists(metaPath[..^5]))
+                    {
+                        File.Delete(metaPath);
+                    }
+                }
+                catch
+                {
+                    // best effort cleanup; unsafe reparse paths are never followed
                 }
             }
-            catch
-            {
-                // best effort cleanup
-            }
+            return removed;
         }
-        return removed;
+        finally
+        {
+            _mutationGate.Release();
+        }
     }
 
     private static void TryDelete(string path)

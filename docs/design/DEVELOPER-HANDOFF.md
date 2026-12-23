@@ -1,8 +1,9 @@
 # FabPoser — FigCraft Developer Handoff
 
-**Design source:** `design/FabPoser.figcraft` (native editable FigCraft document, 2 pages, 8 top-level frames)  
-**Authoring tool:** connected FigCraft MCP integration (created 2026-12-15, headless engine session)  
+**Design source:** `design/FabPoser.figcraft` (native editable FigCraft document at the v0.9.1 baseline: 9 pages, 24 top-level frames; **v0.9.2 Model Library page was NOT added — see access limitation below**)
+**Authoring tool:** connected FigCraft MCP integration (created 2026-12-15, headless engine session)
 **Exported review images:** this directory (`fabposer-*.png`)
+**v0.9.2 runtime screenshots (not FigCraft exports):** `docs/evidence/v092-model-library-*.png`
 
 ## Pages and frames
 
@@ -210,3 +211,23 @@ The v091 package was generated with a new seed and a committed manifest that omi
 - Live download progress/cancel bar now updates correctly in the real WebView2 app (host progress events dispatched on UI thread); cancel error explains partial kept for resume.
 - First-run/hardware capability warnings show Windows 10 22H2 compatibility-only/ESU caveat when a Windows 10 host is detected.
 - Installer now has online/offline WebView2 variants; signing/verification is release tooling and does not change UI layout. Actual FigCraft `.figcraft` source could not be edited in this session because FigCraft automation scope excludes the repo path; no FigCraft update is claimed.
+
+## v0.9.2 Model Library ? intended FigCraft page and access limitation (2026-12-23)
+
+**Editable source status: NOT UPDATED.** The configured FigCraft MCP integration in this environment is confined to the automation root `<user>\I-Total-Transfer-FigCraft`; it rejects `<repo>\design\FabPoser.figcraft` on open/save (the same limitation recorded in `docs/evidence/v092-baseline-report.md`). Per repository rules the automation root restriction was not bypassed. The actual editable `design/FabPoser.figcraft` therefore remains the v0.9.1-baseline archive (9 pages / 24 top-level frames) and does **not** contain the v0.9.2 Model Library page. No FigCraft export is claimed for v0.9.2.
+
+**Human-readable handoff / intended frames:** `docs/design/v092-model-library-handoff.md` defines the intended FigCraft page, states, layouts and real terminology. Actual runtime screenshots were captured from the shipped application for evidence only (not FigCraft exports): `docs/evidence/v092-model-library-overview.png`, `v092-model-library-available.png`, `v092-model-library-installed.png`, `v092-model-library-research.png`, `v092-model-library-storage.png`, `v092-model-library-1024x768.png`, `v092-model-library-light.png`.
+
+**Implemented application structure (source of truth: `src/components/ModelLibrary.tsx`, `ModelLibraryDetails.tsx`, `src/model-library.css`):**
+
+- Full-screen modal (`role=dialog`, `aria-modal=true`) over the still-mounted editor; TitleBar/workspace/statusbar are inert and aria-hidden while open; Back to Workspace and Escape restore focus to the opener.
+- Header: Model Library title and explanation, Installed / Active downloads / Free disk summaries, Refresh.
+- Independent left navigation: Overview, Available Models, Installed Models, Research & Unavailable, Storage & Paths.
+- Search across name/ID/family/task/revision/licence/metadata and Status, Family, Provider/runtime filters. Catalogue entries are never hidden by availability.
+- Overview: catalogue counts, actual model-cache root or honest browser fallback, hardware capability state, always-available manual/custom-depth callout, browse shortcuts.
+- Available/Installed/Research lists with detail view: full revision and full SHA-256 with copy controls, source URLs, code vs weight licences and inherited restrictions, download size, disk preflight including 32 MB headroom, estimated peak memory, compatibility, limitations, exact installed paths and verification action.
+- Download state: active progress, active banner, explicit Cancel, error/retry, partial/resumable status, disabled concurrent install actions. Closing the Model Library leaves downloads running and exposes the compact background indicator in the workspace.
+- Delete confirmation: explicit alertdialog with model name/ID, exact cache root and file paths, approximate freed storage, active-download state, saved-project retention statement, Keep/Delete actions and focus containment.
+- Storage & Paths: host-reported cache root, default vs explicit location, total/free capacity, manifest path, installed files and SHA-256, partial files/sidecar status, restart-time relocation only (`--models-dir` / `FABPOSER_MODELS_DIR`); no fake Browse/Move control.
+- Required intended FigCraft frames (not yet authored in `.figcraft`): full-screen Overview, Available catalogue + details, Installed with exact paths/verify, Research & Unavailable, Storage & Paths, active download + close-library background state, recovery/data-safety prompts, delete confirmation, empty/no-model/offline/insufficient-disk/integrity-failure states, light and dark themes, 1280?720 and 1440?900 layouts.
+- Data-safety dialogs (in-app): Recovery snapshot prompt and Unsaved Changes guard reuse the same visual tokens; see `RecoveryDialog.tsx` and `UnsavedChangesDialog.tsx`.

@@ -399,3 +399,7 @@ v0.9 completes the distributable Windows release path on top of v0.8.1:
 - Build and verify both online (~2 MB bootstrapper) and offline (~295 MB standalone) WebView2 variants; never remove shared WebView2 runtime. Test clean VM when disposable environment exists; otherwise leave clean-machine gate pending.
 - Test model manager through actual built desktop UI with real pinned download: progress/cancel/restart/resume/hash/delete/user-data; keep source/revision/license/disk metadata visible.
 - Run full regression, six independent reviews, docs/evidence sync; do not create v1.0 production tag while clean-VM, production signing and other documented gates are pending.
+
+## v0.9.2 execution note (2026-12-23)
+
+v0.9.2 implementation, regression and independent review results are recorded in `docs/evidence/v092-README.md` and `docs/evidence/v092-final-regression.md`. Preserve the existing untracked user files and historical v06*/v061*/v08*/v09* evidence; external gates (production signing, clean VM/missing WebView2, second-PC remote TLS, human panel, NVIDIA/Linux/CUDA/BF16, literal VHD disk-full/power-loss) were not claimed as passed. FigCraft source update remained blocked by its configured automation root and is documented honestly.

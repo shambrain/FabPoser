@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { HostEnvironmentInfo } from '../nativeHost';
 import type { HardwareCapabilityReport } from '../models/hardwareCapability';
 import { APP_VERSION } from '../state/project';
@@ -16,6 +17,37 @@ function formatGiB(bytes: number): string {
 }
 
 export function FirstRunDialog({ hostInfo, capability, installedModels, integratedModelIds, onContinueManual, onContinueToModels }: Props) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.querySelector<HTMLElement>('[data-testid="first-run-continue"]')?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialog) return;
+      const items = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input, select, textarea')).filter(
+        (element) => element.offsetParent !== null,
+      );
+      if (items.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (!active || !dialog.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, []);
   const installedCount = integratedModelIds.filter((id) => installedModels[id]).length;
   const activeProfiles = capability.profiles.filter((p) => p.active);
   const desktop = hostInfo !== null;
@@ -26,7 +58,15 @@ export function FirstRunDialog({ hostInfo, capability, installedModels, integrat
         ? 'WebGPU adapter detected (not yet operation-validated)'
         : 'No validated GPU detected';
   return (
-    <div className="first-run-overlay" data-testid="first-run-dialog" role="dialog" aria-modal="true" aria-labelledby="first-run-title">
+    <div
+      className="first-run-overlay"
+      data-testid="first-run-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="first-run-title"
+      ref={dialogRef}
+      tabIndex={-1}
+    >
       <div className="first-run-card">
         <div className="first-run-head">
           <img src="/branding/fposer-icon.png" alt="" width={42} height={42} />
@@ -63,7 +103,7 @@ export function FirstRunDialog({ hostInfo, capability, installedModels, integrat
               <li>
                 <strong>Depth models</strong>
                 <span>
-                  {installedCount} of {integratedModelIds.length} integrated models installed; install explicitly in the Model Manager
+                  {installedCount} of {integratedModelIds.length} integrated models installed; install explicitly in the Model Library
                 </span>
               </li>
             </ul>
@@ -113,7 +153,7 @@ export function FirstRunDialog({ hostInfo, capability, installedModels, integrat
 
         <div className="first-run-actions">
           <button type="button" className="btn btn-secondary" data-testid="first-run-open-models" onClick={onContinueToModels}>
-            Continue &amp; open Model Manager
+            Open Model Library
           </button>
           <button type="button" className="btn btn-primary" data-testid="first-run-continue" onClick={onContinueManual}>
             Continue in manual / CPU mode

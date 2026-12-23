@@ -39,6 +39,8 @@ public sealed class HostEnvironmentInfo
     public string WebRoot { get; init; } = string.Empty;
     public string DataRoot { get; init; } = string.Empty;
     public string ModelsRoot { get; init; } = string.Empty;
+    public string DefaultModelsRoot { get; init; } = string.Empty;
+    public bool ModelsRootIsDefault { get; init; }
     public bool Packaged { get; init; }
     public List<HostGpuInfo> Gpus { get; init; } = new();
 
@@ -83,6 +85,7 @@ public sealed class HostEnvironmentInfo
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         var appVersion = appVersionOverride ?? (version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}");
         var modelsFull = Path.GetFullPath(modelsRoot);
+        var defaultModelsFull = Path.GetFullPath(Path.Combine(dataRoot, "Models"));
         Directory.CreateDirectory(modelsFull);
         long freeDisk = 0;
         try
@@ -162,6 +165,8 @@ public sealed class HostEnvironmentInfo
             WebRoot = string.IsNullOrWhiteSpace(webRoot) ? string.Empty : Path.GetFullPath(webRoot),
             DataRoot = Path.GetFullPath(dataRoot),
             ModelsRoot = modelsFull,
+            DefaultModelsRoot = defaultModelsFull,
+            ModelsRootIsDefault = string.Equals(modelsFull, defaultModelsFull, StringComparison.OrdinalIgnoreCase),
             Packaged = packaged,
             Gpus = ReadGpus(),
         };

@@ -654,3 +654,7 @@ recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
 - WebView2 distribution distinguishes the ~2 MB online Evergreen bootstrapper from the ~295 MB offline Evergreen Standalone Installer x64; FabPoser builds both variants with pinned SHA-256/size/Authenticode verification.
 - Windows 10 22H2 standard support ended 2025-10-14; ESU is a separate program and is not assumed. FabPoser labels Windows 10 22H2 as compatibility-only.
 - Live real-network desktop model-manager test found/fixed worker-thread progress posting, raw GitHub catalog URL validation, partial prefix sidecar / `Content-Range` validation, transient HTTP partial retention, active-download/delete coordination, pinned-catalog deletion validation and exact CDN redirect allowlist; full flow passes **10/10** and C# model-cache tests **18/18**.
+
+## v0.9.2 design/security research note
+
+No new model was integrated or re-licensed in v0.9.2; the catalogue and licence research conclusions above remain unchanged. The new Model Library exposes excluded/research-only entries and their restrictions instead of hiding them, and separates code/weight licences and inherited restrictions. Windows ACL/path/TLS hardening implements the previously deferred Medium security items; those are engineering measures, not new model endorsements.

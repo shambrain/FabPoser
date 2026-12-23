@@ -167,6 +167,7 @@ export interface EditorState extends EditorSnapshot {
 }
 
 export type EditorAction =
+  | { type: 'MARK_DIRTY' }
   | { type: 'SET_THEME'; theme: ThemeMode }
   | { type: 'SET_NAME'; name: string }
   | { type: 'SOURCE_LOADED'; source: SourceAsset; now?: number }
@@ -989,6 +990,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'SET_TOAST':
       return { ...state, toast: action.toast };
+
+    case 'MARK_DIRTY':
+      return { ...state, dirty: true };
 
     case 'MARK_SAVED':
       return {

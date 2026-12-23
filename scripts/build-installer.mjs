@@ -10,6 +10,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, r
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanAuthenticode } from './lib/authenticode.mjs';
+import { computeStageManifest } from './lib/stage-manifest.mjs';
+import { computeInstallerStageId } from './lib/stage-id.mjs';
 import {
   SigningConfigError,
   buildInnoSignToolCommand,
@@ -32,11 +34,14 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const version = arg('version', pkg.version);
 const requestedVersion = arg('version', '');
 const skipBuild = argv.includes('--skip-build');
-const evidencePath = resolve(root, arg('evidence', join('docs', 'evidence', 'v091-installer-build.json')));
 const webview2Mode = arg('webview2-mode', 'online').toLowerCase();
 if (webview2Mode !== 'online' && webview2Mode !== 'offline') {
   throw new Error('--webview2-mode must be online or offline.');
 }
+const evidencePath = resolve(
+  root,
+  arg('evidence', join('docs', 'evidence', webview2Mode === 'offline' ? 'v092-installer-offline-build.json' : 'v092-installer-build.json')),
+);
 const offlineDefaultSuffix = webview2Mode === 'offline' ? '-offline' : '';
 const artifactSuffix = arg('artifact-suffix', offlineDefaultSuffix);
 const developmentCertificate = has('development-certificate');
@@ -67,6 +72,33 @@ if (csprojVersion !== version || appVersion !== version) {
     `Version mismatch: installer=${version} csproj=${csprojVersion ?? 'missing'} APP_VERSION=${appVersion ?? 'missing'}. Update all three together.`,
   );
 }
+
+const outRoot = join(root, 'tests', 'e2e-output', 'installer');
+const stageId = computeInstallerStageId({ version, webview2Mode, artifactSuffix, offlineDefaultSuffix });
+const stageRoot = join(outRoot, 'stages', stageId);
+const stageApp = join(stageRoot, 'app');
+const stageWeb = join(stageApp, 'web');
+const stageWebView2 = join(stageRoot, 'webview2');
+const cacheRoot = join(outRoot, 'cache');
+const generatedDir = join(outRoot, 'generated', stageId);
+const artifactBuildDir = join(outRoot, 'artifacts', stageId);
+const artifactName = `FabPoser-Setup-${version}${artifactSuffix}-x64.exe`;
+const finalArtifactPath = join(root, 'dist', 'installer', artifactName);
+function removeVariantStageAndBuild() {
+  rmSync(stageRoot, { recursive: true, force: true });
+  rmSync(generatedDir, { recursive: true, force: true });
+  rmSync(artifactBuildDir, { recursive: true, force: true });
+}
+function removeFailedVariantOutputs() {
+  removeVariantStageAndBuild();
+  rmSync(finalArtifactPath, { force: true });
+  rmSync(evidencePath, { force: true });
+}
+
+// Clear this variant's previous artifact/evidence/stage before any build work
+// (including signing-config validation) so a failure can never leave an
+// ambiguous stale artifact or success record.
+removeFailedVariantOutputs();
 
 const signingEnv = { ...process.env };
 if (unsignedFlag) {
@@ -105,12 +137,6 @@ function latestMtime(dir, filter = () => true) {
   visit(dir);
   return latest;
 }
-const outRoot = join(root, 'tests', 'e2e-output', 'installer');
-const stageRoot = join(outRoot, 'stage');
-const stageApp = join(stageRoot, 'app');
-const stageWeb = join(stageApp, 'web');
-const stageWebView2 = join(stageRoot, 'webview2');
-const cacheRoot = join(outRoot, 'cache');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 function sanitizeEvidenceText(text) {
   return String(text || '')
@@ -214,6 +240,13 @@ async function downloadVerified(url, cached, expectedSha, expectedBytes, label) 
   }
   const actual = sha256(bytes);
   if (bytes.length !== expectedBytes || actual !== expectedSha) {
+    if (wasCached) {
+      try {
+        rmSync(cached, { force: true });
+      } catch {
+        /* best effort; verification failure still fails closed */
+      }
+    }
     throw new Error(
       `${label} verification mismatch: expected ${expectedBytes} bytes SHA-256 ${expectedSha}, got ${bytes.length} bytes ${actual}. Verify the official Microsoft download explicitly before updating the pin.`,
     );
@@ -344,7 +377,7 @@ try {
     }
   }
 
-  rmSync(stageRoot, { recursive: true, force: true });
+  removeFailedVariantOutputs();
   mkdirSync(stageApp, { recursive: true });
   console.log('Publishing self-contained .NET 10 win-x64 desktop app...');
   run(
@@ -437,9 +470,9 @@ try {
   if (forbiddenWeb.length > 0) throw new Error(`Staged web assets contain forbidden files: ${forbiddenWeb.slice(0, 5).join(', ')}`);
   const appBytes = stageFiles.reduce((sum, f) => sum + statSync(f).size, 0);
   const webBytes = webFiles.reduce((sum, f) => sum + statSync(f).size, 0);
+  const stageManifest = computeStageManifest(stageRoot);
 
   const iscc = isccPath();
-  const generatedDir = join(outRoot, 'generated');
   mkdirSync(generatedDir, { recursive: true });
   const generatedIss = join(generatedDir, 'FabPoser.iss');
   let sourceIss = readFileSync(join(root, 'installer', 'FabPoser.iss'), 'utf8');
@@ -449,7 +482,7 @@ try {
     `/DMyWebView2InstallerName=${webview.fileName}`,
     `/DMyWebView2Mode=${webview2Mode}`,
     `/DStageDir=${stageRoot.replace(/\\/g, '/')}`,
-    `/DMyOutputDir=${join(root, 'dist', 'installer').replace(/\\/g, '/')}`,
+    `/DMyOutputDir=${artifactBuildDir.replace(/\\/g, '/')}`,
     `/DMySetupIconFile=${join(root, 'desktop', 'FabPoser.Desktop', 'Assets', 'fposer-icon.ico').replace(/\\/g, '/')}`,
     `/DMyLicenseFile=${join(root, 'THIRD-PARTY-NOTICES.md').replace(/\\/g, '/')}`,
   ];
@@ -467,8 +500,7 @@ try {
     console.log(`Compiling explicit unsigned development Inno Setup installer ${version} (webview2=${webview2Mode})...`);
     run(iscc, ['/Q', ...defines, generatedIss], { stdio: 'inherit' });
   }
-  const artifactName = `FabPoser-Setup-${version}${artifactSuffix}-x64.exe`;
-  const artifact = join(root, 'dist', 'installer', artifactName);
+  const artifact = join(artifactBuildDir, artifactName);
   if (!existsSync(artifact)) throw new Error(`Installer artifact missing: ${artifact}`);
   const artifactBytes = statSync(artifact).size;
   const artifactSha = sha256(readFileSync(artifact));
@@ -481,7 +513,7 @@ try {
       scan.map((row) => ({ ...row, path: relative(root, row.path).replace(/\\/g, '/') })),
       signingConfig,
     );
-    installerRecord = evaluated.records.find((r) => r.path.includes(`dist/installer/${artifactName}`));
+    installerRecord = { ...evaluated.records[0], path: `dist/installer/${artifactName}` };
     if (!evaluated.ok) {
       throw new Error(
         `Unsigned development artifacts were unexpectedly signed or changed: ${evaluated.failures.map((f) => f.reason).join(' | ')}`,
@@ -512,7 +544,7 @@ try {
         `Installer signature verification failed: ${installerEvaluated.failures.map((f) => `${f.path}: ${f.reason}`).join(' | ')}`,
       );
     }
-    installerRecord = installerEvaluated.records[0];
+    installerRecord = { ...installerEvaluated.records[0], path: `dist/installer/${artifactName}` };
     signingEvidence = {
       mode: signingConfig.mode,
       certificateKind: installerEvaluated.certificateKind,
@@ -533,7 +565,7 @@ try {
   const offline = webview2Mode === 'offline';
   const evidence = {
     schemaVersion: 1,
-    kind: 'fabposer-v091-windows-installer-build',
+    kind: 'fabposer-v092-windows-installer-build',
     startedAt,
     finishedAt: new Date().toISOString(),
     version,
@@ -548,6 +580,13 @@ try {
     },
     signing: signingEvidence,
     staging: {
+      stageId,
+      stageRootRelative: `tests/e2e-output/installer/stages/${stageId}`,
+      manifestSchemaVersion: stageManifest.schemaVersion,
+      manifestSha256: stageManifest.manifestSha256,
+      manifestFileCount: stageManifest.fileCount,
+      manifestTotalBytes: stageManifest.totalBytes,
+      manifest: stageManifest.manifest,
       appFileCount: stageFiles.length,
       appBytes,
       webFileCount: webFiles.length,
@@ -568,18 +607,51 @@ try {
         dotnetSdk: run('dotnet', ['--version']).stdout.trim(),
       },
     },
-    scopeNote: `Installer built for ${webview2Mode} WebView2 variant. ${
+    scopeNote: `Installer built for ${webview2Mode} WebView2 variant using isolated stage ${stageId}. ${
       signingEvidence.productionSigned
         ? 'Production signing verification passed for this build identity.'
         : 'NOT production signed (explicit unsigned development build or development-certificate test); production signing credentials and clean-VM clean-machine validation remain pending.'
-    } Host lifecycle results are recorded separately in v091-installer-lifecycle.json; a disposable clean-machine VM with a missing WebView2 Runtime was not available.`,
+    } Host lifecycle results are recorded separately in v092-installer-lifecycle.json; a disposable clean-machine VM with a missing WebView2 Runtime was not available.`,
   };
   mkdirSync(dirname(evidencePath), { recursive: true });
-  writeFileSync(evidencePath, JSON.stringify(evidence, null, 2) + '\n');
+  mkdirSync(dirname(finalArtifactPath), { recursive: true });
+  // Publish evidence first, then the artifact as the final commit point. A
+  // crash between the two leaves evidence without the release artifact (which
+  // release:verify rejects) rather than an unreferenced artifact; any caught
+  // failure removes both.
+  const tempEvidencePath = `${evidencePath}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tempEvidencePath, JSON.stringify(evidence, null, 2) + '\n');
+    renameSync(tempEvidencePath, evidencePath);
+    renameSync(artifact, finalArtifactPath);
+  } catch (publishError) {
+    try {
+      rmSync(tempEvidencePath, { force: true });
+    } catch {
+      /* best effort */
+    }
+    try {
+      rmSync(evidencePath, { force: true });
+    } catch {
+      /* best effort */
+    }
+    try {
+      rmSync(finalArtifactPath, { force: true });
+    } catch {
+      /* best effort */
+    }
+    throw publishError;
+  }
+  try {
+    rmSync(artifactBuildDir, { recursive: true, force: true });
+  } catch {
+    /* best effort */
+  }
   console.log(
-    `Installer built: ${evidence.artifact.relativePath} (${artifactBytes} bytes, sha256 ${artifactSha}) signed=${evidence.artifact.codeSigned} productionSigned=${evidence.artifact.productionSigned} webview2=${webview2Mode}\nEvidence: ${evidencePath}`,
+    `Installer built: ${evidence.artifact.relativePath} (${artifactBytes} bytes, sha256 ${artifactSha}) signed=${evidence.artifact.codeSigned} productionSigned=${evidence.artifact.productionSigned} webview2=${webview2Mode} stage=${stageId}\nEvidence: ${evidencePath}`,
   );
 } catch (err) {
+  removeFailedVariantOutputs();
   console.error(err instanceof Error ? err.stack || err.message : String(err));
   process.exit(1);
 }

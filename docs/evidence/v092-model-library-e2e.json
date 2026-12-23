@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v092-model-library-browser",
+  "startedAt": "2026-12-23T17:47:19.981Z",
+  "scopeNote": "Built web app in Chrome against vite preview. Browser mode has no native host, so download/installed-path/verify/delete native operations are covered by desktop and C# suites; this suite verifies the full-screen UI, accessibility, layout, registry display and browser fallbacks.",
+  "checks": [
+    {
+      "name": "Model Library opens full-screen as an accessible modal over the still-mounted editor",
+      "pass": true,
+      "detail": "box=1440x900 viewport=1440x900 dialog/true"
+    },
+    {
+      "name": "opening moves focus inside, contains Tab navigation and blocks background interaction",
+      "pass": true,
+      "detail": "initialFocus=true stayedInside=true inert=true"
+    },
+    {
+      "name": "Escape closes the Model Library, restores opener focus and preserves editor state/scroll",
+      "pass": true,
+      "detail": "{\"source\":\"synthetic-character.png\",\"mode\":\"camera\",\"theme\":\"ember\",\"activeTestId\":\"open-model-library\",\"workspaceInert\":false,\"titlebarInert\":false,\"scrollY\":0}"
+    },
+    {
+      "name": "Overview exposes counts, real browser fallback, hardware state and manual-mode availability",
+      "pass": true,
+      "detail": "Search modelsStatusAll statusesInstalledAvailable to installDownloadingPartial / resumableUnavailableExcluded / research-onlyFamilyAll familiesDepth Anything V2Depth Anything V3See-through workerProvider / runtimeAll providersWebGPUWASMExte"
+    },
+    {
+      "name": "search finds models by ID/family/task metadata without hiding catalogue items permanently",
+      "pass": true,
+      "detail": "results=da3-small-onnx"
+    },
+    {
+      "name": "provider filter separates WASM artifacts from WebGPU-only entries",
+      "pass": true,
+      "detail": "wasm=da2-vits-quant,da3-small-onnx"
+    },
+    {
+      "name": "details expose full revision, full SHA-256, both licences, source URL, memory estimate and limitations",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "full revision copy provides clipboard text and an announced status",
+      "pass": true,
+      "detail": "announcement=Pinned revision copied to clipboard. clipboard=90095524e6f7"
+    },
+    {
+      "name": "browser mode exposes honest CLI fallback instead of a fake native install/verify/delete control",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Research & Unavailable exposes excluded, unavailable and external-worker entries with reasons and no Install action",
+      "pass": true,
+      "detail": "cards=10 installButtons=0"
+    },
+    {
+      "name": "Storage page does not fabricate native paths in browser mode and documents restart-only relocation",
+      "pass": true,
+      "detail": "Search modelsStatusAll statusesInstalledAvailable to installDownloadingPartial / resumableUnavailableExcluded / research-onlyFamilyAll familiesDepth Anything V2Depth Anything V3See-through workerProvider / runtimeAll providersWebGPUWASMExternal workerNo in-app runtimeStorage & PathsPaths and disk fi"
+    },
+    {
+      "name": "Model Library has no horizontal overflow and usable nav/content/detail at 1024, 1280, 1440, 1920 and 125/150% scaling",
+      "pass": true,
+      "detail": "1280x720@1: doc=0 content=0 | 1440x900@1: doc=0 content=0 | 1920x1080@1: doc=0 content=0 | 1024x768@1: doc=0 content=0 | 1536x864@1.25: doc=0 content=0 | 1920x720@1.5: doc=0 content=0"
+    },
+    {
+      "name": "Model Library renders in light theme using application tokens",
+      "pass": true,
+      "detail": "{\"theme\":\"light\",\"bg\":\"rgb(241, 244, 248)\"}"
+    },
+    {
+      "name": "First-Run opens the same Model Library, preserves concise optional-model copy and does not lose onboarding state",
+      "pass": true,
+      "detail": "flag=1 detached=true/true"
+    },
+    {
+      "name": "no uncaught page errors during Model Library workflow",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "finishedAt": "2026-12-23T17:47:26.617Z",
+  "summary": {
+    "total": 15,
+    "passed": 15
+  }
+}

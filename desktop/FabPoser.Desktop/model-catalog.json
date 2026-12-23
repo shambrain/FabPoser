@@ -11,7 +11,8 @@
           "file": "depthanythingv2_model_fp16.onnx",
           "url": "https://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2_model_fp16.onnx",
           "bytes": 49642442,
-          "sha256": "2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04"
+          "sha256": "2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04",
+          "role": "model"
         }
       ]
     },
@@ -24,26 +25,30 @@
           "file": "depthanythingv2-vits-dynamic-quant.onnx",
           "url": "https://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2-vits-dynamic-quant.onnx",
           "bytes": 27084785,
-          "sha256": "df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcda8a87c4c22"
+          "sha256": "df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcda8a87c4c22",
+          "role": "model"
         }
       ]
     },
     "da3-small-onnx": {
       "revision": "0b6a7f3bf5595f9950b91389e0da3a0de130324c",
       "modelName": "Depth Anything 3 Small (ONNX community export)",
-      "license": "Apache-2.0 (community ONNX export; upstream Depth Anything 3 Apache-2.0)",
+      "license": "Apache-2.0 (Community ONNX export; upstream Depth Anything 3 Apache-2.0) / Apache-2.0 (Depth Anything 3 Small, https://huggingface.co/depth-anything/DA3-SMALL)",
       "files": [
         {
           "file": "model.onnx",
           "url": "https://huggingface.co/onnx-community/depth-anything-v3-small/resolve/0b6a7f3bf5595f9950b91389e0da3a0de130324c/onnx/model.onnx",
           "bytes": 640691,
-          "sha256": "396008798244a074297fd88e450433b1357fc687f534939375c804ded86e7b2a"
+          "sha256": "396008798244a074297fd88e450433b1357fc687f534939375c804ded86e7b2a",
+          "role": "model"
         },
         {
           "file": "model.onnx_data",
           "url": "https://huggingface.co/onnx-community/depth-anything-v3-small/resolve/0b6a7f3bf5595f9950b91389e0da3a0de130324c/onnx/model.onnx_data",
           "bytes": 104702464,
-          "sha256": "802bb24741e67f5bb2b369fc64d40afe11439cc895d676d658d65cfb75c9860f"
+          "sha256": "802bb24741e67f5bb2b369fc64d40afe11439cc895d676d658d65cfb75c9860f",
+          "role": "external-data",
+          "externalPath": "model.onnx_data"
         }
       ]
     }

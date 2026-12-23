@@ -280,6 +280,55 @@ try
             $"threw={threw} diskFull={sawDiskFull} tempBefore={tempAfterFailure} childExit={child.ExitCode} finalBytes={afterRecovery.Length} tempAfter={tempAfterRecovery}");
     }
 
+    // 10. Fixed, bounded, ACL-hardened autosave recovery slot.
+    {
+        var dataRoot = Path.Combine(root, "data");
+        var store = new ProjectRecoveryStore(dataRoot);
+        var otherDestination = Path.Combine(root, "user-destination.fabposer");
+        await File.WriteAllBytesAsync(otherDestination, previous);
+        var initial = store.GetInfo();
+        var recoveryBytes = Encoding.UTF8.GetBytes("recovery-project-v1");
+        await ProjectFileWriter.WriteAtomicAsync(new MemoryStream(recoveryBytes), store.RecoveryPath, default, expectedBytes: recoveryBytes.Length);
+        store.RecordSaved("User's work", recoveryBytes.Length, DateTime.UtcNow);
+        var info = store.GetInfo();
+        Check(
+            "recovery store exposes fixed versioned bounded path with private ACL and metadata",
+            !initial.Exists &&
+                info.Exists &&
+                info.Bytes == recoveryBytes.Length &&
+                info.MetadataVersion == ProjectRecoveryStore.CurrentSchemaVersion &&
+                info.ProjectName == "User's work" &&
+                store.RecoveryPath.StartsWith(store.RecoveryDirectory, StringComparison.OrdinalIgnoreCase) &&
+                WindowsAcl.HasPrivateAcl(store.RecoveryDirectory) &&
+                File.ReadAllBytes(store.RecoveryPath).SequenceEqual(recoveryBytes) &&
+                File.ReadAllBytes(otherDestination).SequenceEqual(previous),
+            $"bytes={info.Bytes} metadata={info.MetadataVersion} acl={WindowsAcl.HasPrivateAcl(store.RecoveryDirectory)}");
+        var failedReplace = false;
+        try
+        {
+            await ProjectFileWriter.WriteAtomicAsync(new MemoryStream(newBytes), store.RecoveryPath, default, expectedBytes: newBytes.Length + 5);
+        }
+        catch (IOException)
+        {
+            failedReplace = true;
+        }
+        Check(
+            "failed recovery write preserves previous recovery file and user destination",
+            failedReplace &&
+                File.ReadAllBytes(store.RecoveryPath).SequenceEqual(recoveryBytes) &&
+                File.ReadAllBytes(otherDestination).SequenceEqual(previous) &&
+                Temps(store.RecoveryDirectory).Length == 0,
+            $"failed={failedReplace} temp={Temps(store.RecoveryDirectory).Length}");
+        await File.WriteAllTextAsync(store.MetadataPath, "{corrupt");
+        var corruptMeta = store.GetInfo();
+        Check(
+            "corrupt recovery metadata is not trusted and does not hide recovery file",
+            corruptMeta.Exists && corruptMeta.MetadataVersion is null && corruptMeta.Bytes == recoveryBytes.Length);
+        store.Clear();
+        Check("clear recovery removes both recovery file and metadata", !File.Exists(store.RecoveryPath) && !File.Exists(store.MetadataPath) && !store.GetInfo().Exists);
+        store.Clear();
+    }
+
     // 9. Multiple consecutive failed saves preserve the last completed project;
     // a subsequent successful save atomically replaces it and leaves no temps.
     {

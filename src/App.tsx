@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { TitleBar } from './components/TitleBar';
 import { LeftPanel } from './components/LeftPanel';
 import { Viewport } from './components/Viewport';
@@ -15,6 +15,19 @@ import { LayersPanel } from './components/LayersPanel';
 import { LayerEditPanel } from './components/LayerEditPanel';
 import { ReconstructionPanel } from './components/ReconstructionPanel';
 import { FirstRunDialog } from './components/FirstRunDialog';
+import { ModelLibrary } from './components/ModelLibrary';
+import type { InstalledManifestEntry } from './components/ModelLibraryDetails';
+import { RecoveryDialog } from './components/RecoveryDialog';
+import { UnsavedChangesDialog } from './components/UnsavedChangesDialog';
+import { ModelDownloadManager } from './models/modelDownloadManager';
+import type { ModelLibrarySection } from './models/modelLibrary';
+import {
+  createBrowserRecoveryAdapter,
+  deriveProjectSaveStatus,
+  projectContentUnchanged,
+  shouldGuardUnsaved,
+  type RecoveryCandidate,
+} from './state/projectRecovery';
 import { editorReducer, initialEditorState, type EditorState } from './state/editorReducer';
 import { DEFAULT_PARALLAX, ProjectFormatError, VIEW_ZOOM_LIMITS, type DepthAsset, type SourceAsset, type ThemeMode } from './state/project';
 import { clampZoom } from './lib/zoom';
@@ -24,6 +37,7 @@ import { encodePng } from './lib/png';
 import { buildDepthExport, buildGlb2_5D } from './lib/exportFormats';
 import { DepthClient, DepthJobCancelledError, DepthJobError } from './worker/depthClient';
 import { getModel, INTEGRATED_MODELS } from './models/registry';
+import { formatModelBytes } from './models/modelManager';
 import {
   classifyHardwareCapabilities,
   hardwareInputFromSignals,
@@ -34,7 +48,25 @@ import {
 import { ViewportEngine } from './renderer/ViewportEngine';
 import { DEFAULT_ORBIT, ORBIT_LIMITS, applyOrbitPreset, type OrbitPreset } from './renderer/orbitCamera';
 import { stereoOutputDimensions, type StereoDisplayMode } from './renderer/stereo';
-import { getHostEnvironment, isNativeHost, saveLocalBlob, saveLocalFile, type HostEnvironmentInfo } from './nativeHost';
+import {
+  clearRecovery,
+  completeModelInstall,
+  deleteModelFileSet,
+  downloadModelFile,
+  getHostEnvironment,
+  getModelLibraryInfo,
+  getRecoveryInfo,
+  isNativeHost,
+  loadRecoveryBlob,
+  openModelDirectory,
+  saveLocalBlob,
+  saveLocalFile,
+  sendCloseDecision,
+  setDocumentDirty,
+  verifyModelInstall,
+  type HostEnvironmentInfo,
+  type ModelLibraryInfo,
+} from './nativeHost';
 import { buildBinaryProject, parseProjectBlob } from './state/projectBinary';
 import { composeScene } from './lib/compositor';
 import { buildOpenRaster } from './lib/openRaster';
@@ -124,12 +156,51 @@ export default function App() {
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [installedModels, setInstalledModels] = useState<Record<string, boolean>>({});
+  const [installedManifest, setInstalledManifest] = useState<Record<string, InstalledManifestEntry>>({});
   const installedModelsRef = useRef<Record<string, boolean>>({});
   const prevInstalledRef = useRef<Record<string, boolean>>({});
+  const refreshModelsRef = useRef<() => Promise<void>>(async () => undefined);
+  const [downloadManager] = useState(
+    () =>
+      new ModelDownloadManager({
+        downloadFile: downloadModelFile,
+        completeInstall: completeModelInstall,
+        onInstalled: () => refreshModelsRef.current(),
+      }),
+  );
+  const downloadSnapshot = useSyncExternalStore(downloadManager.subscribe, downloadManager.getSnapshot);
+  const [modelLibraryOpen, setModelLibraryOpen] = useState(false);
+  const [modelLibrarySection, setModelLibrarySection] = useState<ModelLibrarySection>('overview');
+  const [modelLibraryInfo, setModelLibraryInfo] = useState<ModelLibraryInfo | null>(null);
+  const [modelLibraryInfoLoading, setModelLibraryInfoLoading] = useState(false);
+  const [modelLibraryInfoError, setModelLibraryInfoError] = useState<string | null>(null);
+  const appRootRef = useRef<HTMLDivElement | null>(null);
   const expandedRef = useRef<RawDepth | null>(null);
   const sourceRef = useRef<SourceAsset | null>(null);
   const projectSaveAbortRef = useRef<AbortController | null>(null);
+  const manualSaveActiveRef = useRef(false);
+  const autosaveInFlightRef = useRef(false);
+  const autosavePromiseRef = useRef<Promise<void> | null>(null);
+  const lastAutosaveErrorRef = useRef<string>('');
   const [projectTransfer, setProjectTransfer] = useState<{ kind: 'save' | 'open'; progress: number | null; message: string } | null>(null);
+  const projectTransferRef = useRef(projectTransfer);
+  projectTransferRef.current = projectTransfer;
+  const [autosavingProject, setAutosavingProject] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [downloadRequested, setDownloadRequested] = useState(false);
+  const [browserRecovery] = useState(() => createBrowserRecoveryAdapter());
+  const [recoveryInfo, setRecoveryInfo] = useState<RecoveryCandidate | null>(null);
+  const [recoveryPromptOpen, setRecoveryPromptOpen] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [unsavedPrompt, setUnsavedPrompt] = useState<{
+    kind: 'new' | 'open-project' | 'open-image' | 'close';
+    title: string;
+    message: string;
+    action?: () => void | boolean | Promise<void | boolean>;
+  } | null>(null);
+  const [unsavedError, setUnsavedError] = useState<string | null>(null);
+  const [unsavedSaving, setUnsavedSaving] = useState(false);
   const [hostInfo, setHostInfo] = useState<HostEnvironmentInfo | null>(null);
   const [graphicsProbe, setGraphicsProbe] = useState<BrowserGraphicsProbe>({
     webglAvailable: false,
@@ -142,29 +213,53 @@ export default function App() {
   const [webgpuValidated, setWebgpuValidated] = useState(false);
   const [workerCapability, setWorkerCapability] = useState<HardwareWorkerSignal | undefined>(undefined);
   const [firstRunPending, setFirstRunPending] = useState<boolean>(initialFirstRunPending);
-  const [modelManagerOpen, setModelManagerOpen] = useState(false);
   const [launchProjectPending, setLaunchProjectPending] = useState(false);
   const [launchProjectSettled, setLaunchProjectSettled] = useState(false);
   const launchOnboardingSuppressedRef = useRef(false);
 
   // Poll the local installed.json (served from the dev dist or the desktop host
-  // user model cache) so the model manager and auto-retry stay current.
+  // user model cache) so the Model Library and auto-retry stay current.
   const modelsBaseUrl = hostInfo?.modelsBaseUrl ?? './models/';
   const refreshInstalledModels = useCallback(async () => {
-    let next: Record<string, boolean> = {};
+    let nextModels: Record<string, boolean> = {};
+    let nextManifest: Record<string, InstalledManifestEntry> = {};
     try {
       const res = await fetch(`${modelsBaseUrl}installed.json`, { cache: 'no-store' });
       if (res.ok) {
-        const json = (await res.json()) as { models?: Record<string, unknown> };
-        next = Object.fromEntries(Object.keys(json.models ?? {}).map((id) => [id, true]));
+        const json = (await res.json()) as { models?: Record<string, InstalledManifestEntry> };
+        nextManifest = json.models ?? {};
+        nextModels = Object.fromEntries(Object.keys(nextManifest).map((id) => [id, true]));
       }
     } catch {
-      next = {};
+      nextModels = {};
+      nextManifest = {};
     }
     prevInstalledRef.current = installedModelsRef.current;
-    installedModelsRef.current = next;
-    setInstalledModels(next);
+    installedModelsRef.current = nextModels;
+    setInstalledModels(nextModels);
+    setInstalledManifest(nextManifest);
   }, [modelsBaseUrl]);
+  const refreshModelLibraryInfo = useCallback(async () => {
+    if (!isNativeHost()) {
+      setModelLibraryInfo(null);
+      setModelLibraryInfoError(null);
+      return;
+    }
+    setModelLibraryInfoLoading(true);
+    setModelLibraryInfoError(null);
+    try {
+      const info = await getModelLibraryInfo();
+      setModelLibraryInfo(info);
+    } catch (err) {
+      setModelLibraryInfoError(errorMessage(err));
+    } finally {
+      setModelLibraryInfoLoading(false);
+    }
+  }, []);
+  const refreshAllModels = useCallback(async () => {
+    await Promise.all([refreshInstalledModels(), refreshModelLibraryInfo()]);
+  }, [refreshInstalledModels, refreshModelLibraryInfo]);
+  refreshModelsRef.current = refreshAllModels;
   useEffect(() => {
     let cancelled = false;
     const refresh = () => {
@@ -178,6 +273,57 @@ export default function App() {
     };
   }, [refreshInstalledModels]);
   installedModelsRef.current = installedModels;
+  useEffect(() => {
+    if (modelLibraryOpen) void refreshAllModels();
+  }, [modelLibraryOpen, refreshAllModels]);
+  useLayoutEffect(() => {
+    const root = appRootRef.current;
+    if (!root) return;
+    const recoveryVisible = Boolean(recoveryInfo && recoveryPromptOpen);
+    const unsavedVisible = Boolean(unsavedPrompt);
+    const firstRunVisible =
+      setupReady &&
+      firstRunPending &&
+      !state.source &&
+      !recoveryPromptOpen &&
+      !(
+        hostInfo &&
+        (hostInfo.launchProjectRequested || hostInfo.launchProjectName || hostInfo.launchProjectErrorCode) &&
+        (!launchProjectSettled || launchProjectPending)
+      );
+    const genericModalVisible = Boolean(root.querySelector(':scope > .modal-backdrop'));
+    const activeLayer = unsavedVisible
+      ? 'unsaved'
+      : modelLibraryOpen
+        ? 'model'
+        : recoveryVisible
+          ? 'recovery'
+          : firstRunVisible
+            ? 'firstrun'
+            : genericModalVisible
+              ? 'generic'
+              : null;
+    for (const child of Array.from(root.children)) {
+      if (!(child instanceof HTMLElement)) continue;
+      if (child.classList.contains('app-backdrop')) continue;
+      const layer = child.matches('[data-testid="recovery-dialog-backdrop"]')
+        ? 'recovery'
+        : child.matches('[data-testid="unsaved-dialog-backdrop"]')
+          ? 'unsaved'
+          : child.classList.contains('model-library-backdrop')
+            ? 'model'
+            : child.classList.contains('first-run-overlay')
+              ? 'firstrun'
+              : child.classList.contains('modal-backdrop')
+                ? 'generic'
+                : null;
+      const inert = layer ? activeLayer !== layer : activeLayer !== null;
+      const inertChild = child as HTMLElement & { inert: boolean };
+      inertChild.inert = inert;
+      if (inert) child.setAttribute('aria-hidden', 'true');
+      else child.removeAttribute('aria-hidden');
+    }
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -227,23 +373,159 @@ export default function App() {
     );
   }, [hostInfo, graphicsProbe, installedModels, workerCapability, webgpuValidated]);
 
-  const dismissFirstRun = useCallback((openModels: boolean) => {
-    try {
-      window.localStorage.setItem(FIRST_RUN_KEY, '1');
-    } catch {
-      // storage may be unavailable; keep dialog dismissible for this session
-    }
-    setFirstRunPending(false);
-    if (openModels) setModelManagerOpen(true);
+  const openModelLibrary = useCallback((section: ModelLibrarySection = 'overview') => {
+    setModelLibrarySection(section);
+    setModelLibraryOpen(true);
   }, []);
+
+  const dismissFirstRun = useCallback(
+    (openModels: boolean) => {
+      try {
+        window.localStorage.setItem(FIRST_RUN_KEY, '1');
+      } catch {
+        // storage may be unavailable; keep dialog dismissible for this session
+      }
+      setFirstRunPending(false);
+      if (openModels) openModelLibrary('available');
+    },
+    [openModelLibrary],
+  );
 
   useEffect(() => {
     if (state.source && firstRunPending && !launchOnboardingSuppressedRef.current) dismissFirstRun(false);
   }, [state.source, firstRunPending, dismissFirstRun]);
 
+  useEffect(() => {
+    if (!isNativeHost()) return;
+    void setDocumentDirty(Boolean(state.source && state.dirty)).catch(() => undefined);
+  }, [state.source, state.dirty]);
+
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      const current = stateRef.current;
+      if (current.source && current.dirty) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
+  useEffect(() => {
+    const onCloseRequest = () => {
+      const current = stateRef.current;
+      if (!shouldGuardUnsaved({ hasSource: Boolean(current.source), dirty: current.dirty })) {
+        void sendCloseDecision(true).catch(() => undefined);
+        return;
+      }
+      setUnsavedError(null);
+      // A native close request can arrive while the full-screen library is
+      // open. Close it first so the alertdialog is the sole active modal layer.
+      setModelLibraryOpen(false);
+      setUnsavedPrompt({
+        kind: 'close',
+        title: 'Close FabPoser with unsaved changes?',
+        message:
+          'This project has changes that have not been saved to a destination file. Save before closing, discard the changes, or cancel to keep editing.',
+        action: async () => {
+          await sendCloseDecision(true);
+        },
+      });
+    };
+    window.addEventListener('fabposer-close-request', onCloseRequest);
+    return () => window.removeEventListener('fabposer-close-request', onCloseRequest);
+  }, []);
+
   const toast = useCallback((tone: 'info' | 'success' | 'warning' | 'error', message: string) => {
     dispatch({ type: 'SET_TOAST', toast: { tone, message } });
   }, []);
+
+  const handleInstallModel = useCallback(
+    async (modelId: string) => {
+      const model = getModel(modelId);
+      if (!model) return;
+      const started = await downloadManager.startInstall(model, {
+        nativeHost: isNativeHost(),
+        online: typeof navigator === 'undefined' ? true : navigator.onLine,
+        freeDiskBytes: hostInfo?.freeDiskBytes ?? null,
+      });
+      if (started) {
+        toast('success', `${model.name} installed and verified in the model cache.`);
+      } else {
+        const message = downloadManager.getSnapshot().errorsByModel[modelId];
+        if (message) toast('error', `${model.name}: ${message}`);
+      }
+    },
+    [downloadManager, hostInfo?.freeDiskBytes, toast],
+  );
+
+  const handleDeleteModel = useCallback(
+    async (modelId: string) => {
+      await deleteModelFileSet(modelId);
+      await refreshAllModels();
+    },
+    [refreshAllModels],
+  );
+
+  const handleVerifyModel = useCallback(async (modelId: string) => verifyModelInstall(modelId), []);
+
+  const handleOpenModelFolder = useCallback(async () => {
+    await openModelDirectory();
+  }, []);
+
+  const readRecoveryInfo = useCallback(async (): Promise<RecoveryCandidate | null> => {
+    if (isNativeHost()) {
+      const info = await getRecoveryInfo();
+      return info?.exists ? { ...info, source: 'desktop' } : null;
+    }
+    return await browserRecovery.getInfo();
+  }, [browserRecovery]);
+
+  const saveRecoveryBlob = useCallback(
+    async (blob: Blob, projectName: string) => {
+      if (isNativeHost()) {
+        const suggested = `${basenameNoExt(projectName)}.fabposer`;
+        const result = await saveLocalBlob(suggested, blob, 'application/octet-stream', { recovery: true });
+        if (!result) throw new Error('Recovery save was cancelled.');
+        return;
+      }
+      await browserRecovery.save(blob, projectName);
+    },
+    [browserRecovery],
+  );
+
+  const loadRecoveryBlobAdapter = useCallback(async (): Promise<Blob> => {
+    if (isNativeHost()) return await loadRecoveryBlob();
+    return await browserRecovery.load();
+  }, [browserRecovery]);
+
+  const clearRecoveryAdapter = useCallback(async () => {
+    if (isNativeHost()) await clearRecovery();
+    else await browserRecovery.clear();
+  }, [browserRecovery]);
+
+  useEffect(() => {
+    if (!setupReady) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const info = await readRecoveryInfo();
+        if (!cancelled) {
+          setRecoveryInfo(info);
+          setRecoveryPromptOpen(Boolean(info?.exists));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setRecoveryError(errorMessage(err));
+          toast('error', `Could not inspect the recovery snapshot: ${errorMessage(err)}`);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [setupReady, readRecoveryInfo, toast]);
 
   // Theme persistence + document attribute.
   useEffect(() => {
@@ -302,6 +584,7 @@ export default function App() {
       if (e.ctrlKey || e.metaKey) e.preventDefault();
     };
     const onZoomKeyCapture = (e: KeyboardEvent) => {
+      if (modelLibraryOpen) return;
       const ctrl = e.ctrlKey || e.metaKey;
       if (ctrl) {
         const zoomIn = e.key === '+' || e.key === '=' || e.code === 'NumpadAdd';
@@ -336,7 +619,7 @@ export default function App() {
       window.removeEventListener('wheel', onWheelCapture, { capture: true } as EventListenerOptions);
       window.removeEventListener('keydown', onZoomKeyCapture, { capture: true } as EventListenerOptions);
     };
-  }, [zoomActiveView]);
+  }, [zoomActiveView, modelLibraryOpen]);
 
   // Depth worker client lifecycle (cleaned up on unmount or model cache root change).
   useEffect(() => {
@@ -455,8 +738,10 @@ export default function App() {
         // Auto depth generation starts immediately; viewport shows the flat
         // source while inference runs in the worker.
         window.setTimeout(() => runDepthRef.current(source), 0);
+        return true;
       } catch (err) {
         toast('error', errorMessage(err));
+        return false;
       }
     },
     [cancelActiveDepthJob, toast],
@@ -499,7 +784,7 @@ export default function App() {
   );
 
   const loadProjectFile = useCallback(
-    async (file: File) => {
+    async (file: File, options: { fromRecovery?: boolean } = {}): Promise<boolean> => {
       try {
         cancelActiveDepthJob();
         setProjectTransfer({ kind: 'open', progress: 0, message: `Opening ${file.name}…` });
@@ -554,13 +839,24 @@ export default function App() {
           savedAt: m.savedAt,
         });
         if (!depth) window.setTimeout(() => runDepthRef.current(source), 0);
+        if (!options.fromRecovery) {
+          setRecoveryInfo(null);
+          setRecoveryError(null);
+          void clearRecoveryAdapter().catch((err) => {
+            toast('warning', `Project opened, but the old recovery snapshot could not be cleared: ${errorMessage(err)}`);
+          });
+        }
+        setSaveFailed(false);
+        setDownloadRequested(false);
+        return true;
       } catch (err) {
         toast('error', errorMessage(err));
+        return false;
       } finally {
         setProjectTransfer(null);
       }
     },
-    [cancelActiveDepthJob, toast],
+    [cancelActiveDepthJob, clearRecoveryAdapter, toast],
   );
 
   const launchProjectHandledRef = useRef(false);
@@ -733,77 +1029,321 @@ export default function App() {
 
   // ---------------- project & export ----------------
 
-  const handleSaveProject = useCallback(async () => {
-    const s = stateRef.current;
-    if (!s.source) return;
-    const controller = new AbortController();
-    projectSaveAbortRef.current = controller;
+  const buildProjectSnapshot = useCallback(async (s: EditorState, onProgress?: Parameters<typeof buildBinaryProject>[1]) => {
+    if (!s.source) throw new Error('No project source is loaded.');
+    const built = await buildBinaryProject(
+      {
+        name: s.name,
+        source: s.source,
+        depthRaw: s.depthRaw,
+        rendererMode: s.rendererMode,
+        exactFront: s.exactFront,
+        parallax: s.parallax,
+        orbit: s.orbit,
+        exportPrefs: s.exportPrefs,
+        maskEdited: s.maskEdited,
+        workingDepth: s.workingDepth,
+        scene: s.scene,
+        editorMode: s.editorMode,
+        selectedLayerId: s.selectedLayerId,
+        selectedNodeIds: s.selectedNodeIds,
+        theme: s.theme,
+      },
+      onProgress,
+    );
+    const projectName = s.name === 'Untitled project' ? s.source.name : s.name;
+    return {
+      blob: new Blob(built.parts as BlobPart[], { type: 'application/octet-stream' }),
+      assets: built.assets.length,
+      projectName,
+      suggested: `${basenameNoExt(projectName)}.fabposer`,
+    };
+  }, []);
+
+  const handleSaveProject = useCallback(async (): Promise<boolean> => {
+    if (manualSaveActiveRef.current) return false;
+    manualSaveActiveRef.current = true;
+    setSaveFailed(false);
+    setDownloadRequested(false);
     try {
-      setProjectTransfer({ kind: 'save', progress: 0, message: 'Preparing binary project container?' });
-      const built = await buildBinaryProject(
-        {
-          name: s.name,
-          source: s.source,
-          depthRaw: s.depthRaw,
-          rendererMode: s.rendererMode,
-          exactFront: s.exactFront,
-          parallax: s.parallax,
-          orbit: s.orbit,
-          exportPrefs: s.exportPrefs,
-          maskEdited: s.maskEdited,
-          workingDepth: s.workingDepth,
-          scene: s.scene,
-          editorMode: s.editorMode,
-          selectedLayerId: s.selectedLayerId,
-          selectedNodeIds: s.selectedNodeIds,
-          theme: s.theme,
-        },
-        (progress) => {
+      const pendingAutosave = autosavePromiseRef.current;
+      if (pendingAutosave) await pendingAutosave.catch(() => undefined);
+      const s = stateRef.current;
+      if (!s.source) return false;
+      const controller = new AbortController();
+      projectSaveAbortRef.current = controller;
+      try {
+        setProjectTransfer({ kind: 'save', progress: 0, message: 'Preparing binary project container…' });
+        const built = await buildProjectSnapshot(s, (progress) => {
           if (progress.stage === 'assets' && progress.total > 0) {
             const pct = Math.min(100, Math.round((progress.completed / progress.total) * 100));
-            setProjectTransfer({ kind: 'save', progress: pct, message: `Hashing project assets? ${pct}%` });
+            setProjectTransfer({ kind: 'save', progress: pct, message: `Hashing project assets… ${pct}%` });
           } else if (progress.message) {
             setProjectTransfer({ kind: 'save', progress: null, message: progress.message });
           }
-        },
-      );
-      const suggested = `${basenameNoExt(s.name === 'Untitled project' ? s.source.name : s.name)}.fabposer`;
-      const blob = new Blob(built.parts as BlobPart[], { type: 'application/octet-stream' });
-      setProjectTransfer({ kind: 'save', progress: 0, message: 'Writing project container?' });
-      const saved = await saveLocalBlob(suggested, blob, 'application/octet-stream', {
-        signal: controller.signal,
-        onProgress: (sent, total) => {
-          const pct = total > 0 ? Math.min(100, Math.round((sent / total) * 100)) : 0;
-          setProjectTransfer({ kind: 'save', progress: pct, message: `Writing project container? ${pct}%` });
-        },
-      });
-      if (!saved) {
-        toast(
-          'info',
-          'Project save cancelled before the desktop host reported a commit; verify the destination file if the final chunk was interrupted.',
-        );
-        return;
-      }
-      const savedAt = new Date().toISOString();
-      const name = saved.replace(/^.*[\\/]/, '').replace(/\.(fabposer|fposer)$/i, '') || s.name;
-      dispatch({ type: 'MARK_SAVED', savedAt, name: s.name === 'Untitled project' ? name : s.name });
-      toast(
-        'success',
-        isNativeHost()
-          ? `Project saved atomically ? ${saved} (${built.assets.length} content-addressed assets)`
-          : `Project saved locally as ${saved} (${built.assets.length} content-addressed assets).`,
-      );
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        toast('info', 'Project save cancelled (or interrupted during final commit); verify the destination file.');
-      } else {
+        });
+        setProjectTransfer({ kind: 'save', progress: 0, message: 'Writing project container…' });
+        const saved = await saveLocalBlob(built.suggested, built.blob, 'application/octet-stream', {
+          signal: controller.signal,
+          onProgress: (sent, total) => {
+            const pct = total > 0 ? Math.min(100, Math.round((sent / total) * 100)) : 0;
+            setProjectTransfer({ kind: 'save', progress: pct, message: `Writing project container… ${pct}%` });
+          },
+        });
+        if (!saved) {
+          toast(
+            'info',
+            'Project save cancelled before the desktop host reported a commit; verify the destination file if the final chunk was interrupted.',
+          );
+          return false;
+        }
+        if (!isNativeHost()) {
+          setDownloadRequested(true);
+          toast(
+            'info',
+            `Download requested as ${saved}. Confirm it in your browser; FabPoser keeps this project marked unsaved because browser downloads cannot be confirmed.`,
+          );
+          return false;
+        }
+        if (!projectContentUnchanged(s, stateRef.current)) {
+          toast(
+            'warning',
+            `Saved an atomic snapshot to ${saved}, but newer edits were made during the save and remain unsaved. Save again to include them.`,
+          );
+          return false;
+        }
+        const savedAt = new Date().toISOString();
+        const name = saved.replace(/^.*[\\/]/, '').replace(/\.(fabposer|fposer)$/i, '') || s.name;
+        const markSavedAction = { type: 'MARK_SAVED' as const, savedAt, name: s.name === 'Untitled project' ? name : s.name };
+        // Make the saved snapshot visible to the autosave timer before the
+        // manual-save lock is released, closing the render-commit race where a
+        // stale dirty stateRef could write a new recovery snapshot after clear.
+        stateRef.current = editorReducer(stateRef.current, markSavedAction);
+        dispatch(markSavedAction);
+        setSaveFailed(false);
+        setDownloadRequested(false);
+        setRecoveryInfo(null);
+        setRecoveryError(null);
+        try {
+          await clearRecoveryAdapter();
+        } catch (err) {
+          toast('warning', `Project saved, but the old recovery snapshot could not be cleared: ${errorMessage(err)}`);
+        }
+        toast('success', `Project saved atomically — ${saved} (${built.assets} content-addressed assets)`);
+        return true;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          toast('info', 'Project save cancelled (or interrupted during final commit); verify the destination file.');
+          return false;
+        }
+        setSaveFailed(true);
         toast('error', `Could not save project: ${errorMessage(err)}`);
+        return false;
+      } finally {
+        if (projectSaveAbortRef.current === controller) projectSaveAbortRef.current = null;
+        setProjectTransfer(null);
       }
     } finally {
-      if (projectSaveAbortRef.current === controller) projectSaveAbortRef.current = null;
-      setProjectTransfer(null);
+      manualSaveActiveRef.current = false;
     }
-  }, [toast]);
+  }, [buildProjectSnapshot, clearRecoveryAdapter, toast]);
+
+  // Bounded autosave updates the fixed recovery slot while dirty; it never
+  // marks the project saved or replaces the user's destination file.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const snapshot = stateRef.current;
+      if (!snapshot.source || !snapshot.dirty) return;
+      if (manualSaveActiveRef.current || autosaveInFlightRef.current) return;
+      if (projectTransferRef.current?.kind === 'open') return;
+      autosaveInFlightRef.current = true;
+      setAutosavingProject(true);
+      const run = (async () => {
+        try {
+          const built = await buildProjectSnapshot(snapshot);
+          if (manualSaveActiveRef.current) return;
+          const current = stateRef.current;
+          if (!current.source || !current.dirty || !projectContentUnchanged(snapshot, current)) return;
+          await saveRecoveryBlob(built.blob, built.projectName);
+          const info = await readRecoveryInfo();
+          setRecoveryInfo(info);
+          setRecoveryError(null);
+          lastAutosaveErrorRef.current = '';
+        } catch (err) {
+          const message = errorMessage(err);
+          if (lastAutosaveErrorRef.current !== message) {
+            lastAutosaveErrorRef.current = message;
+            toast('error', `Automatic recovery snapshot failed: ${message}`);
+          }
+        } finally {
+          autosaveInFlightRef.current = false;
+          setAutosavingProject(false);
+        }
+      })();
+      const tracked = run.finally(() => {
+        if (autosavePromiseRef.current === tracked) autosavePromiseRef.current = null;
+      });
+      autosavePromiseRef.current = tracked;
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [buildProjectSnapshot, readRecoveryInfo, saveRecoveryBlob, toast]);
+
+  const recoverFromSnapshot = useCallback(async () => {
+    setRecoveryBusy(true);
+    setRecoveryError(null);
+    try {
+      const blob = await loadRecoveryBlobAdapter();
+      const projectName = recoveryInfo?.projectName?.trim() || 'recovered-autosave';
+      const file = new File([blob], `${basenameNoExt(projectName)}.fabposer`, { type: 'application/octet-stream' });
+      const loaded = await loadProjectFile(file, { fromRecovery: true });
+      if (!loaded) throw new Error('The recovery snapshot failed project validation and was not loaded.');
+      dispatch({ type: 'MARK_DIRTY' });
+      setRecoveryInfo(null);
+      setRecoveryPromptOpen(false);
+      setSaveFailed(false);
+      setDownloadRequested(false);
+      toast('warning', 'Recovered unsaved work from the autosave snapshot. It remains unsaved until you save it to a destination.');
+    } catch (err) {
+      setRecoveryError(errorMessage(err));
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }, [loadProjectFile, loadRecoveryBlobAdapter, recoveryInfo?.projectName, toast]);
+
+  const discardRecoverySnapshot = useCallback(async () => {
+    setRecoveryBusy(true);
+    setRecoveryError(null);
+    try {
+      await clearRecoveryAdapter();
+      setRecoveryInfo(null);
+      setRecoveryPromptOpen(false);
+      toast('info', 'Recovery snapshot discarded.');
+    } catch (err) {
+      setRecoveryError(errorMessage(err));
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }, [clearRecoveryAdapter, toast]);
+
+  const guardProjectReplacement = useCallback(
+    (
+      kind: 'new' | 'open-project' | 'open-image',
+      title: string,
+      message: string,
+      action: () => void | boolean | Promise<void | boolean>,
+    ) => {
+      const current = stateRef.current;
+      if (shouldGuardUnsaved({ hasSource: Boolean(current.source), dirty: current.dirty })) {
+        setUnsavedError(null);
+        setUnsavedPrompt({ kind, title, message, action });
+        return;
+      }
+      void action();
+    },
+    [],
+  );
+
+  const doNewProject = useCallback(() => {
+    cancelActiveDepthJob();
+    engineRef.current?.resetPointer();
+    const newProjectState = editorReducer(stateRef.current, { type: 'NEW_PROJECT' });
+    stateRef.current = newProjectState;
+    dispatch({ type: 'NEW_PROJECT' });
+    setSaveFailed(false);
+    setDownloadRequested(false);
+    setRecoveryInfo(null);
+    setRecoveryError(null);
+    void clearRecoveryAdapter().catch((err) => {
+      toast('warning', `Blank project started, but the old recovery snapshot could not be cleared: ${errorMessage(err)}`);
+    });
+    toast('info', 'Blank project started. Source art never leaves this device.');
+  }, [cancelActiveDepthJob, clearRecoveryAdapter, toast]);
+
+  const handleNewProject = useCallback(() => {
+    guardProjectReplacement(
+      'new',
+      'Start a new project?',
+      'This project has unsaved changes. Save them first, discard them and start a new project, or cancel to keep editing.',
+      doNewProject,
+    );
+  }, [doNewProject, guardProjectReplacement]);
+
+  const handleUnsavedSave = useCallback(async () => {
+    const prompt = unsavedPrompt;
+    if (!prompt) return;
+    setUnsavedSaving(true);
+    setUnsavedError(null);
+    try {
+      const saved = await handleSaveProject();
+      if (saved) {
+        setUnsavedPrompt(null);
+        await prompt.action?.();
+      } else {
+        setUnsavedError(
+          isNativeHost()
+            ? 'The project was not saved. Choose Discard changes to continue, or Cancel to keep editing.'
+            : 'Browser download was only requested, not confirmed. Choose Discard changes to continue, or Cancel to keep editing.',
+        );
+      }
+    } catch (err) {
+      setUnsavedError(errorMessage(err));
+    } finally {
+      setUnsavedSaving(false);
+    }
+  }, [handleSaveProject, unsavedPrompt]);
+
+  const handleUnsavedDiscard = useCallback(async () => {
+    const prompt = unsavedPrompt;
+    if (!prompt) return;
+    setUnsavedSaving(true);
+    setUnsavedError(null);
+    try {
+      if (prompt.kind === 'close') {
+        // The async close decision must not fire until the recovery slot is
+        // actually cleared; a clear failure keeps the dialog open and actionable.
+        await clearRecoveryAdapter();
+        setRecoveryInfo(null);
+        setRecoveryError(null);
+        setSaveFailed(false);
+        setDownloadRequested(false);
+        setUnsavedPrompt(null);
+        await prompt.action?.();
+        return;
+      }
+      // Run the replacement/import first. If it fails or is invalid, keep the
+      // unsaved project and its recovery snapshot intact.
+      const outcome = await prompt.action?.();
+      if (outcome === false) {
+        setUnsavedError('The selected project/image could not be loaded; your unsaved work and recovery snapshot were kept.');
+        return;
+      }
+      let clearWarning = '';
+      try {
+        await clearRecoveryAdapter();
+      } catch (err) {
+        clearWarning = `New work started, but the old recovery snapshot could not be cleared: ${errorMessage(err)}`;
+      }
+      setRecoveryInfo(null);
+      setRecoveryError(null);
+      setSaveFailed(false);
+      setDownloadRequested(false);
+      setUnsavedPrompt(null);
+      if (clearWarning) toast('warning', clearWarning);
+    } catch (err) {
+      setUnsavedError(errorMessage(err));
+    } finally {
+      setUnsavedSaving(false);
+    }
+  }, [clearRecoveryAdapter, toast, unsavedPrompt]);
+
+  const handleUnsavedCancel = useCallback(() => {
+    const prompt = unsavedPrompt;
+    setUnsavedPrompt(null);
+    setUnsavedError(null);
+    if (prompt?.kind === 'close') {
+      void sendCloseDecision(false).catch(() => undefined);
+    }
+  }, [unsavedPrompt]);
 
   const handleExport = useCallback(
     async (options: ExportRequest) => {
@@ -951,11 +1491,17 @@ export default function App() {
     (e: React.DragEvent) => {
       e.preventDefault();
       setDragOver(false);
+      if (modelLibraryOpen) return;
       const files = Array.from(e.dataTransfer?.files ?? []);
       if (files.length === 0) return;
       const project = files.find((f) => /\.(fposer|fabposer|json)$/i.test(f.name) || f.type === 'application/json');
       if (project) {
-        void loadProjectFile(project);
+        guardProjectReplacement(
+          'open-project',
+          'Open this project instead?',
+          'This project has unsaved changes. Save them first, discard them and open the selected project, or cancel to keep editing.',
+          () => loadProjectFile(project),
+        );
         return;
       }
       const images = files.filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name));
@@ -963,12 +1509,19 @@ export default function App() {
         toast('warning', 'Unsupported drop. Drop a PNG, JPG, WebP, or a .fposer project (legacy .fabposer still opens).');
         return;
       }
-      void (async () => {
-        await loadImageFile(images[0]);
-        if (images[1]) await loadDepthFile(images[1]);
-      })();
+      guardProjectReplacement(
+        'open-image',
+        'Replace the current source image?',
+        'This project has unsaved changes. Save them first, discard them and import the dropped image, or cancel to keep editing.',
+        async () => {
+          const imported = await loadImageFile(images[0]);
+          if (!imported) return false;
+          if (images[1]) await loadDepthFile(images[1]);
+          return true;
+        },
+      );
     },
-    [loadDepthFile, loadImageFile, loadProjectFile, toast],
+    [guardProjectReplacement, loadDepthFile, loadImageFile, loadProjectFile, modelLibraryOpen, toast],
   );
 
   // ---------------- inspector & orbit handlers ----------------
@@ -1010,13 +1563,6 @@ export default function App() {
     dispatch({ type: 'SET_VIEW_LOCK', locked: true, snapshot });
   }, [toast]);
 
-  const handleNewProject = useCallback(() => {
-    cancelActiveDepthJob();
-    engineRef.current?.resetPointer();
-    dispatch({ type: 'NEW_PROJECT' });
-    toast('info', 'Blank project started. Source art never leaves this device.');
-  }, [cancelActiveDepthJob, toast]);
-
   const openImagePicker = useCallback(() => imageInputRef.current?.click(), []);
   const openDepthPicker = useCallback(() => depthInputRef.current?.click(), []);
   const openProjectPicker = useCallback(() => projectInputRef.current?.click(), []);
@@ -1028,6 +1574,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (modelLibraryOpen) return;
       const s = stateRef.current;
       const target = e.target as HTMLElement | null;
       const typing = Boolean(
@@ -1122,12 +1669,23 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handlePreset, handleSaveProject, handleToggleLock, openImagePicker, toast, updateOrbit]);
+  }, [handlePreset, handleSaveProject, handleToggleLock, openImagePicker, toast, updateOrbit, modelLibraryOpen]);
 
   const hasSource = state.source !== null;
+  const projectSaveStatus = deriveProjectSaveStatus({
+    hasSource,
+    dirty: state.dirty,
+    saving: projectTransfer?.kind === 'save',
+    autosaving: autosavingProject,
+    lastSaveFailed: saveFailed,
+    downloadRequested,
+    recoveryAvailable: Boolean(recoveryInfo?.exists),
+    savedAt: state.savedAt,
+  });
 
   return (
     <div
+      ref={appRootRef}
       className={`app${state.ui.cleanPreview ? ' clean-preview' : ''} backdrop-motion-${backdrop.motion ? 'on' : 'off'}`}
       data-testid="app"
       data-theme={state.theme}
@@ -1178,6 +1736,8 @@ export default function App() {
             setSettingsTab('themes');
             dispatch({ type: 'UI_SET_SETTINGS_OPEN', open: true });
           }}
+          onOpenModelLibrary={() => openModelLibrary('overview')}
+          statusLabel={projectSaveStatus.label}
         />
       )}
 
@@ -1192,11 +1752,9 @@ export default function App() {
             onGenerateDepth={handleGenerateDepth}
             onCancelDepth={handleCancelDepth}
             installedModels={installedModels}
-            hostInfo={hostInfo}
             capabilityReport={capabilityReport}
-            modelManagerOpen={modelManagerOpen}
-            onModelManagerOpenChange={setModelManagerOpen}
-            onModelsChanged={() => void refreshInstalledModels()}
+            activeDownload={downloadSnapshot.active}
+            onOpenModelLibrary={() => openModelLibrary('overview')}
             onModelPresetChange={(preset) => {
               dispatch({ type: 'SET_MODEL_PRESET', preset });
               const modelName = preset === 'balanced' ? 'Depth Anything 3 Small' : 'Depth Anything V2 Small';
@@ -1321,7 +1879,7 @@ export default function App() {
           ))}
       </div>
 
-      {!state.ui.cleanPreview && <StatusBar state={state} fps={fps} cursor={cursorInfo} />}
+      {!state.ui.cleanPreview && <StatusBar state={state} fps={fps} cursor={cursorInfo} statusLabel={projectSaveStatus.label} />}
 
       <input
         ref={imageInputRef}
@@ -1332,7 +1890,13 @@ export default function App() {
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (f) void loadImageFile(f);
+          if (!f) return;
+          guardProjectReplacement(
+            'open-image',
+            'Replace the current source image?',
+            'This project has unsaved changes. Save them first, discard them and import the selected image, or cancel to keep editing.',
+            () => loadImageFile(f),
+          );
         }}
       />
       <input
@@ -1356,7 +1920,13 @@ export default function App() {
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (f) void loadProjectFile(f);
+          if (!f) return;
+          guardProjectReplacement(
+            'open-project',
+            'Open this project instead?',
+            'This project has unsaved changes. Save them first, discard them and open the selected project, or cancel to keep editing.',
+            () => loadProjectFile(f),
+          );
         }}
       />
 
@@ -1402,6 +1972,7 @@ export default function App() {
       {setupReady &&
         firstRunPending &&
         !state.source &&
+        !recoveryPromptOpen &&
         !(
           hostInfo &&
           (hostInfo.launchProjectRequested || hostInfo.launchProjectName || hostInfo.launchProjectErrorCode) &&
@@ -1416,6 +1987,88 @@ export default function App() {
             onContinueToModels={() => dismissFirstRun(true)}
           />
         )}
+
+      {recoveryInfo && recoveryPromptOpen && (
+        <RecoveryDialog
+          info={recoveryInfo}
+          busy={recoveryBusy}
+          error={recoveryError}
+          onRecover={() => void recoverFromSnapshot()}
+          onDiscard={() => void discardRecoverySnapshot()}
+        />
+      )}
+
+      {unsavedPrompt && (
+        <UnsavedChangesDialog
+          title={unsavedPrompt.title}
+          message={unsavedPrompt.message}
+          saving={unsavedSaving}
+          error={unsavedError}
+          onSave={() => void handleUnsavedSave()}
+          onDiscard={() => void handleUnsavedDiscard()}
+          onCancel={handleUnsavedCancel}
+        />
+      )}
+
+      {modelLibraryOpen && (
+        <ModelLibrary
+          onClose={() => setModelLibraryOpen(false)}
+          installedModels={installedModels}
+          installedRecords={installedManifest}
+          libraryInfo={modelLibraryInfo}
+          libraryInfoLoading={modelLibraryInfoLoading}
+          libraryInfoError={modelLibraryInfoError}
+          hostInfo={hostInfo}
+          capability={capabilityReport}
+          downloads={downloadSnapshot}
+          initialSection={modelLibrarySection}
+          onRefresh={() => void refreshAllModels()}
+          onInstall={handleInstallModel}
+          onCancelDownload={() => downloadManager.cancel()}
+          onDeleteModel={handleDeleteModel}
+          onVerifyModel={handleVerifyModel}
+          onOpenModelFolder={handleOpenModelFolder}
+        />
+      )}
+
+      {!modelLibraryOpen && downloadSnapshot.active && (
+        <div className="background-download-indicator" data-testid="background-download-indicator" role="status">
+          <strong>{downloadSnapshot.active.modelName}</strong>
+          <span>
+            {downloadSnapshot.active.phase === 'downloading'
+              ? `${formatModelBytes(downloadSnapshot.active.loaded)} / ${formatModelBytes(downloadSnapshot.active.total)}`
+              : 'verifying and finalizing installation'}
+          </span>
+          {downloadSnapshot.active.phase === 'downloading' && (
+            <div className="library-progress" aria-hidden="true">
+              <div
+                className="library-progress-fill"
+                style={{
+                  width: `${Math.min(100, Math.round((downloadSnapshot.active.loaded / Math.max(1, downloadSnapshot.active.total)) * 100))}%`,
+                }}
+              />
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="background-download-open"
+            onClick={() => openModelLibrary('available')}
+          >
+            Open Model Library
+          </button>
+          {downloadSnapshot.active.phase === 'downloading' && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              data-testid="background-download-cancel"
+              onClick={() => downloadManager.cancel()}
+            >
+              Cancel download
+            </button>
+          )}
+        </div>
+      )}
 
       {state.toast && (
         <div className={`toast toast-${state.toast.tone}`} role="status" data-testid="toast">

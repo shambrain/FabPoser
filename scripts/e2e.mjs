@@ -225,6 +225,20 @@ async function download(page, action, count = 1, timeout = 60000) {
   return files;
 }
 const lineOf = async (page, testid) => ((await page.textContent(`[data-testid="${testid}"]`)) || '').trim();
+async function startNewProject(page) {
+  await page.click('[data-testid=new-project-btn]');
+  await page.waitForTimeout(120);
+  if ((await page.locator('[data-testid=unsaved-dialog]').count()) === 1) {
+    await page.click('[data-testid=unsaved-discard]');
+  }
+  await page.waitForSelector('[data-testid=empty-dropzone]');
+}
+async function discardUnsavedIfPresent(page) {
+  await page.waitForTimeout(150);
+  if ((await page.locator('[data-testid=unsaved-dialog]').count()) === 1) {
+    await page.click('[data-testid=unsaved-discard]');
+  }
+}
 async function waitAutoDepth(page, prev = '', timeout = 150000) {
   await page.waitForFunction(
     (p) => {
@@ -437,14 +451,28 @@ async function main() {
     'empty dropzone and disabled actions',
     (await page.locator('[data-testid=empty-dropzone]').isVisible()) && (await page.locator('[data-testid=export-btn]').isDisabled()),
   );
-  await page.click('[data-testid=model-manager] summary');
+  await page.click('[data-testid=open-model-library]');
+  await page.waitForSelector('[data-testid=model-library]');
+  const libraryNavCount = await page.locator('.model-library-nav .library-nav-item').count();
+  await page.click('[data-testid=model-library-nav-available]');
+  await page.waitForSelector('[data-testid=model-card-da2-vits-fp16]');
   check(
-    'model manager lists integrated and excluded candidates with licenses & reasons',
-    (await page.locator('[data-testid^=model-row-]').count()) >= 6 &&
-      /INSTALLED|NOT INSTALLED/.test(await lineOf(page, 'model-row-da2-vits-fp16')) &&
-      /EXCLUDED/.test(await lineOf(page, 'model-row-seethrough-marigold-depth')) &&
-      /OpenRAIL/.test(await lineOf(page, 'model-row-seethrough-marigold-depth')),
+    'full-screen Model Library opens with dedicated navigation and available models',
+    libraryNavCount === 5 &&
+      (await page.locator('[data-testid=model-card-da2-vits-fp16]').count()) === 1 &&
+      (await page.locator('[data-testid=model-card-da2-vits-quant]').count()) === 1 &&
+      (await page.locator('[data-testid=model-card-da3-small-onnx]').count()) === 1 &&
+      /AVAILABLE|INSTALLED/.test(await lineOf(page, 'model-card-da2-vits-fp16')),
   );
+  await page.click('[data-testid=model-library-nav-research]');
+  check(
+    'Model Library exposes excluded/research candidates with licenses and reasons',
+    (await page.locator('[data-testid=model-card-seethrough-marigold-depth]').count()) === 1 &&
+      /EXCLUDED/.test(await lineOf(page, 'model-card-seethrough-marigold-depth')) &&
+      /OpenRAIL/.test(await lineOf(page, 'model-card-seethrough-marigold-depth')),
+  );
+  await page.click('[data-testid=model-library-back]');
+  await page.waitForSelector('[data-testid=model-library]', { state: 'detached' });
   check(
     'defaults reproduce Tiefling compatibility',
     (await page.locator('[data-testid=depth-map-size]').inputValue()) === '1024' &&
@@ -734,7 +762,7 @@ async function main() {
     await missCtx.close();
   }
   // Main page: start clean, import again (auto depth) then save project v2.
-  await page.click('[data-testid=new-project-btn]');
+  await startNewProject(page);
   await page.waitForSelector('[data-testid=empty-dropzone]');
   await page.setInputFiles('[data-testid=image-file-input]', srcPath);
   await waitAutoDepth(page);
@@ -762,7 +790,7 @@ async function main() {
   writeFileSync(join(outDir, 'v03-saved.fposer'), files[0].bytes);
   cpSync(join(root, 'tests', 'fixtures', 'legacy-v4-project.json'), join(outDir, 'v03-legacy-saved.fabposer'));
   writeFileSync(join(outDir, 'v03-tampered-float.fabposer'), tamperBinaryAsset(files[0].bytes, savedDecoded.manifest.depth.rawFloatAsset));
-  await page.click('[data-testid=new-project-btn]');
+  await startNewProject(page);
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-tampered-float.fabposer'));
   await page.waitForFunction(() => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('hash does not match'));
   check('tampered binary asset hash is rejected on project open', await page.locator('[data-testid=empty-dropzone]').isVisible());
@@ -780,7 +808,7 @@ async function main() {
   files = await runExport(page, 'export-format-depth', { depthChannel: 'raw' }, 2);
   check('reopened project still exports true 16-bit raw depth', pngInfo(files.find((f) => f.name.endsWith('.png')).bytes).bit === 16);
 
-  await page.click('[data-testid=new-project-btn]');
+  await startNewProject(page);
   await page.waitForSelector('[data-testid=empty-dropzone]');
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-legacy-saved.fabposer'));
   await page.waitForSelector('[data-testid=source-name]:has-text("synthetic-character.png")');
@@ -1052,12 +1080,19 @@ async function main() {
   writeFileSync(join(outDir, 'v04-saved.fposer'), v4files[0].bytes);
   writeFileSync(join(outDir, 'v04-tampered-mask.fposer'), tamperBinaryAsset(v4files[0].bytes, savedV4Decoded.manifest.editing.maskAsset));
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v04-tampered-mask.fposer'));
+  await discardUnsavedIfPresent(page);
   await page.waitForFunction(() => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('hash does not match'));
+  // A failed replacement keeps the unsaved guard open and preserves the dirty project.
+  await page.waitForTimeout(120);
+  if ((await page.locator('[data-testid=unsaved-dialog]').count()) === 1) {
+    await page.click('[data-testid=unsaved-cancel]');
+  }
+  await page.waitForSelector('[data-testid=unsaved-dialog]', { state: 'detached' });
   check(
     'Tampered binary mask asset is rejected by v5 integrity hash check',
     (await page.locator('[data-testid=layer-row-layer-1]').count()) === 1,
   );
-  await page.click('[data-testid=new-project-btn]');
+  await startNewProject(page);
   await page.waitForSelector('[data-testid=empty-dropzone]');
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v04-saved.fposer'));
   await page.waitForSelector('[data-testid=layers-panel]');
@@ -1723,7 +1758,7 @@ async function main() {
     `mode ${stereoProject.parallax?.stereoMode} strength ${stereoProject.parallax?.stereoStrength} swap ${stereoProject.parallax?.stereoSwapEyes}`,
   );
   writeFileSync(join(outDir, 'v05-stereo-saved.fposer'), stereoProjectFiles[0].bytes);
-  await page.click('[data-testid=new-project-btn]');
+  await startNewProject(page);
   await page.waitForSelector('[data-testid=empty-dropzone]');
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v05-stereo-saved.fposer'));
   await page.waitForSelector('[data-testid=source-name]:has-text("synthetic-character.png")');
@@ -2250,7 +2285,7 @@ async function main() {
       savedHierarchy.editing.selectedNodeIds.length > 0,
     JSON.stringify(savedHierarchy.editing.selectedNodeIds),
   );
-  await page.click('[data-testid=new-project-btn]');
+  await startNewProject(page);
   await page.waitForSelector('[data-testid=empty-dropzone]');
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v06-hierarchy-saved.fposer'));
   await page.waitForSelector('[data-testid=layers-panel]');
@@ -2582,7 +2617,7 @@ async function main() {
       savedDerivedLayer.seeThrough.jobId === 'e2e-fixture-job-001',
     `derived=${savedDerivedLayer.derivedRgbaBase64?.length || 0} depth=${savedDerivedLayer.layerDepthBase64?.length || 0}`,
   );
-  await page.click('[data-testid=new-project-btn]');
+  await startNewProject(page);
   await page.waitForSelector('[data-testid=empty-dropzone]');
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v06-reconstruction-saved.fposer'));
   await page.waitForSelector('[data-testid=layers-panel]');
@@ -2943,7 +2978,7 @@ async function main() {
     `rawMask=${savedFace?.rawMaskBase64?.length || 0} rawDepth=${savedFace?.rawLayerDepthBase64?.length || 0} edit=${savedFace?.assetRefs?.editedAlpha?.sha256?.slice(0, 10)}`,
   );
   // Close/reopen via new project and verify edits, hashes and rendered exact-front result.
-  await page.click('[data-testid=new-project-btn]');
+  await startNewProject(page);
   await page.waitForSelector('[data-testid=empty-dropzone]');
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v061-layer-edits-saved.fposer'));
   await page.waitForSelector('[data-testid=layer-panel]');

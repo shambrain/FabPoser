@@ -709,3 +709,7 @@ unverified and are not claimed.** Evidence: `docs/evidence/v061-real-backend-val
 - **Model manager:** real desktop UI network download **10/10**; fixed worker-thread progress dispatch, raw GitHub catalog validation, source/disk UI metadata, partial prefix sidecar + `Content-Range` validation, transient HTTP partial retention, active-download/delete coordination, pinned-catalog deletion validation and exact CDN redirect allowlist; C# model-cache tests **18/18**.
 - **Recovery:** writer harness **13/13** (consecutive failures + real locked destination + restart); literal VHD/power-loss pending.
 - **Compatibility/claims:** Windows 10 22H2 compatibility-only warning; truthful matrix; external gates (clean VM, production signing, second PC, human panel, NVIDIA/Linux/CUDA/BF16) pending/documented.
+
+## v0.9.2 checkpoint (2026-12-23)
+
+Completed on `feat/v0.9.2-data-safety-security-model-library` from `main`/`origin/main` `0c51589d1cabef064a1f3fc2f3847ec8f1cb2da7`: full-screen Model Library and persistent download manager; native model library/verify/open APIs and ACL-hardened model cache; data-safety autosave/recovery/close guard across browser and desktop; aggregate native TLS memory budget; canonical path/ACL hardening; isolated installer staging and manifest-bound release verification; version 0.9.2; tests/evidence and seven independent review passes under `docs/evidence/v092-*`. External release gates remain pending; no v1.0 tag. See `docs/evidence/v092-final-regression.md`.

@@ -4,8 +4,13 @@ import {
   deleteModelFileSet,
   downloadModelFile,
   getHostEnvironment,
+  getModelLibraryInfo,
+  openModelDirectory,
+  verifyModelInstall,
   type HostEnvironmentInfo,
   type ModelDownloadProgress,
+  type ModelLibraryInfo,
+  type ModelVerificationResult,
 } from './nativeHost';
 
 type Listener = (event: { data: unknown }) => void;
@@ -57,6 +62,8 @@ describe('native host environment and model bridge', () => {
       webRoot: 'C:/app/web',
       dataRoot: 'C:/data',
       modelsRoot: 'C:/data/Models',
+      defaultModelsRoot: 'C:/data/Models',
+      modelsRootIsDefault: true,
       packaged: true,
       gpus: [{ name: 'Test GPU', vendor: 'Test', driverVersion: '1.0' }],
     };
@@ -141,6 +148,87 @@ describe('native host environment and model bridge', () => {
       controller.abort();
       await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
       expect(posted.some((m) => m.command === 'modelCancel' && m.targetId === downloadId)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('requests model library info, verification and safe directory open', async () => {
+    const library: ModelLibraryInfo = {
+      modelsRoot: 'C:/data/Models',
+      installedManifestPath: 'C:/data/Models/installed.json',
+      freeDiskBytes: 123456789,
+      totalInstalledBytes: 49642442,
+      models: [
+        {
+          modelId: 'da2-vits-fp16',
+          revision: '90095524e6f7b7b806e67a7379054c66d1b64a44',
+          installedAt: '2026-12-23T00:00:00Z',
+          license: 'Apache-2.0',
+          totalInstalledBytes: 49642442,
+          files: [
+            {
+              file: 'depthanythingv2_model_fp16.onnx',
+              path: 'C:/data/Models/depthanythingv2_model_fp16.onnx',
+              expectedBytes: 49642442,
+              actualBytes: 49642442,
+              exists: true,
+              sha256: 'a'.repeat(64),
+            },
+          ],
+        },
+      ],
+      partials: [
+        {
+          file: 'x.onnx.part',
+          path: 'C:/data/Models/x.onnx.part',
+          bytes: 100,
+          hasVerifiedSidecar: true,
+          verifiedBytes: 100,
+        },
+      ],
+      metadataErrors: [],
+    };
+    const verification: ModelVerificationResult = {
+      modelId: 'da2-vits-fp16',
+      ok: true,
+      verifiedAt: '2026-12-23T00:00:01Z',
+      files: [
+        {
+          file: 'depthanythingv2_model_fp16.onnx',
+          path: 'C:/data/Models/depthanythingv2_model_fp16.onnx',
+          expectedSha256: 'a'.repeat(64),
+          actualSha256: 'a'.repeat(64),
+          expectedBytes: 49642442,
+          actualBytes: 49642442,
+          ok: true,
+          error: '',
+        },
+      ],
+      errors: [],
+    };
+    const { posted } = installFakeHost((message, emit) => {
+      if (message.command === 'modelLibraryInfo') emit({ id: message.id, ok: true, library });
+      if (message.command === 'modelVerify') emit({ id: message.id, ok: true, verification });
+      if (message.command === 'modelOpenDirectory') emit({ id: message.id, ok: true });
+    });
+    try {
+      expect(await getModelLibraryInfo()).toEqual(library);
+      expect(await verifyModelInstall('da2-vits-fp16')).toEqual(verification);
+      await openModelDirectory();
+      expect(posted.map((m) => m.command)).toEqual(['modelLibraryInfo', 'modelVerify', 'modelOpenDirectory']);
+      expect(posted[1]).toMatchObject({ modelId: 'da2-vits-fp16' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('returns null library info outside the desktop host and rejects unsafe missing replies', async () => {
+    vi.stubGlobal('window', undefined);
+    try {
+      expect(await getModelLibraryInfo()).toBeNull();
+      await expect(verifyModelInstall('da2-vits-fp16')).rejects.toMatchObject({ code: 'invalid-request' });
+      await expect(openModelDirectory()).rejects.toMatchObject({ code: 'invalid-request' });
     } finally {
       vi.unstubAllGlobals();
     }

@@ -10,6 +10,8 @@ interface Props {
   onNewProject: () => void;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
+  onOpenModelLibrary: () => void;
+  statusLabel?: string;
 }
 
 export function TitleBar({
@@ -22,12 +24,14 @@ export function TitleBar({
   onNewProject,
   onToggleTheme,
   onOpenSettings,
+  onOpenModelLibrary,
+  statusLabel,
 }: Props) {
   const hasSource = state.source !== null;
   const canUndo = state.history.past.length > 0;
   const canRedo = state.history.future.length > 0;
   const subtitle = state.source
-    ? `${state.name} · ${state.dirty ? 'Unsaved changes' : state.savedAt ? 'Saved locally' : 'Imported locally'}`
+    ? `${state.name} · ${statusLabel ?? (state.dirty ? 'Unsaved changes' : state.savedAt ? 'Saved locally' : 'Imported locally')}`
     : 'Untitled project · Nothing loaded yet';
   return (
     <header className="titlebar" data-testid="titlebar">
@@ -71,6 +75,15 @@ export function TitleBar({
           title="Start a blank project"
         >
           New
+        </button>
+        <button
+          type="button"
+          className="ghost-btn"
+          data-testid="open-model-library"
+          onClick={onOpenModelLibrary}
+          title="Open Model Library (models, storage and downloads)"
+        >
+          Model Library
         </button>
       </nav>
 

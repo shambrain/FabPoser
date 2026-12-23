@@ -9,6 +9,8 @@
   <ItemGroup>
     <Compile Include="..\FabPoser.Desktop\HostEnvironmentInfo.cs" Link="HostEnvironmentInfo.cs" />
     <Compile Include="..\FabPoser.Desktop\ModelCacheManager.cs" Link="ModelCacheManager.cs" />
+    <Compile Include="..\FabPoser.Desktop\NativePathSafety.cs" Link="NativePathSafety.cs" />
+    <Compile Include="..\FabPoser.Desktop\WindowsAcl.cs" Link="WindowsAcl.cs" />
     <EmbeddedResource Include="..\FabPoser.Desktop\model-catalog.json" LogicalName="FabPoser.Desktop.model-catalog.json" />
   </ItemGroup>
 </Project>

@@ -4,19 +4,18 @@
 
 FabPoser is a local-first Windows desktop editor that turns an existing 2D character illustration into a controllable 2.5D scene. The original source image is immutable: depth maps, masks, semantic layers, camera views and exports are derived assets, and camera motion renders from those assets instead of regenerating the character.
 
-## Current release candidate: v0.9.1 release-candidate qualification
+## Current feature branch: v0.9.2 data safety, native security, Model Library and release hardening
 
-v0.9.1 extends the verified v0.9.0 implementation toward production release qualification. It does **not** claim production signing, clean-VM installation, production remote-compute validation, or a completed human artist panel; those gates are explicitly pending in `docs/evidence/v091-README.md`.
+v0.9.2 adds a dedicated **full-screen Model Library** over the still-mounted editor, application-owned persistent model downloads, project autosave/recovery and dirty-close protection, aggregate native-TLS memory accounting, least-privilege Windows ACL/path hardening, and isolated per-variant installer staging with manifest-bound verification. It is implemented on `feat/v0.9.2-data-safety-security-model-library` from the verified v0.9.1 main commit `0c51589d1cabef064a1f3fc2f3847ec8f1cb2da7`. It does **not** claim production signing, clean-VM installation, production remote-compute validation, human artist panel or v1.0 readiness; those external gates remain explicitly pending in `docs/evidence/v092-README.md` and `docs/evidence/v092-final-regression.md`.
 
-- **Windows installer / online + offline WebView2:** self-contained .NET 10 win-x64 + Inno Setup 6 per-user installer (no administrator required); WebView2 Runtime registry detection and shared-runtime-safe uninstall; **online** variant bundles the official ~2 MB Evergreen bootstrapper, **offline** variant (`-offline`) bundles the official ~295 MB Evergreen Standalone Installer x64; both verified by SHA-256, size, version and Microsoft Authenticode signer at build time. Per-user `.fposer`/`.fabposer` associations, Start Menu/optional Desktop shortcuts, stable AppId upgrade, user-data/model-cache preservation.
-- **Fail-closed Authenticode signing architecture:** `scripts/lib/signing.mjs` supports Azure Artifact Signing (`FABPOSER_SIGN_MODE=artifact-signing` with external dlib + secret-free metadata) or Windows cert-store/hardware-token signing (`cert-store`). Missing configuration fails production builds; unsigned requires explicit `--unsigned-development` / `FABPOSER_ALLOW_UNSIGNED_DEVELOPMENT=1`. SignTool signs `FabPoser.Desktop.exe`/`.dll`; Inno Setup native `SignTool` signs installer/uninstaller/self-copies with SHA-256 + RFC 3161 timestamp. `npm run release:verify` inspects every installer/publish PE for expected publisher/Microsoft signatures. **Integration verified 8/8 with an ephemeral development test certificate (removed after test; `productionReady:false`); production signing credentials remain pending.** SmartScreen reputation still builds over downloads; EV certificates no longer bypass SmartScreen.
-- **Model manager live desktop flow:** actual built WebView2 UI completes real pinned public model download with source URL/revision/license/SHA/disk-headroom display, live progress, cancel/resume, app restart during download, HTTP Range resume, verified-partial sidecar integrity, explicit delete confirmation and project-data preservation (**10/10**, `v091-live-desktop-model-download.json`). Fixed real defects found by the live test (WebView2 progress posting from worker thread, raw GitHub pinned URL catalog rejection, missing source/disk metadata in UI) and review findings (partial prefix sidecar / `Content-Range` validation, transient 5xx partial retention, active-download/delete coordination, pinned-catalog delete validation, exact CDN redirect allowlist); C# model-cache tests **18/18**.
-- **Hardware/OS compatibility:** capability registry still requires real operation probes; vendor names never imply GPU support. **Windows 10 22H2 is compatibility-only** (standard support ended 2025-10-14; ESU enrollment not assumed; UI now warns). AMD RX 6700 XT / Windows 10 ROCm 10.2 remains **capability-validated community**; NVIDIA/CUDA/Linux/Docker/BF16, Windows 11 and clean-VM matrices are **not tested**.
-- **Quality/review status:** immutable 15-artwork CC0 baseline preserved; review-only guardrails flag 11/15; no class suppression/model changes; blind human-review package/form ready; **no independent human artist panel was available — pending**.
-- **Persistence/recovery:** writer recovery **13/13** including three consecutive failed saves then successful atomic save and real locked-destination replacement failure; binary v5 stress/validation from v0.9.0 retained. **Literal constrained-VHD disk-full and electrical power-loss remain pending.**
-- **Remote compute:** controlled native-TLS rotation/security suites remain single-host; **second authorized PC/production remote host remains pending**.
+- **Model Library (replaces the narrow Model Manager panel):** full-screen accessible modal with independent navigation (Overview, Available Models, Installed Models, Research & Unavailable, Storage & Paths), search/filter metadata, full pinned revision and SHA-256 copy controls, code vs weight licences, exact host paths, integrity verification, explicit delete confirmation, live progress/cancel/error/retry states and restart-time-only cache relocation documentation. Closing the library leaves active downloads running with a compact workspace indicator; only explicit Cancel or app exit aborts a download. First-run opens the same library. Details: `docs/evidence/v092-model-library-e2e.json` and `v092-live-desktop-model-download.json`.
+- **Model downloads:** the verified real desktop flow was extended to **16/16** checks (pinned public GitHub artifact, progress, close-library survival, cancel, app restart, HTTP Range resume, SHA-256/size verification, exact installed path and Verify action, corrupt-partial sidecar rejection, explicit delete and project-data sentinel preservation); C# model-cache tests **22/22**. Model weights remain uncommitted and are installed only on explicit action.
+- **Data safety:** dirty/saving/autosaving/saved/save-failed/recovery states; browser downloads are reported as **Download requested** and never falsely marked saved; bounded native/IndexedDB autosave recovery snapshot plus metadata; startup recovery prompt loads through the normal project parser and remains unsaved until explicit save; corrupt recovery fails honestly; New/Open/Import and native window close guard dirty work with Save/Discard/Cancel; explicit native saves remain atomic and recovery never overwrites a user destination. Evidence: `v092-data-safety-e2e.json` (13/13) and `v092-desktop-data-safety.json` (12/12).
+- **Native security:** centralized `NativeTlsMemoryBudget` bounds request + response memory across concurrent native TLS operations; `WindowsAcl.EnsurePrivateDirectory` hardens model cache, recovery and host private directories to current user + SYSTEM + Administrators with inherited access protected; `NativePathSafety` validates canonical containment, ADS, reparse points, reserved device names and file/directory expectations for cache, recovery, sidecars and save destinations. Evidence: `v092-security-tests.json` (15/15), `v092-native-tls-rotation.json` (15/15), `v092-native-tls-security-and-altered-download.json` (15/15), `v092-native-tls-cancellation.json` (5/5).
+- **Installer staging and release hardening:** deterministic isolated stage IDs (`<version>-online`, `<version>-offline`), temporary per-stage compile directories, removal of the variant's stale artifact before build, atomic publish only after compile/signing/manifest evidence, and `release:verify` binding build evidence, exact stage manifest (sorted paths/bytes/SHA-256), WebView2 pin/version and all staged PE signatures. Online and offline unsigned development builds and **16/16** host lifecycle checks (upgrade from retained fixture, associations/shortcuts, user-data preservation, uninstall) ran; final artifact hashes are recorded in `v092-final-regression.md`. Staged files contain no model weights or secrets. Production signing remains pending (`productionReady:false`); clean-VM/missing-WebView2 execution was not available.
+- **FigCraft:** the configured FigCraft automation root excludes this repository, so `design/FabPoser.figcraft` was **not** modified. The intended Model Library page/handoff is in `docs/design/v092-model-library-handoff.md`; runtime screenshots are under `docs/evidence/v092-model-library-*.png` and are not FigCraft exports.
 
-See `docs/evidence/v091-README.md`, `v091-signing.md`, `v091-webview2-deployment.md`, `v091-clean-machine-status.md`, `v091-hardware-compatibility-matrix.md`, `v091-live-desktop-model-download.md`, `v091-storage-literal-volume-status.md`, `v091-independent-reviews.md`, `v091-final-regression.md` and `docs/EXECUTION-STATE.md`.
+See `docs/evidence/v092-README.md`, `v092-final-regression.md`, `v092-independent-reviews.md` and `docs/EXECUTION-STATE.md`. v0.9.1 evidence and earlier checkpoints remain in their original `v06*`/`v061*`/`v08*`/`v09*` files.
 
 Core capabilities retained from earlier milestones:
 
@@ -44,21 +43,21 @@ npm run desktop:build
 .\desktop\FabPoser.Desktop\bin\Release\net10.0-windows\FabPoser.Desktop.exe --packaged
 ```
 
-The desktop app opens a first-run setup dialog on a fresh user profile; choose **Continue in manual / CPU mode** to edit without a model, or open the Model Manager to install verified models explicitly. Models are never bundled or downloaded silently. The CLI supports `--models-dir <dir>`, `--remove <id>`, HTTP Range resume and SHA-256 verification.
+The desktop app opens a first-run setup dialog on a fresh user profile; choose **Continue in manual / CPU mode** to edit without a model, or **Open Model Library** to install verified models explicitly. Models are never bundled or downloaded silently. Closing the Model Library does not cancel an active download; the workspace shows a compact progress indicator. The CLI supports `--models-dir <dir>`, `--remove <id>`, HTTP Range resume and SHA-256 verification.
 
 ## Build the Windows installer
 
 ```powershell
 npm run build
-# Online WebView2 variant (default; explicit unsigned development mode because production signing credentials are pending):
-node scripts/build-installer.mjs --skip-build --unsigned-development --evidence docs/evidence/v091-installer-build.json
-# Offline WebView2 variant (bundled official ~295 MB standalone installer):
-node scripts/build-installer.mjs --skip-build --unsigned-development --webview2-mode=offline --evidence docs/evidence/v091-installer-offline-build.json
-# Artifacts: dist/installer/FabPoser-Setup-0.9.1[-offline]-x64.exe (ignored, not committed)
-npm run release:verify -- --allow-unsigned-development --installer dist/installer/FabPoser-Setup-0.9.1-x64.exe --evidence docs/evidence/v091-release-verify.json
-node scripts/installer-lifecycle-test.mjs
+# Online WebView2 variant (explicit unsigned development mode because production signing credentials are pending):
+node scripts/build-installer.mjs --skip-build --unsigned-development --evidence docs/evidence/v092-installer-build.json
+# Offline WebView2 variant (bundled official ~295 MB standalone installer; use --skip-build to preserve the other variant):
+node scripts/build-installer.mjs --skip-build --unsigned-development --webview2-mode offline --evidence docs/evidence/v092-installer-offline-build.json
+# Artifacts: dist/installer/FabPoser-Setup-0.9.2[-offline]-x64.exe (ignored, not committed)
+npm run release:verify -- --allow-unsigned-development --installer dist/installer/FabPoser-Setup-0.9.2-x64.exe --evidence docs/evidence/v092-release-verify.json
+node scripts/installer-lifecycle-test.mjs --new-installer dist/installer/FabPoser-Setup-0.9.2-x64.exe --old-installer tests/e2e-output/installer/fixtures/FabPoser-Setup-0.9.0-x64.exe --out tests/e2e-output/installer/lifecycle-online --evidence docs/evidence/v092-installer-lifecycle.json
 ```
-Production signing: set `FABPOSER_SIGN_MODE=artifact-signing` (dlib + metadata env) or `cert-store` (thumbprint/store/expected-subject env) and omit `--unsigned-development`; see `docs/evidence/v091-signing.md`. `node scripts/signing-integration-test.mjs` tests the signing pipeline with an ephemeral development certificate (not production).
+Production signing: set `FABPOSER_SIGN_MODE=artifact-signing` (dlib + metadata env) or `cert-store` (thumbprint/store/expected-subject env) and omit `--unsigned-development`; see `docs/evidence/v091-signing.md`. `node scripts/signing-integration-test.mjs` tests the signing pipeline with an ephemeral development certificate (not production; removed after test).
 
 ## Verification commands
 
@@ -71,12 +70,16 @@ npm run preview             # serve dist/ at http://localhost:4173 (needed for e
 npm run e2e
 npm run desktop:build
 
-node scripts/desktop-v09-test.mjs            # first-run, hardware probe, model cache/delete, manual save/reopen
-node scripts/desktop-v091-model-download-test.mjs  # live real network model download/progress/cancel/restart/resume/corrupt/delete
-node scripts/signing-integration-test.mjs    # dev-cert signing/Inno SignTool/release verify integration (NOT production)
-node scripts/native-tls-rotation-suite.mjs   # authenticated certificate rotation/security negatives
-node scripts/project-writer-crash-test.mjs --evidence docs/evidence/v091-project-writer-recovery.json
-node scripts/installer-lifecycle-test.mjs    # real install/upgrade/uninstall on this host
+node scripts/desktop-v09-test.mjs            # first-run, hardware probe, Model Library, manual save/reopen
+node scripts/desktop-v092-model-download-test.mjs  # live real model download/close-library/restart/resume/verify/delete (16 checks)
+node scripts/desktop-v092-data-safety-test.mjs     # native autosave/recovery/close guard/destination safety
+node scripts/model-library-e2e.mjs          # full-screen Model Library UX/accessibility/responsive browser checks
+node scripts/data-safety-e2e.mjs            # browser save semantics/autosave/serialization/recovery checks
+node scripts/signing-integration-test.mjs   # dev-cert signing/Inno SignTool/release verify integration (NOT production)
+node scripts/native-tls-rotation-suite.mjs --evidence docs/evidence/v092-native-tls-rotation.json
+node scripts/native-tls-security-suite.mjs --evidence docs/evidence/v092-native-tls-security-and-altered-download.json
+node scripts/live-native-tls-cancel.mjs --evidence docs/evidence/v092-native-tls-cancellation.json
+node scripts/installer-lifecycle-test.mjs   # real install/upgrade/uninstall on this host (see build section for v0.9.2 args)
 ```
 
 Existing regression suites remain: `scripts/desktop-v06-test.mjs`, `desktop-real-package-test.mjs`, `desktop-large-project-test.mjs`, `desktop-legacy-boundary-test.mjs`, `desktop-native-tls-test.mjs`, `native-tls-security-suite.mjs`, `live-native-tls-cancel.mjs`, `live-native-tls-workflow.mjs`, and isolated `python -m unittest discover -s worker/seethrough -p "test_*.py"`.

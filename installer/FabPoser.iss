@@ -1,12 +1,12 @@
 ; FabPoser Windows per-user installer (Inno Setup 6.7+).
 ; Build with scripts/build-installer.mjs; it stages the self-contained .NET 10
 ; publish, built web assets (without model weights), and official WebView2
-; Evergreen bootstrapper under tests/e2e-output/installer/stage.
+; Evergreen bootstrapper in a version/variant-isolated staging directory.
 #ifndef MyAppVersion
-  #define MyAppVersion "0.9.1"
+  #define MyAppVersion "0.9.2"
 #endif
 #ifndef MyAppVersionNumeric
-  #define MyAppVersionNumeric "0.9.1.0"
+  #define MyAppVersionNumeric "0.9.2.0"
 #endif
 #ifndef MyWebView2InstallerName
   #define MyWebView2InstallerName "MicrosoftEdgeWebview2Setup.exe"

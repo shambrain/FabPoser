@@ -1,0 +1,116 @@
+{
+  "passed": 22,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "rejects path traversal, malformed file names, non-https/non-loopback URLs and arbitrary CDN subdomains",
+      "pass": true,
+      "detail": "models root remains empty"
+    },
+    {
+      "name": "downloads a fresh verified model file and reports progress",
+      "pass": true,
+      "detail": "bytes=180000 progress=3"
+    },
+    {
+      "name": "resumes an interrupted download with HTTP Range and verifies the result",
+      "pass": true,
+      "detail": "range=bytes=123456- resumedFrom=123456"
+    },
+    {
+      "name": "corrupt partial sidecar hash mismatch is discarded and fresh verified download succeeds",
+      "pass": true,
+      "detail": "range=none resumed=0"
+    },
+    {
+      "name": "HTTP 503 preserves verified partial and later Range resume completes; metadata removed",
+      "pass": true,
+      "detail": "preserved=True resumed=77000"
+    },
+    {
+      "name": "invalid Content-Range total is rejected and removes partial/meta",
+      "pass": true,
+      "detail": "partial/meta removed"
+    },
+    {
+      "name": "hash mismatch rejects, deletes the partial and keeps no target file",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "oversized download is rejected without publishing a target",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "CompleteModel verifies files and writes installed.json metadata",
+      "pass": true,
+      "detail": "model-a"
+    },
+    {
+      "name": "DeleteModel refuses installed metadata that is not in the pinned catalog",
+      "pass": true,
+      "detail": "unpinned model-a.onnx preserved"
+    },
+    {
+      "name": "DeleteModel removes only pinned-catalog files for the requested model and preserves unrelated files/partials",
+      "pass": true,
+      "detail": "removed=model.onnx,model.onnx_data"
+    },
+    {
+      "name": "DeleteModel refuses a model whose download is active; download then completes normally",
+      "pass": true,
+      "detail": "bytes=12000"
+    },
+    {
+      "name": "tampered installed.json cannot delete files outside the model cache",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "tampered in-cache metadata not matching the pinned catalog cannot delete files",
+      "pass": true,
+      "detail": "keep-inside.txt preserved"
+    },
+    {
+      "name": "stale partial cleanup removes old .part files only",
+      "pass": true,
+      "detail": "cleaned=1"
+    },
+    {
+      "name": "pinned desktop catalog accepts raw GitHub pinned revision URL and rejects altered hash requests",
+      "pass": true,
+      "detail": "da2-vits-fp16 catalog validation"
+    },
+    {
+      "name": "GetLibraryInfo returns validated installed paths, sizes and verified partials",
+      "pass": true,
+      "detail": "models=1 partials=2 errors=0"
+    },
+    {
+      "name": "GetLibraryInfo does not report a forged or mismatched partial sidecar as verified/resumable",
+      "pass": true,
+      "detail": "partials=2"
+    },
+    {
+      "name": "CompleteModel rejects metadata outside the pinned catalog by default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "VerifyModelInstall reports size/hash failures for corrupted installed files",
+      "pass": true,
+      "detail": "ok=False errors=2"
+    },
+    {
+      "name": "model root resolution separates packaged user cache from development web models",
+      "pass": true,
+      "detail": "dev=\u003Ctemp\u003E\\web-with-models\\models packaged=\u003Ctemp\u003E\\data\\Models"
+    },
+    {
+      "name": "host environment reports OS, CPU, RAM, disk, paths and WebView2 without serial identifiers",
+      "pass": true,
+      "detail": "os=Windows 10 Pro 22H2 (build 19045) cpu=AMD Ryzen 5 7600X 6-Core Processor ram=33397133312 gpus=3"
+    }
+  ]
+}

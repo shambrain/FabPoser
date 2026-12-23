@@ -21,7 +21,7 @@ const arg = (name, fallback = '') => {
   return i >= 0 && i + 1 < argv.length ? argv[i + 1] : fallback;
 };
 const outDir = resolve(root, arg('out', join('tests', 'e2e-output', 'signing-integration')));
-const evidencePath = resolve(root, arg('evidence', join('docs', 'evidence', 'v091-signing-integration.json')));
+const evidencePath = resolve(root, arg('evidence', join('docs', 'evidence', 'v092-signing-integration.json')));
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const version = pkg.version;
 const artifactName = `FabPoser-Setup-${version}-signing-test-x64.exe`;
@@ -40,7 +40,7 @@ const sanitize = (text) =>
 const checks = [];
 const evidence = {
   schemaVersion: 1,
-  kind: 'fabposer-v091-signing-integration',
+  kind: 'fabposer-v092-signing-integration',
   startedAt: new Date().toISOString(),
   scopeNote:
     'Development-only self-signed certificate integration test of Signtool + Inno Setup SignTool + release:verify policy. This is NOT production signing; production signing credentials are pending. Ephemeral certificate is removed after the test.',

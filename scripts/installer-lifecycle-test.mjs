@@ -1,4 +1,4 @@
-// v0.9.1 Windows installer lifecycle validation on the current host.
+// v0.9.2 Windows installer lifecycle validation on the current host.
 // Installs a real per-user Inno Setup build into an isolated directory, launches
 // the installed app (first-run/manual save/project association), upgrades from
 // a 0.9.0 installer-version fixture, uninstalls, and verifies user data survival.
@@ -21,9 +21,12 @@ const arg = (name, fallback = '') => {
   return i >= 0 && i + 1 < args.length ? args[i + 1] : fallback;
 };
 const outRoot = resolve(root, arg('out', join('tests', 'e2e-output', 'installer', 'lifecycle')));
-const evidencePath = resolve(root, arg('evidence', join('docs', 'evidence', 'v091-installer-lifecycle.json')));
-const oldInstaller = resolve(root, arg('old-installer', join('dist', 'installer', 'FabPoser-Setup-0.9.0-x64.exe')));
-const newInstaller = resolve(root, arg('new-installer', join('dist', 'installer', 'FabPoser-Setup-0.9.1-x64.exe')));
+const evidencePath = resolve(root, arg('evidence', join('docs', 'evidence', 'v092-installer-lifecycle.json')));
+const oldInstaller = resolve(
+  root,
+  arg('old-installer', join('tests', 'e2e-output', 'installer', 'fixtures', 'FabPoser-Setup-0.9.0-x64.exe')),
+);
+const newInstaller = resolve(root, arg('new-installer', join('dist', 'installer', 'FabPoser-Setup-0.9.2-x64.exe')));
 const sourceFixture = join(root, 'tests', 'fixtures', 'generated', 'synthetic-character.png');
 const setupLogDir = join(outRoot, 'logs');
 const installDir = join(outRoot, 'install');
@@ -44,11 +47,11 @@ const sanitize = (text) =>
 const checks = [];
 const evidence = {
   startedAt: new Date().toISOString(),
-  kind: 'fabposer-v091-windows-installer-lifecycle',
+  kind: 'fabposer-v092-windows-installer-lifecycle',
   scopeNote:
     'Actual non-admin per-user Inno Setup install/upgrade/uninstall on the development Windows 10 host with isolated install/data directories. Not a disposable clean-VM/clean-machine test; code signing and WebView2-missing bootstrapper execution were not exercised.',
   upgradeFixtureNote:
-    'The 0.9.0 installer fixture uses the current verified payload with installer/registry version metadata 0.9.0; it validates Inno Setup upgrade mechanics and version transition from the published v0.9.0 release layout, not a historical v0.8.1 migration.',
+    'The 0.9.0 installer fixture carries the retained v0.9.1 payload with 0.9.0 installer/registry metadata; it validates Inno Setup upgrade mechanics, data preservation and transition from the published v0.9.0 release layout, not a historical v0.8.1 migration or a v0.9.2-payload downgrade fixture.',
   checks,
 };
 const check = (name, pass, detail = '') => {
@@ -193,8 +196,8 @@ try {
   mkdirSync(join(realUserDataRoot, 'Models'), { recursive: true });
   mkdirSync(join(realUserDataRoot, 'Projects'), { recursive: true });
   const suffix = `${Date.now()}-${randomBytes(4).toString('hex')}`;
-  sentinelModelPath = join(realUserDataRoot, 'Models', `v091-lifecycle-cache-${suffix}.onnx`);
-  sentinelProjectPath = join(realUserDataRoot, 'Projects', `v091-lifecycle-project-${suffix}.fabposer`);
+  sentinelModelPath = join(realUserDataRoot, 'Models', `v092-lifecycle-cache-${suffix}.onnx`);
+  sentinelProjectPath = join(realUserDataRoot, 'Projects', `v092-lifecycle-project-${suffix}.fabposer`);
   const modelBytes = Buffer.from('v090 user model cache sentinel — uninstall must preserve');
   const projectBytes = Buffer.from('v090 user project sentinel — uninstall must preserve');
   writeFileSync(sentinelModelPath, modelBytes);
@@ -272,9 +275,10 @@ try {
   check(
     'installed app starts, resolves installed web content and shows first-run setup',
     installedFirstRun.url === 'https://fabposer.local/index.html' &&
-      installedFirstRun.text.includes('FabPoser v0.9.1') &&
+      installedFirstRun.text.includes('Welcome to FabPoser') &&
+      /FabPoser v0\.9\.\d+ loaded/.test(installedFirstRun.text) &&
       installedFirstRun.text.includes('Continue in manual / CPU mode'),
-    installedFirstRun.url,
+    `${installedFirstRun.url} text=${installedFirstRun.text.slice(0, 220)}`,
   );
   await firstSession.page.click('[data-testid=first-run-continue]');
   await firstSession.page.waitForSelector('[data-testid=first-run-dialog]', { state: 'detached', timeout: 15000 });
@@ -337,19 +341,26 @@ try {
   );
   await closeInstalled(assocSession);
 
-  // 4. Upgrade in place to 0.9.1.
-  const newLog = join(setupLogDir, 'upgrade-0.9.1.log');
+  // 4. Upgrade in place to 0.9.2.
+  const newLog = join(setupLogDir, 'upgrade-0.9.2.log');
   const upgrade = run(
     newInstaller,
     ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', `/DIR=${installDir}`, '/TASKS=startmenuicon,desktopicon', `/LOG=${newLog}`],
     { timeout: 180000 },
   );
   check(
-    'in-place upgrade to 0.9.1 succeeds and updates installed files',
+    'in-place upgrade to 0.9.2 succeeds and updates installed files',
     upgrade.status === 0 &&
       existsSync(join(installDir, 'FabPoser.Desktop.exe')) &&
       existsSync(join(installDir, 'web', 'index.html')) &&
-      regQuery(UNINSTALL_KEY, 'DisplayVersion') === '0.9.1',
+      regQuery(UNINSTALL_KEY, 'DisplayVersion') === '0.9.2' &&
+      (() => {
+        const webAssets = join(installDir, 'web', 'assets');
+        if (!existsSync(webAssets)) return false;
+        return readdirSync(webAssets)
+          .filter((f) => /^index-.*\.js$/.test(f))
+          .some((f) => readFileSync(join(webAssets, f), 'utf8').includes('0.9.2'));
+      })(),
     `exit=${upgrade.status} DisplayVersion=${regQuery(UNINSTALL_KEY, 'DisplayVersion')}`,
   );
   const shortcutsAfterUpgrade = shortcutPaths();

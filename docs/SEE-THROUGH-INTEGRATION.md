@@ -420,3 +420,7 @@ artwork corpus is evaluated.
 - Remote native TLS controlled rotation/security evidence retained; worker orphan purge marker and runtime safety checks remain. Second authorized PC/production remote deployment remains pending.
 - Blind human reconstruction-quality review package/form remains ready; no human reviewers were available, so the human panel is explicitly pending. Fixed corpus baseline and review-only guardrails unchanged; no destructive class suppression or new unverified model claims.
 - Installer licenses/See-through captured texts continue to ship; online/offline WebView2 variants verified. See `docs/evidence/v091-README.md`.
+
+## v0.9.2 update (2026-12-23)
+
+See-through worker components remain explicitly manual-only/external-worker entries in the Model Library Research & Unavailable section; no in-app installer or silent weight download is offered. The six pinned component records remain authoritative in `SEETHROUGH_MODEL_REGISTRY`, now projected without duplication into the full-screen library. Native directory hardening (`WindowsAcl`) can be applied to private worker data directories as an operator step, but no claim is made that docker/Linux worker sidecars were changed or tested on this host.

@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -33,6 +35,9 @@ public partial class MainWindow : Window
     private string? _modelsRoot;
     private HostEnvironmentInfo? _hostInfo;
     private ModelCacheManager? _modelCache;
+    private ProjectRecoveryStore? _recoveryStore;
+    private bool _documentDirty;
+    private bool _allowClose;
     private string _webView2Version = string.Empty;
     private readonly Dictionary<string, CancellationTokenSource> _modelDownloads = new(StringComparer.Ordinal);
     private readonly object _modelDownloadsLock = new();
@@ -40,11 +45,9 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, PendingNativeTls> _pendingTls = new(StringComparer.Ordinal);
     private readonly object _pendingTlsLock = new();
     private const int MaxPendingTlsRequests = 32;
-    private const long MaxPendingTlsBufferedBytes = 256L * 1024 * 1024;
-    private const long MaxPendingTlsResponseBytes = 64L * 1024 * 1024;
+    private const long MaxPendingTlsMemoryBytes = 320L * 1024 * 1024;
     private const int MaxTlsBodyChunkBase64Chars = ((512 * 1024 + 2) / 3) * 4;
-    private long _pendingTlsBufferedBytes;
-    private long _pendingTlsResponseBytes;
+    private readonly NativeTlsMemoryBudget _tlsMemoryBudget = new(MaxPendingTlsMemoryBytes);
     private System.Windows.Threading.DispatcherTimer? _pendingTlsTimer;
     private System.Windows.Threading.DispatcherTimer? _projectUploadTimer;
     private bool _allowNavigationToDevUrl;
@@ -88,6 +91,7 @@ public partial class MainWindow : Window
         _dataRoot = HostEnvironmentInfo.ResolveDataRoot(GetArg(args, "--data-root="));
         Log($"window-created baseDir={AppContext.BaseDirectory}");
         Loaded += OnLoaded;
+        Closing += OnWindowClosing;
         Closed += (_, _) =>
         {
             _pendingTlsTimer?.Stop();
@@ -178,8 +182,10 @@ public partial class MainWindow : Window
             Left = SystemParameters.WorkArea.Left + (SystemParameters.WorkArea.Width - Width) / 2;
             Top = SystemParameters.WorkArea.Top + (SystemParameters.WorkArea.Height - Height) / 2;
             Log($"window=${Width}x${Height} workarea={SystemParameters.WorkArea.Width}x{SystemParameters.WorkArea.Height}");
+            _recoveryStore = new ProjectRecoveryStore(_dataRoot);
             var userData = Path.Combine(_dataRoot, "WebView2");
             Directory.CreateDirectory(userData);
+            WindowsAcl.EnsurePrivateDirectory(userData);
             // Explicit diagnostics flag (used by automated desktop validation); the
             // WebView2 runtime does not reliably inherit additional browser args from
             // the environment on this machine. Binds loopback only like Chromium CDP.
@@ -228,6 +234,7 @@ public partial class MainWindow : Window
             // file and atomically replaces the destination after a full flush.
             core.AddWebResourceRequestedFilter($"https://{NativeHostName}/__fabposer/save*", CoreWebView2WebResourceContext.All);
             core.AddWebResourceRequestedFilter($"https://{NativeHostName}/__fabposer/launch-project", CoreWebView2WebResourceContext.All);
+            core.AddWebResourceRequestedFilter($"https://{NativeHostName}/__fabposer/recovery", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += OnWebResourceRequested;
 
             WebView.NavigationCompleted += async (_, args) =>
@@ -325,6 +332,35 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnWindowClosing(object? sender, CancelEventArgs e)
+    {
+        if (_allowClose) return;
+        if (WebView.CoreWebView2 is null) return;
+        // Always defer to the renderer's authoritative dirty state. Relying on
+        // the asynchronous setDocumentDirty IPC could let a just-edited project
+        // close before the host learned it was dirty.
+        Log($"window-close-requested dirty-hint={_documentDirty}");
+        e.Cancel = true;
+        try
+        {
+            _ = Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    _ = WebView.CoreWebView2.ExecuteScriptAsync("window.dispatchEvent(new CustomEvent('fabposer-close-request'))");
+                }
+                catch (Exception ex)
+                {
+                    Log($"close-request-dispatch-error={ex.Message}");
+                }
+            }));
+        }
+        catch (Exception ex)
+        {
+            Log($"close-request-error={ex.Message}");
+        }
+    }
+
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         // A navigation/reload drops any in-flight page-initiated native TLS requests
@@ -363,6 +399,8 @@ public partial class MainWindow : Window
         public string? License { get; set; }
         public List<ModelFileSpec>? ModelFiles { get; set; }
         public string? TargetId { get; set; }
+        public bool? Dirty { get; set; }
+        public bool? Confirm { get; set; }
     }
 
     private sealed class PendingNativeTls
@@ -384,6 +422,7 @@ public partial class MainWindow : Window
         public required string DestinationPath { get; init; }
         public required long DeclaredSize { get; init; }
         public required FileStream Output { get; init; }
+        public bool IsRecovery { get; init; }
         public SemaphoreSlim Gate { get; } = new(1, 1);
         public long Written { get; set; }
         public DateTime LastActivityUtc { get; set; } = DateTime.UtcNow;
@@ -406,6 +445,9 @@ public partial class MainWindow : Window
         public long? Bytes { get; set; }
         public long? ResumedFromBytes { get; set; }
         public HostEnvironmentInfo? Info { get; set; }
+        public ModelLibraryInfo? Library { get; set; }
+        public ModelVerificationResult? Verification { get; set; }
+        public ProjectRecoveryInfo? Recovery { get; set; }
     }
 
     private void PostJson(object payload)
@@ -441,6 +483,29 @@ public partial class MainWindow : Window
                     return;
                 }
                 cts.Cancel();
+                Reply(new HostResponse { Id = id, Ok = true });
+                return;
+            }
+            if (request.Command == "modelLibraryInfo")
+            {
+                var library = await Task.Run(() => _modelCache!.GetLibraryInfo());
+                Reply(new HostResponse { Id = id, Ok = true, Library = library });
+                return;
+            }
+            if (request.Command == "modelVerify")
+            {
+                var verification = await Task.Run(() => _modelCache!.VerifyModelInstall(request.ModelId ?? string.Empty));
+                Log($"model-verified id={verification.ModelId} ok={verification.Ok} files={verification.Files.Count}");
+                Reply(new HostResponse { Id = id, Ok = true, Verification = verification });
+                return;
+            }
+            if (request.Command == "modelOpenDirectory")
+            {
+                var root = _modelCache!.ModelsRoot;
+                if (!Directory.Exists(root)) throw new ModelCacheException("not-found", "The model cache directory does not exist.");
+                var start = new ProcessStartInfo { FileName = "explorer.exe", UseShellExecute = false };
+                start.ArgumentList.Add(root);
+                Process.Start(start);
                 Reply(new HostResponse { Id = id, Ok = true });
                 return;
             }
@@ -602,7 +667,53 @@ public partial class MainWindow : Window
                 Reply(new HostResponse { Id = request.Id, Ok = true, Info = _hostInfo });
             return;
         }
-        if (request.Command is "modelDownload" or "modelComplete" or "modelDelete" or "modelCancel")
+        if (request.Command == "getRecoveryInfo")
+        {
+            try
+            {
+                if (_recoveryStore is null) throw new InvalidOperationException("Recovery store is not ready.");
+                Reply(new HostResponse { Id = request.Id, Ok = true, Recovery = _recoveryStore.GetInfo() });
+            }
+            catch (Exception ex)
+            {
+                Reply(new HostResponse { Id = request.Id, Ok = false, Code = "recovery-error", Error = ex.Message });
+                Log($"recovery-info-error={ex.Message}");
+            }
+            return;
+        }
+        if (request.Command == "clearRecovery")
+        {
+            try
+            {
+                if (_recoveryStore is null) throw new InvalidOperationException("Recovery store is not ready.");
+                _recoveryStore.Clear();
+                Reply(new HostResponse { Id = request.Id, Ok = true });
+                Log("recovery-cleared");
+            }
+            catch (Exception ex)
+            {
+                Reply(new HostResponse { Id = request.Id, Ok = false, Code = "recovery-error", Error = ex.Message });
+                Log($"recovery-clear-error={ex.Message}");
+            }
+            return;
+        }
+        if (request.Command == "setDocumentDirty")
+        {
+            _documentDirty = request.Dirty == true;
+            Reply(new HostResponse { Id = request.Id, Ok = true });
+            return;
+        }
+        if (request.Command == "closeDecision")
+        {
+            if (request.Confirm == true)
+            {
+                _allowClose = true;
+                _ = Dispatcher.BeginInvoke(new Action(Close));
+            }
+            Reply(new HostResponse { Id = request.Id, Ok = true });
+            return;
+        }
+        if (request.Command is "modelDownload" or "modelComplete" or "modelDelete" or "modelCancel" or "modelLibraryInfo" or "modelVerify" or "modelOpenDirectory")
         {
             await HandleModelCommandAsync(request);
             return;
@@ -698,11 +809,17 @@ public partial class MainWindow : Window
             RespondLaunchProject(e);
             return;
         }
+        if (string.Equals(uri.AbsolutePath, "/__fabposer/recovery", StringComparison.OrdinalIgnoreCase))
+        {
+            RespondRecoveryProject(e);
+            return;
+        }
         if (!uri.AbsolutePath.StartsWith("/__fabposer/save", StringComparison.OrdinalIgnoreCase))
             return;
         Log($"stream-save-request method={e.Request.Method} path={uri.AbsolutePath}");
         var deferral = e.GetDeferral();
         var query = ParseQuery(uri.Query);
+        var isRecovery = query.TryGetValue("recovery", out var recoveryFlag) && recoveryFlag == "1";
         string? activeUploadId = null;
         try
         {
@@ -765,7 +882,9 @@ public partial class MainWindow : Window
                 if (upload is null)
                 {
                     if (offset != 0) throw new IOException("Chunked upload does not start at offset zero.");
-                    var path = ResolveSavePath(suggested, mime);
+                    var path = isRecovery
+                        ? (_recoveryStore?.RecoveryPath ?? throw new InvalidOperationException("Recovery store is not ready."))
+                        : ResolveSavePath(suggested, mime);
                     if (path is null)
                     {
                         RespondJson(e, 200, "OK", new HostResponse { Ok = false, Cancelled = true });
@@ -796,6 +915,7 @@ public partial class MainWindow : Window
                                 DestinationPath = path,
                                 DeclaredSize = declaredSize,
                                 Output = output,
+                                IsRecovery = isRecovery,
                             };
                             _projectUploads[uploadId] = upload;
                         }
@@ -805,6 +925,7 @@ public partial class MainWindow : Window
                 try
                 {
                     if (upload.Finished) throw new IOException("Chunked upload was cancelled or expired.");
+                    if (upload.IsRecovery != isRecovery) throw new IOException("Chunked upload target changed while saving.");
                     upload.LastActivityUtc = DateTime.UtcNow;
                     if (upload.DeclaredSize != declaredSize)
                         throw new IOException("Chunked upload declared size changed.");
@@ -821,6 +942,7 @@ public partial class MainWindow : Window
                         upload.Output.Flush(true);
                         upload.Output.Dispose();
                         File.Move(upload.TempPath, upload.DestinationPath, overwrite: true);
+                        if (upload.IsRecovery) RecordRecoverySaved(suggested, upload.Written);
                         lock (_projectUploadsLock)
                         {
                             upload.Finished = true;
@@ -843,7 +965,11 @@ public partial class MainWindow : Window
             }
 
             string? destination;
-            if (!string.IsNullOrWhiteSpace(_smokeProjectSavePath))
+            if (isRecovery)
+            {
+                destination = _recoveryStore?.RecoveryPath ?? throw new InvalidOperationException("Recovery store is not ready.");
+            }
+            else if (!string.IsNullOrWhiteSpace(_smokeProjectSavePath))
             {
                 destination = Path.GetFullPath(_smokeProjectSavePath);
             }
@@ -867,6 +993,7 @@ public partial class MainWindow : Window
             var written = await ProjectFileWriter.WriteAtomicAsync(content, destination, CancellationToken.None, declaredSize);
             if (written != declaredSize)
                 throw new IOException($"Save stream ended early ({written} of {declaredSize} bytes); previous file was preserved.");
+            if (isRecovery) RecordRecoverySaved(suggested, written);
             RespondJson(e, 200, "OK", new HostResponse { Ok = true, Path = destination });
             Log($"stream-save-ok bytes={written} path={destination}");
         }
@@ -978,6 +1105,64 @@ public partial class MainWindow : Window
         foreach (var id in ids) AbortProjectUpload(id);
     }
 
+    private void RecordRecoverySaved(string? suggested, long bytes)
+    {
+        if (_recoveryStore is null) return;
+        try
+        {
+            _recoveryStore.RecordSaved(suggested ?? string.Empty, bytes, DateTime.UtcNow);
+        }
+        catch (Exception ex)
+        {
+            // The recovery project container itself was atomically committed;
+            // metadata is an auxiliary timestamp/name hint and is read defensively.
+            Log($"recovery-metadata-error={ex.Message}");
+        }
+    }
+
+    private void RespondRecoveryProject(CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        try
+        {
+            var path = _recoveryStore?.RecoveryPath;
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
+                    null, 404, "Not Found", $"Cache-Control: no-store\r\nAccess-Control-Allow-Origin: https://{LocalHostName}\r\n");
+                return;
+            }
+            var full = NativePathSafety.NormalizeFullPath(path);
+            var info = new FileInfo(full);
+            if (info.Length <= 0 || info.Length > ProjectFileWriter.MaxBytes)
+            {
+                e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
+                    null, 413, "Payload Too Large", $"Cache-Control: no-store\r\nAccess-Control-Allow-Origin: https://{LocalHostName}\r\n");
+                return;
+            }
+            // Share delete so a completed or abandoned recovery read can never prevent
+            // clearing the fixed recovery slot after an explicit save/discard.
+            var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 262144, FileOptions.SequentialScan);
+            e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
+                stream,
+                200,
+                "OK",
+                $"Content-Type: application/octet-stream\r\nContent-Length: {info.Length}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: https://{LocalHostName}\r\n");
+        }
+        catch (Exception ex)
+        {
+            Log($"recovery-read-error={ex.Message}");
+            try
+            {
+                e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
+                    null, 500, "Internal Server Error", $"Cache-Control: no-store\r\nAccess-Control-Allow-Origin: https://{LocalHostName}\r\n");
+            }
+            catch
+            {
+                // WebView may be closing.
+            }
+        }
+    }
+
     private void RespondLaunchProject(CoreWebView2WebResourceRequestedEventArgs e)
     {
         try
@@ -1052,27 +1237,34 @@ public partial class MainWindow : Window
                 lock (_pendingTlsLock)
                 {
                     if (_pendingTls.ContainsKey(id)) throw new InvalidOperationException("Duplicate native TLS request id.");
-                    if (_pendingTls.Count >= MaxPendingTlsRequests || _pendingTlsBufferedBytes + reserve > MaxPendingTlsBufferedBytes)
-                        throw new InvalidOperationException("Too many pending native TLS requests.");
-                    var req = new NativeTlsRequest
+                    if (_pendingTls.Count >= MaxPendingTlsRequests || !_tlsMemoryBudget.TryReserve(reserve))
+                        throw new InvalidOperationException("Too many pending native TLS requests or aggregate memory limit exceeded.");
+                    try
                     {
-                        Method = request.Method ?? "GET",
-                        Url = request.Url ?? string.Empty,
-                        Headers = request.Headers ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
-                        PinSha256 = request.PinSha256,
-                        TimeoutMs = request.TimeoutMs <= 0 ? 30000 : request.TimeoutMs,
-                        MaxResponseBytes = request.MaxResponseBytes <= 0 ? 2 * 1024 * 1024 : request.MaxResponseBytes,
-                    };
-                    var bodyStream = declaredBody is > 0 ? new MemoryStream(declaredBody.Value) : new MemoryStream();
-                    _pendingTls[id] = new PendingNativeTls
+                        var req = new NativeTlsRequest
+                        {
+                            Method = request.Method ?? "GET",
+                            Url = request.Url ?? string.Empty,
+                            Headers = request.Headers ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                            PinSha256 = request.PinSha256,
+                            TimeoutMs = request.TimeoutMs <= 0 ? 30000 : request.TimeoutMs,
+                            MaxResponseBytes = request.MaxResponseBytes <= 0 ? 2 * 1024 * 1024 : request.MaxResponseBytes,
+                        };
+                        var bodyStream = declaredBody is > 0 ? new MemoryStream(declaredBody.Value) : new MemoryStream();
+                        _pendingTls[id] = new PendingNativeTls
+                        {
+                            Request = req,
+                            Body = bodyStream,
+                            Cts = new CancellationTokenSource(),
+                            DeclaredBodySize = declaredBody,
+                            ReservedBytes = reserve,
+                        };
+                    }
+                    catch
                     {
-                        Request = req,
-                        Body = bodyStream,
-                        Cts = new CancellationTokenSource(),
-                        DeclaredBodySize = declaredBody,
-                        ReservedBytes = reserve,
-                    };
-                    _pendingTlsBufferedBytes += reserve;
+                        _tlsMemoryBudget.Release(reserve);
+                        throw;
+                    }
                 }
                 return;
             }
@@ -1093,18 +1285,28 @@ public partial class MainWindow : Window
                         throw new InvalidOperationException("Native TLS request chunk exceeds the upload limit.");
                     var chunk = Convert.FromBase64String(request.ChunkBase64);
                     if (chunk.Length > 512 * 1024) throw new InvalidOperationException("Native TLS request chunk exceeds the upload limit.");
+                    var neededLong = pending.Body.Length + chunk.Length;
+                    if (neededLong > NativeTlsTransport.MaxRequestBytes)
+                        throw new InvalidOperationException("Native TLS request body exceeds the aggregate upload limit.");
+                    var needed = (int)neededLong;
                     if (pending.DeclaredBodySize is int declaredExact)
                     {
-                        if (pending.Body.Length + chunk.Length > declaredExact)
+                        if (needed > declaredExact)
                             throw new InvalidOperationException("Native TLS request body exceeds the declared body size.");
                     }
                     else
                     {
-                        if (pending.Body.Length + chunk.Length > NativeTlsTransport.MaxRequestBytes ||
-                            _pendingTlsBufferedBytes + chunk.Length > MaxPendingTlsBufferedBytes)
-                            throw new InvalidOperationException("Native TLS request body exceeds the upload limit.");
-                        pending.ReservedBytes += chunk.Length;
-                        _pendingTlsBufferedBytes += chunk.Length;
+                        if (pending.Body.Capacity < needed)
+                        {
+                            var grown = pending.Body.Capacity == 0 ? 256 : pending.Body.Capacity;
+                            while (grown < needed) grown = (int)Math.Min(NativeTlsTransport.MaxRequestBytes, (long)grown * 2);
+                            if (grown < needed) grown = needed;
+                            var growth = grown - pending.Body.Capacity;
+                            if (!_tlsMemoryBudget.TryReserve(growth))
+                                throw new InvalidOperationException("Native TLS request body exceeds the aggregate upload limit.");
+                            pending.ReservedBytes += growth;
+                            pending.Body.Capacity = grown;
+                        }
                     }
                     pending.Body.Write(chunk, 0, chunk.Length);
                 }
@@ -1144,22 +1346,26 @@ public partial class MainWindow : Window
                     long responseReserved = 0;
                     try
                     {
-                        try
+                        if (bodyStream.Length > 0)
                         {
-                            req.Body = bodyStream.Length > 0 ? bodyStream.ToArray() : null;
+                            if (bodyStream.TryGetBuffer(out var segment) && segment.Offset == 0 && segment.Array is not null)
+                            {
+                                req.Body = segment.Array;
+                                req.BodyLength = (int)bodyStream.Length;
+                            }
+                            else
+                            {
+                                req.Body = bodyStream.ToArray();
+                                req.BodyLength = req.Body.Length;
+                            }
                         }
-                        finally
+                        else
                         {
-                            bodyStream.Dispose();
+                            req.Body = null;
+                            req.BodyLength = 0;
                         }
-                        var response = await NativeTlsTransport.SendAsync(req, LoadTlsTestRoots(req.Url), cts.Token);
-                        lock (_pendingTlsLock)
-                        {
-                            if (_pendingTlsResponseBytes + response.Body.Length > MaxPendingTlsResponseBytes)
-                                throw new NativeTlsException("response-too-large", "Native TLS concurrent response memory exceeds the configured limit.");
-                            _pendingTlsResponseBytes += response.Body.Length;
-                            responseReserved = response.Body.Length;
-                        }
+                        var response = await NativeTlsTransport.SendAsync(req, LoadTlsTestRoots(req.Url), cts.Token, _tlsMemoryBudget);
+                        responseReserved = response.MemoryReservedBytes;
                         const int chunkSize = 192 * 1024;
                         for (var offset = 0; offset < response.Body.Length; offset += chunkSize)
                         {
@@ -1182,9 +1388,14 @@ public partial class MainWindow : Window
                     }
                     finally
                     {
+                        try { bodyStream.Dispose(); } catch { }
+                        if (responseReserved > 0)
+                        {
+                            try { _tlsMemoryBudget.Release(responseReserved); } catch { }
+                            responseReserved = 0;
+                        }
                         lock (_pendingTlsLock)
                         {
-                            if (responseReserved > 0) _pendingTlsResponseBytes = Math.Max(0, _pendingTlsResponseBytes - responseReserved);
                             RemovePendingLocked(id, pending);
                         }
                         cts.Dispose();
@@ -1212,57 +1423,84 @@ public partial class MainWindow : Window
         if (_pendingTls.TryGetValue(id, out var current) && ReferenceEquals(current, pending))
         {
             _pendingTls.Remove(id);
-            _pendingTlsBufferedBytes = Math.Max(0, _pendingTlsBufferedBytes - pending.ReservedBytes);
-            pending.ReservedBytes = 0;
+            if (pending.ReservedBytes > 0)
+            {
+                _tlsMemoryBudget.Release(pending.ReservedBytes);
+                pending.ReservedBytes = 0;
+            }
         }
     }
 
     private void ReapExpiredPendingTls()
     {
         var now = DateTime.UtcNow;
-        var expired = new List<PendingNativeTls>();
+        var expiredUnsent = new List<PendingNativeTls>();
+        var cancelSent = new List<PendingNativeTls>();
         lock (_pendingTlsLock)
         {
             foreach (var (id, pending) in _pendingTls.ToList())
             {
                 var age = now - pending.CreatedAtUtc;
-                var stale = !pending.Sent ? age > TimeSpan.FromSeconds(60) : age > TimeSpan.FromMinutes(15);
-                if (!stale) continue;
-                _pendingTls.Remove(id);
-                _pendingTlsBufferedBytes = Math.Max(0, _pendingTlsBufferedBytes - pending.ReservedBytes);
-                pending.ReservedBytes = 0;
-                expired.Add(pending);
+                if (!pending.Sent)
+                {
+                    if (age <= TimeSpan.FromSeconds(60)) continue;
+                    _pendingTls.Remove(id);
+                    if (pending.ReservedBytes > 0)
+                    {
+                        _tlsMemoryBudget.Release(pending.ReservedBytes);
+                        pending.ReservedBytes = 0;
+                    }
+                    expiredUnsent.Add(pending);
+                }
+                else if (age > TimeSpan.FromMinutes(15))
+                {
+                    // Sent requests stay registered until the worker actually
+                    // exits and releases its own reservations in its finally.
+                    cancelSent.Add(pending);
+                }
             }
         }
-        foreach (var pending in expired)
+        foreach (var pending in expiredUnsent)
         {
             try { pending.Cts.Cancel(); } catch { /* ignore */ }
-            if (!pending.Sent)
-            {
-                try { pending.Cts.Dispose(); } catch { /* ignore */ }
-                try { pending.Body.Dispose(); } catch { /* ignore */ }
-            }
+            try { pending.Cts.Dispose(); } catch { /* ignore */ }
+            try { pending.Body.Dispose(); } catch { /* ignore */ }
+        }
+        foreach (var pending in cancelSent)
+        {
+            try { pending.Cts.Cancel(); } catch { /* ignore */ }
         }
     }
 
     private void CleanupPendingTls()
     {
-        List<PendingNativeTls> items;
+        List<(string Id, PendingNativeTls Pending)> items;
+        var cancelSent = new List<PendingNativeTls>();
         lock (_pendingTlsLock)
         {
-            items = _pendingTls.Values.ToList();
-            _pendingTls.Clear();
-            _pendingTlsBufferedBytes = 0;
-            foreach (var pending in items) pending.ReservedBytes = 0;
+            items = _pendingTls.Where(entry => !entry.Value.Sent).Select(entry => (entry.Key, entry.Value)).ToList();
+            foreach (var (itemId, pending) in items)
+            {
+                _pendingTls.Remove(itemId);
+                if (pending.ReservedBytes > 0)
+                {
+                    _tlsMemoryBudget.Release(pending.ReservedBytes);
+                    pending.ReservedBytes = 0;
+                }
+            }
+            cancelSent.AddRange(_pendingTls.Values.Where(pending => pending.Sent));
         }
-        foreach (var pending in items)
+        foreach (var (_, pending) in items)
         {
             try { pending.Cts.Cancel(); } catch { /* ignore */ }
-            if (!pending.Sent)
-            {
-                try { pending.Cts.Dispose(); } catch { /* ignore */ }
-                try { pending.Body.Dispose(); } catch { /* ignore */ }
-            }
+            try { pending.Cts.Dispose(); } catch { /* ignore */ }
+            try { pending.Body.Dispose(); } catch { /* ignore */ }
+        }
+        foreach (var pending in cancelSent)
+        {
+            // The worker task owns the body stream/reservations until its
+            // finally removes the entry and releases the aggregate budget.
+            try { pending.Cts.Cancel(); } catch { /* ignore */ }
         }
     }
 

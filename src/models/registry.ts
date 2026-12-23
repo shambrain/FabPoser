@@ -283,7 +283,7 @@ export function modelsForPreset(preset: ModelPresetId): DepthModelDescriptor[] {
 
 export function defaultInputSizeFor(modelId: string, tieflingCompat: boolean): number {
   const m = getModel(modelId);
-  if (!m) return 1024;
+  if (!m || m.evaluationStatus !== 'integrated') return 0;
   if (m.family === 'da3') return 504;
   return tieflingCompat ? 1024 : 512;
 }

@@ -1,7 +1,17 @@
 import type { EditorState } from '../state/editorReducer';
 import type { CursorInfo } from './EditorCanvas';
 
-export function StatusBar({ state, fps, cursor }: { state: EditorState; fps: number; cursor?: CursorInfo | null }) {
+export function StatusBar({
+  state,
+  fps,
+  cursor,
+  statusLabel,
+}: {
+  state: EditorState;
+  fps: number;
+  cursor?: CursorInfo | null;
+  statusLabel?: string;
+}) {
   const { source, depthRaw, depthStatus, rendererMode, parallax, theme, editorMode, maskTool, depthTool, editView } = state;
   const ready = source !== null;
   const loading = depthStatus === 'loading';
@@ -9,13 +19,7 @@ export function StatusBar({ state, fps, cursor }: { state: EditorState; fps: num
     ? 'Empty project'
     : loading
       ? 'Generating depth…'
-      : state.dirty
-        ? 'Unsaved changes'
-        : state.savedAt
-          ? 'Saved'
-          : ready
-            ? 'Ready'
-            : 'Empty';
+      : (statusLabel ?? (state.dirty ? 'Unsaved changes' : state.savedAt ? 'Saved' : 'Ready'));
   const backendLabel = depthRaw
     ? depthRaw.metadata.source === 'model'
       ? `${depthRaw.metadata.family === 'da3' ? 'Depth Anything 3 Small' : 'Depth Anything V2 Small'} · ${depthRaw.metadata.provider === 'webgpu' ? 'WebGPU' : 'WASM'}${depthRaw.metadata.durationMs ? ` · ${(depthRaw.metadata.durationMs / 1000).toFixed(2)} s` : ''}`

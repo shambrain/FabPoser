@@ -15,6 +15,8 @@ public sealed class NativeTlsRequest
     public string Url { get; set; } = string.Empty;
     public Dictionary<string, string> Headers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public byte[]? Body { get; set; }
+    /// <summary>Optional explicit body length when Body reuses a larger pooled/stream buffer.</summary>
+    public int BodyLength { get; set; } = -1;
     public string? PinSha256 { get; set; }
     public int TimeoutMs { get; set; } = 30_000;
     public int MaxResponseBytes { get; set; } = 8 * 1024 * 1024;
@@ -26,6 +28,59 @@ public sealed class NativeTlsResponse
     public Dictionary<string, string> Headers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public byte[] Body { get; set; } = Array.Empty<byte>();
     public string? CertificatePinSha256 { get; set; }
+    /// <summary>Response bytes reserved from the supplied aggregate memory budget; caller must release.</summary>
+    public long MemoryReservedBytes { get; set; }
+}
+
+/// <summary>
+/// Thread-safe aggregate memory reservation for concurrent native TLS request
+/// and response bodies. Every successful reserve must be released exactly once;
+/// releasing more than was reserved fails loudly instead of leaking silently.
+/// </summary>
+public sealed class NativeTlsMemoryBudget
+{
+    private readonly object _lock = new();
+    private readonly long _limitBytes;
+    private long _reservedBytes;
+
+    public NativeTlsMemoryBudget(long limitBytes)
+    {
+        if (limitBytes <= 0) throw new ArgumentOutOfRangeException(nameof(limitBytes), "Memory budget must be positive.");
+        _limitBytes = limitBytes;
+    }
+
+    public long LimitBytes => _limitBytes;
+    public long ReservedBytes
+    {
+        get
+        {
+            lock (_lock) return _reservedBytes;
+        }
+    }
+
+    public bool TryReserve(long bytes)
+    {
+        if (bytes < 0) throw new ArgumentOutOfRangeException(nameof(bytes), "Reservation cannot be negative.");
+        if (bytes == 0) return true;
+        lock (_lock)
+        {
+            if (bytes > _limitBytes - _reservedBytes) return false;
+            _reservedBytes += bytes;
+            return true;
+        }
+    }
+
+    public void Release(long bytes)
+    {
+        if (bytes < 0) throw new ArgumentOutOfRangeException(nameof(bytes), "Release cannot be negative.");
+        if (bytes == 0) return;
+        lock (_lock)
+        {
+            if (bytes > _reservedBytes)
+                throw new InvalidOperationException("Native TLS memory budget release exceeds the reserved amount.");
+            _reservedBytes -= bytes;
+        }
+    }
 }
 
 public sealed class NativeTlsException : Exception
@@ -62,7 +117,8 @@ public static class NativeTlsTransport
     public static async Task<NativeTlsResponse> SendAsync(
         NativeTlsRequest request,
         X509Certificate2Collection? testTrustRoots = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        NativeTlsMemoryBudget? memoryBudget = null)
     {
         if (request is null) throw new NativeTlsException("invalid-request", "Request is missing.");
         if (!Uri.TryCreate(request.Url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
@@ -77,8 +133,9 @@ public static class NativeTlsTransport
         var method = (request.Method ?? string.Empty).ToUpperInvariant();
         if (method != "GET" && method != "POST" && method != "DELETE")
             throw new NativeTlsException("invalid-request", "Native TLS HTTP method is not allowed.");
-        if (request.Body is { Length: > MaxRequestBytes })
-            throw new NativeTlsException("invalid-request", "Native TLS request body exceeds the upload limit.");
+        var bodyLength = request.Body is null ? 0 : request.BodyLength >= 0 ? request.BodyLength : request.Body.Length;
+        if (request.Body is { } requestBody && (bodyLength < 0 || bodyLength > requestBody.Length || bodyLength > MaxRequestBytes))
+            throw new NativeTlsException("invalid-request", "Native TLS request body length is invalid or exceeds the upload limit.");
         var maxResponse = request.MaxResponseBytes <= 0 ? 2 * 1024 * 1024 : Math.Min(request.MaxResponseBytes, MaxResponseBytesLimit);
         var timeoutMs = Math.Clamp(request.TimeoutMs <= 0 ? 30_000 : request.TimeoutMs, 250, 300_000);
         string? pin = null;
@@ -174,11 +231,12 @@ public static class NativeTlsTransport
         }
         if (request.Body is not null)
         {
-            var content = new ByteArrayContent(request.Body);
+            var content = new ByteArrayContent(request.Body, 0, bodyLength);
             if (headers.TryGetValue("Content-Type", out var contentType))
                 content.Headers.TryAddWithoutValidation("Content-Type", contentType);
             message.Content = content;
         }
+        long responseReserved = 0;
         try
         {
             using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, linked.Token);
@@ -191,37 +249,69 @@ public static class NativeTlsTransport
             if (declared is > 0 && declared > maxResponse)
                 throw new NativeTlsException("response-too-large", "Native TLS response exceeds the configured byte limit.");
             await using var stream = await response.Content.ReadAsStreamAsync(linked.Token);
+            const int responseChunkSize = 65536;
+            if (memoryBudget is not null && !memoryBudget.TryReserve(responseChunkSize))
+                throw new NativeTlsException("response-too-large", "Native TLS concurrent response memory exceeds the configured aggregate limit.");
+            responseReserved += responseChunkSize;
             using var buffer = new MemoryStream();
-            var chunk = new byte[65536];
+            var chunk = new byte[responseChunkSize];
+            long total = 0;
             int read;
             while ((read = await stream.ReadAsync(chunk.AsMemory(0, chunk.Length), linked.Token)) > 0)
             {
-                if (buffer.Length + read > maxResponse)
+                if (total + read > maxResponse)
                     throw new NativeTlsException("response-too-large", "Native TLS response exceeds the configured byte limit.");
+                var needed = (int)Math.Min(maxResponse, Math.Max(total + read, buffer.Capacity == 0 ? responseChunkSize : (long)buffer.Capacity * 2));
+                var growth = needed - buffer.Capacity;
+                if (growth > 0)
+                {
+                    // Account the actual growing backing array before allocating it;
+                    // MemoryStream doubling and ToArray copies are both reserved.
+                    if (memoryBudget is not null && !memoryBudget.TryReserve(growth))
+                        throw new NativeTlsException("response-too-large", "Native TLS concurrent response memory exceeds the configured aggregate limit.");
+                    responseReserved += growth;
+                    buffer.Capacity = needed;
+                }
                 buffer.Write(chunk, 0, read);
+                total += read;
             }
+            if (memoryBudget is not null && !memoryBudget.TryReserve(total))
+                throw new NativeTlsException("response-too-large", "Native TLS concurrent response memory exceeds the configured aggregate limit.");
+            responseReserved += total;
+            var body = buffer.ToArray();
+            // Bounded base64/JSON chunk transfer overhead while the response is
+            // marshalled through WebView2; callers release it after final reply.
+            var encodingOverhead = ((total + 2) / 3) * 4 + 4096;
+            if (memoryBudget is not null && !memoryBudget.TryReserve(encodingOverhead))
+                throw new NativeTlsException("response-too-large", "Native TLS concurrent response memory exceeds the configured aggregate limit.");
+            responseReserved += encodingOverhead;
             return new NativeTlsResponse
             {
                 StatusCode = (int)response.StatusCode,
                 Headers = responseHeaders,
-                Body = buffer.ToArray(),
+                Body = body,
                 CertificatePinSha256 = observedPin,
+                MemoryReservedBytes = responseReserved,
             };
         }
         catch (NativeTlsException)
         {
+            if (responseReserved > 0) memoryBudget?.Release(responseReserved);
             throw;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            if (responseReserved > 0) memoryBudget?.Release(responseReserved);
             throw new NativeTlsException("cancelled", "Native TLS request was cancelled.");
         }
         catch (OperationCanceledException ex)
         {
+            if (responseReserved > 0) memoryBudget?.Release(responseReserved);
             throw new NativeTlsException("timeout", "Native TLS request timed out.", null, ex);
         }
         catch (HttpRequestException ex)
         {
+            if (responseReserved > 0) memoryBudget?.Release(responseReserved);
             var reason = validationReason ?? "network-error";
             if (validationReason is not null || ex.InnerException is AuthenticationException)
             {
@@ -229,6 +319,11 @@ public static class NativeTlsTransport
                 throw new NativeTlsException(code, $"Native TLS certificate validation failed ({reason}).", null, ex);
             }
             throw new NativeTlsException("network-error", "Native TLS request failed before a response.", null, ex);
+        }
+        catch
+        {
+            if (responseReserved > 0) memoryBudget?.Release(responseReserved);
+            throw;
         }
     }
 }

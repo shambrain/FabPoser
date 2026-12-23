@@ -1,0 +1,93 @@
+{
+  "startedAt": "2026-12-23T17:53:16.063Z",
+  "kind": "v081-native-tls-security-and-altered-download",
+  "checks": [
+    {
+      "name": "controlled mock protocol worker HTTPS server listening",
+      "pass": true,
+      "detail": "{\"service\": \"fabposer-seethrough-worker\", \"protocolVersion\": 1, \"workerVersion\": \"0.6.1\", \"endpointId\": \"security-mock-worker\", \"workerName\": \"Security Mock Protocol Worker\", \"listen\": \"127.0.0.1:13588\", \"mode\": \"mock\", \"mockMode\": true, \"tls\": true}\r"
+    },
+    {
+      "name": "desktop WebView2 diagnostic port opens",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "native TLS rejects wrong leaf pin",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (pin-mismatch).\",\"status\":null}"
+    },
+    {
+      "name": "native TLS rejects wrong hostname certificate",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (hostname-mismatch).\",\"status\":null}"
+    },
+    {
+      "name": "native TLS rejects expired certificate",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (expired-or-not-yet-valid).\",\"status\":null}"
+    },
+    {
+      "name": "native TLS rejects untrusted issuer",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"certificate-mismatch\",\"error\":\"Native TLS certificate validation failed (untrusted-issuer).\",\"status\":null}"
+    },
+    {
+      "name": "native TLS maps interrupted connection to clean error",
+      "pass": true,
+      "detail": "{\"kind\":\"error\",\"code\":\"network-error\",\"error\":\"Native TLS request failed before a response.\",\"status\":null}"
+    },
+    {
+      "name": "native TLS transport remains usable after interrupted connection",
+      "pass": true,
+      "detail": "{\"kind\":\"complete\",\"status\":200,\"headers\":{\"Connection\":\"keep-alive\",\"Content-Type\":\"application/json\",\"Date\":\"Wed, 23 Dec 2026 17:53:19 GMT\",\"Keep-Alive\":\"time"
+    },
+    {
+      "name": "native TLS pairing exchanges token for short-lived session",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "authenticated job creation works through native TLS",
+      "pass": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "job purge DELETE accepted through native TLS",
+      "pass": true,
+      "detail": "status=200 body={\"protocolVersion\": 1, \"jobId\": \"security-job-0001\", \"deleted\": true}"
+    },
+    {
+      "name": "stale job identifier rejected after purge",
+      "pass": true,
+      "detail": "status=404 body={\"protocolVersion\": 1, \"error\": {\"code\": \"job-not-found\", \"message\": \"Job id was not found or was already deleted.\"}}"
+    },
+    {
+      "name": "revoked pairing token/session is rejected by worker",
+      "pass": true,
+      "detail": "revoke=200 preflight=401"
+    },
+    {
+      "name": "altered download file is rejected by manifest SHA-256 verification in desktop UI",
+      "pass": true,
+      "detail": "Downloaded rgba hash for layer face does not match the manifest. | toast=Private reconstruction failed: Downloaded rgba hash for layer face does not match the manifest.×"
+    },
+    {
+      "name": "failed altered download cleaned up remote job directory",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "alteredDownloadUi": {
+    "error": "Downloaded rgba hash for layer face does not match the manifest.",
+    "review": false,
+    "status": "failedJob ui-my0flcuv-63w4vf · 25 progress eventsDownloaded rgba hash for layer face does not match the manifest.Structured stage progressstarted preflight: Mock protocol stage preflightcompleted preflight: Mock protocol stage preflight completed.started validate-source: Mock protocol stage validate-sourcecompleted validate-source: Mock protocol stage validate-source completed.started load-layerdi",
+    "toast": "Private reconstruction failed: Downloaded rgba hash for layer face does not match the manifest.×"
+  },
+  "requestLog": "2026-12-23T17:53:19Z\tPOST\t/v1/pair\t200\r\n2026-12-23T17:53:19Z\tPOST\t/v1/jobs\t200\r\n2026-12-23T17:53:19Z\tDELETE\t/v1/jobs/security-job-0001\t200\r\n2026-12-23T17:53:19Z\tGET\t/v1/jobs/security-job-0001\t404\r\n2026-12-23T17:53:19Z\tDELETE\t/v1/pair\t200\r\n2026-12-23T17:53:19Z\tGET\t/v1/preflight\t401\r\n2026-12-23T17:53:20Z\tGET\t/v1/health\t200\r\n2026-12-23T17:53:20Z\tPOST\t/v1/pair\t200\r\n2026-12-23T17:53:20Z\tGET\t/v1/preflight\t200\r\n2026-12-23T17:53:20Z\tPOST\t/v1/jobs\t200\r\n2026-12-23T17:53:20Z\tPOST\t/v1/jobs/ui-my0flcuv-63w4vf/source\t200\r\n2026-12-23T17:53:20Z\tPOST\t/v1/jobs/ui-my0flcuv-63w4vf\t200\r\n2026-12-23T17:53:20Z\tGET\t/v1/jobs/ui-my0flcuv-63w4vf/events\t200\r\n2026-12-23T17:53:20Z\tGET\t/v1/jobs/ui-my0flcuv-63w4vf/events\t200\r\n2026-12-23T17:53:20Z\tGET\t/v1/jobs/ui-my0flcuv-63w4vf/events\t200\r\n2026-12-23T17:53:20Z\tGET\t/v1/jobs/ui-my0flcuv-63w4vf/events\t200\r\n2026-12-23T17:53:20Z\tGET\t/v1/jobs/ui-my0flcuv-63w4vf/events\t200\r\n2026-12-23T17:53:20Z\tGET\t/v1/jobs/ui-my0flcuv-63w4vf/result\t200\r\n2026-12-23T17:53:20Z\tGET\t/v1/jobs/ui-my0flcuv-63w4vf/manifest\t200\r\n2026-12-23T17:53:21Z\tGET\t/v1/jobs/ui-my0flcuv-63w4vf/files/layers/00-face.png\t200\r\n2026-12-23T17:53:21Z\tPOST\t/v1/jobs/ui-my0flcuv-63w4vf/cancel\t200\r\n2026-12-23T17:53:21Z\tDELETE\t/v1/jobs/ui-my0flcuv-63w4vf\t200\r\n",
+  "finishedAt": "2026-12-23T17:53:22.058Z",
+  "summary": {
+    "total": 15,
+    "passed": 15
+  }
+}

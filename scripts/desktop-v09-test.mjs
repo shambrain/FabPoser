@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'tests', 'e2e-output', 'v09-desktop');
-const evidencePath = join(root, 'docs', 'evidence', 'v091-desktop-first-run.json');
+const evidencePath = join(root, 'docs', 'evidence', 'v092-desktop-first-run.json');
 const sourceFixture = join(root, 'tests', 'fixtures', 'generated', 'synthetic-character.png');
 const exe = join(root, 'desktop', 'FabPoser.Desktop', 'bin', 'Release', 'net10.0-windows', 'FabPoser.Desktop.exe');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -70,7 +70,7 @@ copyFileSync(sourceFixture, join(root, 'dist', servedSource));
 const checks = [];
 const evidence = {
   startedAt: new Date().toISOString(),
-  kind: 'fabposer-v091-desktop-first-run-manual-workflow',
+  kind: 'fabposer-v092-desktop-first-run-manual-workflow',
   scopeNote:
     'Actual built FabPoser.Desktop.exe/WebView2 on this Windows host with isolated user data and model directories. Clean-machine and second-PC validation are separate pending items.',
   checks,
@@ -161,7 +161,7 @@ try {
   }));
   check(
     'first run shows component checks, app version and desktop host/WebView2 status',
-    firstRun.components.includes('0.9.1') &&
+    firstRun.components.includes('0.9.2') &&
       firstRun.components.includes('Native Windows host bridge ready') &&
       /WebView2|\d+\.\d+\.\d+\.\d+/.test(firstRun.components) &&
       firstRun.components.includes('integrated models installed'),
@@ -178,9 +178,9 @@ try {
     `profiles=${firstRun.profiles.join(',')} ai=${firstRun.ai}`,
   );
   check(
-    'first run offers manual/CPU continuation and explicit model-manager path',
+    'first run offers manual/CPU continuation and explicit Model Library path',
     firstRun.text.includes('Continue in manual / CPU mode') &&
-      firstRun.text.includes('Continue & open Model Manager') &&
+      firstRun.text.includes('Open Model Library') &&
       firstRun.text.includes('no model is downloaded automatically'),
     firstRun.ai.slice(0, 220),
   );
@@ -191,41 +191,47 @@ try {
   const dismissed = await page.evaluate(() => window.localStorage.getItem('fabposer-first-run-v090'));
   check('continuing manual mode dismisses first run and persists onboarding completion', dismissed === '1', String(dismissed));
 
-  // Model manager reflects models served from the separate user cache.
-  await page.click('[data-testid=model-manager] summary');
-  await page.waitForSelector('[data-testid=model-row-da2-vits-quant]', { timeout: 15000 });
-  const modelRow = ((await page.textContent('[data-testid="model-row-da2-vits-quant"]')) || '').replace(/\s+/g, ' ');
-  const modelManagerText = ((await page.textContent('[data-testid="model-manager"]')) || '').replace(/\s+/g, ' ');
+  // Model Library reflects models served from the separate user cache.
+  await page.click('[data-testid=open-model-library]');
+  await page.waitForSelector('[data-testid=model-library]', { timeout: 15000 });
+  await page.click('[data-testid=model-library-nav-installed]');
+  await page.waitForSelector('[data-testid=model-card-da2-vits-quant]', { timeout: 15000 });
+  await page.waitForSelector('[data-testid=model-detail-panel-da2-vits-quant]', { timeout: 15000 });
+  await page.waitForSelector('[data-testid=installed-path-da2-vits-quant-0]', { timeout: 15000 });
+  const modelRow = ((await page.textContent('[data-testid="model-card-da2-vits-quant"]')) || '').replace(/\s+/g, ' ');
+  const modelLibraryText = ((await page.textContent('[data-testid="model-library"]')) || '').replace(/\s+/g, ' ');
   check(
-    'model manager serves user-cache installed.json and shows revision, size and checksum metadata',
+    'Model Library serves user-cache installed.json and shows revision, size, checksum and paths',
     modelRow.includes('INSTALLED') &&
-      modelRow.includes('revision') &&
+      /Revision/i.test(modelRow) &&
       /MB|GB/.test(modelRow) &&
-      modelRow.includes('SHA-256') &&
-      modelManagerText.includes('Desktop installs keep models in the user model cache'),
+      modelLibraryText.includes('SHA-256') &&
+      modelLibraryText.includes('depthanythingv2-vits-dynamic-quant.onnx') &&
+      modelLibraryText.includes(modelsDir),
     modelRow.slice(0, 300),
   );
+  await page.click('[data-testid=model-library-nav-available]');
   check(
-    'model manager exposes explicit verified install actions for missing desktop models',
+    'Model Library exposes explicit verified install actions for missing desktop models',
     (await page.locator('[data-testid=model-install-da3-small-onnx]').count()) === 1 &&
       (await page.locator('[data-testid=model-install-da2-vits-quant]').count()) === 0,
   );
 
+  await page.click('[data-testid=model-library-nav-installed]');
+  await page.waitForSelector('[data-testid=model-card-da2-vits-quant]');
   await page.click('[data-testid=model-delete-da2-vits-quant]');
-  await page.waitForSelector('[data-testid=model-delete-confirm-da2-vits-quant]', { timeout: 10000 });
-  const confirmText = ((await page.textContent('[data-testid="model-row-da2-vits-quant"]')) || '').replace(/\s+/g, ' ');
+  await page.waitForSelector('[data-testid=model-delete-dialog]', { timeout: 10000 });
+  const confirmText = ((await page.textContent('[data-testid="model-delete-dialog"]')) || '').replace(/\s+/g, ' ');
   check(
-    'model deletion requires explicit confirmation and explains saved projects keep depth assets',
-    confirmText.includes('Delete cached weights?') && confirmText.includes('Saved projects keep their depth assets'),
-    confirmText.slice(0, 220),
+    'model deletion requires explicit confirmation and explains saved projects keep embedded assets',
+    confirmText.includes('Delete Depth Anything V2 Small (quantized dynamic)?') &&
+      confirmText.includes('Saved FabPoser projects keep their embedded source, depth and scene assets and are not modified.') &&
+      confirmText.includes(modelsDir),
+    confirmText.slice(0, 240),
   );
   evidence.data.modelRowBeforeDelete = modelRow;
-  await page.click('[data-testid=model-delete-confirm-da2-vits-quant]');
-  await page.waitForFunction(
-    () => (document.querySelector('[data-testid="model-row-da2-vits-quant"]')?.textContent || '').includes('NOT INSTALLED'),
-    null,
-    { timeout: 20000 },
-  );
+  await page.click('[data-testid=model-delete-confirm]');
+  await page.waitForSelector('[data-testid=model-card-da2-vits-quant]', { state: 'detached', timeout: 20000 });
   const installedAfterDelete = JSON.parse(readFileSync(join(modelsDir, 'installed.json'), 'utf8'));
   check(
     'confirmed delete removes only cached model files and preserves unrelated user project data',
@@ -235,6 +241,8 @@ try {
       readFileSync(sentinelProject).equals(sentinelBytes),
     `models=${Object.keys(installedAfterDelete.models || {}).join(',')} sentinel=${readFileSync(sentinelProject, 'utf8').slice(0, 20)}`,
   );
+  await page.click('[data-testid=model-library-back]');
+  await page.waitForSelector('[data-testid=model-library]', { state: 'detached' });
 
   // Manual editing workflow without any installed model.
   const sourceBytes = readFileSync(sourceFixture);

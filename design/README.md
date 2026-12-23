@@ -101,3 +101,7 @@ tokens are reused from existing panels; human-readable handoff is in
 ## v0.9.1 release-candidate handoff update (2026-12-22)
 
 Model Manager source/disk metadata, live desktop progress, Windows 10 compatibility-only warning and online/offline installer/signing changes are documented in `docs/design/DEVELOPER-HANDOFF.md`. FigCraft `design/FabPoser.figcraft` was not modified because the configured FigCraft automation root rejected reading the repository path; no editable-design update is claimed.
+
+## v0.9.2 Model Library design update status (2026-12-23)
+
+The connected FigCraft MCP automation root is confined to `<user>\I-Total-Transfer-FigCraft` and cannot open or save the repository's `design/FabPoser.figcraft`. The editable source was therefore **not changed** for v0.9.2. The intended Model Library page specification and exact limitation are documented in `docs/design/v092-model-library-handoff.md` and `docs/design/DEVELOPER-HANDOFF.md`; runtime screenshots under `docs/evidence/v092-model-library-*.png` are application evidence, not FigCraft exports. See the untracked v0.9.2 brief requirement to add the Model Library page to the actual editable source once FigCraft can access this repository.

@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v092-desktop-data-safety",
+  "startedAt": "2026-12-23T17:51:27.128Z",
+  "scopeNote": "Actual built FabPoser.Desktop.exe/WebView2 on the qualification host with isolated data/model/output directories. Abrupt termination is an intentional process kill simulating a crash; it is not a literal VHD disk-full or electrical power-loss test. Native ACL checks are also covered exhaustively by FabPoser.Desktop.SecurityTests.",
+  "paths": {
+    "dataDir": "<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\data",
+    "recoveryFile": "<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\data\\Recovery\\autosave-v1.fabposer",
+    "recoveryMeta": "<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\data\\Recovery\\autosave-v1.json",
+    "explicitSaveDestination": "<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\explicit-save.fabposer",
+    "preservedUserProject": "<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\data\\Projects\\preserved-user-project.fabposer"
+  },
+  "checks": [
+    {
+      "name": "fresh native profile contains no recovery snapshot or destination overwrite before work starts",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "native autosave writes a bounded schema-v5 FPOSBIN1 snapshot plus metadata to the fixed Recovery path, not the destination or user project folder",
+      "pass": true,
+      "detail": "status=Unsaved changes · recovery snapshot saved bytes=281763 meta={\"schemaVersion\":1,\"kind\":\"fabposer-autosave\",\"projectName\":\"synthetic-character.fabposer\",\"bytes\":281763,\"savedAtUtc\":\"2026-12-23T17:51:45.8399347Z\"} entries=autosave-v1.fabposer,autosave-v1.json"
+    },
+    {
+      "name": "native Recovery directory has a protected least-privilege ACL (no inherited broad Users/Everyone access)",
+      "pass": true,
+      "detail": "{\"entries\":[{\"identity\":\"NT AUTHORITY\\\\SYSTEM\",\"type\":\"Allow\",\"rights\":\"FullControl\",\"inherited\":false},{\"identity\":\"BUILTIN\\\\Administrators\",\"type\":\"Allow\",\"rights\":\"FullControl\",\"inherited\":false},{\"identity\":\"<current-user>\",\"type\":\"Allow\",\"rights\":\"FullControl\",\"inherited\":false}]}"
+    },
+    {
+      "name": "closing a dirty native window is blocked by the host and opens the unsaved-changes dialog; Cancel keeps the app and source intact",
+      "pass": true,
+      "detail": "title=Close FabPoser with unsaved changes? alive=true"
+    },
+    {
+      "name": "abrupt process termination after autosave leaves the complete recovery snapshot and metadata intact for the next session",
+      "pass": true,
+      "detail": "recovery={\"magic\":\"FPOSBIN1\",\"bytes\":281763,\"schemaVersion\":5,\"appVersion\":\"0.9.2\",\"name\":\"Untitled project\",\"sourceSha256\":\"4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e\",\"sha256\":\"4caac2a29388fb296308f5dbddc9ac64651328ca9741a705bfc5d56d70e9306f\"}"
+    },
+    {
+      "name": "relaunch discovers the native recovery snapshot and prompts with project name, size and non-destructive wording",
+      "pass": true,
+      "detail": "RECOVERY SNAPSHOTRecover unsaved work?A bounded autosave recovery snapshot was found from a previous session. Recovering loads it through the normal project parser and marks it unsaved; it will never silently overwrite a saved destination until you explicitly save.Projectsynthetic-character.fabposer"
+    },
+    {
+      "name": "recovering loads the snapshot through the normal project parser and keeps it explicitly unsaved/dirty",
+      "pass": true,
+      "detail": "status=Unsaved changes source=synthetic-character.png"
+    },
+    {
+      "name": "explicit Save atomically replaces the pre-existing destination (only now), marks Saved locally and clears the recovery slot",
+      "pass": true,
+      "detail": "saved=Saved locally header={\"magic\":\"FPOSBIN1\",\"bytes\":281763,\"schemaVersion\":5,\"appVersion\":\"0.9.2\",\"name\":\"Untitled project\",\"sourceSha256\":\"4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e\",\"sha256\":\"d91a6ff0f496\"} cleared=true"
+    },
+    {
+      "name": "after a confirmed save, New project proceeds without guard and still leaves no recovery snapshot",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "close guard Save writes the new project atomically to the destination, clears recovery and then exits the desktop host",
+      "pass": true,
+      "detail": "exited=true oldHash=d91a6ff0f496 newHash=3e812d765da7 source=68e2ca40cbb6"
+    },
+    {
+      "name": "close guard Discard exits without writing and leaves the existing destination and user project data untouched",
+      "pass": true,
+      "detail": "exited=true destinationUnchanged=true"
+    },
+    {
+      "name": "corrupt native recovery file is rejected by the normal project parser, shows an explicit error and can be discarded explicitly",
+      "pass": true,
+      "detail": "error=Recovery failedThe recovery snapshot failed project validation and was not loaded."
+    }
+  ],
+  "observed": {
+    "acl": {
+      "entries": [
+        {
+          "identity": "NT AUTHORITY\\SYSTEM",
+          "type": "Allow",
+          "rights": "FullControl",
+          "inherited": false
+        },
+        {
+          "identity": "BUILTIN\\Administrators",
+          "type": "Allow",
+          "rights": "FullControl",
+          "inherited": false
+        },
+        {
+          "identity": "<current-user>",
+          "type": "Allow",
+          "rights": "FullControl",
+          "inherited": false
+        }
+      ]
+    },
+    "autosave": {
+      "statusBeforeAutosave": "Unsaved changes",
+      "autosaveStatus": "Unsaved changes · recovery snapshot saved",
+      "recoveryBytes": 281763,
+      "meta": {
+        "schemaVersion": 1,
+        "kind": "fabposer-autosave",
+        "projectName": "synthetic-character.fabposer",
+        "bytes": 281763,
+        "savedAtUtc": "2026-12-23T17:51:45.8399347Z"
+      },
+      "recoveryParsed": {
+        "magic": "FPOSBIN1",
+        "bytes": 281763,
+        "schemaVersion": 5,
+        "appVersion": "0.9.2",
+        "name": "Untitled project",
+        "sourceSha256": "4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e",
+        "sha256": "4caac2a29388fb296308f5dbddc9ac64651328ca9741a705bfc5d56d70e9306f"
+      },
+      "recoveryDirEntries": [
+        "autosave-v1.fabposer",
+        "autosave-v1.json"
+      ]
+    },
+    "explicitSave": {
+      "preSaveStatus": "Unsaved changes",
+      "savedStatus": "Saved locally",
+      "savedHeader": {
+        "magic": "FPOSBIN1",
+        "bytes": 281763,
+        "schemaVersion": 5,
+        "appVersion": "0.9.2",
+        "name": "Untitled project",
+        "sourceSha256": "4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e",
+        "sha256": "d91a6ff0f496794e19f00d40b48ae3a0045a3ef470caadfd40f562501f446941"
+      },
+      "recoveryClearedAfterSave": true
+    },
+    "closeSaveLogTail": "08780Z data-root=<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\data models-root=<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\models packaged=False\r\n2026-12-23T17:51:48.2020694Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-23T17:51:50.2641610Z navigation-completed-success\r\n2026-12-23T17:51:51.0260844Z stream-save-request method=OPTIONS path=/__fabposer/save\r\n2026-12-23T17:51:51.0314151Z stream-save-request method=POST path=/__fabposer/save\r\n2026-12-23T17:51:51.0430600Z stream-save-ok bytes=281763 path=<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\explicit-save.fabposer\r\n2026-12-23T17:51:51.0474502Z recovery-cleared\r\n2026-12-23T17:51:51.0594888Z recovery-cleared\r\n2026-12-23T17:51:51.1560768Z window-close-requested dirty-hint=True\r\n2026-12-23T17:51:51.1567315Z window-close-requested dirty-hint=True\r\n2026-12-23T17:51:51.2439548Z stream-save-request method=OPTIONS path=/__fabposer/save\r\n2026-12-23T17:51:51.2584515Z stream-save-request method=POST path=/__fabposer/save\r\n2026-12-23T17:51:51.2622507Z stream-save-ok bytes=1084489 path=<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\explicit-save.fabposer\r\n2026-12-23T17:51:51.2651160Z recovery-cleared\r\n",
+    "discardCloseLogTail": "2026-12-23T17:51:51.6649057Z window-created baseDir=<repo>\\desktop\\FabPoser.Desktop\\bin\\Release\\net10.0-windows\\\r\n2026-12-23T17:51:51.7846769Z window=$1440x$900 workarea=1920x1046\r\n2026-12-23T17:51:51.8335068Z remote-debugging-port=13439\r\n2026-12-23T17:51:51.8430615Z webview2-runtime=159.0.4402.78\r\n2026-12-23T17:51:52.0969154Z data-root=<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\data models-root=<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\models packaged=False\r\n2026-12-23T17:51:52.0979315Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-23T17:51:54.1349890Z navigation-completed-success\r\n2026-12-23T17:51:55.2838374Z window-close-requested dirty-hint=True\r\n2026-12-23T17:51:55.2843309Z window-close-requested dirty-hint=True\r\n2026-12-23T17:51:55.3449425Z recovery-cleared\r\n",
+    "corrupt-recovery-clean-exitLogTail": "2026-12-23T17:51:55.7448790Z window-created baseDir=<repo>\\desktop\\FabPoser.Desktop\\bin\\Release\\net10.0-windows\\\r\n2026-12-23T17:51:55.8689249Z window=$1440x$900 workarea=1920x1046\r\n2026-12-23T17:51:55.9231248Z remote-debugging-port=13450\r\n2026-12-23T17:51:55.9340211Z webview2-runtime=159.0.4402.78\r\n2026-12-23T17:51:56.1919432Z data-root=<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\data models-root=<repo>\\tests\\e2e-output\\v092-data-safety-desktop\\models packaged=False\r\n2026-12-23T17:51:56.1929915Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-23T17:51:58.2234623Z navigation-completed-success\r\n2026-12-23T17:51:58.8648376Z recovery-cleared\r\n2026-12-23T17:51:58.8961677Z window-close-requested dirty-hint=False\r\n2026-12-23T17:51:58.8967208Z window-close-requested dirty-hint=False\r\n"
+  },
+  "finishedAt": "2026-12-23T17:51:59.294Z",
+  "summary": {
+    "total": 12,
+    "passed": 12
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v092-data-safety-browser",
+  "startedAt": "2026-12-23T17:47:27.194Z",
+  "scopeNote": "Browser development mode against vite preview (no native host). Native recovery ACLs, atomic writes, close guard and save dialog paths are verified by the desktop and C# suites.",
+  "checks": [
+    {
+      "name": "browser save triggers a real download but stays dirty in Download-requested state, never Saved locally",
+      "pass": true,
+      "detail": "file=synthetic-character.fabposer status=Download requested — confirm in browser subtitle=Untitled project · Download requested — confirm in browser"
+    },
+    {
+      "name": "dirty New/Open guard intercepts replacement and explains an unconfirmed browser download instead of discarding",
+      "pass": true,
+      "detail": "UNSAVED CHANGESStart a new project?This project has unsaved changes. Save them first, discard them and start a new project, or cancel to keep editing.Save failedBrowser download was only requested, not confirmed. Choose Discard changes to continue, or Cancel t"
+    },
+    {
+      "name": "cancelling the unsaved guard preserves the editor session and dirty state",
+      "pass": true,
+      "detail": "Download requested — confirm in browser"
+    },
+    {
+      "name": "explicitly discarding the guard abandons the project and leaves no recovery snapshot",
+      "pass": true,
+      "detail": "null"
+    },
+    {
+      "name": "autosave writes a bounded schema-v1 recovery snapshot to IndexedDB while leaving the project dirty",
+      "pass": true,
+      "detail": "{\"recoveryStatus\":\"Unsaved changes · recovery snapshot saved\",\"recoveryRecord\":{\"bytes\":281763,\"size\":281763,\"schemaVersion\":1,\"projectName\":\"synthetic-character.png\",\"magic\":\"FPOSBIN1\"}}"
+    },
+    {
+      "name": "autosave never clears the unsaved guard — dirty New still prompts",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "manual save during an in-flight autosave settles that autosave without overlapping recovery writes, then requests exactly one unconfirmed download",
+      "pass": true,
+      "detail": "{\"clauses\":{\"suggested\":true,\"inFlight\":true,\"oneDownload\":true,\"noStarts\":true,\"noCompletes\":true,\"downloadName\":true,\"autoStatus\":true,\"savingStatus\":true,\"finalStatus\":true},\"finalStatus\":\"Download requested — confirm in browser\",\"suggested\":\"synthetic-character.fabposer\",\"click\":{\"at\":3895.7000000178814,\"recoveryCount\":1,\"status\":\"Autosaving recovery…\"},\"download\":{\"name\":\"synthetic-character.fabposer\",\"at\":5962.5,\"recoveryCount\":1},\"statuses\":[\"Empty project\",\"Generating depth…\",\"Unsaved changes\",\"Autosaving recovery…\",\"Unsaved changes · recovery snapshot saved\",\"Autosaving recovery…\",\"Sa"
+    },
+    {
+      "name": "fresh session discovers the recovery snapshot, suppresses First-Run while prompting and explains non-destructive recovery",
+      "pass": true,
+      "detail": "RECOVERY SNAPSHOTRecover unsaved work?A bounded autosave recovery snapshot was found from a previous session. Recovering loads it through the normal project parser and marks it unsaved; it will never silently overwrite a saved destination until you explicitly "
+    },
+    {
+      "name": "recovery dialog moves focus to the primary Recover action",
+      "pass": true,
+      "detail": "focus=recovery-recover"
+    },
+    {
+      "name": "recovered work loads through the normal parser and remains unsaved/dirty (guard still protects it)",
+      "pass": true,
+      "detail": "Unsaved changes"
+    },
+    {
+      "name": "corrupt recovery data is rejected by the normal project parser with an explicit error and no source loaded",
+      "pass": true,
+      "detail": "{\"corruptName\":true,\"corruptDialogCount\":1,\"corruptSourceLabel\":\"No image loaded\",\"corruptEmptyVisible\":true,\"corruptError\":\"Recovery failedThe recovery snapshot failed project validation and was not loaded.\",\"dialog\":\"RECOVERY SNAPSHOTRecover unsaved work?A bounded autosave recovery snapshot was found from a previous session. Recovering loads it through the normal project parser and marks it unsaved; it will never silently overwrite a saved destination until you explicitly save.Projectcorrupt-snapshot.fabposerSna\"}"
+    },
+    {
+      "name": "explicit Discard snapshot clears the corrupt recovery slot and starts with an empty workspace",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors during data-safety flows",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "observed": {
+    "initialStatus": "Unsaved changes",
+    "downloadStatus": "Download requested — confirm in browser",
+    "downloadSubtitle": "Untitled project · Download requested — confirm in browser",
+    "autosave": {
+      "recoveryStatus": "Unsaved changes · recovery snapshot saved",
+      "recoveryRecord": {
+        "bytes": 281763,
+        "size": 281763,
+        "schemaVersion": 1,
+        "projectName": "synthetic-character.png",
+        "magic": "FPOSBIN1"
+      }
+    },
+    "serialization": {
+      "click": {
+        "at": 3895.7000000178814,
+        "recoveryCount": 1,
+        "status": "Autosaving recovery…"
+      },
+      "download": {
+        "name": "synthetic-character.fabposer",
+        "at": 5962.5,
+        "recoveryCount": 1
+      },
+      "completes": [
+        3115.9000000059605
+      ],
+      "downloadCount": 1,
+      "recoveryStartsDuringManual": 0,
+      "recoveryCompletesDuringManual": 0,
+      "statuses": [
+        "Empty project",
+        "Generating depth…",
+        "Unsaved changes",
+        "Autosaving recovery…",
+        "Unsaved changes · recovery snapshot saved",
+        "Autosaving recovery…",
+        "Saving project…",
+        "Download requested — confirm in browser"
+      ],
+      "recoveryInFlightAtClick": true
+    }
+  },
+  "finishedAt": "2026-12-23T17:47:40.011Z",
+  "summary": {
+    "total": 13,
+    "passed": 13
+  }
+}

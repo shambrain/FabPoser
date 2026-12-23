@@ -34,6 +34,8 @@ export function bridgeAvailable(): boolean {
 export interface SaveTransferOptions {
   onProgress?: (sentBytes: number, totalBytes: number) => void;
   signal?: AbortSignal;
+  /** Save to the fixed native autosave recovery slot (desktop host only). */
+  recovery?: boolean;
 }
 
 interface StreamSaveResponse extends HostResponse {
@@ -132,7 +134,7 @@ async function saveLocalBlobChunked(suggestedName: string, blob: Blob, mime: str
       const chunk = blob.slice(offset, end);
       const url =
         `https://fabposer-native.local/__fabposer/save?name=${encodeURIComponent(suggestedName)}` +
-        `&mime=${encodeURIComponent(mime)}&size=${total}&uploadId=${uploadId}&offset=${offset}&chunkSize=${chunk.size}&final=${isFinal ? 1 : 0}`;
+        `&mime=${encodeURIComponent(mime)}&size=${total}&uploadId=${uploadId}&offset=${offset}&chunkSize=${chunk.size}&final=${isFinal ? 1 : 0}${options.recovery ? '&recovery=1' : ''}`;
       const response = await postSaveChunk(url, chunk, options.signal, (loaded) =>
         options.onProgress?.(Math.min(total, offset + loaded), total),
       );
@@ -176,7 +178,7 @@ export async function saveLocalBlob(
     if (blob.size > CHUNKED_SAVE_THRESHOLD_BYTES) return saveLocalBlobChunked(suggestedName, blob, mime, options);
     return new Promise<string | null>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      const url = `https://fabposer-native.local/__fabposer/save?name=${encodeURIComponent(suggestedName)}&mime=${encodeURIComponent(mime)}&size=${blob.size}`;
+      const url = `https://fabposer-native.local/__fabposer/save?name=${encodeURIComponent(suggestedName)}&mime=${encodeURIComponent(mime)}&size=${blob.size}${options.recovery ? '&recovery=1' : ''}`;
       let settled = false;
       const cleanup = () => {
         options.signal?.removeEventListener('abort', onAbort);
@@ -320,6 +322,8 @@ export interface HostEnvironmentInfo {
   webRoot: string;
   dataRoot: string;
   modelsRoot: string;
+  defaultModelsRoot: string;
+  modelsRootIsDefault: boolean;
   packaged: boolean;
   gpus: HostGpuInfo[];
 }
@@ -335,12 +339,79 @@ export interface ModelInstallFile {
   bytes: number;
 }
 
+export interface InstalledModelFileInfo {
+  file: string;
+  path: string;
+  expectedBytes: number;
+  actualBytes: number;
+  exists: boolean;
+  sha256: string;
+}
+
+export interface InstalledModelInfo {
+  modelId: string;
+  revision: string;
+  installedAt: string;
+  license: string;
+  totalInstalledBytes: number;
+  files: InstalledModelFileInfo[];
+}
+
+export interface PartialModelInfo {
+  file: string;
+  path: string;
+  bytes: number;
+  hasVerifiedSidecar: boolean;
+  verifiedBytes: number;
+}
+
+export interface ModelLibraryInfo {
+  modelsRoot: string;
+  installedManifestPath: string;
+  freeDiskBytes: number;
+  totalInstalledBytes: number;
+  models: InstalledModelInfo[];
+  partials: PartialModelInfo[];
+  metadataErrors: string[];
+}
+
+export interface ModelVerificationFile {
+  file: string;
+  path: string;
+  expectedSha256: string;
+  actualSha256: string;
+  expectedBytes: number;
+  actualBytes: number;
+  ok: boolean;
+  error: string;
+}
+
+export interface ModelVerificationResult {
+  modelId: string;
+  ok: boolean;
+  verifiedAt: string;
+  files: ModelVerificationFile[];
+  errors: string[];
+}
+
+export interface ProjectRecoveryInfo {
+  exists: boolean;
+  bytes: number;
+  modifiedAtUtc: string;
+  metadataVersion?: number | null;
+  savedAtUtc?: string | null;
+  projectName?: string | null;
+}
+
 interface HostMessageReply {
   id?: string;
   ok?: boolean;
   error?: string;
   code?: string;
   info?: HostEnvironmentInfo;
+  library?: ModelLibraryInfo;
+  verification?: ModelVerificationResult;
+  recovery?: ProjectRecoveryInfo;
   event?: string;
   loaded?: number;
   total?: number;
@@ -483,6 +554,72 @@ export async function deleteModelFileSet(modelId: string): Promise<void> {
     id: `model-delete-${++seq}-${Date.now()}`,
     command: 'modelDelete',
     modelId,
+  });
+}
+
+export async function getModelLibraryInfo(): Promise<ModelLibraryInfo | null> {
+  const host = getWebView();
+  if (!host) return null;
+  const reply = await waitForHostReply(host, { id: `model-library-${++seq}-${Date.now()}`, command: 'modelLibraryInfo' });
+  return reply.library ?? null;
+}
+
+export async function verifyModelInstall(modelId: string): Promise<ModelVerificationResult> {
+  const host = getWebView();
+  if (!host) throw hostCommandError('Model verification requires the desktop host.', 'invalid-request');
+  const reply = await waitForHostReply(host, {
+    id: `model-verify-${++seq}-${Date.now()}`,
+    command: 'modelVerify',
+    modelId,
+  });
+  if (!reply.verification) throw hostCommandError('Desktop host returned no verification result.', 'invalid-response');
+  return reply.verification;
+}
+
+export async function openModelDirectory(): Promise<void> {
+  const host = getWebView();
+  if (!host) throw hostCommandError('Opening the model directory requires the desktop host.', 'invalid-request');
+  await waitForHostReply(host, { id: `model-open-${++seq}-${Date.now()}`, command: 'modelOpenDirectory' });
+}
+
+export async function getRecoveryInfo(): Promise<ProjectRecoveryInfo | null> {
+  const host = getWebView();
+  if (!host) return null;
+  const reply = await waitForHostReply(host, { id: `recovery-info-${++seq}-${Date.now()}`, command: 'getRecoveryInfo' });
+  return reply.recovery ?? null;
+}
+
+export async function loadRecoveryBlob(): Promise<Blob> {
+  if (!getWebView()) throw hostCommandError('Project recovery loading requires the desktop host.', 'invalid-request');
+  const res = await fetch('https://fabposer-native.local/__fabposer/recovery', { cache: 'no-store' });
+  if (res.status === 404) throw hostCommandError('No recovery project exists.', 'not-found');
+  if (!res.ok) throw hostCommandError(`Could not read recovery project (HTTP ${res.status}).`, 'recovery-read-failed');
+  return await res.blob();
+}
+
+export async function clearRecovery(): Promise<void> {
+  const host = getWebView();
+  if (!host) return;
+  await waitForHostReply(host, { id: `recovery-clear-${++seq}-${Date.now()}`, command: 'clearRecovery' });
+}
+
+export async function setDocumentDirty(dirty: boolean): Promise<void> {
+  const host = getWebView();
+  if (!host) return;
+  await waitForHostReply(host, {
+    id: `dirty-${++seq}-${Date.now()}`,
+    command: 'setDocumentDirty',
+    dirty,
+  });
+}
+
+export async function sendCloseDecision(confirm: boolean): Promise<void> {
+  const host = getWebView();
+  if (!host) return;
+  await waitForHostReply(host, {
+    id: `close-decision-${++seq}-${Date.now()}`,
+    command: 'closeDecision',
+    confirm,
   });
 }
 

@@ -46,7 +46,7 @@ Directory.CreateDirectory(modelsRoot);
 using var server = new LoopbackHttpServer();
 try
 {
-    var manager = new ModelCacheManager(modelsRoot, allowLoopbackHttpForTests: true);
+    var manager = new ModelCacheManager(modelsRoot, allowLoopbackHttpForTests: true, enforcePinnedCatalog: false);
 
     // 1. Filename and URL validation rejects traversal and non-https hosts.
     foreach (var bad in new[] { "../escape.onnx", "sub/file.onnx", "..\\escape.onnx", "..", "", "bad\0name" })
@@ -450,6 +450,83 @@ try
         "pinned desktop catalog accepts raw GitHub pinned revision URL and rejects altered hash requests",
         true,
         "da2-vits-fp16 catalog validation");
+
+    // 8c. Library inspection exposes validated installed paths, sizes, partials and metadata errors.
+    {
+        await File.WriteAllTextAsync(Path.Combine(modelsRoot, "model.onnx"), "tiny");
+        await File.WriteAllTextAsync(Path.Combine(modelsRoot, "model.onnx_data"), "tiny2");
+        await File.WriteAllTextAsync(
+            installedPath,
+            JsonSerializer.Serialize(
+                new
+                {
+                    schemaVersion = 1,
+                    generatedAt = DateTime.UtcNow.ToString("O"),
+                    models = new Dictionary<string, object>
+                    {
+                        ["da3-small-onnx"] = new
+                        {
+                            revision = "0b6a7f3bf5595f9950b91389e0da3a0de130324c",
+                            installedAt = "2026-12-23T00:00:00Z",
+                            license = "Apache-2.0",
+                            files = new[]
+                            {
+                                new { file = "model.onnx", bytes = 640691, sha256 = "396008798244a074297fd88e450433b1357fc687f534939375c804ded86e7b2a" },
+                                new { file = "model.onnx_data", bytes = 104702464, sha256 = "802bb24741e67f5bb2b369fc64d40afe11439cc895d676d658d65cfb75c9860f" },
+                            },
+                        },
+                    },
+                },
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        var partialPath = Path.Combine(modelsRoot, "model.onnx.part");
+        await File.WriteAllTextAsync(partialPath, "abc");
+        var prefixSha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("abc"))).ToLowerInvariant();
+        await File.WriteAllTextAsync(
+            partialPath + ".meta",
+            JsonSerializer.Serialize(new PartialDownloadMeta
+            {
+                ExpectedSha256 = "396008798244a074297fd88e450433b1357fc687f534939375c804ded86e7b2a",
+                ExpectedBytes = 640691,
+                VerifiedBytes = 3,
+                PrefixSha256 = prefixSha,
+            }));
+        var library = manager.GetLibraryInfo();
+        var installed = library.Models.SingleOrDefault(m => m.ModelId == "da3-small-onnx");
+        Check(
+            "GetLibraryInfo returns validated installed paths, sizes and verified partials",
+            installed is not null &&
+                installed.Files.Count == 2 &&
+                installed.Files.All(f => f.Exists && f.Path.StartsWith(modelsRoot, StringComparison.OrdinalIgnoreCase)) &&
+                library.Partials.Any(p => p.File == "model.onnx.part" && p.HasVerifiedSidecar && p.VerifiedBytes == 3) &&
+                library.MetadataErrors.Count == 0,
+            $"models={library.Models.Count} partials={library.Partials.Count} errors={library.MetadataErrors.Count}");
+        await File.WriteAllTextAsync(
+            partialPath + ".meta",
+            JsonSerializer.Serialize(new PartialDownloadMeta
+            {
+                ExpectedSha256 = "396008798244a074297fd88e450433b1357fc687f534939375c804ded86e7b2a",
+                ExpectedBytes = 640691,
+                VerifiedBytes = 3,
+                PrefixSha256 = new string('0', 64),
+            }));
+        var tamperedLibrary = manager.GetLibraryInfo();
+        Check(
+            "GetLibraryInfo does not report a forged or mismatched partial sidecar as verified/resumable",
+            tamperedLibrary.Partials.Any(p => p.File == "model.onnx.part" && !p.HasVerifiedSidecar && p.VerifiedBytes == 0),
+            $"partials={tamperedLibrary.Partials.Count}");
+        var enforcing = new ModelCacheManager(Path.Combine(root, "enforcing-root"), allowLoopbackHttpForTests: true);
+        await ExpectCode(
+            () => Task.Run(() => enforcing.CompleteModelAsync("model-a", "rev-a", new List<ModelFileSpec> { new() { File = "model-a.onnx", Sha256 = sha, Bytes = payload.Length } })),
+            "invalid-request");
+        Check(
+            "CompleteModel rejects metadata outside the pinned catalog by default",
+            !File.Exists(Path.Combine(root, "enforcing-root", "installed.json")));
+        var verification = manager.VerifyModelInstall("da3-small-onnx");
+        Check(
+            "VerifyModelInstall reports size/hash failures for corrupted installed files",
+            !verification.Ok && verification.Files.Count == 2 && verification.Errors.Count == 2 && verification.Files.All(f => !f.Ok),
+            $"ok={verification.Ok} errors={verification.Errors.Count}");
+    }
 
     // 9. Host environment info and model root resolution.
     var webWithModels = Path.Combine(root, "web-with-models");

@@ -392,3 +392,7 @@ counsel.
 
 - **Offline WebView2 Evergreen Standalone Installer x64** is staged only in the separate `-offline` installer variant from the official Microsoft link `https://go.microsoft.com/fwlink/?LinkId=2124701`, resolved to `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` (295,200,992 bytes, file/product version 1.3.329.19, SHA-256 `3676000d661ef2532b384d985c4e508862f3f7c0426a9e7c66895c28d9f0c8ac`, Authenticode signer Microsoft Corporation). It is a separate larger Microsoft runtime installer, not a renamed online bootstrapper; it is not covered by FabPoser's license and is installed only when WebView2 Runtime is absent. The shared Runtime is never uninstalled by FabPoser.
 - **Windows SDK SignTool** is used only at build time for Authenticode signing if configured; it is not redistributed with FabPoser. No signing private keys or certificates are included in the repository or installer; production signing credentials are external/operator-provided.
+
+## v0.9.2 update (2026-12-23)
+
+No new third-party libraries, model weights or artwork were added in v0.9.2. The Model Library projects the existing registry and the native host retains the same embedded model-catalog pin; WebView2/.NET/Inno Setup packaging terms above are unchanged. The offline/online installers still ship no model weights, credentials or private certificates.

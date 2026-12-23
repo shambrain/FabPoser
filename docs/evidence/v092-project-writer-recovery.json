@@ -1,0 +1,92 @@
+{
+  "generatedAt": "2026-12-23T17:40:01.2362427Z",
+  "passed": 17,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "writer failure at temp-create preserves previous destination and removes temp",
+      "pass": true,
+      "detail": "threw=True temp=0"
+    },
+    {
+      "name": "writer failure at mid-stream preserves previous destination and removes temp",
+      "pass": true,
+      "detail": "threw=True temp=0"
+    },
+    {
+      "name": "writer failure at length-validate preserves previous destination and removes temp",
+      "pass": true,
+      "detail": "threw=True temp=0"
+    },
+    {
+      "name": "writer failure at flush preserves previous destination and removes temp",
+      "pass": true,
+      "detail": "threw=True temp=0"
+    },
+    {
+      "name": "writer failure at replace preserves previous destination and removes temp",
+      "pass": true,
+      "detail": "threw=True temp=0"
+    },
+    {
+      "name": "writer mid-stream read failure preserves previous destination and removes temp",
+      "pass": true,
+      "detail": "threw=True temp=0"
+    },
+    {
+      "name": "writer final length validation rejects truncation and preserves previous destination",
+      "pass": true,
+      "detail": "threw=True temp=0"
+    },
+    {
+      "name": "orphan cleanup removes only crashed-writer temp files and age guard protects recent temps",
+      "pass": true,
+      "detail": "youngPreserved=True removed=1 orphan=False valid=True unrelated=True"
+    },
+    {
+      "name": "terminated writer process leaves previous project intact and orphan temp is cleaned",
+      "pass": true,
+      "detail": "tempBeforeCleanup=1 removed=1 tempAfter=0"
+    },
+    {
+      "name": "cleanup preserves active save and active writer completes atomically",
+      "pass": true,
+      "detail": "removedDuring=0 tempStill=True exit=0 finalBytes=1048576"
+    },
+    {
+      "name": "real destination replacement failure preserves previous project and removes temp",
+      "pass": true,
+      "detail": "threw=True temp=0"
+    },
+    {
+      "name": "simulated input-stream disk-full fault preserves previous project; restarted writer recovers atomically",
+      "pass": true,
+      "detail": "threw=True diskFull=True tempBefore=0 childExit=0 finalBytes=524288 tempAfter=0"
+    },
+    {
+      "name": "recovery store exposes fixed versioned bounded path with private ACL and metadata",
+      "pass": true,
+      "detail": "bytes=19 metadata=1 acl=True"
+    },
+    {
+      "name": "failed recovery write preserves previous recovery file and user destination",
+      "pass": true,
+      "detail": "failed=True temp=0"
+    },
+    {
+      "name": "corrupt recovery metadata is not trusted and does not hide recovery file",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "clear recovery removes both recovery file and metadata",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "three consecutive failed saves preserve last completed project; next save succeeds atomically",
+      "pass": true,
+      "detail": "failures=3 previousIntact=True finalMatch=True temp=0"
+    }
+  ]
+}

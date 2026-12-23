@@ -26,7 +26,7 @@ public static class ProjectFileWriter
     public static long WriteAtomic(Stream input, string destinationPath, CancellationToken cancellationToken = default, long expectedBytes = -1, Action<string>? onStage = null)
     {
         if (string.IsNullOrWhiteSpace(destinationPath)) throw new InvalidOperationException("Invalid destination path.");
-        var fullPath = Path.GetFullPath(destinationPath);
+        var fullPath = NativePathSafety.NormalizeUserSelectedFile(destinationPath);
         var directory = Path.GetDirectoryName(fullPath) ?? throw new InvalidOperationException("Invalid destination folder.");
         if (!Directory.Exists(directory)) throw new DirectoryNotFoundException("Destination folder does not exist.");
         if (expectedBytes > MaxBytes) throw new IOException("Project file exceeds the supported size limit.");
@@ -97,6 +97,8 @@ public static class ProjectFileWriter
         {
             var name = Path.GetFileName(path);
             if (!TempNamePattern.IsMatch(name)) continue;
+            // Never follow a reparse-point temp name to an arbitrary target.
+            if (NativePathSafety.IsReparsePoint(path)) continue;
             try
             {
                 if (cutoff != DateTime.MinValue && File.GetLastWriteTimeUtc(path) > cutoff) continue;

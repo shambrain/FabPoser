@@ -8,5 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\FabPoser.Desktop\ProjectFileWriter.cs" Link="ProjectFileWriter.cs" />
+    <Compile Include="..\FabPoser.Desktop\ProjectRecoveryStore.cs" Link="ProjectRecoveryStore.cs" />
+    <Compile Include="..\FabPoser.Desktop\NativePathSafety.cs" Link="NativePathSafety.cs" />
+    <Compile Include="..\FabPoser.Desktop\WindowsAcl.cs" Link="WindowsAcl.cs" />
   </ItemGroup>
 </Project>

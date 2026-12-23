@@ -32,14 +32,31 @@ describe('model registry', () => {
 
   it('keeps the host-side pinned native download catalog in sync with the TypeScript registry', () => {
     const catalog = JSON.parse(readFileSync(join(process.cwd(), 'desktop', 'FabPoser.Desktop', 'model-catalog.json'), 'utf8')) as {
-      models: Record<string, { revision: string; files: Array<{ file: string; url: string; bytes: number; sha256: string }> }>;
+      models: Record<
+        string,
+        {
+          revision: string;
+          modelName: string;
+          license: string;
+          files: Array<{ file: string; url: string; bytes: number; sha256: string; role?: string; externalPath?: string }>;
+        }
+      >;
     };
     expect(Object.keys(catalog.models).sort()).toEqual([...DOWNLOADABLE_MODEL_IDS].sort());
     for (const id of DOWNLOADABLE_MODEL_IDS) {
       const model = getModel(id)!;
       expect(catalog.models[id].revision).toBe(model.revision);
-      expect(catalog.models[id].files.map((f) => ({ file: f.file, url: f.url, bytes: f.bytes, sha256: f.sha256 }))).toEqual(
-        model.files.map((f) => ({ file: f.file, url: f.url, bytes: f.bytes, sha256: f.sha256 })),
+      expect(catalog.models[id].modelName).toBe(model.name);
+      expect(catalog.models[id].license).toBe(`${model.codeLicense} / ${model.weightsLicense}`);
+      expect(catalog.models[id].files).toEqual(
+        model.files.map((f) => ({
+          file: f.file,
+          url: f.url,
+          bytes: f.bytes,
+          sha256: f.sha256,
+          role: f.role,
+          ...(f.externalPath ? { externalPath: f.externalPath } : {}),
+        })),
       );
     }
   });
@@ -72,6 +89,8 @@ describe('model registry', () => {
     expect(defaultInputSizeFor('da2-vits-fp16', false)).toBe(512);
     expect(defaultInputSizeFor('da3-small-onnx', true)).toBe(504);
     expect(inputSizesFor('da3-small-onnx')).toEqual([504]);
+    expect(defaultInputSizeFor('apple-depth-pro-2', true)).toBe(0);
+    expect(inputSizesFor('apple-depth-pro-2')).toEqual([]);
     for (const m of DEPTH_MODELS.filter((x) => x.evaluationStatus !== 'integrated')) {
       expect(m.files).toEqual([]);
       expect(DOWNLOADABLE_MODEL_IDS).not.toContain(m.id);
