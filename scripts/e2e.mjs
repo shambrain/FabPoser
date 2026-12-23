@@ -16,7 +16,7 @@ import { inflateSync } from 'node:zlib';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fx = join(root, 'tests', 'fixtures', 'generated');
 const outDir = join(root, 'tests', 'e2e-output');
-const evDir = join(root, 'docs', 'evidence');
+const evDir = join(root, process.env.FABPOSER_EVIDENCE_DIR || 'docs/evidence');
 mkdirSync(outDir, { recursive: true });
 mkdirSync(evDir, { recursive: true });
 const URL = process.env.FABPOSER_URL || 'http://localhost:4173/';

@@ -647,3 +647,10 @@ recorded as exporter caveats; FabPoser's `.fposer` stays authoritative. Details:
 - Capability evidence is operation-probe based; vendor names do not prove acceleration. AMD RX 6700 XT Windows 10 ROCm remains capability-validated-community; NVIDIA/Linux/CUDA 12.8/Docker/BF16 remain unexecuted with static prerequisites documented in `docs/evidence/v090-cuda-linux-status.md`.
 - Blind human qualitative review package generated (15 anonymized artworks, pending reviewers); review-only guardrails extended with disclosed heuristic limits. No destructive class suppression.
 - Persistence stress measured 737,047,368-byte 3694x2320 15-layer container with warm-cache I/O timings and whole-process RSS baseline/peak; literal VHD disk-full/electrical power loss not performed. Native TLS certificate rotation, security hardening and five independent reviews recorded under `docs/evidence/v090-*`.
+
+## v0.9.1 release-candidate qualification update (2026-12-22)
+
+- Current Microsoft code-signing guidance recommends Artifact Signing for non-Store distribution (OV alternative; EV no longer bypasses SmartScreen; SmartScreen reputation depends on publisher + file hash and builds over downloads). Self-signed certificates are dev/testing only. FabPoser implements fail-closed Artifact Signing/cert-store support and verifies signatures on every delivered PE; production credentials remain pending.
+- WebView2 distribution distinguishes the ~2 MB online Evergreen bootstrapper from the ~295 MB offline Evergreen Standalone Installer x64; FabPoser builds both variants with pinned SHA-256/size/Authenticode verification.
+- Windows 10 22H2 standard support ended 2025-10-14; ESU is a separate program and is not assumed. FabPoser labels Windows 10 22H2 as compatibility-only.
+- Live real-network desktop model-manager test found/fixed worker-thread progress posting, raw GitHub catalog URL validation, partial prefix sidecar / `Content-Range` validation, transient HTTP partial retention, active-download/delete coordination, pinned-catalog deletion validation and exact CDN redirect allowlist; full flow passes **10/10** and C# model-cache tests **18/18**.

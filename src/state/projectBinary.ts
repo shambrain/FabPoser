@@ -270,6 +270,17 @@ function sanitizeDepthMetadata(meta: unknown, dw: number, dh: number): DepthMeta
   };
 }
 
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'undefined';
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
+  const o = value as Record<string, unknown>;
+  return `{${Object.keys(o)
+    .filter((k) => o[k] !== undefined)
+    .sort()
+    .map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`)
+    .join(',')}}`;
+}
+
 /**
  * Build a bounded, content-addressed binary project container. No base64 is
  * created for any binary payload and asset buffers are deduplicated by SHA-256.
@@ -316,6 +327,12 @@ export async function buildBinaryProject(
   if (state.source.bytes.length === 0 || state.source.bytes.length > 128 * 1024 * 1024) {
     throw new ProjectFormatError('TOO_LARGE', 'Source image exceeds the supported size limit.');
   }
+  if (state.maskEdited && state.maskEdited.length !== width * height) {
+    throw new ProjectFormatError('INVALID_ASSET', 'Edited mask length does not match source dimensions.');
+  }
+  if (state.workingDepth && state.workingDepth.length !== width * height) {
+    throw new ProjectFormatError('INVALID_ASSET', 'Working depth length does not match source dimensions.');
+  }
   const sourceSha = await addAsset(state.source.bytes, 'source image');
   if (sourceSha !== state.source.sha256) {
     throw new ProjectFormatError('HASH_MISMATCH', 'Current source image hash does not match the immutable source metadata.');
@@ -324,13 +341,27 @@ export async function buildBinaryProject(
   let depth: BinaryProjectManifest['depth'] = null;
   if (state.depthRaw) {
     const d = state.depthRaw;
+    const dw = d.width;
+    const dh = d.height;
+    if (!Number.isInteger(dw) || !Number.isInteger(dh) || dw <= 0 || dh <= 0 || dw > 8192 || dh > 8192 || dw * dh > 32_000_000) {
+      throw new ProjectFormatError('INVALID_ASSET', 'Depth dimensions are invalid or exceed limits.');
+    }
+    if (!(d.data instanceof Uint8Array) || d.data.length !== dw * dh) {
+      throw new ProjectFormatError('INVALID_ASSET', 'Depth data length does not match depth dimensions.');
+    }
+    if (d.rawFloat && (!(d.rawFloat instanceof Float32Array) || d.rawFloat.byteLength !== dw * dh * 4)) {
+      throw new ProjectFormatError('INVALID_ASSET', 'Raw float depth length does not match depth dimensions.');
+    }
+    if (d.confidence && (!(d.confidence instanceof Uint8Array) || d.confidence.length !== dw * dh)) {
+      throw new ProjectFormatError('INVALID_ASSET', 'Confidence map length does not match depth dimensions.');
+    }
     const dataSha = await addAsset(d.data, 'depth map');
     const rawFloatBytes = d.rawFloat ? new Uint8Array(d.rawFloat.buffer, d.rawFloat.byteOffset, d.rawFloat.byteLength) : null;
     const rawFloatSha = rawFloatBytes ? await addAsset(rawFloatBytes, 'raw float depth') : null;
     const confidenceSha = d.confidence ? await addAsset(d.confidence, 'confidence map') : null;
     depth = {
-      width: d.width,
-      height: d.height,
+      width: dw,
+      height: dh,
       sha256: dataSha,
       dataAsset: dataSha,
       rawFloatAsset: rawFloatSha,
@@ -351,6 +382,16 @@ export async function buildBinaryProject(
     throw new ProjectFormatError('INVALID_ASSET', `Project scene graph is invalid: ${err instanceof Error ? err.message : String(err)}`);
   }
   await verifySceneAssetsAndProvenance(validatedScene, state.source.bytes, sourceSha, width, height);
+  // Symmetry: strict reload must reproduce the exact serialized scene graph; if
+  // sanitization would clamp/rename/drop any field, reject instead of silently
+  // saving a lossy scene.
+  const roundTrippedScene = await serializeSceneBinary(validatedScene, async (bytes) => sha256Hex(bytes));
+  if (canonicalJson(roundTrippedScene) !== canonicalJson(sceneMeta)) {
+    throw new ProjectFormatError(
+      'INVALID_ASSET',
+      'Scene graph contains fields that strict reload would normalize or drop; refusing to save a lossy scene.',
+    );
+  }
   const sceneSha = await sha256Hex(new TextEncoder().encode(JSON.stringify(sceneMeta)));
 
   // Deterministic asset order by content hash; data section follows this order.

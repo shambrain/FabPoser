@@ -414,3 +414,9 @@ artwork corpus is evaluated.
 - Worker hardening: `/v1/health` omits Authorization; startup orphan purge deletes only directories containing `.fabposer-job` and matching job IDs; POSIX private keys must be mode 0600. Windows ACL checks remain operator responsibility.
 - Quality review remains review-only: transparent-edge color and opaque-source background cautions added; immutable 15-run baseline preserved; blind package/form ready; human panel pending. Captured See-through LICENSE/NOTICE texts and `v06-model-manifest.json` now ship with the installer; no weights are bundled.
 - All five independent read-only reviews found no Critical issues; High findings (installer licenses/notices/WebView2 extraction, writer/parser symmetry, PNG bomb bounds) fixed and regression-tested. See `docs/evidence/v090-README.md`.
+
+## v0.9.1 release-candidate qualification update (2026-12-22)
+
+- Remote native TLS controlled rotation/security evidence retained; worker orphan purge marker and runtime safety checks remain. Second authorized PC/production remote deployment remains pending.
+- Blind human reconstruction-quality review package/form remains ready; no human reviewers were available, so the human panel is explicitly pending. Fixed corpus baseline and review-only guardrails unchanged; no destructive class suppression or new unverified model claims.
+- Installer licenses/See-through captured texts continue to ship; online/offline WebView2 variants verified. See `docs/evidence/v091-README.md`.

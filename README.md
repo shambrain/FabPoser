@@ -4,18 +4,19 @@
 
 FabPoser is a local-first Windows desktop editor that turns an existing 2D character illustration into a controllable 2.5D scene. The original source image is immutable: depth maps, masks, semantic layers, camera views and exports are derived assets, and camera motion renders from those assets instead of regenerating the character.
 
-## Current release: v0.9.0 production qualification
+## Current release candidate: v0.9.1 release-candidate qualification
 
-v0.9.0 turns the verified v0.8.1 implementation into a distributable Windows release:
+v0.9.1 extends the verified v0.9.0 implementation toward production release qualification. It does **not** claim production signing, clean-VM installation, production remote-compute validation, or a completed human artist panel; those gates are explicitly pending in `docs/evidence/v091-README.md`.
 
-- **Windows installer:** self-contained .NET 10 win-x64 + Inno Setup 6 per-user installer (no administrator required), WebView2 Runtime detection with official Evergreen bootstrapper fallback, per-user `.fposer`/`.fabposer` associations, Start Menu/optional Desktop shortcuts, upgrade-safe stable AppId, uninstaller, user-data/model-cache preservation. Build with `node scripts/build-installer.mjs` -> ignored `dist/installer/FabPoser-Setup-0.9.0-x64.exe`. **Code signing and disposable clean-VM validation remain pending.**
-- **Cross-PC capability and fallback:** central hardware capability registry (OS/CPU/RAM/disk/GPU/WebGPU probe/ONNX providers/worker probe) with explicit profiles: validated NVIDIA/AMD/Intel GPU, CPU-only, low-memory, unsupported/unvalidated accelerator, remote compute and no-inference-runtime fallback. Vendor name alone never claims GPU support. The AMD RX 6700 XT / Windows 10 ROCm 10.2 route remains **capability-validated community**, not vendor-certified.
-- **First-run and model manager:** first-run component/hardware/model checks, explicit manual/CPU mode, separate user model cache under `%LOCALAPPDATA%\FabPoser\Models` (no weights in installer), resumable hash-verified desktop model downloads, progress/cancel, disk-space preflight, model revision/SHA display, explicit delete confirmation and partial cleanup. The full manual editor works without a model or validated GPU.
-- **Reconstruction review:** review-only guardrails now also flag transparent-edge color distortion and opaque-source background separation uncertainty; no destructive class suppression. The immutable 15-artwork real CC0 baseline (512/512 NF4, 30 steps, seed 42) remains under `docs/evidence/v081-*`. A deterministic blind human-review package is prepared; **no independent human artist panel was available and human review is pending**.
-- **Secure remote compute:** native C# WebView2 TLS transport with chain/hostname/expiry/leaf-SHA-256 pin enforcement, 2-hour short-lived sessions, request replay protection, cancellation/cleanup and controlled certificate rotation (`--next-cert` advertised only over the authenticated pinned session; explicit client adoption). **Full remote-host second-machine validation and live production certificate rotation remain pending.**
-- **Persistence and recovery:** binary `FPOSBIN1` schema v5 content-addressed container with chunked native desktop save. New 737,047,368-byte 3694x2320 stress scene reopens with identical scene graph and exact-front RGBA hash; writer fault injection, process termination, simulated disk-full and restarted-writer recovery pass. Legacy JSON remains bounded at 448 MiB. **Literal constrained-VHD disk-full and electrical power-loss tests remain pending.**
-- **Hardware-gated not validated:** NVIDIA/Linux/CUDA/BF16 execution is unverified - no compatible NVIDIA/Linux host was available. No macOS/Linux desktop installer is claimed.
-- **Verified local host:** Windows 10 Pro 19045, AMD Ryzen 5 7600X, 31.1 GiB RAM, AMD Radeon RX 6700 XT 12 GiB (gfx1031), WebView2 159.0.4402.72. Real pinned See-through inference, PSD normalization, desktop import/edit/save/reopen and live loopback native-TLS workflow were verified in v0.8.1; v0.9 adds installer/capability/rotation/persistence qualification. See `docs/evidence/v090-README.md` and `docs/EXECUTION-STATE.md`.
+- **Windows installer / online + offline WebView2:** self-contained .NET 10 win-x64 + Inno Setup 6 per-user installer (no administrator required); WebView2 Runtime registry detection and shared-runtime-safe uninstall; **online** variant bundles the official ~2 MB Evergreen bootstrapper, **offline** variant (`-offline`) bundles the official ~295 MB Evergreen Standalone Installer x64; both verified by SHA-256, size, version and Microsoft Authenticode signer at build time. Per-user `.fposer`/`.fabposer` associations, Start Menu/optional Desktop shortcuts, stable AppId upgrade, user-data/model-cache preservation.
+- **Fail-closed Authenticode signing architecture:** `scripts/lib/signing.mjs` supports Azure Artifact Signing (`FABPOSER_SIGN_MODE=artifact-signing` with external dlib + secret-free metadata) or Windows cert-store/hardware-token signing (`cert-store`). Missing configuration fails production builds; unsigned requires explicit `--unsigned-development` / `FABPOSER_ALLOW_UNSIGNED_DEVELOPMENT=1`. SignTool signs `FabPoser.Desktop.exe`/`.dll`; Inno Setup native `SignTool` signs installer/uninstaller/self-copies with SHA-256 + RFC 3161 timestamp. `npm run release:verify` inspects every installer/publish PE for expected publisher/Microsoft signatures. **Integration verified 8/8 with an ephemeral development test certificate (removed after test; `productionReady:false`); production signing credentials remain pending.** SmartScreen reputation still builds over downloads; EV certificates no longer bypass SmartScreen.
+- **Model manager live desktop flow:** actual built WebView2 UI completes real pinned public model download with source URL/revision/license/SHA/disk-headroom display, live progress, cancel/resume, app restart during download, HTTP Range resume, verified-partial sidecar integrity, explicit delete confirmation and project-data preservation (**10/10**, `v091-live-desktop-model-download.json`). Fixed real defects found by the live test (WebView2 progress posting from worker thread, raw GitHub pinned URL catalog rejection, missing source/disk metadata in UI) and review findings (partial prefix sidecar / `Content-Range` validation, transient 5xx partial retention, active-download/delete coordination, pinned-catalog delete validation, exact CDN redirect allowlist); C# model-cache tests **18/18**.
+- **Hardware/OS compatibility:** capability registry still requires real operation probes; vendor names never imply GPU support. **Windows 10 22H2 is compatibility-only** (standard support ended 2025-10-14; ESU enrollment not assumed; UI now warns). AMD RX 6700 XT / Windows 10 ROCm 10.2 remains **capability-validated community**; NVIDIA/CUDA/Linux/Docker/BF16, Windows 11 and clean-VM matrices are **not tested**.
+- **Quality/review status:** immutable 15-artwork CC0 baseline preserved; review-only guardrails flag 11/15; no class suppression/model changes; blind human-review package/form ready; **no independent human artist panel was available — pending**.
+- **Persistence/recovery:** writer recovery **13/13** including three consecutive failed saves then successful atomic save and real locked-destination replacement failure; binary v5 stress/validation from v0.9.0 retained. **Literal constrained-VHD disk-full and electrical power-loss remain pending.**
+- **Remote compute:** controlled native-TLS rotation/security suites remain single-host; **second authorized PC/production remote host remains pending**.
+
+See `docs/evidence/v091-README.md`, `v091-signing.md`, `v091-webview2-deployment.md`, `v091-clean-machine-status.md`, `v091-hardware-compatibility-matrix.md`, `v091-live-desktop-model-download.md`, `v091-storage-literal-volume-status.md`, `v091-independent-reviews.md`, `v091-final-regression.md` and `docs/EXECUTION-STATE.md`.
 
 Core capabilities retained from earlier milestones:
 
@@ -49,10 +50,15 @@ The desktop app opens a first-run setup dialog on a fresh user profile; choose *
 
 ```powershell
 npm run build
-node scripts/build-installer.mjs
-# Artifact: dist/installer/FabPoser-Setup-0.9.0-x64.exe (ignored, not committed)
+# Online WebView2 variant (default; explicit unsigned development mode because production signing credentials are pending):
+node scripts/build-installer.mjs --skip-build --unsigned-development --evidence docs/evidence/v091-installer-build.json
+# Offline WebView2 variant (bundled official ~295 MB standalone installer):
+node scripts/build-installer.mjs --skip-build --unsigned-development --webview2-mode=offline --evidence docs/evidence/v091-installer-offline-build.json
+# Artifacts: dist/installer/FabPoser-Setup-0.9.1[-offline]-x64.exe (ignored, not committed)
+npm run release:verify -- --allow-unsigned-development --installer dist/installer/FabPoser-Setup-0.9.1-x64.exe --evidence docs/evidence/v091-release-verify.json
 node scripts/installer-lifecycle-test.mjs
 ```
+Production signing: set `FABPOSER_SIGN_MODE=artifact-signing` (dlib + metadata env) or `cert-store` (thumbprint/store/expected-subject env) and omit `--unsigned-development`; see `docs/evidence/v091-signing.md`. `node scripts/signing-integration-test.mjs` tests the signing pipeline with an ephemeral development certificate (not production).
 
 ## Verification commands
 
@@ -66,8 +72,10 @@ npm run e2e
 npm run desktop:build
 
 node scripts/desktop-v09-test.mjs            # first-run, hardware probe, model cache/delete, manual save/reopen
+node scripts/desktop-v091-model-download-test.mjs  # live real network model download/progress/cancel/restart/resume/corrupt/delete
+node scripts/signing-integration-test.mjs    # dev-cert signing/Inno SignTool/release verify integration (NOT production)
 node scripts/native-tls-rotation-suite.mjs   # authenticated certificate rotation/security negatives
-node scripts/project-writer-crash-test.mjs --evidence docs/evidence/v090-project-writer-recovery.json
+node scripts/project-writer-crash-test.mjs --evidence docs/evidence/v091-project-writer-recovery.json
 node scripts/installer-lifecycle-test.mjs    # real install/upgrade/uninstall on this host
 ```
 
@@ -96,9 +104,9 @@ Diagnostics flags: `--log=<file>`, `--screenshot=<png> --exit-after-screenshot`,
 | Desktop host (save, TLS, model cache, launch file) | `desktop/FabPoser.Desktop/` |
 | Native C# tests | `desktop/FabPoser.Desktop.{NativeTlsTests,ProjectWriterTests,ModelCacheTests}/` |
 | Isolated Python worker + normalizer + tests | `worker/seethrough/` |
-| Windows installer | `installer/FabPoser.iss`, `scripts/build-installer.mjs` |
+| Windows installer | `installer/FabPoser.iss`, `scripts/build-installer.mjs`, `scripts/lib/signing.mjs`, `scripts/release-verify.mjs` |
 | FigCraft design source + handoff | `design/FabPoser.figcraft`, `docs/design/` |
-| Evidence | `docs/evidence/v090-README.md` and historical `v0*` evidence |
+| Evidence | `docs/evidence/v091-README.md`, `v090-*` and historical `v0*` evidence |
 
 ## Known limitations (honest scope)
 

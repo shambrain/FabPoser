@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v091-live-desktop-model-download",
+  "startedAt": "2026-12-22T14:19:34.008Z",
+  "scopeNote": "Actual built FabPoser.Desktop.exe/WebView2 on the qualification host with isolated user data/model directories and real network access to the pinned public Hugging Face/GitHub artifact. Not a clean-VM test; production installer signing is separate.",
+  "model": {
+    "id": "da2-vits-fp16",
+    "file": "depthanythingv2_model_fp16.onnx",
+    "bytes": 49642442,
+    "sha256": "2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04",
+    "revision": "90095524e6f7b7b806e67a7379054c66d1b64a44",
+    "source": "https://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2_model_fp16.onnx"
+  },
+  "checks": [
+    {
+      "name": "first-run dialog opens Model Manager on a fresh profile",
+      "pass": true,
+      "detail": "FIRST-RUN SETUP · v0.9.1Welcome to FabPoserMove the camera. Keep the artwork. Your source art stays local, no model is downloaded automatically, and the full editor works without a GPU or AI model.Component checksEditor "
+    },
+    {
+      "name": "model manager shows exact model id, revision, SHA-256, license, source URL and disk preflight",
+      "pass": true,
+      "detail": "Depth Anything V2 Small FP16NOT INSTALLEDvits · fp16 · WebGPU · fp16 · 47.3 MB · webgpu · revision 90095524e6f7b7b806e67a7379054c66d1b64a441 pinned file · SHA-256 2df6223f206b…Source: https://raw.githubusercontent.com/co | Disk preflight: requires 79.3 MB free (47.3 MB model + 32.0 MB headroom)"
+    },
+    {
+      "name": "real network download starts from the desktop UI with progress and disables concurrent install actions",
+      "pass": true,
+      "detail": "progressBytes=1063920 otherCount=1 otherInstallDisabled=true cancelVisible=true"
+    },
+    {
+      "name": "UI cancel stops the real download and keeps a bounded partial file for resume",
+      "pass": true,
+      "detail": "partial=1260528/49642442 target=false"
+    },
+    {
+      "name": "closing/restarting the app during an active download keeps the partial for ranged resume",
+      "pass": true,
+      "detail": "progress=2317872 partial=3382832"
+    },
+    {
+      "name": "relaunch resumes the real download with HTTP Range, verifies SHA-256 and records installed metadata",
+      "pass": true,
+      "detail": "bytes=49642442 sha=2df6223f206b resumedFrom=3382832 log=model-downloaded file=depthanythingv2_model_fp16.onnx bytes=49642442 resumedFrom=3382832"
+    },
+    {
+      "name": "installed model shows INSTALLED state and no duplicate install action",
+      "pass": true,
+      "detail": "Depth Anything V2 Small FP16INSTALLEDvits · fp16 · WebGPU · fp16 · 47.3 MB · webgpu · revision 90095524e6f7b7b806e67a7379054c66d1b64a441 pinned file · SHA-256 2df6223f206b…Source: https://raw.githubusercontent.com/combat"
+    },
+    {
+      "name": "delete requires explicit confirmation and explains saved projects keep embedded depth assets",
+      "pass": true,
+      "detail": "Depth Anything V2 Small FP16INSTALLEDvits · fp16 · WebGPU · fp16 · 47.3 MB · webgpu · revision 90095524e6f7b7b806e67a7379054c66d1b64a441 pinned file · SHA-256 2df6223f206b…Source: https://raw.githubusercontent.com/combat"
+    },
+    {
+      "name": "confirmed delete removes only the cached model and preserves unrelated user project data",
+      "pass": true,
+      "detail": "target=false sentinel=true"
+    },
+    {
+      "name": "corrupt partial/meta hash mismatch is discarded before network resume and fresh verified install succeeds",
+      "pass": true,
+      "detail": "bytes=49642442 sha=2df6223f206b resumedFrom=0 meta=false"
+    }
+  ],
+  "observed": {
+    "initialRow": "Depth Anything V2 Small FP16NOT INSTALLEDvits · fp16 · WebGPU · fp16 · 47.3 MB · webgpu · revision 90095524e6f7b7b806e67a7379054c66d1b64a441 pinned file · SHA-256 2df6223f206b…Source: https://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2_model_fp16.onnxDisk preflight: requires 79.3 MB free (47.3 MB model + 32.0 MB headroom)Weights: Apache-2.0 (Depth Anything V2 Small weights)Install verified (47.3 MB)WebGPU-only artifact (matches Tiefling upstream WebGPU path). General model; flat anime regions can be ambiguous.",
+    "sourceText": "Source: https://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2_model_fp16.onnx",
+    "diskPreflightText": "Disk preflight: requires 79.3 MB free (47.3 MB model + 32.0 MB headroom)",
+    "partialAfterCancel": 1260528,
+    "restart-during-downloadLogTail": "2026-12-22T14:19:34.2762048Z window-created baseDir=<repo>\\desktop\\FabPoser.Desktop\\bin\\Release\\net10.0-windows\\\r\n2026-12-22T14:19:34.4056805Z window=$1440x$900 workarea=2293.3333333333335x926\r\n2026-12-22T14:19:34.4073627Z remote-debugging-port=14261\r\n2026-12-22T14:19:34.4187356Z webview2-runtime=159.0.4402.72\r\n2026-12-22T14:19:34.6668873Z data-root=<repo>\\tests\\e2e-output\\v091-model-download\\data models-root=<repo>\\tests\\e2e-output\\v091-model-download\\models packaged=False\r\n2026-12-22T14:19:34.6679893Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-22T14:19:36.7252884Z navigation-completed-success\r\n2026-12-22T14:19:38.6876073Z model-command-error command=modelDownload code=cancelled message=Model download was cancelled; partial kept for resume.\r\n",
+    "progressBeforeRestart": 2317872,
+    "partialAfterRestart": 3382832,
+    "resumedFrom": 3382832,
+    "finalBytes": 49642442,
+    "finalSha256": "2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04",
+    "installedModel": {
+      "revision": "90095524e6f7b7b806e67a7379054c66d1b64a44",
+      "installedAt": "2026-12-22T14:20:34.2780176Z",
+      "license": "MIT (Tiefling) / Apache-2.0 (Depth Anything V2 Small weights)",
+      "files": [
+        {
+          "file": "depthanythingv2_model_fp16.onnx",
+          "sha256": "2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04",
+          "bytes": 49642442
+        }
+      ]
+    },
+    "corruptPartialResumedFrom": 0,
+    "final-installedLogTail": "2026-12-22T14:19:42.9916711Z window-created baseDir=<repo>\\desktop\\FabPoser.Desktop\\bin\\Release\\net10.0-windows\\\r\n2026-12-22T14:19:43.1047733Z window=$1440x$900 workarea=2293.3333333333335x926\r\n2026-12-22T14:19:43.1060486Z remote-debugging-port=14287\r\n2026-12-22T14:19:43.1154545Z webview2-runtime=159.0.4402.72\r\n2026-12-22T14:19:43.3516331Z data-root=<repo>\\tests\\e2e-output\\v091-model-download\\data models-root=<repo>\\tests\\e2e-output\\v091-model-download\\models packaged=False\r\n2026-12-22T14:19:43.3527554Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-22T14:19:45.4143043Z navigation-completed-success\r\n2026-12-22T14:20:34.2406987Z model-downloaded file=depthanythingv2_model_fp16.onnx bytes=49642442 resumedFrom=3382832\r\n2026-12-22T14:20:34.2859273Z model-installed id=da2-vits-fp16 revision=90095524e6f7b7b806e67a7379054c66d1b64a44 files=1\r\n2026-12-22T14:20:34.4030695Z model-deleted id=da2-vits-fp16 files=1\r\n2026-12-22T14:21:33.8042801Z model-downloaded file=depthanythingv2_model_fp16.onnx bytes=49642442 resumedFrom=0\r\n2026-12-22T14:21:33.8413122Z model-installed id=da2-vits-fp16 revision=90095524e6f7b7b806e67a7379054c66d1b64a44 files=1\r\n"
+  },
+  "finishedAt": "2026-12-22T14:21:37.015Z",
+  "summary": {
+    "total": 10,
+    "passed": 10
+  }
+}

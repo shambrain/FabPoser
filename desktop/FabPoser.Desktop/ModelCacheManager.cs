@@ -52,6 +52,14 @@ public sealed class ModelDeleteResult
     public List<string> RemovedFiles { get; init; } = new();
 }
 
+public sealed class PartialDownloadMeta
+{
+    public string ExpectedSha256 { get; set; } = string.Empty;
+    public long ExpectedBytes { get; set; }
+    public long VerifiedBytes { get; set; }
+    public string PrefixSha256 { get; set; } = string.Empty;
+}
+
 /// <summary>
 /// Bounded, resumable, hash-verified user model cache. Production downloads accept
 /// only pinned HTTPS hosts and strict flat filenames; loopback HTTP is exposed only
@@ -72,8 +80,18 @@ public sealed class ModelCacheManager
         "huggingface.co",
         "objects.githubusercontent.com",
         "release-assets.githubusercontent.com",
+        "cdn-lfs.huggingface.co",
+        "cdn-lfs-us-1.huggingface.co",
+        "cdn-lfs-eu-1.huggingface.co",
+        "cdn-lfs.hf.co",
+        "cdn-lfs-us-1.hf.co",
+        "cdn-lfs-eu-1.hf.co",
+        "cas-bridge.xethub.hf.co",
+        "us.aws.cdn.hf.co",
+        "eu.aws.cdn.hf.co",
+        "ap.aws.cdn.hf.co",
     };
-    private static readonly Regex UrlPinRegex = new("/resolve/[0-9a-f]{40}/", RegexOptions.Compiled);
+    private static readonly Regex UrlPinRegex = new("[0-9a-f]{40}", RegexOptions.Compiled);
 
     private sealed class PinnedCatalogFile
     {
@@ -151,6 +169,131 @@ public sealed class ModelCacheManager
     public string ModelsRoot { get; }
     public bool AllowLoopbackHttpForTests { get; }
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
+    private readonly object _activeDownloadsLock = new();
+    private readonly HashSet<string> _activeDownloads = new(StringComparer.Ordinal);
+    private static readonly JsonSerializerOptions MetaJsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNameCaseInsensitive = true,
+    };
+
+    private string PartialMetaPath(string partPath) => partPath + ".meta";
+
+    private static string PartialHashPrefix(string path, long length, out string hex)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 262144, FileOptions.SequentialScan))
+        {
+            var buf = new byte[262144];
+            long left = length;
+            while (left > 0)
+            {
+                var n = fs.Read(buf, 0, (int)Math.Min(buf.Length, left));
+                if (n <= 0) break;
+                hash.AppendData(buf, 0, n);
+                left -= n;
+            }
+            if (left != 0)
+            {
+                hex = string.Empty;
+                return string.Empty;
+            }
+        }
+        hex = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+        return hex;
+    }
+
+    private static void AppendPrefixToHash(IncrementalHash hash, string path, long length)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 262144, FileOptions.SequentialScan);
+        var buf = new byte[262144];
+        long left = length;
+        while (left > 0)
+        {
+            var n = fs.Read(buf, 0, (int)Math.Min(buf.Length, left));
+            if (n <= 0) break;
+            hash.AppendData(buf, 0, n);
+            left -= n;
+        }
+    }
+
+    private static void WritePartialMeta(string metaPath, PartialDownloadMeta meta)
+    {
+        var tmp = metaPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(tmp, JsonSerializer.Serialize(meta, MetaJsonOptions));
+            File.Move(tmp, metaPath, overwrite: true);
+        }
+        finally
+        {
+            TryDelete(tmp);
+        }
+    }
+
+    private static void SealPartial(string partPath, string metaPath, string expectedSha, long expectedBytes)
+    {
+        try
+        {
+            if (!File.Exists(partPath)) return;
+            var info = new FileInfo(partPath);
+            if (info.Length <= 0 || info.Length > expectedBytes) return;
+            PartialHashPrefix(partPath, info.Length, out var prefixSha);
+            if (prefixSha.Length != 64) return;
+            WritePartialMeta(metaPath, new PartialDownloadMeta
+            {
+                ExpectedSha256 = expectedSha.ToLowerInvariant(),
+                ExpectedBytes = expectedBytes,
+                VerifiedBytes = info.Length,
+                PrefixSha256 = prefixSha,
+            });
+        }
+        catch
+        {
+            // sidecar is an optimization for safe resume; missing sidecar causes a clean restart
+        }
+    }
+
+    private long RestoreVerifiedPartial(string partPath, string metaPath, string expectedSha, long expectedBytes)
+    {
+        if (!File.Exists(partPath)) return 0;
+        try
+        {
+            if (File.Exists(metaPath))
+            {
+                var meta = JsonSerializer.Deserialize<PartialDownloadMeta>(File.ReadAllText(metaPath), MetaJsonOptions);
+                if (
+                    meta is not null &&
+                    string.Equals(meta.ExpectedSha256, expectedSha, StringComparison.OrdinalIgnoreCase) &&
+                    meta.ExpectedBytes == expectedBytes &&
+                    meta.VerifiedBytes > 0 &&
+                    meta.VerifiedBytes <= expectedBytes &&
+                    meta.VerifiedBytes <= new FileInfo(partPath).Length &&
+                    meta.PrefixSha256.Length == 64
+                )
+                {
+                    PartialHashPrefix(partPath, meta.VerifiedBytes, out var actualPrefixSha);
+                    if (string.Equals(actualPrefixSha, meta.PrefixSha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (new FileInfo(partPath).Length > meta.VerifiedBytes)
+                        {
+                            using var truncate = new FileStream(partPath, FileMode.Open, FileAccess.Write, FileShare.None);
+                            truncate.SetLength(meta.VerifiedBytes);
+                        }
+                        return meta.VerifiedBytes;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // fall through to discard untrusted partial
+        }
+        TryDelete(partPath);
+        TryDelete(metaPath);
+        return 0;
+    }
+
+    private static bool IsPermanentHttpFailure(int status) => status >= 400 && status < 500 && status != 408 && status != 429;
 
     public ModelCacheManager(string modelsRoot, bool allowLoopbackHttpForTests = false)
     {
@@ -186,9 +329,7 @@ public sealed class ModelCacheManager
         {
             if (!uri.IsDefaultPort && uri.Port != 443) return false;
             var host = uri.Host.ToLowerInvariant();
-            return AllowedHosts.Contains(host) ||
-                host.EndsWith(".huggingface.co", StringComparison.Ordinal) ||
-                host.EndsWith(".hf.co", StringComparison.Ordinal);
+            return AllowedHosts.Contains(host);
         }
         return AllowLoopbackHttpForTests &&
             uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
@@ -220,29 +361,71 @@ public sealed class ModelCacheManager
             throw new ModelCacheException("invalid-request", "Model id is invalid.");
 
         var partPath = targetPath + ".part";
-        var existing = File.Exists(partPath) ? new FileInfo(partPath).Length : 0;
-        if (existing > expectedBytes)
+        var metaPath = PartialMetaPath(partPath);
+        var activeKey = string.IsNullOrWhiteSpace(modelId) ? null : modelId!;
+        var activeRegistered = false;
+        long existing;
+        // Coordinate partial inspection/registration with DeleteModel and
+        // CompleteModel mutations; the gate is released before network I/O.
+        await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            TryDelete(partPath);
-            existing = 0;
-        }
-        if (existing == expectedBytes && existing > 0)
-        {
-            if (string.Equals(ComputeSha256(partPath), expectedSha256, StringComparison.OrdinalIgnoreCase))
+            if (activeKey is not null)
             {
-                File.Move(partPath, targetPath, overwrite: true);
-                progress?.Invoke(new ModelDownloadProgress { Loaded = existing, Total = expectedBytes });
-                return new ModelDownloadResult
+                lock (_activeDownloadsLock)
                 {
-                    FileName = fileName,
-                    Bytes = existing,
-                    Sha256 = expectedSha256,
-                    Path = targetPath,
-                    ResumedFromBytes = existing,
-                };
+                    if (!_activeDownloads.Add(activeKey))
+                        throw new ModelCacheException("busy", "A download for this model is already active.");
+                }
+                activeRegistered = true;
             }
-            TryDelete(partPath);
-            existing = 0;
+            existing = File.Exists(partPath) ? new FileInfo(partPath).Length : 0;
+            if (existing >= expectedBytes)
+            {
+                if (
+                    existing == expectedBytes &&
+                    string.Equals(ComputeSha256(partPath), expectedSha256, StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    File.Move(partPath, targetPath, overwrite: true);
+                    TryDelete(metaPath);
+                    if (activeRegistered)
+                    {
+                        lock (_activeDownloadsLock) _activeDownloads.Remove(activeKey!);
+                        activeRegistered = false;
+                    }
+                    progress?.Invoke(new ModelDownloadProgress { Loaded = existing, Total = expectedBytes });
+                    return new ModelDownloadResult
+                    {
+                        FileName = fileName,
+                        Bytes = existing,
+                        Sha256 = expectedSha256,
+                        Path = targetPath,
+                        ResumedFromBytes = existing,
+                    };
+                }
+                TryDelete(partPath);
+                TryDelete(metaPath);
+                existing = 0;
+            }
+            else if (existing > 0)
+            {
+                // Only resume bytes backed by a verified sidecar hash of the prefix;
+                // corrupted or unknown partial files restart cleanly from zero.
+                existing = RestoreVerifiedPartial(partPath, metaPath, expectedSha256, expectedBytes);
+            }
+        }
+        catch
+        {
+            if (activeRegistered)
+            {
+                lock (_activeDownloadsLock) _activeDownloads.Remove(activeKey!);
+            }
+            throw;
+        }
+        finally
+        {
+            _mutationGate.Release();
         }
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -264,7 +447,7 @@ public sealed class ModelCacheManager
             for (var redirects = 0; ; redirects++)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, current);
-                request.Headers.UserAgent.ParseAdd("FabPoser/0.9 model-manager");
+                request.Headers.UserAgent.ParseAdd("FabPoser/0.9.1 model-manager");
                 if (existing > 0) request.Headers.Range = new RangeHeaderValue(existing, null);
                 response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token).ConfigureAwait(false);
                 if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
@@ -286,14 +469,24 @@ public sealed class ModelCacheManager
             if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && existing > 0)
             {
                 TryDelete(partPath);
+                TryDelete(metaPath);
                 existing = 0;
                 throw new ModelCacheException("http-error", "Model download range was rejected; retry to restart from zero.");
             }
             if (response.StatusCode == HttpStatusCode.PartialContent && existing > 0)
             {
                 var range = response.Content.Headers.ContentRange;
-                if (range is null || range.From != existing)
+                if (
+                    range is null ||
+                    range.From != existing ||
+                    range.To != expectedBytes - 1 ||
+                    (range.Length is long totalLength && totalLength != expectedBytes)
+                )
+                {
+                    TryDelete(partPath);
+                    TryDelete(metaPath);
                     throw new ModelCacheException("http-error", "Model download returned an unexpected partial range.");
+                }
             }
             else if (response.StatusCode == HttpStatusCode.PartialContent)
             {
@@ -301,22 +494,32 @@ public sealed class ModelCacheManager
             }
             else if (response.StatusCode != HttpStatusCode.OK)
             {
-                TryDelete(partPath);
+                // Permanent client errors remove the partial; transient server/rate
+                // limit failures preserve verified partial data for resume.
+                if (IsPermanentHttpFailure((int)response.StatusCode))
+                {
+                    TryDelete(partPath);
+                    TryDelete(metaPath);
+                }
                 throw new ModelCacheException("http-error", $"Model download failed with HTTP {(int)response.StatusCode}.");
             }
             else
             {
                 // Server ignored Range (or fresh request): restart the partial cleanly.
                 existing = 0;
+                TryDelete(metaPath);
             }
 
             var declared = response.Content.Headers.ContentLength;
             if (declared is long remaining && remaining > expectedBytes - existing)
             {
                 TryDelete(partPath);
+                TryDelete(metaPath);
                 throw new ModelCacheException("too-large", "Model download exceeds the expected pinned byte size.");
             }
 
+            using var incremental = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            if (existing > 0) AppendPrefixToHash(incremental, partPath, existing);
             await using var input = await response.Content.ReadAsStreamAsync(linked.Token).ConfigureAwait(false);
             await using var output = new FileStream(
                 partPath,
@@ -337,12 +540,23 @@ public sealed class ModelCacheManager
                 {
                     output.Dispose();
                     TryDelete(partPath);
+                    TryDelete(metaPath);
                     throw new ModelCacheException("too-large", "Model download exceeds the expected pinned byte size.");
                 }
                 await output.WriteAsync(buffer.AsMemory(0, read), linked.Token).ConfigureAwait(false);
+                incremental.AppendData(buffer, 0, read);
                 if (total - lastReported >= 1024 * 1024 || total == expectedBytes)
                 {
                     lastReported = total;
+                    await output.FlushAsync(linked.Token).ConfigureAwait(false);
+                    var checkpointHash = Convert.ToHexString(incremental.GetCurrentHash()).ToLowerInvariant();
+                    WritePartialMeta(metaPath, new PartialDownloadMeta
+                    {
+                        ExpectedSha256 = expectedSha256.ToLowerInvariant(),
+                        ExpectedBytes = expectedBytes,
+                        VerifiedBytes = total,
+                        PrefixSha256 = checkpointHash,
+                    });
                     progress?.Invoke(new ModelDownloadProgress { Loaded = total, Total = expectedBytes });
                 }
             }
@@ -350,13 +564,19 @@ public sealed class ModelCacheManager
             output.Dispose();
 
             if (total != expectedBytes)
+            {
+                SealPartial(partPath, metaPath, expectedSha256, expectedBytes);
                 throw new ModelCacheException("http-error", $"Model download ended early ({total} of {expectedBytes} bytes); partial kept for resume.");
-            if (!string.Equals(ComputeSha256(partPath), expectedSha256, StringComparison.OrdinalIgnoreCase))
+            }
+            var actualSha = Convert.ToHexString(incremental.GetCurrentHash()).ToLowerInvariant();
+            if (!string.Equals(actualSha, expectedSha256, StringComparison.OrdinalIgnoreCase))
             {
                 TryDelete(partPath);
+                TryDelete(metaPath);
                 throw new ModelCacheException("hash-mismatch", "Downloaded model failed SHA-256 verification; partial removed.");
             }
             File.Move(partPath, targetPath, overwrite: true);
+            TryDelete(metaPath);
             progress?.Invoke(new ModelDownloadProgress { Loaded = total, Total = expectedBytes });
             return new ModelDownloadResult
             {
@@ -369,19 +589,31 @@ public sealed class ModelCacheManager
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            SealPartial(partPath, metaPath, expectedSha256, expectedBytes);
             throw new ModelCacheException("cancelled", "Model download was cancelled; partial kept for resume.");
         }
         catch (OperationCanceledException)
         {
+            SealPartial(partPath, metaPath, expectedSha256, expectedBytes);
             throw new ModelCacheException("timeout", "Model download timed out; partial kept for resume.");
         }
         catch (HttpRequestException ex)
         {
+            SealPartial(partPath, metaPath, expectedSha256, expectedBytes);
+            throw new ModelCacheException("network-error", $"Model download failed: {ex.Message}");
+        }
+        catch (IOException ex)
+        {
+            SealPartial(partPath, metaPath, expectedSha256, expectedBytes);
             throw new ModelCacheException("network-error", $"Model download failed: {ex.Message}");
         }
         finally
         {
             response?.Dispose();
+            if (activeRegistered)
+            {
+                lock (_activeDownloadsLock) _activeDownloads.Remove(activeKey!);
+            }
         }
     }
 
@@ -438,6 +670,11 @@ public sealed class ModelCacheManager
         await _mutationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            lock (_activeDownloadsLock)
+            {
+                if (_activeDownloads.Contains(modelId))
+                    throw new ModelCacheException("busy", "Model download is active; cancel it before completing installation.");
+            }
             var verified = new List<ModelFileSpec>();
             foreach (var spec in files)
             {
@@ -478,25 +715,62 @@ public sealed class ModelCacheManager
         _mutationGate.Wait();
         try
         {
+            lock (_activeDownloadsLock)
+            {
+                if (_activeDownloads.Contains(modelId))
+                    throw new ModelCacheException("busy", "Model download is active; cancel it before deleting.");
+            }
             var root = ReadInstalledRoot();
             var models = (JsonObject)root["models"]!;
             if (models[modelId] is not JsonObject entry)
                 throw new ModelCacheException("not-found", "Model is not installed in this cache.");
             var files = new List<string>();
-            if (entry["files"] is JsonArray fileArray)
+            List<ModelFileSpec> specs;
+            try
             {
-                foreach (var node in fileArray)
+                var revision = entry["revision"]?.GetValue<string>() ?? string.Empty;
+                specs = new List<ModelFileSpec>();
+                if (entry["files"] is JsonArray fileArray)
                 {
-                    var file = node?["file"]?.GetValue<string>();
-                    if (string.IsNullOrWhiteSpace(file)) throw new ModelCacheException("invalid-request", "Installed model metadata contains an invalid file entry.");
-                    // Validate every path before removing anything.
-                    ResolveFilePath(file);
-                    files.Add(file);
+                    foreach (var node in fileArray)
+                    {
+                        var file = node?["file"]?.GetValue<string>();
+                        var sha256 = node?["sha256"]?.GetValue<string>();
+                        var bytes = node?["bytes"]?.GetValue<long>() ?? 0;
+                        if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(sha256) || bytes <= 0)
+                            throw new ModelCacheException("invalid-request", "Installed model metadata contains an invalid file entry.");
+                        // Validate every path before removing anything.
+                        ResolveFilePath(file);
+                        specs.Add(new ModelFileSpec { File = file, Sha256 = sha256, Bytes = bytes });
+                    }
+                }
+                if (specs.Count == 0)
+                    throw new ModelCacheException("invalid-request", "Installed model metadata is missing file entries.");
+                ModelCacheManager.ValidatePinnedCompletion(modelId, revision, specs);
+            }
+            catch (ModelCacheException)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+            {
+                throw new ModelCacheException("invalid-request", "Installed model metadata is invalid.");
+            }
+            files.AddRange(specs.Select(spec => spec.File));
+            var referencedByOthers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in models)
+            {
+                if (pair.Key == modelId || pair.Value is not JsonObject other || other["files"] is not JsonArray otherFiles) continue;
+                foreach (var node in otherFiles)
+                {
+                    var otherFile = node?["file"]?.GetValue<string>();
+                    if (!string.IsNullOrWhiteSpace(otherFile)) referencedByOthers.Add(otherFile);
                 }
             }
             var removed = new List<string>();
             foreach (var file in files)
             {
+                if (referencedByOthers.Contains(file)) continue;
                 var path = ResolveFilePath(file);
                 if (File.Exists(path))
                 {
@@ -504,6 +778,7 @@ public sealed class ModelCacheManager
                     removed.Add(file);
                 }
                 TryDelete(path + ".part");
+                TryDelete(PartialMetaPath(path + ".part"));
             }
             models.Remove(modelId);
             WriteInstalledRoot(root);
@@ -527,7 +802,22 @@ public sealed class ModelCacheManager
                 if (File.GetLastWriteTimeUtc(path) < cutoff)
                 {
                     File.Delete(path);
+                    TryDelete(PartialMetaPath(path));
                     removed.Add(System.IO.Path.GetFileName(path));
+                }
+            }
+            catch
+            {
+                // best effort cleanup
+            }
+        }
+        foreach (var metaPath in Directory.EnumerateFiles(ModelsRoot, "*.part.meta", SearchOption.TopDirectoryOnly))
+        {
+            try
+            {
+                if (File.GetLastWriteTimeUtc(metaPath) < cutoff && !File.Exists(metaPath[..^5]))
+                {
+                    File.Delete(metaPath);
                 }
             }
             catch

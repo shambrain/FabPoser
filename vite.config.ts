@@ -12,7 +12,7 @@ export default defineConfig({
   build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/lib/**/*.test.mjs'],
     testTimeout: 30000,
   },
 });

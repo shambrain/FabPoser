@@ -201,3 +201,12 @@ Known v0.6 limitation: per-layer derived alpha/depth painting is not implemented
 - **Installer** ships the same built web UI plus `licenses/` and `docs/third-party/see-through/`
   acknowledgement texts. No new visual theme or component primitives were introduced; actual
   built-desktop screenshots/evidence are under `docs/evidence/v090-*`.
+
+The v091 package was generated with a new seed and a committed manifest that omits seed/order/per-art hashes (`docs/evidence/v091-human-review-package.json`, form `v091-human-review-form.json`, status `v091-human-quality-review.md`); use `tests/e2e-output/human-review-v091/package/` for strict blind review. Historical v090 package/evidence remains unchanged and is not repo-aware blind. FigCraft: not modified in this session (automation scope excludes repo path).
+
+## v0.9.1 release-candidate UI handoff (2026-12-22)
+
+- Model Manager rows now display exact source URL(s) (`data-testid=model-source-*`) and disk preflight including 32 MB headroom (`data-testid=model-disk-*`), alongside revision/SHA/license.
+- Live download progress/cancel bar now updates correctly in the real WebView2 app (host progress events dispatched on UI thread); cancel error explains partial kept for resume.
+- First-run/hardware capability warnings show Windows 10 22H2 compatibility-only/ESU caveat when a Windows 10 host is detected.
+- Installer now has online/offline WebView2 variants; signing/verification is release tooling and does not change UI layout. Actual FigCraft `.figcraft` source could not be edited in this session because FigCraft automation scope excludes the repo path; no FigCraft update is claimed.

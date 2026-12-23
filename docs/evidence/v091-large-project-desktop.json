@@ -1,0 +1,89 @@
+{
+  "startedAt": "2026-12-23T04:07:47.227Z",
+  "kind": "large-project-desktop-validation",
+  "fixture": {
+    "path": "<repo>\\tests\\e2e-output\\binary-verify\\large-3203x2212-15layer.fabposer",
+    "bytes": 561119721,
+    "sha256": "6be1eb8ab7bffabb6d94ef65865fbd67f17ea32b192027aeaca676f09378102a"
+  },
+  "checks": [
+    {
+      "name": "desktop opens 3203x2212 15-layer binary project",
+      "pass": true,
+      "detail": "bytes=561119721 loadMs=5072"
+    },
+    {
+      "name": "desktop restores source, 15 semantic layers and nested reconstruction groups",
+      "pass": true,
+      "detail": "derived=15 groups=3"
+    },
+    {
+      "name": "desktop restores edited face history assets and user-corrected provenance/transform",
+      "pass": true,
+      "detail": "local pixel → world: rotate 1.5°, scale 1.02, translate (7.0, -3.0) · provenance ai-inferred ? AI-inferred origin ? USER | layer:seethrough-face:alpha:edited · cfb8e"
+    },
+    {
+      "name": "desktop exports exact-front PNG at native 3203x2212 dimensions",
+      "pass": true,
+      "detail": "bytes=28344584 sha=be14001b8ba70e0e exportMs=4779"
+    },
+    {
+      "name": "desktop native streaming save writes large binary container",
+      "pass": true,
+      "detail": "bytes=568205291 fixtureBytes=561119721 saveMs=9130"
+    },
+    {
+      "name": "relaunched desktop reopens saved large binary project",
+      "pass": true,
+      "detail": "derived=15 groups=3 loadMs=5073"
+    },
+    {
+      "name": "reopened project exact-front PNG export is byte-for-byte identical",
+      "pass": true,
+      "detail": "before=be14001b8ba70e0e after=be14001b8ba70e0e bytes=28344584"
+    },
+    {
+      "name": "desktop-saved container header, exact length and every asset SHA-256 verified",
+      "pass": true,
+      "detail": "magic=FPOSBIN1 version=1 assets=36 bytes=568205291"
+    },
+    {
+      "name": "desktop-saved scene hierarchy, transforms, visibility, opacity and provenance match original fixture",
+      "pass": true,
+      "detail": "layers=16 groups=3 manifestBase64=false"
+    },
+    {
+      "name": "all fixture layer buffers, alpha/depth/raw/edited history assets, transforms and groups preserved",
+      "pass": true,
+      "detail": "layers=15 groups=3"
+    }
+  ],
+  "phase1": {
+    "loadMs": 5072,
+    "exportMs": 4779,
+    "saveMs": 9130,
+    "savedBytes": 568205291,
+    "peakDesktopWebViewRssMb": 4154,
+    "exactFrontBeforeSha256": "be14001b8ba70e0e96cc96b470b351c1a653f3d6af0e3dcd4e2b291651ab6f87"
+  },
+  "phase2": {
+    "reopenMs": 5073,
+    "exportMs": 5974,
+    "peakDesktopWebViewRssMb": 3491.6,
+    "exactFrontAfterSha256": "be14001b8ba70e0e96cc96b470b351c1a653f3d6af0e3dcd4e2b291651ab6f87"
+  },
+  "container": {
+    "savedBytes": 568205291,
+    "manifestBytes": 23036,
+    "assetCount": 36,
+    "sceneLayers": 16,
+    "groups": 3,
+    "sourceSha256": "0a0264ce745f8a8004fcddb84dd408c6e8549d64c29e526a2536058bf4387fb3",
+    "savedContainerSha256": "3d8ada0f804afed88cb8b3825324d36d5f38126024e99721a2aeb9e1d7113cb6"
+  },
+  "finishedAt": "2026-12-23T04:08:29.011Z",
+  "summary": {
+    "total": 10,
+    "passed": 10
+  }
+}

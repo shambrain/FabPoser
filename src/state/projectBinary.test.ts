@@ -233,6 +233,22 @@ describe('binary project container v5', () => {
       });
     }
     await expect(buildBinaryProject(fixture2.state)).rejects.toMatchObject({ code: 'INVALID_ASSET' });
+
+    const badDepth = await makeState();
+    badDepth.state.depthRaw!.width = 3;
+    await expect(buildBinaryProject(badDepth.state)).rejects.toMatchObject({ code: 'INVALID_ASSET' });
+    const badDepthData = await makeState();
+    badDepthData.state.depthRaw!.data = new Uint8Array(3);
+    await expect(buildBinaryProject(badDepthData.state)).rejects.toMatchObject({ code: 'INVALID_ASSET' });
+    const badMask = await makeState();
+    badMask.state.maskEdited = new Uint8Array(3);
+    await expect(buildBinaryProject(badMask.state)).rejects.toMatchObject({ code: 'INVALID_ASSET' });
+    const badWorking = await makeState();
+    badWorking.state.workingDepth = new Uint8Array(3);
+    await expect(buildBinaryProject(badWorking.state)).rejects.toMatchObject({ code: 'INVALID_ASSET' });
+    const normalizedScene = await makeState();
+    normalizedScene.state.scene!.layers[1].name = 'x'.repeat(400);
+    await expect(buildBinaryProject(normalizedScene.state)).rejects.toMatchObject({ code: 'INVALID_ASSET' });
   });
 
   it('opens legacy JSON v4 projects transparently via parseProjectBlob', async () => {

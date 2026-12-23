@@ -5,6 +5,7 @@ import { Badge, PanelHeader, Segmented } from './ui';
 import { DEPTH_MODELS, INTEGRATED_MODELS, getModel } from '../models/registry';
 import { completeModelInstall, deleteModelFileSet, downloadModelFile, isNativeHost, type HostEnvironmentInfo } from '../nativeHost';
 import {
+  MODEL_DISK_HEADROOM_BYTES,
   formatModelBytes,
   modelDiskRequirementBytes,
   modelDownloadPreflight,
@@ -511,7 +512,7 @@ export function LeftPanel({
                   Hardware profile:{' '}
                   {capabilityReport.profiles
                     .filter((p) => p.active)
-                    .map((p) => p.label)
+                    .map((p) => `${p.label} (${p.state})`)
                     .join(' · ') || 'manual mode'}{' '}
                   · AI: {capabilityReport.ai.label}
                 </div>
@@ -555,6 +556,17 @@ export function LeftPanel({
                         ? `${m.files.length} pinned file${m.files.length === 1 ? '' : 's'} · SHA-256 ${m.files[0].sha256.slice(0, 12)}…`
                         : `Approx. ${formatModelBytes(modelDiskRequirementBytes(m))} · no validated artifact`}
                     </div>
+                    {m.files.length > 0 && (
+                      <div className="card-meta" data-testid={`model-source-${m.id}`}>
+                        Source: {m.files.map((f) => f.url).join(' · ')}
+                      </div>
+                    )}
+                    {state === 'downloadable' && (
+                      <div className="card-meta" data-testid={`model-disk-${m.id}`}>
+                        Disk preflight: requires {formatModelBytes(modelDiskRequirementBytes(m) + MODEL_DISK_HEADROOM_BYTES)} free (
+                        {formatModelBytes(modelDiskRequirementBytes(m))} model + {formatModelBytes(MODEL_DISK_HEADROOM_BYTES)} headroom)
+                      </div>
+                    )}
                     <div className="card-meta">Weights: {m.weightsLicense}</div>
                     {state === 'downloadable' && !nativeHost && (
                       <code className="fetch-hint">

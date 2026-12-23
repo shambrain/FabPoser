@@ -55,8 +55,15 @@ try
     }
     await ExpectCode(() => manager.DownloadAsync("http://example.com/model.onnx", "model.onnx", new string('a', 64), 10), "invalid-url");
     await ExpectCode(() => manager.DownloadAsync("file:///C:/secret", "model.onnx", new string('a', 64), 10), "invalid-url");
+    server.Handler = _ => new TestResponse(
+        302,
+        Array.Empty<byte>(),
+        new Dictionary<string, string> { ["Location"] = "https://evil.huggingface.co/model.onnx" });
+    await ExpectCode(
+        () => manager.DownloadAsync(server.Url("redirect.onnx"), "redirect.onnx", new string('a', 64), 10),
+        "invalid-url");
     Check(
-        "rejects path traversal, malformed file names and non-https/non-loopback URLs",
+        "rejects path traversal, malformed file names, non-https/non-loopback URLs and arbitrary CDN subdomains",
         !Directory.EnumerateFileSystemEntries(modelsRoot).Any(),
         "models root remains empty");
 
@@ -90,6 +97,22 @@ try
     var prefixLength = 123_456;
     var partPath = Path.Combine(modelsRoot, "model-b.onnx.part");
     await File.WriteAllBytesAsync(partPath, payload2[..prefixLength]);
+    using (
+        var metaWriter = File.CreateText(partPath + ".meta")
+    )
+    {
+        metaWriter.Write(
+            JsonSerializer.Serialize(
+                new PartialDownloadMeta
+                {
+                    ExpectedSha256 = sha2,
+                    ExpectedBytes = payload2.Length,
+                    VerifiedBytes = prefixLength,
+                    PrefixSha256 = Sha(payload2[..prefixLength]),
+                }
+            )
+        );
+    }
     string? observedRange = null;
     server.Handler = req =>
     {
@@ -117,6 +140,116 @@ try
             !File.Exists(partPath),
         $"range={observedRange} resumedFrom={resumed.ResumedFromBytes}");
 
+    // 3b. Corrupt partial without a valid sidecar hash is never appended; fresh download succeeds.
+    {
+        var corruptPayload = Pattern(200_000, 41);
+        var corruptSha = Sha(corruptPayload);
+        var corruptPart = Path.Combine(modelsRoot, "corrupt.onnx.part");
+        await File.WriteAllBytesAsync(corruptPart, Pattern(4096, 99));
+        await File.WriteAllTextAsync(
+            corruptPart + ".meta",
+            JsonSerializer.Serialize(
+                new PartialDownloadMeta
+                {
+                    ExpectedSha256 = corruptSha,
+                    ExpectedBytes = corruptPayload.Length,
+                    VerifiedBytes = 4096,
+                    PrefixSha256 = new string('0', 64),
+                }
+            )
+        );
+        string? corruptRange = null;
+        server.Handler = req =>
+        {
+            corruptRange = req.Headers.TryGetValue("Range", out var range) ? range : null;
+            return new TestResponse(200, corruptPayload, new Dictionary<string, string> { ["Content-Type"] = "application/octet-stream" });
+        };
+        var freshCorrupt = await manager.DownloadAsync(server.Url("corrupt.onnx"), "corrupt.onnx", corruptSha, corruptPayload.Length, "corrupt");
+        Check(
+            "corrupt partial sidecar hash mismatch is discarded and fresh verified download succeeds",
+            freshCorrupt.ResumedFromBytes == 0 &&
+                corruptRange is null &&
+                File.ReadAllBytes(Path.Combine(modelsRoot, "corrupt.onnx")).SequenceEqual(corruptPayload) &&
+                !File.Exists(corruptPart) &&
+                !File.Exists(corruptPart + ".meta"),
+            $"range={corruptRange ?? "none"} resumed={freshCorrupt.ResumedFromBytes}");
+    }
+
+    // 3c. Transient HTTP failure preserves verified partial for later resume; invalid
+    // Content-Range total deletes it and rejects.
+    {
+        var transientPayload = Pattern(220_000, 53);
+        var transientSha = Sha(transientPayload);
+        var transientPrefix = 77_000;
+        var transientPart = Path.Combine(modelsRoot, "transient.onnx.part");
+        await File.WriteAllBytesAsync(transientPart, transientPayload[..transientPrefix]);
+        await File.WriteAllTextAsync(
+            transientPart + ".meta",
+            JsonSerializer.Serialize(
+                new PartialDownloadMeta
+                {
+                    ExpectedSha256 = transientSha,
+                    ExpectedBytes = transientPayload.Length,
+                    VerifiedBytes = transientPrefix,
+                    PrefixSha256 = Sha(transientPayload[..transientPrefix]),
+                }
+            )
+        );
+        server.Handler = _ => new TestResponse(503, Encoding.UTF8.GetBytes("busy"));
+        await ExpectCode(
+            () => manager.DownloadAsync(server.Url("transient.onnx"), "transient.onnx", transientSha, transientPayload.Length, "transient"),
+            "http-error");
+        var preservedAfter503 = File.Exists(transientPart) && new FileInfo(transientPart).Length == transientPrefix && File.Exists(transientPart + ".meta");
+        server.Handler = _ =>
+            new TestResponse(
+                206,
+                transientPayload[transientPrefix..],
+                new Dictionary<string, string>
+                {
+                    ["Content-Range"] = $"bytes {transientPrefix}-{transientPayload.Length - 1}/{transientPayload.Length}",
+                    ["Content-Type"] = "application/octet-stream",
+                });
+        var recovered = await manager.DownloadAsync(server.Url("transient.onnx"), "transient.onnx", transientSha, transientPayload.Length, "transient");
+        Check(
+            "HTTP 503 preserves verified partial and later Range resume completes; metadata removed",
+            preservedAfter503 &&
+                recovered.ResumedFromBytes == transientPrefix &&
+                File.ReadAllBytes(Path.Combine(modelsRoot, "transient.onnx")).SequenceEqual(transientPayload) &&
+                !File.Exists(transientPart + ".meta"),
+            $"preserved={preservedAfter503} resumed={recovered.ResumedFromBytes}");
+
+        var badRangePart = Path.Combine(modelsRoot, "badrange.onnx.part");
+        await File.WriteAllBytesAsync(badRangePart, transientPayload[..transientPrefix]);
+        await File.WriteAllTextAsync(
+            badRangePart + ".meta",
+            JsonSerializer.Serialize(
+                new PartialDownloadMeta
+                {
+                    ExpectedSha256 = transientSha,
+                    ExpectedBytes = transientPayload.Length,
+                    VerifiedBytes = transientPrefix,
+                    PrefixSha256 = Sha(transientPayload[..transientPrefix]),
+                }
+            )
+        );
+        server.Handler = _ =>
+            new TestResponse(
+                206,
+                transientPayload[transientPrefix..],
+                new Dictionary<string, string>
+                {
+                    ["Content-Range"] = $"bytes {transientPrefix}-{transientPayload.Length - 1}/{transientPayload.Length + 1}",
+                    ["Content-Type"] = "application/octet-stream",
+                });
+        await ExpectCode(
+            () => manager.DownloadAsync(server.Url("badrange.onnx"), "badrange.onnx", transientSha, transientPayload.Length, "badrange"),
+            "http-error");
+        Check(
+            "invalid Content-Range total is rejected and removes partial/meta",
+            !File.Exists(badRangePart) && !File.Exists(badRangePart + ".meta") && !File.Exists(Path.Combine(modelsRoot, "badrange.onnx")),
+            "partial/meta removed");
+    }
+
     // 4. Integrity mismatch deletes the partial and never publishes a target file.
     var payload3 = Pattern(80_000, 31);
     var wrong = Pattern(80_000, 99);
@@ -137,7 +270,8 @@ try
         "oversized download is rejected without publishing a target",
         !File.Exists(Path.Combine(modelsRoot, "huge.onnx")) && !File.Exists(Path.Combine(modelsRoot, "huge.onnx.part")));
 
-    // 6. CompleteModel records revision/files; DeleteModel removes only that model and cleans partials.
+    // 6. CompleteModel records revision/files; DeleteModel only removes files
+    // validated against the pinned catalog and cleans partials.
     var filesA = new List<ModelFileSpec>
     {
         new() { File = "model-a.onnx", Sha256 = sha, Bytes = payload.Length },
@@ -154,20 +288,79 @@ try
                 modelNode.GetProperty("files")[0].GetProperty("sha256").GetString() == sha,
             installedDoc.RootElement.GetProperty("models").EnumerateObject().Select(p => p.Name).Aggregate((a, b) => a + "," + b));
     }
+    await ExpectCode(() => Task.Run(() => manager.DeleteModel("model-a")), "invalid-request");
+    Check(
+        "DeleteModel refuses installed metadata that is not in the pinned catalog",
+        File.Exists(Path.Combine(modelsRoot, "model-a.onnx")),
+        "unpinned model-a.onnx preserved");
+
+    await File.WriteAllTextAsync(Path.Combine(modelsRoot, "model.onnx"), "pinned-a");
+    await File.WriteAllTextAsync(Path.Combine(modelsRoot, "model.onnx_data"), "pinned-b");
+    await File.WriteAllTextAsync(
+        installedPath,
+        JsonSerializer.Serialize(
+            new
+            {
+                schemaVersion = 1,
+                generatedAt = DateTime.UtcNow.ToString("O"),
+                models = new Dictionary<string, object>
+                {
+                    ["da3-small-onnx"] = new
+                    {
+                        revision = "0b6a7f3bf5595f9950b91389e0da3a0de130324c",
+                        installedAt = DateTime.UtcNow.ToString("O"),
+                        license = "Apache-2.0",
+                        files = new[]
+                        {
+                            new { file = "model.onnx", bytes = 640691, sha256 = "396008798244a074297fd88e450433b1357fc687f534939375c804ded86e7b2a" },
+                            new { file = "model.onnx_data", bytes = 104702464, sha256 = "802bb24741e67f5bb2b369fc64d40afe11439cc895d676d658d65cfb75c9860f" },
+                        },
+                    },
+                },
+            },
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)));
     var otherPart = Path.Combine(modelsRoot, "orphan.onnx.part");
     await File.WriteAllTextAsync(otherPart, "partial");
-    var deleted = manager.DeleteModel("model-a");
+    var deleted = manager.DeleteModel("da3-small-onnx");
     using (var installedDoc = JsonDocument.Parse(await File.ReadAllTextAsync(installedPath)))
     {
         var models = installedDoc.RootElement.GetProperty("models");
         Check(
-            "DeleteModel removes only the requested model files and cleans its partials",
-            deleted.RemovedFiles.Contains("model-a.onnx") &&
-                !File.Exists(Path.Combine(modelsRoot, "model-a.onnx")) &&
+            "DeleteModel removes only pinned-catalog files for the requested model and preserves unrelated files/partials",
+            deleted.RemovedFiles.Contains("model.onnx") &&
+                deleted.RemovedFiles.Contains("model.onnx_data") &&
+                !File.Exists(Path.Combine(modelsRoot, "model.onnx")) &&
+                !File.Exists(Path.Combine(modelsRoot, "model.onnx_data")) &&
                 models.EnumerateObject().Count() == 0 &&
+                File.Exists(Path.Combine(modelsRoot, "model-a.onnx")) &&
                 File.Exists(Path.Combine(modelsRoot, "model-b.onnx")) &&
                 File.Exists(otherPart),
             $"removed={string.Join(',', deleted.RemovedFiles)}");
+    }
+
+    // 6b. Active download registration blocks delete under the mutation gate.
+    {
+        using var started = new ManualResetEventSlim(false);
+        using var release = new ManualResetEventSlim(false);
+        var activePayload = Pattern(12_000, 17);
+        var activeSha = Sha(activePayload);
+        server.Handler = _ =>
+        {
+            started.Set();
+            release.Wait(15_000);
+            return new TestResponse(200, activePayload, new Dictionary<string, string> { ["Content-Type"] = "application/octet-stream" });
+        };
+        var activeDownload = manager.DownloadAsync(
+            server.Url("concurrent.onnx"), "concurrent.onnx", activeSha, activePayload.Length, "concurrent-model");
+        if (!started.Wait(15_000)) throw new TimeoutException("Concurrent test download did not reach the server.");
+        await ExpectCode(() => Task.Run(() => manager.DeleteModel("concurrent-model")), "busy");
+        release.Set();
+        var concurrentResult = await activeDownload;
+        Check(
+            "DeleteModel refuses a model whose download is active; download then completes normally",
+            concurrentResult.Bytes == activePayload.Length &&
+                File.Exists(Path.Combine(modelsRoot, "concurrent.onnx")),
+            $"bytes={concurrentResult.Bytes}");
     }
 
     // 7. Tampered installed.json with traversal entries is refused before deleting anything outside the cache.
@@ -192,6 +385,38 @@ try
     await ExpectCode(() => Task.Run(() => manager.DeleteModel("evil")), "invalid-request");
     Check("tampered installed.json cannot delete files outside the model cache", File.Exists(keepOutside));
 
+    // 7b. Even a safe-looking in-cache file is refused when metadata does not
+    // match the pinned catalog; tampered metadata never becomes a delete oracle.
+    var keepInside = Path.Combine(modelsRoot, "keep-inside.txt");
+    await File.WriteAllTextAsync(keepInside, "user data");
+    await File.WriteAllTextAsync(
+        installedPath,
+        JsonSerializer.Serialize(
+            new
+            {
+                schemaVersion = 1,
+                generatedAt = DateTime.UtcNow.ToString("O"),
+                models = new Dictionary<string, object>
+                {
+                    ["da3-small-onnx"] = new
+                    {
+                        revision = "0b6a7f3bf5595f9950b91389e0da3a0de130324c",
+                        installedAt = DateTime.UtcNow.ToString("O"),
+                        files = new[]
+                        {
+                            new { file = "keep-inside.txt", bytes = 9, sha256 = new string('d', 64) },
+                            new { file = "model.onnx", bytes = 640691, sha256 = "396008798244a074297fd88e450433b1357fc687f534939375c804ded86e7b2a" },
+                        },
+                    },
+                },
+            },
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+    await ExpectCode(() => Task.Run(() => manager.DeleteModel("da3-small-onnx")), "invalid-request");
+    Check(
+        "tampered in-cache metadata not matching the pinned catalog cannot delete files",
+        File.Exists(keepInside),
+        "keep-inside.txt preserved");
+
     // 8. Stale partial cleanup is age-guarded and model files remain.
     var stalePart = Path.Combine(modelsRoot, "stale.onnx.part");
     await File.WriteAllTextAsync(stalePart, "old partial");
@@ -205,6 +430,27 @@ try
             File.Exists(Path.Combine(modelsRoot, "model-b.onnx")),
         $"cleaned={cleaned.Count}");
 
+    // 8b. Desktop pinned catalog accepts the exact pinned raw GitHub/Hugging Face
+    // artifact URLs and rejects altered hash/size/model combinations.
+    ModelCacheManager.ValidatePinnedDownload(
+        "da2-vits-fp16",
+        "https://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2_model_fp16.onnx",
+        "depthanythingv2_model_fp16.onnx",
+        49642442,
+        "2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04");
+    await ExpectCode(
+        () => Task.Run(() => ModelCacheManager.ValidatePinnedDownload(
+            "da2-vits-fp16",
+            "https://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2_model_fp16.onnx",
+            "depthanythingv2_model_fp16.onnx",
+            49642442,
+            new string('e', 64))),
+        "invalid-request");
+    Check(
+        "pinned desktop catalog accepts raw GitHub pinned revision URL and rejects altered hash requests",
+        true,
+        "da2-vits-fp16 catalog validation");
+
     // 9. Host environment info and model root resolution.
     var webWithModels = Path.Combine(root, "web-with-models");
     Directory.CreateDirectory(Path.Combine(webWithModels, "models"));
@@ -214,7 +460,7 @@ try
     Check(
         "model root resolution separates packaged user cache from development web models",
         devRoot == Path.Combine(webWithModels, "models") && installedRoot == Path.Combine(root, "data", "Models"),
-        $"dev={devRoot} packaged={installedRoot}");
+        $"dev={devRoot.Replace(root, "<temp>")} packaged={installedRoot.Replace(root, "<temp>")}");
     var env = HostEnvironmentInfo.Collect(
         Path.Combine(root, "web"),
         Path.Combine(root, "data"),

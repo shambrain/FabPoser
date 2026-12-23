@@ -387,3 +387,8 @@ counsel.
   redistributed in this repository; hashes, license metadata and observed quality notes are in
   `docs/evidence/v061-real-artwork-evaluation.md`. Model outputs remain subject to the inherited
   weights terms above; no recovered-truth claim is made.
+
+## v0.9.1 WebView2 offline standalone installer and signing tooling
+
+- **Offline WebView2 Evergreen Standalone Installer x64** is staged only in the separate `-offline` installer variant from the official Microsoft link `https://go.microsoft.com/fwlink/?LinkId=2124701`, resolved to `MicrosoftEdgeWebView2RuntimeInstallerX64.exe` (295,200,992 bytes, file/product version 1.3.329.19, SHA-256 `3676000d661ef2532b384d985c4e508862f3f7c0426a9e7c66895c28d9f0c8ac`, Authenticode signer Microsoft Corporation). It is a separate larger Microsoft runtime installer, not a renamed online bootstrapper; it is not covered by FabPoser's license and is installed only when WebView2 Runtime is absent. The shared Runtime is never uninstalled by FabPoser.
+- **Windows SDK SignTool** is used only at build time for Authenticode signing if configured; it is not redistributed with FabPoser. No signing private keys or certificates are included in the repository or installer; production signing credentials are external/operator-provided.

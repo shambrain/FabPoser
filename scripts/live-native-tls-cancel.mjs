@@ -240,15 +240,15 @@ try {
     await page.evaluate(() => (document.querySelector('[data-testid="reconstruct-job-error"]')?.textContent || '').replace(/\s+/g, ' '));
   const listJobs = (dir) => readdirSync(dir).filter((n) => !n.startsWith('.'));
   const clickCancel = async () => {
-    const btn = page.locator('[data-testid=reconstruct-job-cancel]');
-    const count = await btn.count();
-    if (count > 0) {
-      // Use DOM click on the real React button so re-rendering progress events cannot move the target mid-click.
-      await btn.first().evaluate((el) => el.click());
-      return `dom-click:${count}`;
+    const handle = await page.$('[data-testid=reconstruct-job-cancel]');
+    if (!handle) return 'dom-missing:0';
+    // Use DOM click on the real React button so re-rendering progress events cannot move the target mid-click.
+    try {
+      await handle.evaluate((el) => el.click());
+      return 'dom-click:1';
+    } catch {
+      return 'dom-race';
     }
-    await page.evaluate(() => document.querySelector('[data-testid=reconstruct-job-cancel]')?.click());
-    return `dom-missing:${count}`;
   };
 
   // ---------------- Cancellation during upload (real-mode server) ----------------

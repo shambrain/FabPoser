@@ -32,11 +32,11 @@ class ServerRotationConfigTests(unittest.TestCase):
         self.assertEqual(args.next_cert, "replacement.pem")
         self.assertAlmostEqual(args.session_ttl_seconds, 2.5)
 
-    def test_default_session_ttl_matches_two_hour_wait_window(self):
+    def test_default_session_ttl_exceeds_max_job_wait_with_margin(self):
         args = server.build_parser().parse_args(
             ["serve", "--cert", "leaf.pem", "--key", "leaf.key", "--jobs-dir", "./jobs"]
         )
-        self.assertEqual(args.session_ttl_seconds, 7200)
+        self.assertEqual(args.session_ttl_seconds, 14400)
         self.assertIsNone(args.next_cert)
 
     def test_certificate_pin_rejects_missing_or_invalid_pem(self):

@@ -84,7 +84,7 @@ export function FirstRunDialog({ hostInfo, capability, installedModels, integrat
             <div className="first-run-profiles">
               {activeProfiles.map((profile) => (
                 <span key={profile.id} className="first-run-profile" title={profile.detail} data-testid={`first-run-profile-${profile.id}`}>
-                  {profile.label}
+                  {profile.label} · {profile.state}
                 </span>
               ))}
             </div>

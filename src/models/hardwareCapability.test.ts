@@ -69,6 +69,7 @@ describe('hardware capability registry', () => {
     );
     expect(active(intel)).toContain('intel-gpu');
     expect(intel.ai.backend).toBe('xpu-worker');
+    expect(intel.profiles.find((p) => p.id === 'intel-gpu')?.state).toBe('experimental');
   });
 
   it('never marks a vendor GPU supported from the name alone and falls back to ONNX WASM', () => {
@@ -107,6 +108,7 @@ describe('hardware capability registry', () => {
     );
     expect(active(report)).toContain('amd-supported-gpu');
     expect(report.ai).toMatchObject({ available: true, backend: 'onnx-webgpu' });
+    expect(report.profiles.find((p) => p.id === 'amd-supported-gpu')?.state).toBe('capability-validated-community');
   });
 
   it('keeps the editor usable on CPU-only systems and low-memory systems', () => {
@@ -143,7 +145,7 @@ describe('hardware capability registry', () => {
     expect(report.editor.available).toBe(true);
   });
 
-  it('exposes remote compute even when the local machine has no GPU', () => {
+  it('reports remote compute even when the local machine has no GPU', () => {
     const report = classifyHardwareCapabilities(
       input({
         nativeWorker: {
@@ -159,5 +161,23 @@ describe('hardware capability registry', () => {
     expect(active(report)).toContain('nvidia-supported-gpu');
     expect(report.ai).toMatchObject({ available: true, backend: 'cuda-worker' });
     expect(report.editor.available).toBe(true);
+  });
+
+  it('labels Windows 10 22H2 as compatibility-only and does not imply security support', () => {
+    const win10 = classifyHardwareCapabilities(
+      input({
+        os: { name: 'Windows 10 Pro 22H2 (build 19045)', version: '22H2 (build 19045)', architecture: 'x64' },
+      }),
+    );
+    expect(win10.warnings.join(' ')).toMatch(/Windows 10 22H2.*compatibility target/i);
+    expect(win10.warnings.join(' ')).toMatch(/standard support ended 2025-10-14/i);
+    expect(win10.warnings.join(' ')).toMatch(/consumer ESU ended 2026-10-13/i);
+    expect(win10.warnings.join(' ')).toMatch(/ESU/i);
+    const win11 = classifyHardwareCapabilities(
+      input({
+        os: { name: 'Windows 11 Pro 24H2 (build 26100)', version: '24H2 (build 26100)', architecture: 'x64' },
+      }),
+    );
+    expect(win11.warnings.join(' ')).not.toMatch(/compatibility target only/i);
   });
 });

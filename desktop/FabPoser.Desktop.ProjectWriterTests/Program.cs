@@ -279,6 +279,48 @@ try
                 child.ExitCode == 0 && afterRecovery.Length == childBytes && Sha(afterRecovery) != previousSha && tempAfterRecovery == 0,
             $"threw={threw} diskFull={sawDiskFull} tempBefore={tempAfterFailure} childExit={child.ExitCode} finalBytes={afterRecovery.Length} tempAfter={tempAfterRecovery}");
     }
+
+    // 9. Multiple consecutive failed saves preserve the last completed project;
+    // a subsequent successful save atomically replaces it and leaves no temps.
+    {
+        var dest = Path.Combine(root, "consecutive-failures.fabposer");
+        await File.WriteAllBytesAsync(dest, previous);
+        var failures = 0;
+        var previousIntact = true;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                if (attempt == 0)
+                {
+                    await ProjectFileWriter.WriteAtomicAsync(
+                        new FailingStream(Encoding.UTF8.GetBytes("partial-consecutive"), unchecked((int)0x80070070)),
+                        dest);
+                }
+                else if (attempt == 1)
+                {
+                    await ProjectFileWriter.WriteAtomicAsync(new MemoryStream(newBytes), dest, default, expectedBytes: newBytes.Length + 11);
+                }
+                else
+                {
+                    using var held = new FileStream(dest, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                    await ProjectFileWriter.WriteAtomicAsync(new MemoryStream(newBytes), dest, default, expectedBytes: newBytes.Length);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                failures++;
+            }
+            var readBack = await File.ReadAllBytesAsync(dest);
+            if (Sha(readBack) != previousSha || Temps(root).Length != 0) previousIntact = false;
+        }
+        await ProjectFileWriter.WriteAtomicAsync(new MemoryStream(newBytes), dest, default, expectedBytes: newBytes.Length);
+        var final = await File.ReadAllBytesAsync(dest);
+        Check(
+            "three consecutive failed saves preserve last completed project; next save succeeds atomically",
+            failures == 3 && previousIntact && Sha(final) == Sha(newBytes) && Temps(root).Length == 0,
+            $"failures={failures} previousIntact={previousIntact} finalMatch={Sha(final) == Sha(newBytes)} temp={Temps(root).Length}");
+    }
 }
 finally
 {

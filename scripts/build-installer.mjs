@@ -1,30 +1,58 @@
 // Builds the self-contained Windows installer for FabPoser.
 // Outputs:
-//   dist/installer/FabPoser-Setup-<version>-x64.exe (ignored build artifact)
-//   docs/evidence/v090-installer-build.json (metadata only)
+//   dist/installer/FabPoser-Setup-<version>[-suffix]-x64.exe (ignored build artifact)
+//   docs/evidence/v091-installer-build.json (metadata only)
+// Signing is fail-closed: production builds require FABPOSER_SIGN_MODE config;
+// explicit --unsigned-development is required for unsigned development builds.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scanAuthenticode } from './lib/authenticode.mjs';
+import {
+  SigningConfigError,
+  buildInnoSignToolCommand,
+  buildSigntoolArgs,
+  evaluateSignatureSet,
+  readSigningConfig,
+} from './lib/signing.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const arg = (name, fallback = '') => {
+  const prefix = `--${name}=`;
+  const eq = argv.find((a) => a.startsWith(prefix));
+  if (eq !== undefined) return eq.slice(prefix.length);
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && i + 1 < argv.length ? argv[i + 1] : fallback;
 };
+const has = (name) => argv.includes(`--${name}`);
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const version = arg('version', pkg.version);
 const requestedVersion = arg('version', '');
 const skipBuild = argv.includes('--skip-build');
-const evidencePath = resolve(root, arg('evidence', join('docs', 'evidence', 'v090-installer-build.json')));
+const evidencePath = resolve(root, arg('evidence', join('docs', 'evidence', 'v091-installer-build.json')));
+const webview2Mode = arg('webview2-mode', 'online').toLowerCase();
+if (webview2Mode !== 'online' && webview2Mode !== 'offline') {
+  throw new Error('--webview2-mode must be online or offline.');
+}
+const offlineDefaultSuffix = webview2Mode === 'offline' ? '-offline' : '';
+const artifactSuffix = arg('artifact-suffix', offlineDefaultSuffix);
+const developmentCertificate = has('development-certificate');
+const unsignedFlag = has('unsigned-development');
+
 const WEBVIEW2_URL = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
 const WEBVIEW2_SHA256 = '8d44f412d5e751fa5b8c894c4454897f575a9be2872d6a50a50df41bf9639309';
+const WEBVIEW2_FILE = 'MicrosoftEdgeWebview2Setup.exe';
+const STANDALONE_URL = 'https://go.microsoft.com/fwlink/?LinkId=2124701';
+const STANDALONE_SHA256 = '3676000d661ef2532b384d985c4e508862f3f7c0426a9e7c66895c28d9f0c8ac';
+const STANDALONE_BYTES = 295200992;
+const STANDALONE_VERSION = '1.3.329.19';
+const STANDALONE_FILE = 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe';
 
 // Release version must be consistent across package metadata, the desktop assembly
-// and the web app before packaging. The 0.8.9 upgrade fixture was built separately
-// before this assertion existed; normal builds only accept the repository version.
+// and the web app before packaging.
 if (requestedVersion && requestedVersion !== pkg.version) {
   throw new Error(
     `--version ${requestedVersion} does not match repository version ${pkg.version}. Bump package.json/APP_VERSION/csproj together.`,
@@ -39,6 +67,33 @@ if (csprojVersion !== version || appVersion !== version) {
     `Version mismatch: installer=${version} csproj=${csprojVersion ?? 'missing'} APP_VERSION=${appVersion ?? 'missing'}. Update all three together.`,
   );
 }
+
+const signingEnv = { ...process.env };
+if (unsignedFlag) {
+  if (String(signingEnv.FABPOSER_ALLOW_UNSIGNED_DEVELOPMENT ?? '') !== '1') {
+    signingEnv.FABPOSER_ALLOW_UNSIGNED_DEVELOPMENT = '1';
+  }
+  if (!String(signingEnv.FABPOSER_UNSIGNED_REASON ?? '').trim()) {
+    signingEnv.FABPOSER_UNSIGNED_REASON = 'explicit --unsigned-development build';
+  }
+}
+if (developmentCertificate && unsignedFlag) {
+  throw new Error('--development-certificate cannot be combined with --unsigned-development.');
+}
+let signingConfig;
+try {
+  signingConfig = readSigningConfig(signingEnv);
+} catch (err) {
+  if (err instanceof SigningConfigError) {
+    console.error(`SIGNING CONFIG ERROR: ${err.message}`);
+    process.exit(2);
+  }
+  throw err;
+}
+if (developmentCertificate && signingConfig.mode === 'unsigned') {
+  throw new Error('--development-certificate requires a configured signing mode.');
+}
+
 function latestMtime(dir, filter = () => true) {
   let latest = 0;
   const visit = (p) => {
@@ -57,6 +112,23 @@ const stageWeb = join(stageApp, 'web');
 const stageWebView2 = join(stageRoot, 'webview2');
 const cacheRoot = join(outRoot, 'cache');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+function sanitizeEvidenceText(text) {
+  return String(text || '')
+    .split(root)
+    .join('<repo>')
+    .replace(/[A-Za-z]:\\Users\\[^\\\s"']+/gi, '<user>')
+    .replace(/[A-Za-z]:\/Users\/[^/\s"']+/gi, '<user>');
+}
+function sanitizeSigningRecord(record) {
+  return record
+    ? {
+        ...record,
+        path: sanitizeEvidenceText(record.path || ''),
+        statusMessage: sanitizeEvidenceText(record.statusMessage || ''),
+        reason: sanitizeEvidenceText(record.reason || ''),
+      }
+    : record;
+}
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', ...options });
@@ -90,9 +162,26 @@ function isccPath() {
   if (!found) throw new Error('Inno Setup 6 ISCC.exe was not found. Install Inno Setup 6 or set ISCC_PATH.');
   return found;
 }
-async function ensureWebView2Bootstrapper() {
-  mkdirSync(cacheRoot, { recursive: true });
-  const cached = join(cacheRoot, 'MicrosoftEdgeWebview2Setup.exe');
+function inspectWindowsBinary(path) {
+  const script = `
+    $s = Get-AuthenticodeSignature -LiteralPath '${path.replace(/'/g, "''")}'
+    $v = (Get-Item -LiteralPath '${path.replace(/'/g, "''")}').VersionInfo
+    [pscustomobject]@{
+      status = [string]$s.Status
+      statusMessage = [string]$s.StatusMessage
+      subject = if ($null -ne $s.SignerCertificate) { [string]$s.SignerCertificate.Subject } else { '' }
+      thumbprint = if ($null -ne $s.SignerCertificate) { [string]$s.SignerCertificate.Thumbprint } else { '' }
+      timestampSubject = if ($null -ne $s.TimeStamperCertificate) { [string]$s.TimeStamperCertificate.Subject } else { '' }
+      fileVersion = [string]$v.FileVersion
+      productVersion = [string]$v.ProductVersion
+      productName = [string]$v.ProductName
+    } | ConvertTo-Json -Compress
+  `;
+  const sig = spawnSync('powershell', ['-NoProfile', '-Command', script], { cwd: root, encoding: 'utf8', timeout: 30000 });
+  if (sig.status !== 0 || !sig.stdout.trim()) throw new Error(`Could not inspect Windows binary metadata: ${path}`);
+  return JSON.parse(sig.stdout.trim());
+}
+async function downloadVerified(url, cached, expectedSha, expectedBytes, label) {
   const wasCached = existsSync(cached);
   let bytes;
   let finalUrl = null;
@@ -100,66 +189,139 @@ async function ensureWebView2Bootstrapper() {
   if (wasCached) {
     bytes = readFileSync(cached);
   } else {
-    console.log(`Downloading official WebView2 Evergreen bootstrapper: ${WEBVIEW2_URL}`);
+    console.log(`Downloading official ${label}: ${url}`);
     retrievedAt = new Date().toISOString();
-    let current = WEBVIEW2_URL;
+    let current = url;
     for (let redirects = 0; ; redirects++) {
       const res = await fetch(current, { redirect: 'manual' });
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get('location');
-        if (!loc || redirects >= 5) throw new Error(`WebView2 bootstrapper download redirected unexpectedly (HTTP ${res.status}).`);
+        if (!loc || redirects >= 6) throw new Error(`${label} download redirected unexpectedly (HTTP ${res.status}).`);
         current = new URL(loc, current).href;
-        if (!current.startsWith('https://')) throw new Error('WebView2 bootstrapper download left HTTPS.');
+        if (!current.startsWith('https://')) throw new Error(`${label} download left HTTPS.`);
         continue;
       }
-      if (!res.ok) throw new Error(`WebView2 bootstrapper download failed: HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`${label} download failed: HTTP ${res.status}`);
+      const declaredLength = Number(res.headers.get('content-length') || '0');
+      if (Number.isFinite(declaredLength) && declaredLength > 0 && declaredLength !== expectedBytes) {
+        throw new Error(`${label} download content-length ${declaredLength} does not match expected ${expectedBytes}.`);
+      }
       bytes = Buffer.from(await res.arrayBuffer());
+      if (bytes.length > expectedBytes) throw new Error(`${label} download exceeds expected byte size.`);
       finalUrl = current;
       break;
     }
-    writeFileSync(cached, bytes);
   }
   const actual = sha256(bytes);
-  if (actual !== WEBVIEW2_SHA256) {
+  if (bytes.length !== expectedBytes || actual !== expectedSha) {
     throw new Error(
-      `WebView2 bootstrapper hash mismatch: expected ${WEBVIEW2_SHA256}, got ${actual}. If Microsoft updated the official bootstrapper, verify it explicitly before changing the pin.`,
+      `${label} verification mismatch: expected ${expectedBytes} bytes SHA-256 ${expectedSha}, got ${bytes.length} bytes ${actual}. Verify the official Microsoft download explicitly before updating the pin.`,
     );
   }
-  // Record Authenticode provenance in addition to the pinned hash. Hash pin was
-  // obtained by downloading the official Microsoft fwlink and recording its
-  // SHA-256; the signature signer is checked to be Microsoft Corporation.
-  let signature = null;
-  try {
-    const sig = spawnSync(
-      'powershell',
-      [
-        '-NoProfile',
-        '-Command',
-        `$s = Get-AuthenticodeSignature -LiteralPath '${cached.replace(/'/g, "''")}'; [pscustomobject]@{ status = [string]$s.Status; subject = [string]$s.SignerCertificate.Subject; thumbprint = [string]$s.SignerCertificate.Thumbprint } | ConvertTo-Json -Compress`,
-      ],
-      { cwd: root, encoding: 'utf8', timeout: 30000 },
-    );
-    if (sig.status === 0 && sig.stdout.trim()) signature = JSON.parse(sig.stdout.trim());
-  } catch {
-    signature = null;
+  // Write cache only after size/hash verification (atomic temp rename).
+  if (!wasCached) {
+    const tmp = `${cached}.${process.pid}.tmp`;
+    try {
+      writeFileSync(tmp, bytes);
+      renameSync(tmp, cached);
+    } finally {
+      try {
+        rmSync(tmp, { force: true });
+      } catch {
+        /* best effort */
+      }
+    }
   }
-  if (signature && !/O=Microsoft Corporation/i.test(signature.subject || '')) {
-    throw new Error(`WebView2 bootstrapper signer is not Microsoft Corporation: ${signature.subject || 'unknown'}`);
+  return { bytes, actual, wasCached, finalUrl, retrievedAt };
+}
+async function ensureWebView2OnlineBootstrapper() {
+  mkdirSync(cacheRoot, { recursive: true });
+  const cached = join(cacheRoot, WEBVIEW2_FILE);
+  const fetched = await downloadVerified(WEBVIEW2_URL, cached, WEBVIEW2_SHA256, 2001120, 'WebView2 Evergreen bootstrapper');
+  const info = inspectWindowsBinary(cached);
+  if (info.status !== 'Valid' || !/O=Microsoft Corporation/i.test(info.subject || '')) {
+    throw new Error(`WebView2 bootstrapper is not validly Microsoft-signed: ${info.status} ${info.subject}`);
   }
   mkdirSync(stageWebView2, { recursive: true });
-  writeFileSync(join(stageWebView2, 'MicrosoftEdgeWebview2Setup.exe'), bytes);
+  writeFileSync(join(stageWebView2, WEBVIEW2_FILE), fetched.bytes);
   return {
+    role: 'Evergreen bootstrapper (online downloader, ~2 MB)',
+    fileName: WEBVIEW2_FILE,
     url: WEBVIEW2_URL,
-    resolvedUrl: finalUrl,
-    sha256: actual,
-    bytes: bytes.length,
-    cachedBeforeBuild: wasCached,
-    retrievedAt: wasCached ? null : retrievedAt,
-    retrievedAtNote: wasCached ? 'pre-existing verified cache entry; original retrieval time not recorded' : retrievedAt,
-    authenticode: signature,
+    resolvedUrl: fetched.finalUrl,
+    sha256: fetched.actual,
+    bytes: fetched.bytes.length,
+    cachedBeforeBuild: fetched.wasCached,
+    retrievedAt: fetched.wasCached ? null : fetched.retrievedAt,
+    retrievedAtNote: fetched.wasCached ? 'pre-existing verified cache entry' : fetched.retrievedAt,
+    authenticode: info,
     hashPinOrigin:
-      'Recorded from the official Microsoft WebView2 Evergreen bootstrapper fwlink on this qualification host; verify signer and hash together before updating.',
+      'Recorded from the official Microsoft WebView2 Evergreen bootstrapper fwlink on the qualification host; verify signer and hash together before updating.',
   };
+}
+async function ensureWebView2OfflineStandalone() {
+  mkdirSync(cacheRoot, { recursive: true });
+  const cached = join(cacheRoot, STANDALONE_FILE);
+  const preDownloaded = join(root, 'tests', 'e2e-output', 'webview2-download', STANDALONE_FILE);
+  if (!existsSync(cached) && existsSync(preDownloaded)) {
+    cpSync(preDownloaded, cached);
+  }
+  const fetched = await downloadVerified(
+    STANDALONE_URL,
+    cached,
+    STANDALONE_SHA256,
+    STANDALONE_BYTES,
+    'WebView2 Evergreen Standalone Installer (x64)',
+  );
+  const info = inspectWindowsBinary(cached);
+  if (info.status !== 'Valid' || !/O=Microsoft Corporation/i.test(info.subject || '')) {
+    throw new Error(`WebView2 standalone installer is not validly Microsoft-signed: ${info.status} ${info.subject}`);
+  }
+  if (info.fileVersion !== STANDALONE_VERSION) {
+    throw new Error(`Unexpected WebView2 standalone installer version ${info.fileVersion}; pinned ${STANDALONE_VERSION}.`);
+  }
+  mkdirSync(stageWebView2, { recursive: true });
+  writeFileSync(join(stageWebView2, STANDALONE_FILE), fetched.bytes);
+  return {
+    role: 'Evergreen Standalone Installer x64 (full offline runtime installer, ~295 MB)',
+    fileName: STANDALONE_FILE,
+    url: STANDALONE_URL,
+    resolvedUrl: fetched.finalUrl,
+    sha256: fetched.actual,
+    bytes: fetched.bytes.length,
+    fileVersion: info.fileVersion,
+    cachedBeforeBuild: fetched.wasCached,
+    retrievedAt: fetched.wasCached ? null : fetched.retrievedAt,
+    retrievedAtNote: fetched.wasCached ? 'pre-existing verified cache entry' : fetched.retrievedAt,
+    authenticode: {
+      status: info.status,
+      statusMessage: info.statusMessage,
+      subject: info.subject,
+      thumbprint: info.thumbprint,
+      timestampSubject: info.timestampSubject,
+    },
+    hashPinOrigin:
+      'Official Microsoft Evergreen Standalone Installer x64 fwlink LinkId=2124701 resolved to Microsoft download host; SHA-256/size/Authenticode signer/version verified on the qualification host.',
+  };
+}
+function stageSigning() {
+  const signedFiles = [];
+  if (signingConfig.mode === 'unsigned') return signedFiles;
+  for (const name of ['FabPoser.Desktop.exe', 'FabPoser.Desktop.dll']) {
+    const file = join(stageApp, name);
+    run(signingConfig.signtoolPath, buildSigntoolArgs(signingConfig, file), { stdio: 'inherit' });
+    signedFiles.push(file);
+  }
+  const scanned = scanAuthenticode(signedFiles);
+  const evaluated = evaluateSignatureSet(
+    scanned.map((row) => ({ ...row, path: relative(root, row.path).replace(/\\/g, '/') })),
+    signingConfig,
+    { developmentCertificate },
+  );
+  if (!evaluated.ok) {
+    throw new Error(`Signed application files failed verification: ${evaluated.failures.map((f) => `${f.path}: ${f.reason}`).join(' | ')}`);
+  }
+  return evaluated.records;
 }
 
 const startedAt = new Date().toISOString();
@@ -221,11 +383,10 @@ try {
   });
   if (!existsSync(join(stageWeb, 'index.html'))) throw new Error('Staged web/index.html is missing.');
 
-  const webview = await ensureWebView2Bootstrapper();
+  const webview = webview2Mode === 'offline' ? await ensureWebView2OfflineStandalone() : await ensureWebView2OnlineBootstrapper();
 
-  // Stage license texts, captured upstream LICENSE/NOTICE files and the worker
-  // source/deploy templates explicitly so every shipped installer file is
-  // inspected by the same forbidden-file scan before Inno Setup runs.
+  // Stage license texts, captured upstream LICENSE/NOTICE files, docs and worker
+  // source/deploy templates explicitly so every shipped installer file is scanned.
   const stageLicenses = join(stageRoot, 'licenses');
   cpSync(join(root, 'licenses'), stageLicenses, { recursive: true });
   mkdirSync(join(stageRoot, 'docs'), { recursive: true });
@@ -269,6 +430,7 @@ try {
   );
   if (forbidden.length > 0)
     throw new Error(`Installer staging must not contain weights, secrets or model caches: ${forbidden.slice(0, 5).join(', ')}`);
+  const signedFileRecords = stageSigning();
   const stageFiles = walkFiles(stageApp);
   const webFiles = walkFiles(stageWeb);
   const forbiddenWeb = webFiles.filter((f) => /\.(onnx|safetensors|pt|pth|gguf|exe|msi)$/i.test(f));
@@ -277,34 +439,120 @@ try {
   const webBytes = webFiles.reduce((sum, f) => sum + statSync(f).size, 0);
 
   const iscc = isccPath();
-  console.log(`Compiling Inno Setup installer ${version} with ${iscc}...`);
-  run(iscc, ['/Q', `/DMyAppVersion=${version}`, `/DMyAppVersionNumeric=${numericVersion(version)}`, join('installer', 'FabPoser.iss')], {
-    stdio: 'inherit',
-  });
-  const artifactName = `FabPoser-Setup-${version}-x64.exe`;
+  const generatedDir = join(outRoot, 'generated');
+  mkdirSync(generatedDir, { recursive: true });
+  const generatedIss = join(generatedDir, 'FabPoser.iss');
+  let sourceIss = readFileSync(join(root, 'installer', 'FabPoser.iss'), 'utf8');
+  const defines = [
+    `/DMyAppVersion=${version}`,
+    `/DMyAppVersionNumeric=${numericVersion(version)}`,
+    `/DMyWebView2InstallerName=${webview.fileName}`,
+    `/DMyWebView2Mode=${webview2Mode}`,
+    `/DStageDir=${stageRoot.replace(/\\/g, '/')}`,
+    `/DMyOutputDir=${join(root, 'dist', 'installer').replace(/\\/g, '/')}`,
+    `/DMySetupIconFile=${join(root, 'desktop', 'FabPoser.Desktop', 'Assets', 'fposer-icon.ico').replace(/\\/g, '/')}`,
+    `/DMyLicenseFile=${join(root, 'THIRD-PARTY-NOTICES.md').replace(/\\/g, '/')}`,
+  ];
+  if (artifactSuffix) defines.push(`/DMyAppArtifactSuffix=${artifactSuffix}`);
+  if (signingConfig.mode !== 'unsigned') {
+    const innoSign = buildInnoSignToolCommand(signingConfig);
+    sourceIss = sourceIss.replace('; FABPOSER_SIGNTOOL_DIRECTIVE', `SignTool=${innoSign.name} ${innoSign.parameters}`);
+    writeFileSync(generatedIss, sourceIss);
+    console.log(`Compiling signed Inno Setup installer ${version} (mode=${signingConfig.mode}, webview2=${webview2Mode})...`);
+    run(iscc, ['/Q', ...defines, `/S${innoSign.name}=$p`, generatedIss], {
+      stdio: 'inherit',
+    });
+  } else {
+    writeFileSync(generatedIss, sourceIss);
+    console.log(`Compiling explicit unsigned development Inno Setup installer ${version} (webview2=${webview2Mode})...`);
+    run(iscc, ['/Q', ...defines, generatedIss], { stdio: 'inherit' });
+  }
+  const artifactName = `FabPoser-Setup-${version}${artifactSuffix}-x64.exe`;
   const artifact = join(root, 'dist', 'installer', artifactName);
   if (!existsSync(artifact)) throw new Error(`Installer artifact missing: ${artifact}`);
   const artifactBytes = statSync(artifact).size;
   const artifactSha = sha256(readFileSync(artifact));
+
+  let signingEvidence;
+  let installerRecord;
+  if (signingConfig.mode === 'unsigned') {
+    const scan = scanAuthenticode([artifact, join(stageApp, 'FabPoser.Desktop.exe'), join(stageApp, 'FabPoser.Desktop.dll')]);
+    const evaluated = evaluateSignatureSet(
+      scan.map((row) => ({ ...row, path: relative(root, row.path).replace(/\\/g, '/') })),
+      signingConfig,
+    );
+    installerRecord = evaluated.records.find((r) => r.path.includes(`dist/installer/${artifactName}`));
+    if (!evaluated.ok) {
+      throw new Error(
+        `Unsigned development artifacts were unexpectedly signed or changed: ${evaluated.failures.map((f) => f.reason).join(' | ')}`,
+      );
+    }
+    signingEvidence = {
+      mode: 'unsigned',
+      certificateKind: evaluated.certificateKind,
+      explicitUnsigned: true,
+      developmentCertificateTest: false,
+      productionSigned: false,
+      productionSigningPending: true,
+      expectedPublisher: null,
+      timestampUrl: null,
+      signedFiles: evaluated.records.map(sanitizeSigningRecord),
+      installer: sanitizeSigningRecord(installerRecord),
+      scopeNote: 'Explicit unsigned development build. Not production signed; public release requires configured production signing.',
+    };
+  } else {
+    const installerScan = scanAuthenticode([artifact]);
+    const installerEvaluated = evaluateSignatureSet(
+      installerScan.map((row) => ({ ...row, path: relative(root, row.path).replace(/\\/g, '/') })),
+      signingConfig,
+      { developmentCertificate },
+    );
+    if (!installerEvaluated.ok) {
+      throw new Error(
+        `Installer signature verification failed: ${installerEvaluated.failures.map((f) => `${f.path}: ${f.reason}`).join(' | ')}`,
+      );
+    }
+    installerRecord = installerEvaluated.records[0];
+    signingEvidence = {
+      mode: signingConfig.mode,
+      certificateKind: installerEvaluated.certificateKind,
+      explicitUnsigned: false,
+      developmentCertificateTest: developmentCertificate,
+      productionSigned: installerEvaluated.productionReady && signedFileRecords.every((r) => r.certificateKind === 'production'),
+      productionSigningPending: developmentCertificate,
+      expectedPublisher: signingConfig.expectedSubject,
+      timestampUrl: signingConfig.timestampUrl,
+      signedFiles: signedFileRecords.map(sanitizeSigningRecord),
+      installer: sanitizeSigningRecord(installerRecord),
+      scopeNote: developmentCertificate
+        ? 'Signed with an ephemeral self-signed development certificate to verify SignTool/Inno Setup integration. NOT production trusted; production signing credentials remain pending.'
+        : 'Signed with configured signing identity; verify Signtool/Inno Setup outputs and configured publisher identity.',
+    };
+  }
+
+  const offline = webview2Mode === 'offline';
   const evidence = {
     schemaVersion: 1,
-    kind: 'fabposer-v090-windows-installer-build',
+    kind: 'fabposer-v091-windows-installer-build',
     startedAt,
     finishedAt: new Date().toISOString(),
     version,
     numericVersion: numericVersion(version),
+    webview2Mode,
     artifact: {
       relativePath: `dist/installer/${artifactName}`,
       bytes: artifactBytes,
       sha256: artifactSha,
-      codeSigned: false,
+      codeSigned: signingConfig.mode !== 'unsigned',
+      productionSigned: Boolean(signingEvidence.productionSigned),
     },
+    signing: signingEvidence,
     staging: {
       appFileCount: stageFiles.length,
       appBytes,
       webFileCount: webFiles.length,
       webBytes,
-      webView2Bootstrapper: webview,
+      webView2: webview,
       modelsOrWeightsIncluded: false,
       secretsOrCertsIncluded: false,
       licenseFiles: readdirSync(stageLicenses).sort(),
@@ -313,15 +561,23 @@ try {
       workerDeployFiles,
       selfContainedDotnet: true,
       runtimeIdentifier: 'win-x64',
-      tooling: { iscc: 'Inno Setup 6 ISCC.exe', innoSetupMajor: 6, dotnetSdk: run('dotnet', ['--version']).stdout.trim() },
+      tooling: {
+        iscc: 'Inno Setup 6 ISCC.exe',
+        innoSetupMajor: 6,
+        signtool: signingConfig.mode === 'unsigned' ? null : 'Windows SDK signtool.exe',
+        dotnetSdk: run('dotnet', ['--version']).stdout.trim(),
+      },
     },
-    scopeNote:
-      'Installer built and host lifecycle-tested locally. Code signing and disposable clean-VM clean-machine validation were not available on this host and remain pending.',
+    scopeNote: `Installer built for ${webview2Mode} WebView2 variant. ${
+      signingEvidence.productionSigned
+        ? 'Production signing verification passed for this build identity.'
+        : 'NOT production signed (explicit unsigned development build or development-certificate test); production signing credentials and clean-VM clean-machine validation remain pending.'
+    } Host lifecycle results are recorded separately in v091-installer-lifecycle.json; a disposable clean-machine VM with a missing WebView2 Runtime was not available.`,
   };
   mkdirSync(dirname(evidencePath), { recursive: true });
   writeFileSync(evidencePath, JSON.stringify(evidence, null, 2) + '\n');
   console.log(
-    `Installer built: ${evidence.artifact.relativePath} (${artifactBytes} bytes, sha256 ${artifactSha})\nEvidence: ${evidencePath}`,
+    `Installer built: ${evidence.artifact.relativePath} (${artifactBytes} bytes, sha256 ${artifactSha}) signed=${evidence.artifact.codeSigned} productionSigned=${evidence.artifact.productionSigned} webview2=${webview2Mode}\nEvidence: ${evidencePath}`,
   );
 } catch (err) {
   console.error(err instanceof Error ? err.stack || err.message : String(err));

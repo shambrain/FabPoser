@@ -14,7 +14,8 @@ namespace FabPoser.Desktop;
 /// </summary>
 public static class ProjectFileWriter
 {
-    public const long MaxBytes = 1088L * 1024 * 1024;
+    // Matches parser maximum: 1 GiB assets + 4 MiB manifest + 24-byte header.
+    public const long MaxBytes = 1024L * 1024 * 1024 + 4L * 1024 * 1024 + 24;
     /// <summary>Age guard for automatic orphan-temp cleanup to avoid racing a just-finalized temp.</summary>
     public static readonly TimeSpan AutoCleanupMinAge = TimeSpan.FromMinutes(10);
     private static readonly Regex TempNamePattern = new(@"^\..+\.[0-9a-f]{32}\.tmp$", RegexOptions.CultureInvariant);

@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v091-signing-integration",
+  "startedAt": "2026-12-22T14:21:37.086Z",
+  "scopeNote": "Development-only self-signed certificate integration test of Signtool + Inno Setup SignTool + release:verify policy. This is NOT production signing; production signing credentials are pending. Ephemeral certificate is removed after the test.",
+  "productionReady": false,
+  "checks": [
+    {
+      "name": "unsigned production build fails closed without explicit development mode",
+      "pass": true,
+      "detail": "exit=2"
+    },
+    {
+      "name": "ephemeral development code-signing certificate created in CurrentUser\\My",
+      "pass": true,
+      "detail": "EA89809F7C3DFE5C4A4815A3B3FC4B7D0B50BA42"
+    },
+    {
+      "name": "Signtool signs FabPoser.Desktop.exe/.dll and Inno Setup SignTool signs installer with SHA-256 + RFC 3161 timestamp",
+      "pass": true,
+      "detail": "artifact=FabPoser-Setup-0.9.1-signing-test-x64.exe sha256=1869648603aaf84d…"
+    },
+    {
+      "name": "strict release:verify rejects an untrusted development certificate (fail-closed)",
+      "pass": true,
+      "detail": "exit=1 failures=3"
+    },
+    {
+      "name": "explicit --development-certificate verification accepts pinned dev signer and marks productionReady=false",
+      "pass": true,
+      "detail": "exit=0 files=3/245"
+    },
+    {
+      "name": "dev-signed installer completes per-user installation",
+      "pass": true,
+      "detail": "exit=0 installDir=true"
+    },
+    {
+      "name": "installed executable, managed DLL and Inno uninstaller are signed by the configured development certificate with timestamps",
+      "pass": true,
+      "detail": "FabPoser.Desktop.exe:UnknownError FabPoser.Desktop.dll:UnknownError unins000.exe:UnknownError"
+    },
+    {
+      "name": "dev-signed uninstaller removes installed app payload and uninstall registry metadata",
+      "pass": true,
+      "detail": "uninstallExit=0 exe=false reg=false"
+    }
+  ],
+  "buildExit": 0,
+  "devSignedArtifact": {
+    "relativePath": "dist/installer/FabPoser-Setup-0.9.1-signing-test-x64.exe",
+    "bytes": 64097760,
+    "sha256": "1869648603aaf84de46e72c17d52fac31b13de3535c0475c5c1b2deb2dc69625",
+    "subject": "CN=FabPoser Development Test",
+    "thumbprint": "EA89809F7C3DFE5C4A4815A3B3FC4B7D0B50BA42",
+    "timestampUrl": "http://timestamp.acs.microsoft.com"
+  },
+  "installedSignatures": [
+    {
+      "file": "FabPoser.Desktop.exe",
+      "status": "UnknownError",
+      "subject": "CN=FabPoser Development Test",
+      "thumbprint": "EA89809F7C3DFE5C4A4815A3B3FC4B7D0B50BA42",
+      "timestampSubject": "CN=Microsoft Public RSA Time Stamping Authority, OU=nShield TSS ESN:A500-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "file": "FabPoser.Desktop.dll",
+      "status": "UnknownError",
+      "subject": "CN=FabPoser Development Test",
+      "thumbprint": "EA89809F7C3DFE5C4A4815A3B3FC4B7D0B50BA42",
+      "timestampSubject": "CN=Microsoft Public RSA Time Stamping Authority, OU=nShield TSS ESN:A500-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "file": "unins000.exe",
+      "status": "UnknownError",
+      "subject": "CN=FabPoser Development Test",
+      "thumbprint": "EA89809F7C3DFE5C4A4815A3B3FC4B7D0B50BA42",
+      "timestampSubject": "CN=Microsoft Public RSA Time Stamping Authority, OU=nShield TSS ESN:7D00-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    }
+  ],
+  "uninstallerSignature": {
+    "status": "UnknownError",
+    "subject": "CN=FabPoser Development Test",
+    "timestampSubject": "CN=Microsoft Public RSA Time Stamping Authority, OU=nShield TSS ESN:7D00-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+  },
+  "finishedAt": "2026-12-22T14:22:33.103Z",
+  "summary": {
+    "total": 8,
+    "passed": 8
+  },
+  "ephemeralCertificateRemoved": true
+}

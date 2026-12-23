@@ -10,7 +10,7 @@ const csproj = join(root, 'desktop', 'FabPoser.Desktop.ProjectWriterTests', 'Fab
 const argv = process.argv.slice(2);
 const evIndex = argv.indexOf('--evidence');
 const evidence =
-  evIndex >= 0 && argv[evIndex + 1] ? argv[evIndex + 1] : join(root, 'docs', 'evidence', 'v081-project-writer-recovery.json');
+  evIndex >= 0 && argv[evIndex + 1] ? argv[evIndex + 1] : join(root, 'docs', 'evidence', 'v091-project-writer-recovery.json');
 const build = spawnSync('dotnet', ['build', csproj, '-c', 'Release'], { encoding: 'utf8' });
 if (build.status !== 0) {
   console.error(build.stdout);

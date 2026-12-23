@@ -23,16 +23,20 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
+REVIEW_TAG = os.environ.get("FABPOSER_REVIEW_TAG", "v090")
+REVIEW_SAFE_MANIFEST = REVIEW_TAG != "v090"
+VERSION_LABEL = "v0.9.1" if REVIEW_SAFE_MANIFEST else "v0.9.0"
 EVAL = ROOT / "docs" / "evidence" / "v081-evaluation-results.json"
-OUT_ROOT = ROOT / "tests" / "e2e-output" / "human-review-v090"
+OUT_ROOT = ROOT / "tests" / "e2e-output" / f"human-review-{REVIEW_TAG}"
 PACKAGE_ROOT = OUT_ROOT / "package"
-EVIDENCE_MANIFEST = ROOT / "docs" / "evidence" / "v090-human-review-package.json"
-EVIDENCE_FORM = ROOT / "docs" / "evidence" / "v090-human-review-form.json"
-EVIDENCE_DOC = ROOT / "docs" / "evidence" / "v090-human-quality-review.md"
+EVIDENCE_MANIFEST = ROOT / "docs" / "evidence" / f"{REVIEW_TAG}-human-review-package.json"
+EVIDENCE_FORM = ROOT / "docs" / "evidence" / f"{REVIEW_TAG}-human-review-form.json"
+EVIDENCE_DOC = ROOT / "docs" / "evidence" / f"{REVIEW_TAG}-human-quality-review.md"
 CORPUS_DIR = Path(os.environ.get("FABPOSER_CORPUS_DIR", Path(os.environ.get("TEMP", "")) / "opencode" / "benchmark-corpus-v080"))
 ARTWORK_DIR = Path(os.environ.get("FABPOSER_ARTWORK_DIR", Path(os.environ.get("TEMP", "")) / "opencode" / "artwork"))
 RUNS_DIR = ROOT / "tests" / "e2e-output" / "real-inference"
-SEED = 20261222
+SEED = int(os.environ.get("FABPOSER_REVIEW_SEED", "20261222"))
+REVIEWER_COUNT = int(os.environ.get("FABPOSER_REVIEWER_COUNT", "2"))
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -229,7 +233,7 @@ def build_artwork(e: dict, anonymized_id: str, art_dir: Path) -> dict:
 def build_form(artworks: list[dict]) -> dict:
     return {
         "schemaVersion": 1,
-        "kind": "fabposer-v090-blind-human-artist-review-form",
+        "kind": f"fabposer-{REVIEW_TAG}-blind-human-artist-review-form",
         "instructions": (
             "Review each anonymized artwork independently. Do not inspect the organizer key or run settings. "
             "Use 1-5 for each requested judgment (1 very poor, 2 poor, 3 acceptable, 4 good, 5 excellent) and "
@@ -353,7 +357,7 @@ def main() -> int:
         json.dumps(
             {
                 "schemaVersion": 1,
-                "kind": "fabposer-v090-blind-review-package",
+                "kind": f"fabposer-{REVIEW_TAG}-blind-review-package",
                 "presentationOrder": [s["anonymizedId"] for s in summaries],
                 "instruction": "Review art-01 through art-15 in order; do not seek the organizer mapping or model settings until all forms are submitted.",
             },
@@ -379,24 +383,37 @@ def main() -> int:
     )
     (OUT_ROOT / "organizer-key.json").write_text(json.dumps(organizer, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
+    published_summaries = (
+        [
+            {k: v for k, v in s.items() if k not in {"sourceSha256", "compositeSha256", "treeDigestSha256", "presentationOrder"}}
+            for s in summaries
+        ]
+        if REVIEW_SAFE_MANIFEST
+        else summaries
+    )
+    blind_design = {
+        "anonymizedIds": "art-01..art-15",
+        "organizerKeyLocation": f"tests/e2e-output/human-review-{REVIEW_TAG}/organizer-key.json (ignored local file; withheld from reviewers)",
+        "modelSettingsWithheldFromReviewers": True,
+        "sourceArtworkIdentifiersWithheldFromReviewers": True,
+    }
+    if REVIEW_SAFE_MANIFEST:
+        blind_design["presentationOrderPublishedInReviewerPackageOnly"] = True
+        blind_design["seedAndPerArtworkJoiningHashesWithheldFromCommittedManifest"] = True
+    else:
+        blind_design["randomizationSeed"] = SEED
+        blind_design["presentationOrder"] = [s["anonymizedId"] for s in summaries]
     evidence = {
         "schemaVersion": 1,
-        "kind": "fabposer-v090-human-review-package",
+        "kind": f"fabposer-{REVIEW_TAG}-human-review-package",
         "generatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "baselineEvidence": "docs/evidence/v081-evaluation-results.json",
-        "blindDesign": {
-            "anonymizedIds": "art-01..art-15",
-            "randomizationSeed": SEED,
-            "presentationOrder": [s["anonymizedId"] for s in summaries],
-            "organizerKeyLocation": "tests/e2e-output/human-review-v090/organizer-key.json (ignored local file; withheld from reviewers)",
-            "modelSettingsWithheldFromReviewers": True,
-            "sourceArtworkIdentifiersWithheldFromReviewers": True,
-        },
-        "packageLocationLocal": "tests/e2e-output/human-review-v090/package (ignored; not committed)",
-        "artworks": summaries,
-        "reviewerFormTemplate": "docs/evidence/v090-human-review-form.json",
+        "blindDesign": blind_design,
+        "packageLocationLocal": f"tests/e2e-output/human-review-{REVIEW_TAG}/package (ignored; not committed)",
+        "artworks": published_summaries,
+        "reviewerFormTemplate": f"docs/evidence/{REVIEW_TAG}-human-review-form.json",
         "humanReviewStatus": "pending-no-independent-human-reviewers-available",
-        "reviewerCountRequired": 2,
+        "reviewerCountRequired": REVIEWER_COUNT,
         "reviewerCountCompleted": 0,
         "notes": [
             "The package contains original CC0 source bytes and generated outputs; it remains under ignored local output and is not committed.",
@@ -404,15 +421,19 @@ def main() -> int:
             "Automated metrics and agent visual observations remain separate in v081 evidence and are not a substitute for human review.",
         ],
     }
+    if REVIEW_SAFE_MANIFEST:
+        evidence["notes"].append(
+            "Committed manifest intentionally omits the randomization seed, per-artwork source/composite/tree hashes and mapping; deliver only the ignored package folder to reviewers."
+        )
     EVIDENCE_MANIFEST.write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     EVIDENCE_FORM.write_text(json.dumps(form, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     EVIDENCE_DOC.write_text(
-        "# v0.9.0 Human Artist Quality Review Status\n\n"
+        f"# {VERSION_LABEL} Human Artist Quality Review Status\n\n"
         "**Status:** **PENDING — no independent human reviewers were available in this environment.**  \n"
         f"**Package generated:** {evidence['generatedAt']}  \n"
-        "**Machine-readable package manifest:** `v090-human-review-package.json`  \n"
-        "**Blank reviewer form template:** `v090-human-review-form.json`  \n"
-        "**Reviewer-facing package (ignored local path):** `tests/e2e-output/human-review-v090/package/`\n\n"
+        f"**Machine-readable package manifest:** `{EVIDENCE_MANIFEST.name}`  \n"
+        f"**Blank reviewer form template:** `{EVIDENCE_FORM.name}`  \n"
+        f"**Reviewer-facing package (ignored local path):** `tests/e2e-output/human-review-{REVIEW_TAG}/package/`\n\n"
         "## What was prepared\n\n"
         "- 15 anonymized artworks (`art-01` … `art-15`) in a deterministic randomized presentation order (seed `20261222`).\n"
         "- Per artwork: original CC0 source, AI-reconstructed composite, 50/50 overlay, reconstructed alpha visualization, depth preview, "
@@ -427,8 +448,8 @@ def main() -> int:
         "automated metrics plus agent visual notes in `v081-evaluation-results.json` / `v081-qualitative-visual-review.json` remain "
         "separately labeled and are not presented as human judgment.\n\n"
         "## To complete the panel\n\n"
-        "Provide the ignored reviewer package (without the organizer key) to at least two independent artists, collect completed "
-        "`review-form.json` files, store them as `v090-human-review-response-<reviewer>.json` with reviewer provenance, and synthesize "
+        f"Provide the ignored reviewer package (without the organizer key) to at least {REVIEWER_COUNT} independent artists, collect completed "
+        f"`review-form.json` files, store them as `{REVIEW_TAG}-human-review-response-<reviewer>.json` with reviewer provenance, and synthesize "
         "scores/defective-layer frequencies separately from automated metrics.\n",
         encoding="utf-8",
     )

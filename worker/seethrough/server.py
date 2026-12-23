@@ -62,7 +62,7 @@ MAX_JSON_BODY = 4 * 1024 * 1024
 MAX_SOURCE_BYTES = 128 * 1024 * 1024
 MAX_FILE_BYTES = 32 * 1024 * 1024
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
-SESSION_TTL_S = 2 * 60 * 60  # matches the client's 120-minute maximum job wait window
+SESSION_TTL_S = 4 * 60 * 60  # > client 120-minute max job wait + preflight/upload/cleanup margin
 REQUEST_MAX_AGE_MS = 5 * 60 * 1000
 JOB_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$")
 JOB_MARKER = ".fabposer-job"
@@ -593,8 +593,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             if delay_ms > 0 and len(data) > 0:
                 for offset in range(0, len(data), 65536):
-                    if offset > 0:
-                        time.sleep(delay_ms / 1000.0)
+                    # Throttle every chunk (including the first) so diagnostic
+                    # cancellation tests can cancel small package files reliably.
+                    time.sleep(delay_ms / 1000.0)
                     self.wfile.write(data[offset : offset + 65536])
                     self.wfile.flush()
             else:
@@ -1302,7 +1303,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=["real", "mock"], default="real", help="mock = protocol/TLS tests only (no inference)")
     p.add_argument("--profile", choices=["low", "balanced", "quality"], default="balanced")
     p.add_argument("--retention-seconds", type=int, default=900, help="Retention for successful job data before automatic deletion (client DELETE purges immediately)")
-    p.add_argument("--session-ttl-seconds", type=float, default=SESSION_TTL_S, help="Pairing-session lifetime (default 2 hours; bounded 1 second..24 hours)")
+    p.add_argument("--session-ttl-seconds", type=float, default=SESSION_TTL_S, help="Pairing-session lifetime (default 4 hours; bounded 1 second..24 hours)")
     p.add_argument("--timeout-seconds", type=float, default=7200)
     p.add_argument("--max-concurrent-jobs", type=int, default=1)
     p.add_argument("--max-connections", type=int, default=16)

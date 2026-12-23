@@ -410,9 +410,17 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
     }
   };
 
-  const adoptPreparedCertificateRotation = () => {
+  const adoptPreparedCertificateRotation = async () => {
     const client = remoteClientRef.current;
-    const adopted = client?.adoptPreparedCertificatePin() ?? null;
+    if (!client?.preparedCertificatePin()) {
+      onToast('warning', 'No authenticated next certificate pin has been prepared.');
+      return;
+    }
+    // Revoke the old server session before switching trust; a failed network
+    // revocation still clears the local session, and the prepared pin is retained
+    // only for this explicit adoption step.
+    await client.revoke({ keepPreparedRotation: true }).catch(() => undefined);
+    const adopted = client.adoptPreparedCertificatePin();
     if (!adopted) {
       onToast('warning', 'No authenticated next certificate pin has been prepared.');
       return;
@@ -590,8 +598,9 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
         workingDepth: null,
         revisionKey: `st-before:${state.editRevision}`,
       });
+      const reviewLayers = new Set(full.layerIds);
       const reviewComposite = composeScene({
-        scene: { ...full.scene, layers: full.scene.layers.filter((l) => l.id !== 'source') },
+        scene: { ...full.scene, layers: full.scene.layers.filter((l) => reviewLayers.has(l.id)) },
         sourceRgba: source.rgba,
         width: source.width,
         height: source.height,
@@ -727,7 +736,7 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
         revisionKey: `st-before:${state.editRevision}`,
       });
       const reviewComposite = composeScene({
-        scene: { ...full.scene, layers: full.scene.layers.filter((l) => l.id !== 'source') },
+        scene: { ...full.scene, layers: full.scene.layers.filter((l) => new Set(full.layerIds).has(l.id)) },
         sourceRgba: source.rgba,
         width: source.width,
         height: source.height,
@@ -1108,7 +1117,7 @@ export function ReconstructionPanel({ state, dispatch, onToast, onWorkerCapabili
                     className="btn btn-primary btn-sm"
                     data-testid="reconstruct-adopt-rotation"
                     disabled={remoteBusy || !pairing}
-                    onClick={adoptPreparedCertificateRotation}
+                    onClick={() => void adoptPreparedCertificateRotation()}
                   >
                     Adopt next pin for reconnect
                   </button>

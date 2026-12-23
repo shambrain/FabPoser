@@ -97,3 +97,7 @@ badges/fallback states, hardware-aware unsupported-accelerator messaging and the
 rotation card (fetch next pin / adopt next pin / discard). These established components and
 tokens are reused from existing panels; human-readable handoff is in
 `docs/design/DEVELOPER-HANDOFF.md` and evidence in `docs/evidence/v090-README.md`.
+
+## v0.9.1 release-candidate handoff update (2026-12-22)
+
+Model Manager source/disk metadata, live desktop progress, Windows 10 compatibility-only warning and online/offline installer/signing changes are documented in `docs/design/DEVELOPER-HANDOFF.md`. FigCraft `design/FabPoser.figcraft` was not modified because the configured FigCraft automation root rejected reading the repository path; no editable-design update is claimed.

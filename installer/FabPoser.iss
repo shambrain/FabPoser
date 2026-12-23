@@ -3,16 +3,36 @@
 ; publish, built web assets (without model weights), and official WebView2
 ; Evergreen bootstrapper under tests/e2e-output/installer/stage.
 #ifndef MyAppVersion
-  #define MyAppVersion "0.9.0"
+  #define MyAppVersion "0.9.1"
 #endif
 #ifndef MyAppVersionNumeric
-  #define MyAppVersionNumeric "0.9.0.0"
+  #define MyAppVersionNumeric "0.9.1.0"
+#endif
+#ifndef MyWebView2InstallerName
+  #define MyWebView2InstallerName "MicrosoftEdgeWebview2Setup.exe"
+#endif
+#ifndef MyWebView2Mode
+  #define MyWebView2Mode "online"
+#endif
+#ifndef MyAppArtifactSuffix
+  #define MyAppArtifactSuffix ""
 #endif
 #define MyAppName "FabPoser"
 #define MyAppPublisher "FabPoser"
 #define MyAppURL "https://github.com/shambrain/FabPoser"
 #define MyAppExeName "FabPoser.Desktop.exe"
-#define StageDir "..\tests\e2e-output\installer\stage"
+#ifndef StageDir
+  #define StageDir "..\tests\e2e-output\installer\stage"
+#endif
+#ifndef MyOutputDir
+  #define MyOutputDir "..\dist\installer"
+#endif
+#ifndef MySetupIconFile
+  #define MySetupIconFile "..\desktop\FabPoser.Desktop\Assets\fposer-icon.ico"
+#endif
+#ifndef MyLicenseFile
+  #define MyLicenseFile "..\THIRD-PARTY-NOTICES.md"
+#endif
 #define WebView2ClientGuid "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 [Setup]
@@ -38,9 +58,10 @@ AllowNoIcons=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputDir=..\dist\installer
-OutputBaseFilename=FabPoser-Setup-{#MyAppVersion}-x64
-SetupIconFile=..\desktop\FabPoser.Desktop\Assets\fposer-icon.ico
+OutputDir={#MyOutputDir}
+OutputBaseFilename=FabPoser-Setup-{#MyAppVersion}{#MyAppArtifactSuffix}-x64
+; FABPOSER_SIGNTOOL_DIRECTIVE
+SetupIconFile={#MySetupIconFile}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
 Compression=lzma2
@@ -54,7 +75,7 @@ CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=yes
 SetupLogging=yes
-LicenseFile=..\THIRD-PARTY-NOTICES.md
+LicenseFile={#MyLicenseFile}
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -64,10 +85,12 @@ Name: "startmenuicon"; Description: "Create a &Start Menu shortcut"; GroupDescri
 Name: "desktopicon"; Description: "Create a &Desktop shortcut"; GroupDescription: "Additional icons:"; Flags: unchecked
 
 [Files]
-Source: "{#StageDir}\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; dontcopy + ExtractTemporaryFile in PrepareToInstall so the WebView2 prerequisite
-; check can run before the normal [Files] extraction phase.
-Source: "{#StageDir}\webview2\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: dontcopy
+; check can run before the normal [Files] extraction phase. Listed FIRST with
+; noencryption so Inno's solid archive does not need to decompress the entire app
+; payload before extracting the bootstrapper/standalone installer.
+Source: "{#StageDir}\webview2\{#MyWebView2InstallerName}"; DestDir: "{tmp}"; Flags: dontcopy noencryption
+Source: "{#StageDir}\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\worker\seethrough\*"; DestDir: "{app}\worker\seethrough"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -116,14 +139,14 @@ var
 begin
   Result := '';
   if IsWebView2RuntimeInstalled() then exit;
-  ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');
-  Bootstrapper := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
+  ExtractTemporaryFile('{#MyWebView2InstallerName}');
+  Bootstrapper := ExpandConstant('{tmp}\{#MyWebView2InstallerName}');
   if not FileExists(Bootstrapper) then
   begin
     Result := 'Microsoft Edge WebView2 Runtime is required. Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and run setup again.';
     exit;
   end;
-  Log('WebView2 Runtime not detected; running the bundled Microsoft WebView2 Evergreen bootstrapper.');
+  Log('WebView2 Runtime not detected; running the bundled Microsoft WebView2 installer (mode {#MyWebView2Mode}).');
   if not Exec(Bootstrapper, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
   begin
     Result := 'Microsoft Edge WebView2 Runtime installation failed (exit code ' + IntToStr(ResultCode) + '). Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and run setup again.';

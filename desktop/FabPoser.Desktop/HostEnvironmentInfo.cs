@@ -27,7 +27,7 @@ public sealed class HostEnvironmentInfo
     public long TotalRamBytes { get; init; }
     public long FreeDiskBytes { get; init; }
     public const string ModelsHostName = "fabposer-models.local";
-    private const long MaxLaunchProjectBytes = 1088L * 1024 * 1024;
+    private const long MaxLaunchProjectBytes = 1024L * 1024 * 1024 + 4L * 1024 * 1024 + 24;
     public string WebView2Version { get; init; } = string.Empty;
     public string ModelsBaseUrl { get; init; } = $"https://{ModelsHostName}/";
     public string AppRoot { get; init; } = string.Empty;

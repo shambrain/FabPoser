@@ -1,28 +1,30 @@
 #!/usr/bin/env python3
-"""Apply the v0.9.0 review guardrail rules to the complete 15-artwork baseline.
+"""Apply the v0.9.x review guardrail rules to the complete 15-artwork baseline.
 
-Before/after comparison for the implemented product improvement:
-- Before: v0.8.0 showed raw package previews and automated v0.8 evaluation metrics
-  only outside the app; poor packages could look plausible in the review panel.
-- After: reviewReconstructionQuality() (same rules implemented in TypeScript,
-  mirrored here for corpus analysis) surfaces retention/contamination/opaque-drop/
-  wings/objects/layer-count warnings in the UI before import. No model behavior,
-  class suppression or automatic deletion was changed, so the same 15 packages
-  remain directly comparable.
+Measured incremental change over the immutable v0.8.1 baseline/guardrails:
+- v0.8.1 already surfaced the original reviewReconstructionQuality() warnings
+  in the UI before import; v0.9.0 added opaque-source background caution and
+  transparent-edge color distortion warning only (same 11/15 flagged overall,
+  six added warning strings and two level upgrades). No model, prompt, tag or
+  class suppression was changed; baseline packages remain directly comparable.
+- Contamination parity with TypeScript uses backgroundContaminationFractionOfPredicted
+  = falsePositive / max(1, truePositive + falsePositive), avoiding the empty-foreground
+  1.0-vs-0 divergence.
 
 Reference masks are authored source alpha only for meaningfully transparent PNGs;
-opaque sources use the alpha-drop heuristic. Thresholds intentionally match
+opaque sources use the alpha-drop heuristic. Thresholds match
 src/models/reconstructionReview.ts and evaluate-corpus-v081.py (alpha >= 128 for
 foreground retention/contamination; alpha < 250 for opaque-source alpha drop).
 """
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EVAL = ROOT / "docs" / "evidence" / "v081-evaluation-results.json"
-OUT = ROOT / "docs" / "evidence" / "v090-quality-guardrails.json"
+OUT = Path(os.environ.get("FABPOSER_GUARDRAIL_OUT", ROOT / "docs" / "evidence" / "v090-quality-guardrails.json"))
 RECALL_MIN = 0.75
 CONTAM_MAX = 0.05
 OPAQUE_DROP_MAX = 0.15
@@ -39,14 +41,13 @@ def review(e: dict) -> dict:
     warning_severity = False
     if m["available"]:
         recall = m["foregroundRecall"]
-        precision = m["foregroundPrecision"]
+        contam = m.get("backgroundContaminationFractionOfPredicted", 0.0)
         source_fg = cm.get("sourceForegroundFractionAt128", 0)
         if source_fg > 0 and recall < RECALL_MIN:
             warnings.append(
                 f"Only {round(recall * 100)}% of the authored foreground is retained (review threshold {round(RECALL_MIN * 100)}%); large parts of the character may be missing."
             )
             warning_severity = True
-        contam = 1.0 - precision
         if contam > CONTAM_MAX:
             warnings.append(
                 f"{round(contam * 100)}% of reconstructed foreground pixels fall outside the authored source alpha; background contamination or mislabeled effects may be present."

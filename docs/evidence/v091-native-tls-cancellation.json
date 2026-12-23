@@ -1,0 +1,85 @@
+{
+  "startedAt": "2026-12-22T14:18:43.110Z",
+  "kind": "v081-native-tls-cancellation",
+  "checks": [
+    {
+      "name": "real-mode and mock-mode cancellation test servers listening",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop WebView2 diagnostic port opens",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "cancellation during upload aborts transfer and cleans remote job/temp files",
+      "pass": true,
+      "detail": "sawUploading=true status=cancelledJob ui-mxysi1eh-c88z33 · 0 progress eventsPrivate compute request was cancelled. remaining=[]"
+    },
+    {
+      "name": "cancellation during real inference stops upstream process and cleans remote job temp files",
+      "pass": true,
+      "detail": "stage=true cleaned=true remaining=[] orphanProcesses=0 status=cancelledJob ui-mxysi2rj-vl29rd · 5 progress eventsWaiting for worker result was cancelled.Structure"
+    },
+    {
+      "name": "cancellation during result download aborts transfer, keeps review empty and cleans remote job files",
+      "pass": true,
+      "detail": "started=true cleaned=true review=0 remaining=[] status=cancelledJob ui-mxysib0c-pvimau · 25 progress eventsPrivate compute request was cancelled.Structured"
+    }
+  ],
+  "transcript": [
+    {
+      "at": "2026-12-22T14:19:08.273Z",
+      "event": "upload-cancel-clicked",
+      "jobId": "ui-mxysi1eh-c88z33",
+      "sawUploading": true,
+      "click": "dom-click:1"
+    },
+    {
+      "at": "2026-12-22T14:19:18.032Z",
+      "event": "inference-cancel-clicked",
+      "jobId": "ui-mxysi2rj-vl29rd",
+      "sawInferenceStage": true,
+      "click": "dom-click:1"
+    },
+    {
+      "at": "2026-12-22T14:19:27.882Z",
+      "event": "download-cancel-clicked",
+      "jobId": "ui-mxysib0c-pvimau",
+      "downloadStarted": true,
+      "click": "dom-click:1"
+    }
+  ],
+  "uploadCancel": {
+    "jobId": "ui-mxysi1eh-c88z33",
+    "status": "cancelledJob ui-mxysi1eh-c88z33 · 0 progress eventsPrivate compute request was cancelled.",
+    "error": "Private compute request was cancelled.",
+    "remainingJobDirs": []
+  },
+  "inferenceCancel": {
+    "jobId": "ui-mxysi2rj-vl29rd",
+    "sawInferenceStage": true,
+    "status": "cancelledJob ui-mxysi2rj-vl29rd · 5 progress eventsWaiting for worker result was cancelled.Structured stage progressstarted preflight: Validating request and isolated runtime.completed preflight: Request validated.started validate-source: Checking source file hash and dimensions.completed validate-source: Source verified.started load-layerdiff: Launching pinned upstream pipeline.",
+    "error": "Waiting for worker result was cancelled.",
+    "remainingJobDirs": [],
+    "orphanUpstreamProcesses": 0
+  },
+  "downloadCancel": {
+    "jobId": "ui-mxysib0c-pvimau",
+    "downloadStarted": true,
+    "status": "cancelledJob ui-mxysib0c-pvimau · 25 progress eventsPrivate compute request was cancelled.Structured stage progressstarted preflight: Mock protocol stage preflightcompleted preflight: Mock protocol stage preflight completed.started validate-source: Mock protocol stage validate-sourcecompleted validate-source: Mock protocol stage validate-source completed.started load-layerdiff: Mock protocol stage load-layerdiffcompleted load-layerdiff: Mock protocol stage load-layerdiff completed.started layerd",
+    "error": "Private compute request was cancelled.",
+    "remainingJobDirs": [],
+    "reviewPresent": false
+  },
+  "requestLogs": {
+    "real": "2026-12-22T14:18:47Z\tGET\t/v1/health\t200\r\n2026-12-22T14:18:47Z\tPOST\t/v1/pair\t200\r\n2026-12-22T14:19:07Z\tGET\t/v1/preflight\t200\r\n2026-12-22T14:19:08Z\tPOST\t/v1/jobs\t200\r\n2026-12-22T14:19:08Z\tPOST\t/v1/jobs/ui-mxysi1eh-c88z33/cancel\t200\r\n2026-12-22T14:19:08Z\tPOST\t/v1/jobs/ui-mxysi1eh-c88z33/cancel\t200\r\n2026-12-22T14:19:08Z\tDELETE\t/v1/jobs/ui-mxysi1eh-c88z33\t200\r\n2026-12-22T14:19:08Z\tPOST\t/v1/jobs/ui-mxysi1eh-c88z33/source\t400\r\n2026-12-22T14:19:08Z\tPOST\t/v1/jobs/ui-mxysi1eh-c88z33/source\t500\r\n2026-12-22T14:19:09Z\tPOST\t/v1/jobs\t200\r\n2026-12-22T14:19:13Z\tPOST\t/v1/jobs/ui-mxysi2rj-vl29rd/source\t200\r\n2026-12-22T14:19:13Z\tPOST\t/v1/jobs/ui-mxysi2rj-vl29rd\t200\r\n2026-12-22T14:19:13Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:14Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:14Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:14Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:14Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:14Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:14Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:15Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:15Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:15Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:15Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:15Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:15Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:16Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:16Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:16Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:16Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:16Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:16Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:17Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:17Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:17Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:17Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:17Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:17Z\tGET\t/v1/jobs/ui-mxysi2rj-vl29rd/events\t200\r\n2026-12-22T14:19:18Z\tPOST\t/v1/jobs/ui-mxysi2rj-vl29rd/cancel\t200\r\n2026-12-22T14:19:18Z\tPOST\t/v1/jobs/ui-mxysi2rj-vl29rd/cancel\t200\r\n2026-12-22T14:19:18Z\tPOST\t/v1/jobs/ui-mxysi2rj-vl29rd/cancel\t200\r\n2026-12-22T14:19:18Z\tDELETE\t/v1/jobs/ui-mxysi2rj-vl29rd\t409\r\n2026-12-22T14:19:18Z\tPOST\t/v1/jobs/ui-mxysi2rj-vl29rd/cancel\t200\r\n2026-12-22T14:19:18Z\tDELETE\t/v1/jobs/ui-mxysi2rj-vl29rd\t200\r\n2026-12-22T14:19:20Z\tDELETE\t/v1/pair\t200\r\n",
+    "mock": "2026-12-22T14:19:20Z\tGET\t/v1/health\t200\r\n2026-12-22T14:19:20Z\tPOST\t/v1/pair\t200\r\n2026-12-22T14:19:20Z\tGET\t/v1/preflight\t200\r\n2026-12-22T14:19:20Z\tPOST\t/v1/jobs\t200\r\n2026-12-22T14:19:20Z\tPOST\t/v1/jobs/ui-mxysib0c-pvimau/source\t200\r\n2026-12-22T14:19:20Z\tPOST\t/v1/jobs/ui-mxysib0c-pvimau\t200\r\n2026-12-22T14:19:20Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:20Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:21Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:21Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:21Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:21Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:21Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:21Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:22Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:22Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:22Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:22Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:23Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:23Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:24Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:24Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:25Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:25Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:25Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/events\t200\r\n2026-12-22T14:19:25Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/result\t200\r\n2026-12-22T14:19:25Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/manifest\t200\r\n2026-12-22T14:19:27Z\tGET\t/v1/jobs/ui-mxysib0c-pvimau/files/layers/00-face.png\t200\r\n2026-12-22T14:19:27Z\tPOST\t/v1/jobs/ui-mxysib0c-pvimau/cancel\t200\r\n2026-12-22T14:19:27Z\tPOST\t/v1/jobs/ui-mxysib0c-pvimau/cancel\t200\r\n2026-12-22T14:19:27Z\tDELETE\t/v1/jobs/ui-mxysib0c-pvimau\t200\r\n"
+  },
+  "finishedAt": "2026-12-22T14:19:28.194Z",
+  "summary": {
+    "total": 5,
+    "passed": 5
+  }
+}

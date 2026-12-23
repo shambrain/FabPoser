@@ -778,7 +778,10 @@ export default function App() {
         },
       });
       if (!saved) {
-        toast('info', 'Project save cancelled. The previous project file was not modified.');
+        toast(
+          'info',
+          'Project save cancelled before the desktop host reported a commit; verify the destination file if the final chunk was interrupted.',
+        );
         return;
       }
       const savedAt = new Date().toISOString();
@@ -792,7 +795,7 @@ export default function App() {
       );
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') {
-        toast('info', 'Project save cancelled. The previous project file was not modified.');
+        toast('info', 'Project save cancelled (or interrupted during final commit); verify the destination file.');
       } else {
         toast('error', `Could not save project: ${errorMessage(err)}`);
       }

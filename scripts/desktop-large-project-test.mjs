@@ -14,6 +14,22 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const sanitizeText = (value) =>
+  String(value ?? '')
+    .split(root)
+    .join('<repo>')
+    .split(process.env.TEMP || '')
+    .join('%TEMP%')
+    .split(process.env.USERPROFILE || '')
+    .join('%USERPROFILE%');
+const sanitizeEvidence = (value) =>
+  Array.isArray(value)
+    ? value.map(sanitizeEvidence)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeEvidence(item)]))
+      : typeof value === 'string'
+        ? sanitizeText(value)
+        : value;
 const args = process.argv.slice(2);
 function arg(name, fallback = '') {
   const i = args.indexOf(`--${name}`);
@@ -39,7 +55,7 @@ const summary = {
   checks,
 };
 const check = (name, pass, detail = '') => {
-  checks.push({ name, pass: Boolean(pass), detail: String(detail).slice(0, 360) });
+  checks.push({ name, pass: Boolean(pass), detail: sanitizeText(detail).slice(0, 360) });
   console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail ? ' - ' + detail : ''}`);
   if (!pass) throw new Error(`CHECK FAILED: ${name} ${detail}`);
 };
@@ -416,13 +432,13 @@ try {
   };
   summary.finishedAt = new Date().toISOString();
   summary.summary = { total: checks.length, passed: checks.filter((c) => c.pass).length };
-  writeFileSync(evidencePath, JSON.stringify(summary, null, 2) + '\n');
+  writeFileSync(evidencePath, JSON.stringify(sanitizeEvidence(summary), null, 2) + '\n');
   console.log(`desktop large-project validation passed ${summary.summary.passed}/${summary.summary.total}; evidence ${evidencePath}`);
 } catch (err) {
   summary.finishedAt = new Date().toISOString();
-  summary.error = String(err?.stack || err).slice(0, 2000);
+  summary.error = sanitizeText(String(err?.stack || err)).slice(0, 2000);
   summary.summary = { total: checks.length, passed: checks.filter((c) => c.pass).length };
-  writeFileSync(evidencePath, JSON.stringify(summary, null, 2) + '\n');
+  writeFileSync(evidencePath, JSON.stringify(sanitizeEvidence(summary), null, 2) + '\n');
   console.error(`DESKTOP LARGE PROJECT VALIDATION FAILED: ${err?.message || err}`);
   process.exitCode = 1;
 } finally {

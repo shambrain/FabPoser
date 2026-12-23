@@ -13,7 +13,8 @@ export type HardwareProfileId =
   | 'remote-compute-available'
   | 'no-inference-runtime';
 
-export type HardwareProfileState = 'supported' | 'capability-validated' | 'capability-validated-community' | 'fallback' | 'unavailable';
+export type HardwareProfileState =
+  'vendor-certified' | 'capability-validated' | 'capability-validated-community' | 'experimental' | 'fallback' | 'unavailable';
 
 export interface HardwareProfileEntry {
   id: HardwareProfileId;
@@ -52,6 +53,7 @@ export interface HardwareCapabilityInput {
     evidence?: 'real-probe' | 'config-only';
     deviceName?: string;
     vendorListed?: boolean;
+    vendorCertified?: boolean;
     quantization?: string;
     note?: string;
   };
@@ -108,6 +110,8 @@ export interface HardwareWorkerSignal {
   evidence?: 'real-probe' | 'config-only';
   deviceName?: string;
   vendorListed?: boolean;
+  /** Only true with an explicit matching vendor certification matrix in addition to a real probe. */
+  vendorCertified?: boolean;
   quantization?: string;
 }
 
@@ -222,8 +226,8 @@ const PROFILE_DEFINITIONS: Record<HardwareProfileId, { label: string; detail: st
     detail: 'AMD ROCm/WebGPU operation probe passed; vendor-listed status is reported separately.',
   },
   'intel-gpu': {
-    label: 'Intel GPU (validated)',
-    detail: 'Intel XPU/ONNX/WebGPU operation probe passed.',
+    label: 'Intel GPU (experimental)',
+    detail: 'Intel XPU/ONNX/WebGPU operation probe passed; experimental provider, not vendor-certified for FabPoser.',
   },
   'cpu-only': {
     label: 'CPU-only system',
@@ -271,6 +275,12 @@ export function classifyHardwareCapabilities(input: HardwareCapabilityInput): Ha
   const warnings: string[] = [];
   const aiWarnings: string[] = [];
   const editorWarnings: string[] = [];
+  const osText = `${input.os.name} ${input.os.version ?? ''}`;
+  if (/Windows 10/i.test(osText)) {
+    warnings.push(
+      'Windows 10 detected. Windows 10 22H2 Home/Pro standard support ended 2025-10-14 and consumer ESU ended 2026-10-13; treat 22H2 Home/Pro as a compatibility target only. Paid/commercial ESU or LTSC status is not assumed; verify security-update status separately.',
+    );
+  }
   const hasGpu = input.gpus.length > 0 || input.webgpu.adapterAvailable;
   const lowMemory = input.totalRamBytes < HARDWARE_LOW_MEMORY_THRESHOLD_BYTES;
   const worker = input.nativeWorker;
@@ -294,18 +304,26 @@ export function classifyHardwareCapabilities(input: HardwareCapabilityInput): Ha
 
   if (workerValidated && worker?.backend) {
     activeIds.add('remote-compute-available');
-    states['remote-compute-available'] = worker.vendorListed ? 'supported' : 'capability-validated-community';
+    states['remote-compute-available'] = worker.vendorCertified
+      ? 'vendor-certified'
+      : worker.vendorListed
+        ? 'capability-validated'
+        : 'capability-validated-community';
     if (worker.backend === 'cuda') {
       activeIds.add('nvidia-supported-gpu');
-      states['nvidia-supported-gpu'] = worker.vendorListed ? 'supported' : 'capability-validated';
+      states['nvidia-supported-gpu'] = worker.vendorCertified ? 'vendor-certified' : 'capability-validated';
       aiBackend = 'cuda-worker';
     } else if (worker.backend === 'rocm') {
       activeIds.add('amd-supported-gpu');
-      states['amd-supported-gpu'] = worker.vendorListed ? 'supported' : 'capability-validated-community';
+      states['amd-supported-gpu'] = worker.vendorCertified
+        ? 'vendor-certified'
+        : worker.vendorListed
+          ? 'capability-validated'
+          : 'capability-validated-community';
       aiBackend = 'rocm-worker';
     } else if (worker.backend === 'xpu') {
       activeIds.add('intel-gpu');
-      states['intel-gpu'] = 'capability-validated';
+      states['intel-gpu'] = worker.vendorCertified ? 'vendor-certified' : 'experimental';
       aiBackend = 'xpu-worker';
     }
     aiAvailable = true;
@@ -316,10 +334,10 @@ export function classifyHardwareCapabilities(input: HardwareCapabilityInput): Ha
       states['nvidia-supported-gpu'] = 'capability-validated';
     } else if (vendor === 'amd') {
       activeIds.add('amd-supported-gpu');
-      states['amd-supported-gpu'] = 'capability-validated';
+      states['amd-supported-gpu'] = 'capability-validated-community';
     } else if (vendor === 'intel') {
       activeIds.add('intel-gpu');
-      states['intel-gpu'] = 'capability-validated';
+      states['intel-gpu'] = 'experimental';
     }
     aiBackend = 'onnx-webgpu';
     aiAvailable = true;

@@ -392,3 +392,10 @@ v0.9 completes the distributable Windows release path on top of v0.8.1:
 - Stress binary persistence, enforce writer/parser symmetry and bounded source decode, and document literal disk-full/power-loss limits honestly.
 - Run five independent read-only reviews (quality, native security, persistence, installer, licensing); fix all Critical/High findings and rerun affected suites.
 - Publish only after actual gates: feature branch commit, fast-forward local main, normal fast-forward push to origin, remote verification; tag only when actual gates pass and pending items (clean VM, second PC, human panel, CUDA/Linux/BF16, literal VHD/power-loss, code signing) are clearly marked pending.
+
+## v0.9.1 release-candidate qualification update (2026-12-22)
+
+- Sign release binaries/installer/uninstaller with SHA-256 + RFC 3161 timestamp through configurable Artifact Signing or cert-store; fail closed when signing configuration is absent; explicitly label unsigned/development-certificate builds non-production. Run `npm run release:verify` on final artifacts.
+- Build and verify both online (~2 MB bootstrapper) and offline (~295 MB standalone) WebView2 variants; never remove shared WebView2 runtime. Test clean VM when disposable environment exists; otherwise leave clean-machine gate pending.
+- Test model manager through actual built desktop UI with real pinned download: progress/cancel/restart/resume/hash/delete/user-data; keep source/revision/license/disk metadata visible.
+- Run full regression, six independent reviews, docs/evidence sync; do not create v1.0 production tag while clean-VM, production signing and other documented gates are pending.

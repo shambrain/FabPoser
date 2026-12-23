@@ -191,11 +191,20 @@ export class PrivateComputeClient {
     return { ...this.baseEndpoint, sessionToken: this.session.token };
   }
 
+  private purgeExpiredSession(): void {
+    if (this.session && Date.now() >= this.session.expiresAt) {
+      this.session = null;
+      this.preparedRotationPin = null;
+    }
+  }
+
   isPaired(): boolean {
+    this.purgeExpiredSession();
     return this.session !== null && Date.now() < this.session.expiresAt;
   }
 
   pairing(): WorkerPairing | null {
+    this.purgeExpiredSession();
     if (!this.session) return null;
     return {
       endpoint: { ...this.baseEndpoint, sessionToken: this.session.token },
@@ -300,10 +309,15 @@ export class PrivateComputeClient {
 
   /** Adopt a pin obtained only through prepareCertificateRotation(); null if none prepared. */
   adoptPreparedCertificatePin(): string | null {
+    this.purgeExpiredSession();
     if (!this.preparedRotationPin) return null;
     const nextPin = this.preparedRotationPin;
     this.baseEndpoint = { ...this.baseEndpoint, certificatePinSha256: nextPin };
     this.preparedRotationPin = null;
+    // Trust in the active session's certificate is being rotated; force an
+    // explicit reconnect under the adopted pin rather than reusing the old
+    // server session.
+    this.session = null;
     return nextPin;
   }
 
@@ -312,7 +326,7 @@ export class PrivateComputeClient {
   }
 
   /** Revoke the active session and drop local credentials. */
-  async revoke(): Promise<void> {
+  async revoke(options: { keepPreparedRotation?: boolean } = {}): Promise<void> {
     if (!this.session) return;
     try {
       const endpoint = this.activeEndpoint();
@@ -325,7 +339,7 @@ export class PrivateComputeClient {
       });
     } finally {
       this.session = null;
-      this.preparedRotationPin = null;
+      if (options.keepPreparedRotation !== true) this.preparedRotationPin = null;
     }
   }
 

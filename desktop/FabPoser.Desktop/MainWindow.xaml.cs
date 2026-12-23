@@ -487,6 +487,8 @@ public partial class MainWindow : Window
                     }
                     _modelDownloads[id] = cts;
                 }
+                var terminal = 0;
+                var cancelToken = cts.Token;
                 try
                 {
                     var lastReport = Environment.TickCount64;
@@ -498,19 +500,31 @@ public partial class MainWindow : Window
                         request.ModelId,
                         progress =>
                         {
+                            if (Volatile.Read(ref terminal) != 0 || cancelToken.IsCancellationRequested) return;
                             var now = Environment.TickCount64;
                             if (now - lastReport < 250 && progress.Loaded < progress.Total) return;
                             lastReport = now;
-                            try
+                            // DownloadAsync continuations run on a worker thread; WebView2
+                            // posting must happen on the WPF UI dispatcher or progress
+                            // messages are silently dropped. Skip queued progress after the
+                            // terminal reply/cancel so stale notifications cannot appear.
+                            var loaded = progress.Loaded;
+                            var total = progress.Total;
+                            Dispatcher.BeginInvoke(new Action(() =>
                             {
-                                PostJson(new { id, @event = "progress", loaded = progress.Loaded, total = progress.Total });
-                            }
-                            catch
-                            {
-                                // page may have navigated; cancellation is handled by navigation cleanup
-                            }
+                                if (Volatile.Read(ref terminal) != 0 || cancelToken.IsCancellationRequested) return;
+                                try
+                                {
+                                    PostJson(new { id, @event = "progress", loaded, total });
+                                }
+                                catch
+                                {
+                                    // page may have navigated/closed; cancellation is handled by cleanup
+                                }
+                            }));
                         },
-                        cts.Token);
+                        cancelToken);
+                    Interlocked.Exchange(ref terminal, 1);
                     Log($"model-downloaded file={result.FileName} bytes={result.Bytes} resumedFrom={result.ResumedFromBytes}");
                     Reply(new HostResponse
                     {
@@ -523,6 +537,7 @@ public partial class MainWindow : Window
                 }
                 finally
                 {
+                    Interlocked.Exchange(ref terminal, 1);
                     lock (_modelDownloadsLock) _modelDownloads.Remove(id);
                     cts.Dispose();
                 }
@@ -764,19 +779,26 @@ public partial class MainWindow : Window
                     ProjectFileWriter.CleanupOrphanedTemps(dir, ProjectFileWriter.AutoCleanupMinAge);
                     lock (_projectUploadsLock)
                     {
-                        if (_projectUploads.Count >= MaxActiveProjectUploads)
-                            throw new IOException("Too many concurrent project uploads.");
-                        var tempPath = Path.Combine(dir, $".{Path.GetFileName(path)}.{uploadId}.tmp");
-                        var output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 262144, FileOptions.SequentialScan);
-                        upload = new PendingProjectUpload
+                        if (_projectUploads.TryGetValue(uploadId, out var racedUpload))
                         {
-                            UploadId = uploadId,
-                            TempPath = tempPath,
-                            DestinationPath = path,
-                            DeclaredSize = declaredSize,
-                            Output = output,
-                        };
-                        _projectUploads[uploadId] = upload;
+                            upload = racedUpload;
+                        }
+                        else
+                        {
+                            if (_projectUploads.Count >= MaxActiveProjectUploads)
+                                throw new IOException("Too many concurrent project uploads.");
+                            var tempPath = Path.Combine(dir, $".{Path.GetFileName(path)}.{uploadId}.tmp");
+                            var output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 262144, FileOptions.SequentialScan);
+                            upload = new PendingProjectUpload
+                            {
+                                UploadId = uploadId,
+                                TempPath = tempPath,
+                                DestinationPath = path,
+                                DeclaredSize = declaredSize,
+                                Output = output,
+                            };
+                            _projectUploads[uploadId] = upload;
+                        }
                     }
                 }
                 await upload.Gate.WaitAsync();
@@ -919,8 +941,19 @@ public partial class MainWindow : Window
             }
         }
         if (upload is null) return;
-        try { upload.Output.Dispose(); } catch { /* already disposed */ }
-        try { if (File.Exists(upload.TempPath)) File.Delete(upload.TempPath); } catch { /* best effort */ }
+        // Coordinate with any in-flight chunk copy before disposing the stream so
+        // navigation/close/cancel cannot race an active Task.Run write. Waiting
+        // requests that acquire the gate after Finished=true throw without writing.
+        try { upload.Gate.Wait(); } catch { /* gate should remain usable */ }
+        try
+        {
+            try { upload.Output.Dispose(); } catch { /* already disposed */ }
+            try { if (File.Exists(upload.TempPath)) File.Delete(upload.TempPath); } catch { /* best effort */ }
+        }
+        finally
+        {
+            try { upload.Gate.Release(); } catch { /* already released */ }
+        }
     }
 
     private void ReapStaleProjectUploads()

@@ -60,8 +60,10 @@ describe('authenticated certificate rotation', () => {
     expect(client.pairing()?.endpoint.certificatePinSha256).toBe(OLD_PIN);
     expect(requests.some((r) => r.url.endsWith('/v1/trust/rotation') && r.auth?.startsWith('Bearer '))).toBe(true);
     expect(client.adoptPreparedCertificatePin()).toBe(NEXT_PIN);
-    expect(client.pairing()?.endpoint.certificatePinSha256).toBe(NEXT_PIN);
+    expect(client.isPaired()).toBe(false);
     expect(client.preparedCertificatePin()).toBeNull();
+    await client.pair();
+    expect(client.pairing()?.endpoint.certificatePinSha256).toBe(NEXT_PIN);
   });
 
   it('rejects invalid rotation payloads and preserves the existing pin', async () => {

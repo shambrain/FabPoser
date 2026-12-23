@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "kind": "fabposer-v091-human-review-package",
+  "generatedAt": "2026-12-22T13:27:22.757837Z",
+  "baselineEvidence": "docs/evidence/v081-evaluation-results.json",
+  "blindDesign": {
+    "anonymizedIds": "art-01..art-15",
+    "organizerKeyLocation": "tests/e2e-output/human-review-v091/organizer-key.json (ignored local file; withheld from reviewers)",
+    "modelSettingsWithheldFromReviewers": true,
+    "sourceArtworkIdentifiersWithheldFromReviewers": true,
+    "presentationOrderPublishedInReviewerPackageOnly": true,
+    "seedAndPerArtworkJoiningHashesWithheldFromCommittedManifest": true
+  },
+  "packageLocationLocal": "tests/e2e-output/human-review-v091/package (ignored; not committed)",
+  "artworks": [
+    {
+      "anonymizedId": "art-01",
+      "layerCount": 16,
+      "referenceMaskAvailable": true,
+      "fileCount": 40,
+      "totalBytes": 13797669
+    },
+    {
+      "anonymizedId": "art-02",
+      "layerCount": 13,
+      "referenceMaskAvailable": false,
+      "fileCount": 34,
+      "totalBytes": 2273792
+    },
+    {
+      "anonymizedId": "art-03",
+      "layerCount": 14,
+      "referenceMaskAvailable": false,
+      "fileCount": 36,
+      "totalBytes": 1954422
+    },
+    {
+      "anonymizedId": "art-04",
+      "layerCount": 14,
+      "referenceMaskAvailable": true,
+      "fileCount": 36,
+      "totalBytes": 4650740
+    },
+    {
+      "anonymizedId": "art-05",
+      "layerCount": 13,
+      "referenceMaskAvailable": true,
+      "fileCount": 34,
+      "totalBytes": 6715551
+    },
+    {
+      "anonymizedId": "art-06",
+      "layerCount": 16,
+      "referenceMaskAvailable": true,
+      "fileCount": 40,
+      "totalBytes": 1917828
+    },
+    {
+      "anonymizedId": "art-07",
+      "layerCount": 13,
+      "referenceMaskAvailable": true,
+      "fileCount": 34,
+      "totalBytes": 2309926
+    },
+    {
+      "anonymizedId": "art-08",
+      "layerCount": 5,
+      "referenceMaskAvailable": true,
+      "fileCount": 18,
+      "totalBytes": 2693694
+    },
+    {
+      "anonymizedId": "art-09",
+      "layerCount": 9,
+      "referenceMaskAvailable": true,
+      "fileCount": 26,
+      "totalBytes": 2883930
+    },
+    {
+      "anonymizedId": "art-10",
+      "layerCount": 18,
+      "referenceMaskAvailable": true,
+      "fileCount": 44,
+      "totalBytes": 5267211
+    },
+    {
+      "anonymizedId": "art-11",
+      "layerCount": 15,
+      "referenceMaskAvailable": false,
+      "fileCount": 38,
+      "totalBytes": 12393703
+    },
+    {
+      "anonymizedId": "art-12",
+      "layerCount": 16,
+      "referenceMaskAvailable": true,
+      "fileCount": 40,
+      "totalBytes": 3277886
+    },
+    {
+      "anonymizedId": "art-13",
+      "layerCount": 14,
+      "referenceMaskAvailable": false,
+      "fileCount": 36,
+      "totalBytes": 3118946
+    },
+    {
+      "anonymizedId": "art-14",
+      "layerCount": 14,
+      "referenceMaskAvailable": true,
+      "fileCount": 36,
+      "totalBytes": 8027458
+    },
+    {
+      "anonymizedId": "art-15",
+      "layerCount": 13,
+      "referenceMaskAvailable": true,
+      "fileCount": 34,
+      "totalBytes": 810117
+    }
+  ],
+  "reviewerFormTemplate": "docs/evidence/v091-human-review-form.json",
+  "humanReviewStatus": "pending-no-independent-human-reviewers-available",
+  "reviewerCountRequired": 3,
+  "reviewerCountCompleted": 0,
+  "notes": [
+    "The package contains original CC0 source bytes and generated outputs; it remains under ignored local output and is not committed.",
+    "No human artist reviewers were available in this environment; no panel size, consensus or professional credentials are fabricated.",
+    "Automated metrics and agent visual observations remain separate in v081 evidence and are not a substitute for human review.",
+    "Committed manifest intentionally omits the randomization seed, per-artwork source/composite/tree hashes and mapping; deliver only the ignored package folder to reviewers."
+  ]
+}

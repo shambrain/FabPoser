@@ -701,3 +701,11 @@ unverified and are not claimed.** Evidence: `docs/evidence/v061-real-backend-val
 - **Persistence/recovery:** 737 MB 3694?2320 stress reopen with scene/flat-composite equality; writer recovery 12/12 (inputs-side simulated disk-full, real locked-destination failure); strict writer validation symmetry, PNG bomb/dimension checks, chunked upload hardening. Pending: literal VHD disk-full/electrical power loss.
 - **Quality/evidence:** review-only guardrail warnings + deterministic blind human-review package; human panel pending. Five independent read-only reviews: all Critical/High fixed; remaining Medium/evidence caveats disclosed in `docs/evidence/v090-independent-reviews.md`.
 - **Hardware:** NVIDIA/Linux/CUDA/Docker/BF16 still blocked/unverified (static status + deployment procedure only).
+
+## v0.9.1 release-candidate qualification update (2026-12-22)
+
+- **Signing:** fail-closed Artifact Signing/cert-store architecture, Signtool + Inno Setup SignTool signing, release:verify PE audit, ephemeral dev-certificate integration 8/8; production credentials pending.
+- **WebView2:** online bootstrapper and offline standalone x64 variants verified/built; missing-runtime clean-VM execution pending.
+- **Model manager:** real desktop UI network download **10/10**; fixed worker-thread progress dispatch, raw GitHub catalog validation, source/disk UI metadata, partial prefix sidecar + `Content-Range` validation, transient HTTP partial retention, active-download/delete coordination, pinned-catalog deletion validation and exact CDN redirect allowlist; C# model-cache tests **18/18**.
+- **Recovery:** writer harness **13/13** (consecutive failures + real locked destination + restart); literal VHD/power-loss pending.
+- **Compatibility/claims:** Windows 10 22H2 compatibility-only warning; truthful matrix; external gates (clean VM, production signing, second PC, human panel, NVIDIA/Linux/CUDA/BF16) pending/documented.

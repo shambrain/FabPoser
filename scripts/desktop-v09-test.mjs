@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'tests', 'e2e-output', 'v09-desktop');
-const evidencePath = join(root, 'docs', 'evidence', 'v090-desktop-first-run.json');
+const evidencePath = join(root, 'docs', 'evidence', 'v091-desktop-first-run.json');
 const sourceFixture = join(root, 'tests', 'fixtures', 'generated', 'synthetic-character.png');
 const exe = join(root, 'desktop', 'FabPoser.Desktop', 'bin', 'Release', 'net10.0-windows', 'FabPoser.Desktop.exe');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -34,8 +34,11 @@ mkdirSync(projectsDir, { recursive: true });
 const sentinelProject = join(projectsDir, 'keep-user-project.fabposer');
 const sentinelBytes = Buffer.from('user project sentinel - must survive model deletion and app close');
 writeFileSync(sentinelProject, sentinelBytes);
+const catalog = JSON.parse(readFileSync(join(root, 'desktop', 'FabPoser.Desktop', 'model-catalog.json'), 'utf8'));
+const pinnedQuant = catalog.models['da2-vits-quant'];
+const quantFile = pinnedQuant.files[0];
 const dummyModel = Buffer.from('dummy model bytes for cache deletion test');
-writeFileSync(join(modelsDir, 'da2-vits-quant.onnx'), dummyModel);
+writeFileSync(join(modelsDir, quantFile.file), dummyModel);
 writeFileSync(
   join(modelsDir, 'installed.json'),
   JSON.stringify(
@@ -43,12 +46,12 @@ writeFileSync(
       generatedAt: new Date().toISOString(),
       models: {
         'da2-vits-quant': {
-          revision: 'df4f0df54631836c9208a15395328d7d83900cd47592a58a578fcda8a87c4c22',
+          revision: pinnedQuant.revision,
           files: [
             {
-              file: 'da2-vits-quant.onnx',
-              bytes: dummyModel.length,
-              sha256: sha(dummyModel),
+              file: quantFile.file,
+              bytes: quantFile.bytes,
+              sha256: quantFile.sha256,
             },
           ],
           installedAt: new Date().toISOString(),
@@ -67,7 +70,7 @@ copyFileSync(sourceFixture, join(root, 'dist', servedSource));
 const checks = [];
 const evidence = {
   startedAt: new Date().toISOString(),
-  kind: 'fabposer-v090-desktop-first-run-manual-workflow',
+  kind: 'fabposer-v091-desktop-first-run-manual-workflow',
   scopeNote:
     'Actual built FabPoser.Desktop.exe/WebView2 on this Windows host with isolated user data and model directories. Clean-machine and second-PC validation are separate pending items.',
   checks,
@@ -158,7 +161,7 @@ try {
   }));
   check(
     'first run shows component checks, app version and desktop host/WebView2 status',
-    firstRun.components.includes('0.9.0') &&
+    firstRun.components.includes('0.9.1') &&
       firstRun.components.includes('Native Windows host bridge ready') &&
       /WebView2|\d+\.\d+\.\d+\.\d+/.test(firstRun.components) &&
       firstRun.components.includes('integrated models installed'),
@@ -226,7 +229,7 @@ try {
   const installedAfterDelete = JSON.parse(readFileSync(join(modelsDir, 'installed.json'), 'utf8'));
   check(
     'confirmed delete removes only cached model files and preserves unrelated user project data',
-    !existsSync(join(modelsDir, 'da2-vits-quant.onnx')) &&
+    !existsSync(join(modelsDir, quantFile.file)) &&
       Object.keys(installedAfterDelete.models || {}).length === 0 &&
       existsSync(sentinelProject) &&
       readFileSync(sentinelProject).equals(sentinelBytes),
