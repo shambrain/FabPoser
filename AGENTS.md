@@ -18,8 +18,8 @@ Read these documents before implementation:
 6. docs/adr/0006-polyglot-motion-engine-language-strategy.md — production language boundaries and Lobster/Goose evaluation gates.
 7. docs/directives/FABPOSER-v0.11.0-MOTION-MAP-MASTER-DIRECTIVE.md — v0.11 execution protocol and acceptance gates.
 8. docs/IMPLEMENTATION-ROADMAP.md — ordered milestones, acceptance gates and tests.
-6. docs/MASTER-EXECUTION-DIRECTIVE.md — execution protocol and first working renderer.
-7. THIRD-PARTY-NOTICES.md — upstream code/model/dependency attribution obligations.
+9. docs/MASTER-EXECUTION-DIRECTIVE.md — execution protocol and first working renderer.
+10. THIRD-PARTY-NOTICES.md — upstream code/model/dependency attribution obligations.
 
 Keep these documents synchronized with implementation and decisions. Use an ADR for material architecture changes.
 
