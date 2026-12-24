@@ -35,6 +35,13 @@ import {
   parseProject,
 } from './project';
 import { createDefaultScene, sanitizeScene, serializeSceneBinary, type LayerScene } from './editing';
+import {
+  AnimationPersistenceError,
+  parseAnimationFromContainer,
+  serializeAnimationForContainer,
+  type AnimationBundle,
+  type BinaryAnimationManifest,
+} from '../animation/persistence';
 import { layerEffectiveAlpha, layerHasOwnedFlag, layerOriginalAlpha, layerOriginalDepth, layerOriginalMask } from './layerEditing';
 import {
   SEETHROUGH_MODEL_REVISIONS,
@@ -107,6 +114,8 @@ export interface BinaryProjectManifest {
     selectedLayerId?: string;
     selectedNodeIds?: string[];
   };
+  /** Optional v0.10 additive animation bundle; absent in older v5 projects. */
+  animation?: BinaryAnimationManifest;
   theme: ThemeMode;
   assets: BinaryProjectAssetDescriptor[];
 }
@@ -126,6 +135,8 @@ export interface BinaryProjectBuildState {
   editorMode?: string;
   selectedLayerId?: string;
   selectedNodeIds?: string[];
+  /** Optional additive v0.10 animation bundle stored as verified derived assets. */
+  animation?: AnimationBundle | null;
   theme: ThemeMode;
 }
 
@@ -394,6 +405,19 @@ export async function buildBinaryProject(
   }
   const sceneSha = await sha256Hex(new TextEncoder().encode(JSON.stringify(sceneMeta)));
 
+  let animation: BinaryAnimationManifest | undefined;
+  if (state.animation) {
+    try {
+      animation = await serializeAnimationForContainer(state.animation, addAsset, {
+        width,
+        height,
+        sourceSha256: sourceSha,
+      });
+    } catch (err) {
+      throw animationFormatError(err);
+    }
+  }
+
   // Deterministic asset order by content hash; data section follows this order.
   const sortedShas = [...assetOrder].sort();
   const assets = sortedShas.map((sha256) => ({ sha256, bytes: assetMap.get(sha256)! }));
@@ -436,6 +460,7 @@ export async function buildBinaryProject(
       selectedLayerId: state.selectedLayerId,
       selectedNodeIds: state.selectedNodeIds,
     },
+    ...(animation ? { animation } : {}),
     theme: state.theme,
     assets: assetDescriptors,
   };
@@ -531,6 +556,15 @@ async function verifySceneAssetsAndProvenance(
       throw new ProjectFormatError('INVALID_MANIFEST', `Layer “${layer.name}” carries edited depth refs while depthEdited is false.`);
     }
   }
+}
+
+/** Map additive animation persistence failures onto the project error contract. */
+function animationFormatError(err: unknown): ProjectFormatError {
+  if (err instanceof ProjectFormatError) return err;
+  if (err instanceof AnimationPersistenceError) {
+    return new ProjectFormatError(err.code, `Project animation data is invalid: ${err.message}`);
+  }
+  return new ProjectFormatError('INVALID_ASSET', `Project animation data is invalid: ${err instanceof Error ? err.message : String(err)}`);
 }
 
 /** Parse and validate a v5 binary container from a bounded random-access source. */
@@ -659,6 +693,12 @@ export async function parseBinaryProject(
           if (Object.prototype.hasOwnProperty.call(layer, key)) addRef(layer[key], `scene ${key}`);
         }
       }
+    }
+  }
+  if (isRecord(rawManifest.animation) && Array.isArray(rawManifest.animation.assets)) {
+    for (const asset of rawManifest.animation.assets) {
+      if (!isRecord(asset)) throw new ProjectFormatError('INVALID_MANIFEST', 'Project animation asset descriptor is invalid.');
+      addRef(asset.sha256, 'animation derived asset');
     }
   }
   for (const sha of referencedAssets) {
@@ -848,12 +888,26 @@ export async function parseBinaryProject(
     throw new ProjectFormatError('INVALID_MANIFEST', 'Project editing state is missing.');
   }
 
+  let animation: AnimationBundle | null = null;
+  if (rawManifest.animation !== undefined) {
+    try {
+      animation = await parseAnimationFromContainer(rawManifest.animation, (sha, label) => assetFor(sha, label), {
+        width,
+        height,
+        sourceSha256: src.sha256,
+      });
+    } catch (err) {
+      throw animationFormatError(err);
+    }
+  }
+
   const srcName = typeof src.name === 'string' && src.name.trim() ? src.name.trim().slice(0, 200) : 'source.png';
   const srcMime = typeof src.mime === 'string' ? src.mime.slice(0, 80) : 'image/png';
   const name = typeof rawManifest.name === 'string' && rawManifest.name.trim() ? rawManifest.name.trim().slice(0, 120) : 'Untitled project';
   const manifest: ParsedProject['manifest'] = {
     format: PROJECT_FORMAT,
     schemaVersion: PROJECT_BINARY_SCHEMA_VERSION,
+    ...(animation ? { animation } : {}),
     appVersion: typeof rawManifest.appVersion === 'string' ? rawManifest.appVersion.slice(0, 40) : 'unknown',
     savedAt: typeof rawManifest.savedAt === 'string' ? rawManifest.savedAt.slice(0, 40) : '',
     name,

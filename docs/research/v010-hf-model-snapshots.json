@@ -1,0 +1,1908 @@
+{
+  "retrievedAt": "2026-12-24T05:16:41.324Z",
+  "provider": "Hugging Face model API",
+  "models": [
+    {
+      "id": "IDEA-Research/grounding-dino-tiny",
+      "author": "IDEA-Research",
+      "sha": "a2bb814dd30d776dcf7e30523b00659f4f141c71",
+      "lastModified": "2024-05-12T09:03:39.000Z",
+      "createdAt": "2023-09-25T00:59:34.000Z",
+      "downloads": 683538,
+      "likes": 127,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "zero-shot-object-detection",
+      "libraryName": "transformers",
+      "tags": [
+        "transformers",
+        "pytorch",
+        "safetensors",
+        "grounding-dino",
+        "zero-shot-object-detection",
+        "vision",
+        "arxiv:2303.05499",
+        "license:apache-2.0",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "apache-2.0",
+        "pipeline_tag": "zero-shot-object-detection"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "added_tokens.json",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "preprocessor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "pytorch_model.bin",
+          "size": null
+        },
+        {
+          "rfilename": "special_tokens_map.json",
+          "size": null
+        },
+        {
+          "rfilename": "tokenizer.json",
+          "size": null
+        },
+        {
+          "rfilename": "tokenizer_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "vocab.txt",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "IDEA-Research/grounding-dino-base",
+      "author": "IDEA-Research",
+      "sha": "12bdfa3120f3e7ec7b434d90674b3396eccf88eb",
+      "lastModified": "2024-05-12T09:03:22.000Z",
+      "createdAt": "2023-09-25T01:27:30.000Z",
+      "downloads": 1497512,
+      "likes": 223,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "zero-shot-object-detection",
+      "libraryName": "transformers",
+      "tags": [
+        "transformers",
+        "pytorch",
+        "safetensors",
+        "grounding-dino",
+        "zero-shot-object-detection",
+        "vision",
+        "arxiv:2303.05499",
+        "license:apache-2.0",
+        "deploy:azure",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "apache-2.0",
+        "pipeline_tag": "zero-shot-object-detection"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "preprocessor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "pytorch_model.bin",
+          "size": null
+        },
+        {
+          "rfilename": "special_tokens_map.json",
+          "size": null
+        },
+        {
+          "rfilename": "tokenizer.json",
+          "size": null
+        },
+        {
+          "rfilename": "tokenizer_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "vocab.txt",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "facebook/sam2.1-hiera-tiny",
+      "author": "facebook",
+      "sha": "de431c4043854a71d8101e17995dfe596bf101a5",
+      "lastModified": "2025-08-15T21:18:13.000Z",
+      "createdAt": "2024-09-24T01:52:21.000Z",
+      "downloads": 154569,
+      "likes": 34,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "mask-generation",
+      "libraryName": "transformers",
+      "tags": [
+        "transformers",
+        "safetensors",
+        "sam2_video",
+        "feature-extraction",
+        "mask-generation",
+        "arxiv:2408.00714",
+        "license:apache-2.0",
+        "endpoints_compatible",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "apache-2.0",
+        "pipeline_tag": "mask-generation"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "preprocessor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "processor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "sam2.1_hiera_t.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "sam2.1_hiera_tiny.pt",
+          "size": null
+        },
+        {
+          "rfilename": "video_preprocessor_config.json",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "facebook/sam2.1-hiera-small",
+      "author": "facebook",
+      "sha": "ee5bba1d82bb8749febdf90f45e84b687142ba03",
+      "lastModified": "2025-08-15T21:18:57.000Z",
+      "createdAt": "2024-09-24T01:49:48.000Z",
+      "downloads": 205118,
+      "likes": 25,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "mask-generation",
+      "libraryName": "transformers",
+      "tags": [
+        "transformers",
+        "safetensors",
+        "sam2_video",
+        "feature-extraction",
+        "mask-generation",
+        "arxiv:2408.00714",
+        "license:apache-2.0",
+        "endpoints_compatible",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "apache-2.0",
+        "pipeline_tag": "mask-generation"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "preprocessor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "processor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "sam2.1_hiera_s.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "sam2.1_hiera_small.pt",
+          "size": null
+        },
+        {
+          "rfilename": "video_preprocessor_config.json",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "facebook/sam2-hiera-large",
+      "author": "facebook",
+      "sha": "e6a8e8809b8f1bfa2238b6d080f3d05cc76bd251",
+      "lastModified": "2025-08-15T21:22:23.000Z",
+      "createdAt": "2024-08-02T19:41:47.000Z",
+      "downloads": 16419,
+      "likes": 148,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "mask-generation",
+      "libraryName": "transformers",
+      "tags": [
+        "transformers",
+        "safetensors",
+        "sam2_video",
+        "feature-extraction",
+        "mask-generation",
+        "arxiv:2408.00714",
+        "license:apache-2.0",
+        "endpoints_compatible",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "apache-2.0",
+        "pipeline_tag": "mask-generation"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "preprocessor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "processor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "sam2_hiera_l.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "sam2_hiera_large.pt",
+          "size": null
+        },
+        {
+          "rfilename": "video_preprocessor_config.json",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "facebook/sam3",
+      "author": "facebook",
+      "sha": "3c879f39826c281e95690f02c7821c4de09afae7",
+      "lastModified": "2025-11-20T22:05:08.000Z",
+      "createdAt": "2025-11-07T05:17:48.000Z",
+      "downloads": 1015502,
+      "likes": 9408,
+      "gated": "manual",
+      "private": false,
+      "pipelineTag": "mask-generation",
+      "libraryName": "transformers",
+      "tags": [
+        "transformers",
+        "safetensors",
+        "sam3_video",
+        "feature-extraction",
+        "sam3",
+        "mask-generation",
+        "en",
+        "license:other",
+        "eval-results",
+        "endpoints_compatible",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "other",
+        "pipeline_tag": "mask-generation"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "LICENSE",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "merges.txt",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "processor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "sam3.pt",
+          "size": null
+        },
+        {
+          "rfilename": "special_tokens_map.json",
+          "size": null
+        },
+        {
+          "rfilename": "tokenizer.json",
+          "size": null
+        },
+        {
+          "rfilename": "tokenizer_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "vocab.json",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "ZhengPeng7/BiRefNet",
+      "author": "ZhengPeng7",
+      "sha": "ee8863f3d5a45cee9a24359528309b5b8b8ced06",
+      "lastModified": "2026-12-19T04:34:31.000Z",
+      "createdAt": "2024-07-12T08:50:09.000Z",
+      "downloads": 731466,
+      "likes": 700,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "image-segmentation",
+      "libraryName": "birefnet",
+      "tags": [
+        "birefnet",
+        "safetensors",
+        "image-segmentation",
+        "background-removal",
+        "mask-generation",
+        "Dichotomous Image Segmentation",
+        "Camouflaged Object Detection",
+        "Salient Object Detection",
+        "pytorch_model_hub_mixin",
+        "model_hub_mixin",
+        "transformers",
+        "custom_code",
+        "arxiv:2401.03407",
+        "license:mit",
+        "endpoints_compatible",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "mit",
+        "pipeline_tag": "image-segmentation"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": ".gitignore",
+          "size": null
+        },
+        {
+          "rfilename": "BiRefNet_config.py",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "birefnet.py",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "handler.py",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "requirements.txt",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "ZhengPeng7/BiRefNet-portrait",
+      "author": "ZhengPeng7",
+      "sha": "e91ff64c3d4c3b10e661db76f05ee45c18e938a8",
+      "lastModified": "2026-12-19T04:34:07.000Z",
+      "createdAt": "2024-05-13T16:27:16.000Z",
+      "downloads": 24987,
+      "likes": 20,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "image-segmentation",
+      "libraryName": "birefnet",
+      "tags": [
+        "birefnet",
+        "safetensors",
+        "background-removal",
+        "mask-generation",
+        "Image Matting",
+        "pytorch_model_hub_mixin",
+        "model_hub_mixin",
+        "image-segmentation",
+        "custom_code",
+        "arxiv:2401.03407",
+        "license:mit",
+        "endpoints_compatible",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "mit",
+        "pipeline_tag": "image-segmentation"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": ".gitignore",
+          "size": null
+        },
+        {
+          "rfilename": "BiRefNet_config.py",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "birefnet.py",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "handler.py",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "requirements.txt",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "briaai/RMBG-1.4",
+      "author": "briaai",
+      "sha": "da1d078376e6691105a5530a374a010627fc60b5",
+      "lastModified": "2026-11-16T17:50:57.000Z",
+      "createdAt": "2023-12-12T19:52:35.000Z",
+      "downloads": 200843,
+      "likes": 2066,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "image-segmentation",
+      "libraryName": "transformers",
+      "tags": [
+        "transformers",
+        "pytorch",
+        "onnx",
+        "safetensors",
+        "SegformerForSemanticSegmentation",
+        "image-segmentation",
+        "remove background",
+        "background",
+        "background-removal",
+        "Pytorch",
+        "vision",
+        "legal liability",
+        "transformers.js",
+        "custom_code",
+        "license:other",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "other",
+        "license_name": "bria-rmbg-1.4",
+        "license_link": "https://bria.ai/bria-huggingface-model-license-agreement/",
+        "pipeline_tag": "image-segmentation"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "MyConfig.py",
+          "size": null
+        },
+        {
+          "rfilename": "MyPipe.py",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "briarmbg.py",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "example_inference.py",
+          "size": null
+        },
+        {
+          "rfilename": "example_input.jpg",
+          "size": null
+        },
+        {
+          "rfilename": "model.pth",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model_fp16.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model_quantized.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/quantize_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "preprocessor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "pytorch_model.bin",
+          "size": null
+        },
+        {
+          "rfilename": "requirements.txt",
+          "size": null
+        },
+        {
+          "rfilename": "results.png",
+          "size": null
+        },
+        {
+          "rfilename": "t4.png",
+          "size": null
+        },
+        {
+          "rfilename": "utilities.py",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "briaai/RMBG-2.0",
+      "author": "briaai",
+      "sha": "6a88d6a65119856a743be87ec1e6bee6f08e1f93",
+      "lastModified": "2026-11-16T17:02:39.000Z",
+      "createdAt": "2024-10-29T12:14:36.000Z",
+      "downloads": 235335,
+      "likes": 1752,
+      "gated": "auto",
+      "private": false,
+      "pipelineTag": "image-segmentation",
+      "libraryName": "transformers",
+      "tags": [
+        "transformers",
+        "pytorch",
+        "onnx",
+        "safetensors",
+        "image-segmentation",
+        "remove background",
+        "background",
+        "background-removal",
+        "Pytorch",
+        "vision",
+        "legal liability",
+        "transformers.js",
+        "custom_code",
+        "license:other",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "other",
+        "license_name": "bria-rmbg-2.0",
+        "license_link": "https://creativecommons.org/licenses/by-nc/4.0/deed.en",
+        "pipeline_tag": "image-segmentation"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "BiRefNet_config.py",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "birefnet.py",
+          "size": null
+        },
+        {
+          "rfilename": "collage5.png",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "diagram1.png",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model_bnb4.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model_fp16.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model_int8.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model_q4.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model_q4f16.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model_quantized.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "onnx/model_uint8.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "preprocessor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "pytorch_model.bin",
+          "size": null
+        },
+        {
+          "rfilename": "t4.png",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "hustvl/vitmatte-small-composition-1k",
+      "author": "hustvl",
+      "sha": "6a58ad7646403c1df626fbd746900aec7361ea1d",
+      "lastModified": "2024-03-29T08:01:59.000Z",
+      "createdAt": "2023-09-10T07:47:27.000Z",
+      "downloads": 186694,
+      "likes": 58,
+      "gated": false,
+      "private": false,
+      "libraryName": "transformers",
+      "tags": [
+        "transformers",
+        "pytorch",
+        "safetensors",
+        "vitmatte",
+        "vision",
+        "arxiv:2305.15272",
+        "license:apache-2.0",
+        "endpoints_compatible",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "apache-2.0"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "preprocessor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "pytorch_model.bin",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "smartywu/big-lama",
+      "author": "smartywu",
+      "sha": "05cb2be7f8dbe6ca7c6e78f4fc827a4b2baaa4a9",
+      "lastModified": "2023-05-09T02:05:42.000Z",
+      "createdAt": "2023-05-09T01:51:34.000Z",
+      "downloads": 0,
+      "likes": 35,
+      "gated": false,
+      "private": false,
+      "tags": [
+        "license:apache-2.0",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "apache-2.0"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "big-lama.zip",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "microsoft/TRELLIS-image-large",
+      "author": "microsoft",
+      "sha": "25e0d31ffbebe4b5a97464dd851910efc3002d96",
+      "lastModified": "2024-12-06T16:39:24.000Z",
+      "createdAt": "2024-12-02T13:02:21.000Z",
+      "downloads": 2412388,
+      "likes": 724,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "image-to-3d",
+      "libraryName": "trellis",
+      "tags": [
+        "trellis",
+        "image-to-3d",
+        "en",
+        "arxiv:2412.01506",
+        "license:mit",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "mit",
+        "pipeline_tag": "image-to-3d"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_dec_gs_swin8_B_64l8gs32_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_dec_gs_swin8_B_64l8gs32_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_dec_rf_swin8_B_64l8r16_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_dec_rf_swin8_B_64l8r16_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_enc_swin8_B_64l8_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_enc_swin8_B_64l8_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_img_dit_L_64l8p2_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_img_dit_L_64l8p2_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/ss_dec_conv3d_16l8_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/ss_enc_conv3d_16l8_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/ss_enc_conv3d_16l8_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/ss_flow_img_dit_L_16l8_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/ss_flow_img_dit_L_16l8_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "pipeline.json",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "microsoft/TRELLIS.2-4B",
+      "author": "microsoft",
+      "sha": "af44b45f2e35a493886929c6d786e563ec68364d",
+      "lastModified": "2025-12-27T13:21:56.000Z",
+      "createdAt": "2025-12-01T02:25:40.000Z",
+      "downloads": 2726169,
+      "likes": 1701,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "image-to-3d",
+      "libraryName": "trellis2",
+      "tags": [
+        "trellis2",
+        "image-to-3d",
+        "en",
+        "arxiv:2512.14692",
+        "license:mit",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "mit",
+        "pipeline_tag": "image-to-3d"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/shape_dec_next_dc_f16c32_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/shape_dec_next_dc_f16c32_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/shape_enc_next_dc_f16c32_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/shape_enc_next_dc_f16c32_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/ss_flow_img_dit_1_3B_64_bf16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/ss_flow_img_dit_1_3B_64_bf16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/tex_dec_next_dc_f16c32_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/tex_dec_next_dc_f16c32_fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/tex_enc_next_dc_f16c32_fp16.json",
+          "size": null
+        },
+        {
+          "rfilename": "ckpts/tex_enc_next_dc_f16c32_fp16.safetensors",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "stabilityai/stable-fast-3d",
+      "author": "stabilityai",
+      "sha": "f0c9a8ffd62cb1bbc8a7a53c9f87a0be1b6be778",
+      "lastModified": "2025-04-08T16:31:08.000Z",
+      "createdAt": "2024-07-17T08:49:49.000Z",
+      "downloads": 1878375,
+      "likes": 1899,
+      "gated": "auto",
+      "private": false,
+      "pipelineTag": "image-to-3d",
+      "tags": [
+        "safetensors",
+        "image-to-3d",
+        "dataset:allenai/objaverse",
+        "arxiv:2408.00653",
+        "license:other",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "other",
+        "license_name": "stabilityai-ai-community",
+        "license_link": "LICENSE.md",
+        "pipeline_tag": "image-to-3d",
+        "extra_gated_prompt": "By clicking \"Agree\", you agree to the [License Agreement](https://huggingface.co/stabilityai/stable-fast-3d/blob/main/LICENSE.md) and acknowledge Stability AI's [Privacy Policy](https://stability.ai/privacy-policy)."
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "LICENSE.md",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "sf3d.gif",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "stabilityai/TripoSR",
+      "author": "stabilityai",
+      "sha": "5b521936b01fbe1890f6f9baed0254ab6351c04a",
+      "lastModified": "2024-08-09T08:52:03.000Z",
+      "createdAt": "2024-02-29T13:01:16.000Z",
+      "downloads": 639905,
+      "likes": 713,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "image-to-3d",
+      "tags": [
+        "3d",
+        "image-to-3d",
+        "dataset:allenai/objaverse",
+        "arxiv:2311.04400",
+        "arxiv:2403.02151",
+        "license:mit",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "mit",
+        "pipeline_tag": "image-to-3d"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "figures/input800.mp4",
+          "size": null
+        },
+        {
+          "rfilename": "figures/output_examples.mp4",
+          "size": null
+        },
+        {
+          "rfilename": "model.ckpt",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "tencent/Hunyuan3D-2",
+      "author": "tencent",
+      "sha": "9cd649ba6913f7a852e3286bad86bfa9a2d83dcf",
+      "lastModified": "2025-10-17T10:09:17.000Z",
+      "createdAt": "2025-01-20T06:55:37.000Z",
+      "downloads": 575742,
+      "likes": 1896,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "image-to-3d",
+      "libraryName": "hunyuan3d-2",
+      "tags": [
+        "hunyuan3d-2",
+        "diffusers",
+        "safetensors",
+        "image-to-3d",
+        "text-to-3d",
+        "en",
+        "zh",
+        "arxiv:2501.12202",
+        "arxiv:2411.02293",
+        "license:other",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "other",
+        "license_name": "tencent-hunyuan-community",
+        "license_link": "https://huggingface.co/tencent/Hunyuan3D-2/blob/main/LICENSE.txt",
+        "pipeline_tag": "image-to-3d"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "LICENSE",
+          "size": null
+        },
+        {
+          "rfilename": "NOTICE",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "assets/demo.png",
+          "size": null
+        },
+        {
+          "rfilename": "assets/images/arch.jpg",
+          "size": null
+        },
+        {
+          "rfilename": "assets/images/e2e-1.gif",
+          "size": null
+        },
+        {
+          "rfilename": "assets/images/e2e-2.gif",
+          "size": null
+        },
+        {
+          "rfilename": "assets/images/system.jpg",
+          "size": null
+        },
+        {
+          "rfilename": "assets/images/teaser.jpg",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-delight-v2-0/feature_extractor/preprocessor_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-delight-v2-0/model_index.json",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-delight-v2-0/scheduler/scheduler_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-delight-v2-0/text_encoder/config.json",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-delight-v2-0/text_encoder/model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-delight-v2-0/tokenizer/merges.txt",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-delight-v2-0/tokenizer/special_tokens_map.json",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-delight-v2-0/tokenizer/tokenizer_config.json",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-delight-v2-0/tokenizer/vocab.json",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "tencent/Hunyuan3D-2mini",
+      "author": "tencent",
+      "sha": "f90a0f7df7d5e6f71109cf333f6a95a0ae3194a6",
+      "lastModified": "2025-10-17T10:11:36.000Z",
+      "createdAt": "2025-03-12T11:36:01.000Z",
+      "downloads": 83793,
+      "likes": 165,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "image-to-3d",
+      "libraryName": "hunyuan3d-2",
+      "tags": [
+        "hunyuan3d-2",
+        "image-to-3d",
+        "text-to-3d",
+        "en",
+        "zh",
+        "arxiv:2501.12202",
+        "arxiv:2411.02293",
+        "license:other",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "other",
+        "license_name": "tencent-hunyuan-community",
+        "license_link": "https://huggingface.co/tencent/Hunyuan3D-2/blob/main/LICENSE.txt",
+        "pipeline_tag": "image-to-3d"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "LICENSE",
+          "size": null
+        },
+        {
+          "rfilename": "NOTICE",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-dit-v2-mini-fast/config.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-dit-v2-mini-fast/model.fp16.ckpt",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-dit-v2-mini-fast/model.fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-dit-v2-mini-turbo/config.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-dit-v2-mini-turbo/model.fp16.ckpt",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-dit-v2-mini-turbo/model.fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-dit-v2-mini/config.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-dit-v2-mini/model.fp16.ckpt",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-dit-v2-mini/model.fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-vae-v2-mini-turbo/config.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-vae-v2-mini-turbo/model.fp16.ckpt",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-vae-v2-mini-turbo/model.fp16.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-vae-v2-mini-withencoder/config.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-vae-v2-mini-withencoder/model.fp16.ckpt",
+          "size": null
+        },
+        {
+          "rfilename": "hunyuan3d-vae-v2-mini/config.yaml",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "stabilityai/stable-point-aware-3d",
+      "author": "stabilityai",
+      "sha": "5699918cb34f55cd7d828493d2725f3038313761",
+      "lastModified": "2025-04-08T16:31:29.000Z",
+      "createdAt": "2024-12-28T16:19:25.000Z",
+      "downloads": 4933,
+      "likes": 518,
+      "gated": "auto",
+      "private": false,
+      "pipelineTag": "image-to-3d",
+      "tags": [
+        "safetensors",
+        "image-to-3d",
+        "dataset:allenai/objaverse",
+        "arxiv:2501.04689",
+        "license:other",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "other",
+        "license_name": "stabilityai-ai-community",
+        "license_link": "LICENSE.md",
+        "pipeline_tag": "image-to-3d",
+        "extra_gated_prompt": "By clicking \"Agree\", you agree to the [License Agreement](https://huggingface.co/stabilityai/stable-fast-3d/blob/main/LICENSE.md) and acknowledge Stability AI's [Privacy Policy](https://stability.ai/privacy-policy)."
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "LICENSE.md",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "config.yaml",
+          "size": null
+        },
+        {
+          "rfilename": "model.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "spar3d.gif",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "VAST-AI/UniRig",
+      "author": "VAST-AI",
+      "sha": "36842e2b5947e9e60f89275b83208c8e74071c63",
+      "lastModified": "2025-08-01T06:10:25.000Z",
+      "createdAt": "2025-04-09T13:29:33.000Z",
+      "downloads": 0,
+      "likes": 111,
+      "gated": false,
+      "private": false,
+      "tags": [
+        "3d",
+        "unirig",
+        "auto-rigging",
+        "computer-graphics",
+        "transformer",
+        "tripo",
+        "en",
+        "dataset:Seed3D/Articulation-XL2.0",
+        "license:mit",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "mit"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "data/rignet/processed.zip",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/biped_test.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/biped_train.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/bird_flyer_test.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/bird_flyer_train.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/insect_arachnid_test.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/insect_arachnid_train.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/mixamo_test.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/mixamo_train.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/other_test.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/other_train.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/quadruped_test.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/quadruped_train.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/static_test.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/static_train.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/vroid_test.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/vroid_train.txt",
+          "size": null
+        },
+        {
+          "rfilename": "data/rigxl/datalist/water_creature_test.txt",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "KlingTeam/LivePortrait",
+      "author": "KlingTeam",
+      "sha": "82a4fa6735ca58432b6ce39301b4b9ee066dea47",
+      "lastModified": "2025-03-03T16:17:36.000Z",
+      "createdAt": "2024-07-08T15:39:36.000Z",
+      "downloads": 34597,
+      "likes": 525,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "image-to-video",
+      "libraryName": "liveportrait",
+      "tags": [
+        "liveportrait",
+        "onnx",
+        "image-to-video",
+        "arxiv:2407.03168",
+        "license:mit",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "mit",
+        "pipeline_tag": "image-to-video"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": ".gitignore",
+          "size": null
+        },
+        {
+          "rfilename": ".gitkeep",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "docs/inference.gif",
+          "size": null
+        },
+        {
+          "rfilename": "docs/showcase2.gif",
+          "size": null
+        },
+        {
+          "rfilename": "insightface/models/buffalo_l/2d106det.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "insightface/models/buffalo_l/det_10g.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait/base_models/appearance_feature_extractor.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait/base_models/motion_extractor.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait/base_models/spade_generator.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait/base_models/warping_module.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait/landmark.onnx",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait/retargeting_models/stitching_retargeting_module.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait_animals/base_models/appearance_feature_extractor.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait_animals/base_models/motion_extractor.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait_animals/base_models/spade_generator.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait_animals/base_models/warping_module.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait_animals/base_models_v1.1/appearance_feature_extractor.pth",
+          "size": null
+        },
+        {
+          "rfilename": "liveportrait_animals/base_models_v1.1/motion_extractor.pth",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "fudan-generative-vision/champ",
+      "error": "HTTP 401"
+    },
+    {
+      "id": "Wan-AI/Wan2.2-Animate-14B",
+      "author": "Wan-AI",
+      "sha": "cb93a225fbaf1ca100f54e79da8f994995b689b3",
+      "lastModified": "2025-11-05T10:15:40.000Z",
+      "createdAt": "2025-09-11T12:53:31.000Z",
+      "downloads": 124368,
+      "likes": 1343,
+      "gated": false,
+      "private": false,
+      "pipelineTag": "video-to-video",
+      "libraryName": "diffusers",
+      "tags": [
+        "diffusers",
+        "onnx",
+        "safetensors",
+        "video-to-video",
+        "arxiv:2503.20314",
+        "base_model:Wan-AI/Wan2.2-I2V-A14B",
+        "base_model:quantized:Wan-AI/Wan2.2-I2V-A14B",
+        "license:apache-2.0",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "apache-2.0",
+        "pipeline_tag": "video-to-video",
+        "base_model": [
+          "Wan-AI/Wan2.2-I2V-A14B"
+        ]
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": ".msc",
+          "size": null
+        },
+        {
+          "rfilename": ".mv",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        },
+        {
+          "rfilename": "Wan2.1_VAE.pth",
+          "size": null
+        },
+        {
+          "rfilename": "assets/comp_effic.png",
+          "size": null
+        },
+        {
+          "rfilename": "assets/logo.png",
+          "size": null
+        },
+        {
+          "rfilename": "assets/moe_2.png",
+          "size": null
+        },
+        {
+          "rfilename": "assets/moe_arch.png",
+          "size": null
+        },
+        {
+          "rfilename": "assets/performance.png",
+          "size": null
+        },
+        {
+          "rfilename": "assets/vae.png",
+          "size": null
+        },
+        {
+          "rfilename": "config.json",
+          "size": null
+        },
+        {
+          "rfilename": "configuration.json",
+          "size": null
+        },
+        {
+          "rfilename": "diffusion_pytorch_model-00001-of-00004.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "diffusion_pytorch_model-00002-of-00004.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "diffusion_pytorch_model-00003-of-00004.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "diffusion_pytorch_model-00004-of-00004.safetensors",
+          "size": null
+        },
+        {
+          "rfilename": "diffusion_pytorch_model.safetensors.index.json",
+          "size": null
+        },
+        {
+          "rfilename": "google/umt5-xxl/special_tokens_map.json",
+          "size": null
+        },
+        {
+          "rfilename": "google/umt5-xxl/spiece.model",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "TMElyralab/MusePose",
+      "author": "TMElyralab",
+      "sha": "33c1b3b1f96eca5e0ab5cb73b70b401d03d73ce7",
+      "lastModified": "2024-05-28T05:33:38.000Z",
+      "createdAt": "2024-05-27T02:36:32.000Z",
+      "downloads": 0,
+      "likes": 85,
+      "gated": false,
+      "private": false,
+      "tags": [
+        "en",
+        "license:creativeml-openrail-m",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "creativeml-openrail-m"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "MusePose/denoising_unet.pth",
+          "size": null
+        },
+        {
+          "rfilename": "MusePose/motion_module.pth",
+          "size": null
+        },
+        {
+          "rfilename": "MusePose/pose_guider.pth",
+          "size": null
+        },
+        {
+          "rfilename": "MusePose/reference_unet.pth",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        }
+      ]
+    },
+    {
+      "id": "ByteDance/MotionBERT",
+      "error": "HTTP 401"
+    },
+    {
+      "id": "TMElyralab/MusePose",
+      "author": "TMElyralab",
+      "sha": "33c1b3b1f96eca5e0ab5cb73b70b401d03d73ce7",
+      "lastModified": "2024-05-28T05:33:38.000Z",
+      "createdAt": "2024-05-27T02:36:32.000Z",
+      "downloads": 0,
+      "likes": 85,
+      "gated": false,
+      "private": false,
+      "tags": [
+        "en",
+        "license:creativeml-openrail-m",
+        "region:us"
+      ],
+      "cardData": {
+        "license": "creativeml-openrail-m"
+      },
+      "siblings": [
+        {
+          "rfilename": ".gitattributes",
+          "size": null
+        },
+        {
+          "rfilename": "MusePose/denoising_unet.pth",
+          "size": null
+        },
+        {
+          "rfilename": "MusePose/motion_module.pth",
+          "size": null
+        },
+        {
+          "rfilename": "MusePose/pose_guider.pth",
+          "size": null
+        },
+        {
+          "rfilename": "MusePose/reference_unet.pth",
+          "size": null
+        },
+        {
+          "rfilename": "README.md",
+          "size": null
+        }
+      ]
+    }
+  ]
+}

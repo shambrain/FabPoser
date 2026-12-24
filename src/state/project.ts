@@ -19,7 +19,7 @@ import {
   type SeeThroughQuantizationMode,
 } from '../models/seeThrough';
 
-export const APP_VERSION = '0.9.2';
+export const APP_VERSION = '0.10.0';
 export const PROJECT_FORMAT = 'fabposer-project';
 export const PROJECT_SCHEMA_VERSION = 4;
 export type ShaderMode = 'tiefling-compat' | 'enhanced';
@@ -421,8 +421,11 @@ export async function serializeProject(state: Parameters<typeof buildManifest>[0
   return text;
 }
 
+import type { AnimationBundle } from '../animation/persistence';
+
 export interface ParsedProject {
   manifest: Omit<ProjectManifest, 'source' | 'depth' | 'editing'> & {
+    animation?: AnimationBundle | null;
     source: Omit<ProjectManifest['source'], 'bytesBase64'> & { bytes: Uint8Array };
     depth: {
       width: number;

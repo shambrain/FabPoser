@@ -1,0 +1,96 @@
+{
+  "startedAt": "2026-12-24T07:41:14.739Z",
+  "kind": "fabposer-v092-desktop-first-run-manual-workflow",
+  "scopeNote": "Actual built FabPoser.Desktop.exe/WebView2 on this Windows host with isolated user data and model directories. Clean-machine and second-PC validation are separate pending items.",
+  "checks": [
+    {
+      "name": "first run shows component checks, app version and desktop host/WebView2 status",
+      "pass": true,
+      "detail": "Component checksEditor buildFabPoser v0.10.0 loadedDesktop hostNative Windows host bridge readyWebView2 runtime159.0.4402.78Disk space64.5 GiB free for models and projectsDepth models1 of 3 integrated models installed; install explicitly in the Model Library"
+    },
+    {
+      "name": "first run reports OS/CPU/RAM/GPU and capability profiles without claiming unvalidated GPU acceleration",
+      "pass": true,
+      "detail": "profiles=Unsupported/unvalidated accelerator · fallback ai=AI: CPU ONNX Runtime WASM depth."
+    },
+    {
+      "name": "first run offers manual/CPU continuation and explicit Model Library path",
+      "pass": true,
+      "detail": "AI: CPU ONNX Runtime WASM depth."
+    },
+    {
+      "name": "continuing manual mode dismisses first run and persists onboarding completion",
+      "pass": true,
+      "detail": "1"
+    },
+    {
+      "name": "Model Library serves user-cache installed.json and shows revision, size, checksum and paths",
+      "pass": true,
+      "detail": "Depth Anything V2 Small (quantized dynamic)da2-vits-quantINSTALLEDFamily · taskda2 · General relative depth (portable WASM fallback and Tiefling WASM parity artifact)Variant · precisionvits · dynamic quantized · WASM · int8-dynamicRuntime / providerwasmDownload size25.8 MBMemory requirement (estimat"
+    },
+    {
+      "name": "Model Library exposes explicit verified install actions for missing desktop models",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "model deletion requires explicit confirmation and explains saved projects keep embedded assets",
+      "pass": true,
+      "detail": "DELETE CACHED MODELDelete Depth Anything V2 Small (quantized dynamic)?This removes only verified files for da2-vits-quant from the model cache. Saved FabPoser projects keep their embedded source, depth and scene assets and are not modified."
+    },
+    {
+      "name": "confirmed delete removes only cached model files and preserves unrelated user project data",
+      "pass": true,
+      "detail": "models= sentinel=user project sentine"
+    },
+    {
+      "name": "manual workflow imports and displays an image without a model or supported GPU",
+      "pass": true,
+      "detail": "512 × 512 · PNG · RGBA exact"
+    },
+    {
+      "name": "manual layer workspace remains usable when automatic depth model is unavailable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "manual-mode project saves through native streaming endpoint as a binary container",
+      "pass": true,
+      "detail": "{\"bytes\":281764,\"magic\":\"FPOSBIN1\",\"sourceSha256\":\"4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e\"}"
+    },
+    {
+      "name": "relaunch skips first-run dialog because onboarding flag is persisted in user data",
+      "pass": true,
+      "detail": "{\"dialog\":false,\"flag\":\"1\"}"
+    },
+    {
+      "name": "saved manual project reopens after desktop relaunch with source restored",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "data": {
+    "firstRun": {
+      "text": "FIRST-RUN SETUP · v0.10.0Welcome to FabPoserMove the camera. Keep the artwork. Your source art stays local, no model is downloaded automatically, and the full editor works without a GPU or AI model.Component checksEditor buildFabPoser v0.10.0 loadedDesktop hostNative Windows host bridge readyWebView2 runtime159.0.4402.78Disk space64.5 GiB free for models and projectsDepth models1 of 3 integrated models installed; install explicitly in the Model LibraryHardware capabilityOSWindows 10 Pro 22H2 (build 19045)CPUAMD Ryzen 5 7600X 6-Core Processor · 12 threadsMemory31.1 GiBGPUAMD Radeon RX 6700 XT · AMD Radeon(TM) Graphics · Virtual Display DriverUnsupported/unvalidated accelerator · fallbackEditor: ready. Full manual editing, project save/reopen and export. Import, custom depth, mask/layer editing, save/reopen and export work without an AI runtime.AI: CPU ONNX Runtime WASM depth.Windows 10 detected. Windows 10 22H2 Home/Pro standard support ended 2025-10-14 and consumer ESU ended 2026-10-13; treat 22H2 Home/Pro as a compatibility target only. Paid/commercial ESU or LTSC status is not assumed; verify security-update status separately.GPU detected (amd rdna-2), but its WebGPU operation probe is not validated: Adapter probe only; a real model inference probe has not validated operations. No GPU acceleration is claimed; using CPU/manual fallback.AI weights are never bundled. Model downloads are explicit, resumable, hash-verified and stay in your user model cache. Projects embed their own source/depth/scene data, so deleting a depth model later does not damage saved projects.Open Model LibraryContinue in manual / CPU mode",
+      "components": "Component checksEditor buildFabPoser v0.10.0 loadedDesktop hostNative Windows host bridge readyWebView2 runtime159.0.4402.78Disk space64.5 GiB free for models and projectsDepth models1 of 3 integrated models installed; install explicitly in the Model Library",
+      "hardware": "Hardware capabilityOSWindows 10 Pro 22H2 (build 19045)CPUAMD Ryzen 5 7600X 6-Core Processor · 12 threadsMemory31.1 GiBGPUAMD Radeon RX 6700 XT · AMD Radeon(TM) Graphics · Virtual Display DriverUnsupported/unvalidated accelerator · fallbackEditor: ready. Full manual editing, project save/reopen and export. Import, custom depth, mask/layer editing, save/reopen and export work without an AI runtime.AI: CPU ONNX Runtime WASM depth.Windows 10 detected. Windows 10 22H2 Home/Pro standard support ended 2025-10-14 and consumer ESU ended 2026-10-13; treat 22H2 Home/Pro as a compatibility target only. Paid/commercial ESU or LTSC status is not assumed; verify security-update status separately.GPU detected (amd rdna-2), but its WebGPU operation probe is not validated: Adapter probe only; a real model inference probe has not validated operations. No GPU acceleration is claimed; using CPU/manual fallback.",
+      "ai": "AI: CPU ONNX Runtime WASM depth.",
+      "profiles": [
+        "Unsupported/unvalidated accelerator · fallback"
+      ]
+    },
+    "modelRowBeforeDelete": "Depth Anything V2 Small (quantized dynamic)da2-vits-quantINSTALLEDFamily · taskda2 · General relative depth (portable WASM fallback and Tiefling WASM parity artifact)Variant · precisionvits · dynamic quantized · WASM · int8-dynamicRuntime / providerwasmDownload size25.8 MBMemory requirement (estimate)~900 MB peak (estimate)Disk preflightRequires 57.8 MB free (25.8 MB model + 32 MB headroom)CompatibilityCPU WASM fallbackLicencesCode: MIT (Tiefling)Weights: Apache-2.0 (Depth Anything V2 Small weights)Revision 90095524e6f7b7b806e67a7379054c66d1b64a441 pinned filehttps://raw.githubusercontent.com/combatwombat/tiefling/90095524e6f7b7b806e67a7379054c66d1b64a44/site/public/models/depthanythingv2-vits-dynamic-quant.onnxQuantized artifact; slightly lower fidelity than FP16.WASM fallback is slower than WebGPU.Details shownVerify installationDelete cached model…C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\v09-desktop\\models\\depthanythingv2-vits-dynamic-quant.onnx",
+    "savedProject": {
+      "bytes": 281764,
+      "magic": "FPOSBIN1",
+      "sourceSha256": "4a91b2c297260c373f83abc999396f34e8ca407a133cf2e5c8848fb1d5b1b22e"
+    },
+    "first-launchLogTail": "2026-12-24T07:41:15.0568523Z window-created baseDir=<repo>\\desktop\\FabPoser.Desktop\\bin\\Release\\net10.0-windows\\\r\n2026-12-24T07:41:15.1891831Z window=$1440x$900 workarea=2293.3333333333335x926\r\n2026-12-24T07:41:15.2003220Z remote-debugging-port=3899\r\n2026-12-24T07:41:15.2117414Z webview2-runtime=159.0.4402.78\r\n2026-12-24T07:41:15.6568094Z data-root=<repo>\\tests\\e2e-output\\v09-desktop\\data models-root=<repo>\\tests\\e2e-output\\v09-desktop\\models packaged=False\r\n2026-12-24T07:41:15.6581543Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-24T07:41:17.7296610Z navigation-completed-success\r\n2026-12-24T07:41:19.3796603Z model-deleted id=da2-vits-quant files=1\r\n2026-12-24T07:41:19.6338073Z stream-save-request method=OPTIONS path=/__fabposer/save\r\n2026-12-24T07:41:19.6441561Z stream-save-request method=POST path=/__fabposer/save\r\n2026-12-24T07:41:19.6540800Z stream-save-ok bytes=281764 path=<repo>\\tests\\e2e-output\\v09-desktop\\v09-saved.fabposer\r\n2026-12-24T07:41:19.6583124Z recovery-cleared\r\n2026-12-24T07:41:19.6683784Z window-close-requested dirty-hint=False\r\n2026-12-24T07:41:19.6690059Z window-close-requested dirty-hint=False\r\n",
+    "second-launchLogTail": "2026-12-24T07:41:23.0771348Z window-created baseDir=<repo>\\desktop\\FabPoser.Desktop\\bin\\Release\\net10.0-windows\\\r\n2026-12-24T07:41:23.2161078Z window=$1440x$900 workarea=2293.3333333333335x926\r\n2026-12-24T07:41:23.2621979Z remote-debugging-port=3920\r\n2026-12-24T07:41:23.2733013Z webview2-runtime=159.0.4402.78\r\n2026-12-24T07:41:23.5552761Z data-root=<repo>\\tests\\e2e-output\\v09-desktop\\data models-root=<repo>\\tests\\e2e-output\\v09-desktop\\models packaged=False\r\n2026-12-24T07:41:23.5565244Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-24T07:41:25.6311395Z navigation-completed-success\r\n2026-12-24T07:41:27.8032161Z recovery-cleared\r\n2026-12-24T07:41:27.9788822Z window-close-requested dirty-hint=False\r\n2026-12-24T07:41:27.9793225Z window-close-requested dirty-hint=False\r\n"
+  },
+  "finishedAt": "2026-12-24T07:41:31.098Z",
+  "summary": {
+    "total": 13,
+    "passed": 13
+  }
+}

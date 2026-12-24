@@ -34,6 +34,7 @@ import {
   DEFAULT_EDIT_VIEW,
 } from './editing';
 import { applyLayerEditToScene } from './layerEditing';
+import type { AnimationBundle } from '../animation/persistence';
 
 export type ModelPreset = 'fast' | 'balanced';
 const CAMERA_PARALLAX_KEYS: (keyof ParallaxSettings)[] = [
@@ -139,6 +140,8 @@ export interface EditorState extends EditorSnapshot {
   maskDerivedFromAlpha: boolean;
   workingDepth: Uint8Array | null;
   scene: LayerScene;
+  /** Optional additive animation bundle preserved through open/save; null for v0.9.2 projects. */
+  animation: AnimationBundle | null;
   selectedLayerId: string;
   /** Multi-selection of layer/group node ids (v0.5.1). */
   selectedNodeIds: string[];
@@ -193,6 +196,7 @@ export type EditorAction =
       name: string;
       savedAt: string;
       modelPreset?: ModelPreset;
+      animation?: AnimationBundle | null;
     }
   | { type: 'DEPTH_IMPORTED'; depth: DepthAsset }
   | { type: 'DEPTH_REMOVED' }
@@ -329,6 +333,7 @@ export function initialEditorState(theme: ThemeMode = DEFAULT_THEME): EditorStat
     maskDerivedFromAlpha: false,
     workingDepth: null,
     scene: createDefaultScene(),
+    animation: null,
     selectedLayerId: 'source',
     selectedNodeIds: ['source'],
     maskTool: { ...DEFAULT_MASK_TOOL },
@@ -477,6 +482,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         maskDerivedFromAlpha: true,
         workingDepth: null,
         scene: createDefaultScene(),
+        animation: null,
         selectedLayerId: 'source',
         selectedNodeIds: ['source'],
         editView: { ...DEFAULT_EDIT_VIEW },
@@ -529,6 +535,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         ...state,
         source: action.source,
         editorMode: mode,
+        animation: action.animation ?? null,
         maskEdited: action.editing?.mask ?? alpha.mask,
         maskDerivedFromAlpha: !action.editing?.mask,
         workingDepth: action.editing?.workingDepth ?? null,

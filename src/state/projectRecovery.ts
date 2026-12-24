@@ -69,6 +69,7 @@ export function projectContentUnchanged(base: EditorState, current: EditorState)
     base.maskEdited === current.maskEdited &&
     base.workingDepth === current.workingDepth &&
     base.scene === current.scene &&
+    base.animation === current.animation &&
     base.parallax === current.parallax &&
     base.orbit === current.orbit &&
     base.exportPrefs === current.exportPrefs &&

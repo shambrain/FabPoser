@@ -1,0 +1,1485 @@
+{
+  "retrievedAt": "2026-12-24T05:19:26.445Z",
+  "models": {
+    "IDEA-Research/grounding-dino-tiny": {
+      "totalBytes": 1382224246,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 2580,
+          "lfs": null
+        },
+        {
+          "name": "added_tokens.json",
+          "size": 82,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 1644,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 689359096,
+          "lfs": 689359096
+        },
+        {
+          "name": "preprocessor_config.json",
+          "size": 457,
+          "lfs": null
+        },
+        {
+          "name": "pytorch_model.bin",
+          "size": 691914602,
+          "lfs": 691914602
+        },
+        {
+          "name": "special_tokens_map.json",
+          "size": 125,
+          "lfs": null
+        },
+        {
+          "name": "tokenizer.json",
+          "size": 711396,
+          "lfs": null
+        },
+        {
+          "name": "tokenizer_config.json",
+          "size": 1237,
+          "lfs": null
+        },
+        {
+          "name": "vocab.txt",
+          "size": 231508,
+          "lfs": null
+        }
+      ]
+    },
+    "IDEA-Research/grounding-dino-base": {
+      "totalBytes": 1870353436,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 2580,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 1737,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 933400872,
+          "lfs": 933400872
+        },
+        {
+          "name": "preprocessor_config.json",
+          "size": 457,
+          "lfs": null
+        },
+        {
+          "name": "pytorch_model.bin",
+          "size": 936002005,
+          "lfs": 936002005
+        },
+        {
+          "name": "special_tokens_map.json",
+          "size": 125,
+          "lfs": null
+        },
+        {
+          "name": "tokenizer.json",
+          "size": 711396,
+          "lfs": null
+        },
+        {
+          "name": "tokenizer_config.json",
+          "size": 1237,
+          "lfs": null
+        },
+        {
+          "name": "vocab.txt",
+          "size": 231508,
+          "lfs": null
+        }
+      ]
+    },
+    "facebook/sam2.1-hiera-tiny": {
+      "totalBytes": 311949047,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 19965,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 5695,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 155908064,
+          "lfs": 155908064
+        },
+        {
+          "name": "preprocessor_config.json",
+          "size": 683,
+          "lfs": null
+        },
+        {
+          "name": "processor_config.json",
+          "size": 95,
+          "lfs": null
+        },
+        {
+          "name": "sam2.1_hiera_t.yaml",
+          "size": 3855,
+          "lfs": null
+        },
+        {
+          "name": "sam2.1_hiera_tiny.pt",
+          "size": 156008466,
+          "lfs": 156008466
+        },
+        {
+          "name": "video_preprocessor_config.json",
+          "size": 705,
+          "lfs": null
+        }
+      ]
+    },
+    "facebook/sam2.1-hiera-small": {
+      "totalBytes": 368754000,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 19974,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 5698,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 184305280,
+          "lfs": 184305280
+        },
+        {
+          "name": "preprocessor_config.json",
+          "size": 683,
+          "lfs": null
+        },
+        {
+          "name": "processor_config.json",
+          "size": 95,
+          "lfs": null
+        },
+        {
+          "name": "sam2.1_hiera_s.yaml",
+          "size": 3761,
+          "lfs": null
+        },
+        {
+          "name": "sam2.1_hiera_small.pt",
+          "size": 184416285,
+          "lfs": 184416285
+        },
+        {
+          "name": "video_preprocessor_config.json",
+          "size": 705,
+          "lfs": null
+        }
+      ]
+    },
+    "facebook/sam2-hiera-large": {
+      "totalBytes": 1795815850,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 19956,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 5707,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 897831024,
+          "lfs": 897831024
+        },
+        {
+          "name": "preprocessor_config.json",
+          "size": 683,
+          "lfs": null
+        },
+        {
+          "name": "processor_config.json",
+          "size": 95,
+          "lfs": null
+        },
+        {
+          "name": "sam2_hiera_l.yaml",
+          "size": 3695,
+          "lfs": null
+        },
+        {
+          "name": "sam2_hiera_large.pt",
+          "size": 897952466,
+          "lfs": 897952466
+        },
+        {
+          "name": "video_preprocessor_config.json",
+          "size": 705,
+          "lfs": null
+        }
+      ]
+    },
+    "facebook/sam3": {
+      "totalBytes": 6895093624,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "LICENSE",
+          "size": 7352,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 26038,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 25843,
+          "lfs": null
+        },
+        {
+          "name": "merges.txt",
+          "size": 524619,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 3439938512,
+          "lfs": 3439938512
+        },
+        {
+          "name": "processor_config.json",
+          "size": 1712,
+          "lfs": null
+        },
+        {
+          "name": "sam3.pt",
+          "size": 3450062241,
+          "lfs": 3450062241
+        },
+        {
+          "name": "special_tokens_map.json",
+          "size": 588,
+          "lfs": null
+        },
+        {
+          "name": "tokenizer.json",
+          "size": 3642073,
+          "lfs": null
+        },
+        {
+          "name": "tokenizer_config.json",
+          "size": 799,
+          "lfs": null
+        },
+        {
+          "name": "vocab.json",
+          "size": 862328,
+          "lfs": null
+        }
+      ]
+    },
+    "ZhengPeng7/BiRefNet": {
+      "totalBytes": 444584576,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": ".gitignore",
+          "size": 1908,
+          "lfs": null
+        },
+        {
+          "name": "BiRefNet_config.py",
+          "size": 298,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 9965,
+          "lfs": null
+        },
+        {
+          "name": "birefnet.py",
+          "size": 91896,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 405,
+          "lfs": null
+        },
+        {
+          "name": "handler.py",
+          "size": 4840,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 444473596,
+          "lfs": 444473596
+        },
+        {
+          "name": "requirements.txt",
+          "size": 149,
+          "lfs": null
+        }
+      ]
+    },
+    "ZhengPeng7/BiRefNet-portrait": {
+      "totalBytes": 884984644,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": ".gitignore",
+          "size": 1908,
+          "lfs": null
+        },
+        {
+          "name": "BiRefNet_config.py",
+          "size": 298,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 4580,
+          "lfs": null
+        },
+        {
+          "name": "birefnet.py",
+          "size": 92134,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 414,
+          "lfs": null
+        },
+        {
+          "name": "handler.py",
+          "size": 4786,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 884878856,
+          "lfs": 884878856
+        },
+        {
+          "name": "requirements.txt",
+          "size": 149,
+          "lfs": null
+        }
+      ]
+    },
+    "briaai/RMBG-1.4": {
+      "totalBytes": 842215771,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1848,
+          "lfs": null
+        },
+        {
+          "name": "MyConfig.py",
+          "size": 326,
+          "lfs": null
+        },
+        {
+          "name": "MyPipe.py",
+          "size": 2887,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 7071,
+          "lfs": null
+        },
+        {
+          "name": "briarmbg.py",
+          "size": 13101,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 548,
+          "lfs": null
+        },
+        {
+          "name": "example_inference.py",
+          "size": 1090,
+          "lfs": null
+        },
+        {
+          "name": "example_input.jpg",
+          "size": 326645,
+          "lfs": null
+        },
+        {
+          "name": "model.pth",
+          "size": 176718373,
+          "lfs": 176718373
+        },
+        {
+          "name": "model.safetensors",
+          "size": 176381984,
+          "lfs": 176381984
+        },
+        {
+          "name": "onnx/model.onnx",
+          "size": 176153355,
+          "lfs": 176153355
+        },
+        {
+          "name": "onnx/model_fp16.onnx",
+          "size": 88217533,
+          "lfs": 88217533
+        },
+        {
+          "name": "onnx/model_quantized.onnx",
+          "size": 44403226,
+          "lfs": 44403226
+        },
+        {
+          "name": "onnx/quantize_config.json",
+          "size": 527,
+          "lfs": null
+        },
+        {
+          "name": "preprocessor_config.json",
+          "size": 345,
+          "lfs": null
+        },
+        {
+          "name": "pytorch_model.bin",
+          "size": 176574018,
+          "lfs": 176574018
+        },
+        {
+          "name": "requirements.txt",
+          "size": 87,
+          "lfs": null
+        },
+        {
+          "name": "results.png",
+          "size": 1251942,
+          "lfs": 1251942
+        }
+      ]
+    },
+    "briaai/RMBG-2.0": {
+      "totalBytes": 5369483444,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1778,
+          "lfs": null
+        },
+        {
+          "name": "BiRefNet_config.py",
+          "size": 298,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 9057,
+          "lfs": null
+        },
+        {
+          "name": "birefnet.py",
+          "size": 91403,
+          "lfs": null
+        },
+        {
+          "name": "collage5.png",
+          "size": 4515604,
+          "lfs": 4515604
+        },
+        {
+          "name": "config.json",
+          "size": 405,
+          "lfs": null
+        },
+        {
+          "name": "diagram1.png",
+          "size": 21269,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 884878856,
+          "lfs": 884878856
+        },
+        {
+          "name": "onnx/model.onnx",
+          "size": 1024331469,
+          "lfs": 1024331469
+        },
+        {
+          "name": "onnx/model_bnb4.onnx",
+          "size": 355288046,
+          "lfs": 355288046
+        },
+        {
+          "name": "onnx/model_fp16.onnx",
+          "size": 513576499,
+          "lfs": 513576499
+        },
+        {
+          "name": "onnx/model_int8.onnx",
+          "size": 366087445,
+          "lfs": 366087445
+        },
+        {
+          "name": "onnx/model_q4.onnx",
+          "size": 367451512,
+          "lfs": 367451512
+        },
+        {
+          "name": "onnx/model_q4f16.onnx",
+          "size": 233815293,
+          "lfs": 233815293
+        },
+        {
+          "name": "onnx/model_quantized.onnx",
+          "size": 366087549,
+          "lfs": 366087549
+        },
+        {
+          "name": "onnx/model_uint8.onnx",
+          "size": 366087549,
+          "lfs": 366087549
+        },
+        {
+          "name": "preprocessor_config.json",
+          "size": 391,
+          "lfs": null
+        },
+        {
+          "name": "pytorch_model.bin",
+          "size": 885079136,
+          "lfs": 885079136
+        }
+      ]
+    },
+    "hustvl/vitmatte-small-composition-1k": {
+      "totalBytes": 206647941,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 1716,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 837,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 103294572,
+          "lfs": 103294572
+        },
+        {
+          "name": "preprocessor_config.json",
+          "size": 284,
+          "lfs": null
+        },
+        {
+          "name": "pytorch_model.bin",
+          "size": 103349013,
+          "lfs": 103349013
+        }
+      ]
+    },
+    "smartywu/big-lama": {
+      "totalBytes": 381430864,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1477,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 667,
+          "lfs": null
+        },
+        {
+          "name": "big-lama.zip",
+          "size": 381428720,
+          "lfs": 381428720
+        }
+      ]
+    },
+    "microsoft/TRELLIS-image-large": {
+      "totalBytes": 3299240850,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 464,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_dec_gs_swin8_B_64l8gs32_fp16.json",
+          "size": 843,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_dec_gs_swin8_B_64l8gs32_fp16.safetensors",
+          "size": 171450952,
+          "lfs": 171450952
+        },
+        {
+          "name": "ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.json",
+          "size": 372,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.safetensors",
+          "size": 181903412,
+          "lfs": 181903412
+        },
+        {
+          "name": "ckpts/slat_dec_rf_swin8_B_64l8r16_fp16.json",
+          "size": 396,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_dec_rf_swin8_B_64l8r16_fp16.safetensors",
+          "size": 171450488,
+          "lfs": 171450488
+        },
+        {
+          "name": "ckpts/slat_enc_swin8_B_64l8_fp16.json",
+          "size": 321,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_enc_swin8_B_64l8_fp16.safetensors",
+          "size": 173242816,
+          "lfs": 173242816
+        },
+        {
+          "name": "ckpts/slat_flow_img_dit_L_64l8p2_fp16.json",
+          "size": 442,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_flow_img_dit_L_64l8p2_fp16.safetensors",
+          "size": 1203755136,
+          "lfs": 1203755136
+        },
+        {
+          "name": "ckpts/ss_dec_conv3d_16l8_fp16.json",
+          "size": 245,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+          "size": 147591972,
+          "lfs": 147591972
+        },
+        {
+          "name": "ckpts/ss_enc_conv3d_16l8_fp16.json",
+          "size": 244,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/ss_enc_conv3d_16l8_fp16.safetensors",
+          "size": 119068016,
+          "lfs": 119068016
+        },
+        {
+          "name": "ckpts/ss_flow_img_dit_L_16l8_fp16.json",
+          "size": 385,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/ss_flow_img_dit_L_16l8_fp16.safetensors",
+          "size": 1130770840,
+          "lfs": 1130770840
+        }
+      ]
+    },
+    "microsoft/TRELLIS.2-4B": {
+      "totalBytes": 16237485044,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 6417,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/shape_dec_next_dc_f16c32_fp16.json",
+          "size": 678,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/shape_dec_next_dc_f16c32_fp16.safetensors",
+          "size": 948490494,
+          "lfs": 948490494
+        },
+        {
+          "name": "ckpts/shape_enc_next_dc_f16c32_fp16.json",
+          "size": 653,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/shape_enc_next_dc_f16c32_fp16.safetensors",
+          "size": 708797208,
+          "lfs": 708797208
+        },
+        {
+          "name": "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.json",
+          "size": 458,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors",
+          "size": 2584574424,
+          "lfs": 2584574424
+        },
+        {
+          "name": "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.json",
+          "size": 458,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_flow_img2shape_dit_1_3B_512_bf16.safetensors",
+          "size": 2584574424,
+          "lfs": 2584574424
+        },
+        {
+          "name": "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.json",
+          "size": 458,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors",
+          "size": 2584672728,
+          "lfs": 2584672728
+        },
+        {
+          "name": "ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.json",
+          "size": 458,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/slat_flow_imgshape2tex_dit_1_3B_512_bf16.safetensors",
+          "size": 2584672728,
+          "lfs": 2584672728
+        },
+        {
+          "name": "ckpts/ss_flow_img_dit_1_3B_64_bf16.json",
+          "size": 467,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/ss_flow_img_dit_1_3B_64_bf16.safetensors",
+          "size": 2584426920,
+          "lfs": 2584426920
+        },
+        {
+          "name": "ckpts/tex_dec_next_dc_f16c32_fp16.json",
+          "size": 705,
+          "lfs": null
+        },
+        {
+          "name": "ckpts/tex_dec_next_dc_f16c32_fp16.safetensors",
+          "size": 948458812,
+          "lfs": 948458812
+        }
+      ]
+    },
+    "stabilityai/stable-fast-3d": {
+      "totalBytes": 4027120684,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1564,
+          "lfs": null
+        },
+        {
+          "name": "LICENSE.md",
+          "size": 11726,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 5430,
+          "lfs": null
+        },
+        {
+          "name": "config.yaml",
+          "size": 2405,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 4024289892,
+          "lfs": 4024289892
+        },
+        {
+          "name": "sf3d.gif",
+          "size": 2809667,
+          "lfs": 2809667
+        }
+      ]
+    },
+    "stabilityai/TripoSR": {
+      "totalBytes": 1679825527,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1583,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 2488,
+          "lfs": null
+        },
+        {
+          "name": "config.yaml",
+          "size": 987,
+          "lfs": null
+        },
+        {
+          "name": "figures/input800.mp4",
+          "size": 148042,
+          "lfs": 148042
+        },
+        {
+          "name": "figures/output_examples.mp4",
+          "size": 2425685,
+          "lfs": 2425685
+        },
+        {
+          "name": "model.ckpt",
+          "size": 1677246742,
+          "lfs": 1677246742
+        }
+      ]
+    },
+    "tencent/Hunyuan3D-2": {
+      "totalBytes": 74886107122,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1820,
+          "lfs": null
+        },
+        {
+          "name": "LICENSE",
+          "size": 17830,
+          "lfs": null
+        },
+        {
+          "name": "NOTICE",
+          "size": 32064,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 9518,
+          "lfs": null
+        },
+        {
+          "name": "assets/demo.png",
+          "size": 151014,
+          "lfs": null
+        },
+        {
+          "name": "assets/images/arch.jpg",
+          "size": 1177273,
+          "lfs": 1177273
+        },
+        {
+          "name": "assets/images/e2e-1.gif",
+          "size": 8786876,
+          "lfs": 8786876
+        },
+        {
+          "name": "assets/images/e2e-2.gif",
+          "size": 9021984,
+          "lfs": 9021984
+        },
+        {
+          "name": "assets/images/system.jpg",
+          "size": 1569660,
+          "lfs": 1569660
+        },
+        {
+          "name": "assets/images/teaser.jpg",
+          "size": 1867475,
+          "lfs": 1867475
+        },
+        {
+          "name": "config.json",
+          "size": 38,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-delight-v2-0/feature_extractor/preprocessor_config.json",
+          "size": 466,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-delight-v2-0/model_index.json",
+          "size": 621,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-delight-v2-0/scheduler/scheduler_config.json",
+          "size": 533,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-delight-v2-0/text_encoder/config.json",
+          "size": 583,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-delight-v2-0/text_encoder/model.safetensors",
+          "size": 680820392,
+          "lfs": 680820392
+        },
+        {
+          "name": "hunyuan3d-delight-v2-0/tokenizer/merges.txt",
+          "size": 524619,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-delight-v2-0/tokenizer/special_tokens_map.json",
+          "size": 574,
+          "lfs": null
+        }
+      ]
+    },
+    "tencent/Hunyuan3D-2mini": {
+      "totalBytes": 25258959889,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "LICENSE",
+          "size": 17828,
+          "lfs": null
+        },
+        {
+          "name": "NOTICE",
+          "size": 32064,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 4319,
+          "lfs": null
+        },
+        {
+          "name": "config.json",
+          "size": 38,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-dit-v2-mini-fast/config.yaml",
+          "size": 1627,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-dit-v2-mini-fast/model.fp16.ckpt",
+          "size": 3822959288,
+          "lfs": 3822959288
+        },
+        {
+          "name": "hunyuan3d-dit-v2-mini-fast/model.fp16.safetensors",
+          "size": 3822584202,
+          "lfs": 3822584202
+        },
+        {
+          "name": "hunyuan3d-dit-v2-mini-turbo/config.yaml",
+          "size": 1664,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-dit-v2-mini-turbo/model.fp16.ckpt",
+          "size": 3822959288,
+          "lfs": 3822959288
+        },
+        {
+          "name": "hunyuan3d-dit-v2-mini-turbo/model.fp16.safetensors",
+          "size": 3822584202,
+          "lfs": 3822584202
+        },
+        {
+          "name": "hunyuan3d-dit-v2-mini/config.yaml",
+          "size": 1628,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-dit-v2-mini/model.fp16.ckpt",
+          "size": 3820332336,
+          "lfs": 3820332336
+        },
+        {
+          "name": "hunyuan3d-dit-v2-mini/model.fp16.safetensors",
+          "size": 3819958234,
+          "lfs": 3819958234
+        },
+        {
+          "name": "hunyuan3d-vae-v2-mini-turbo/config.yaml",
+          "size": 335,
+          "lfs": null
+        },
+        {
+          "name": "hunyuan3d-vae-v2-mini-turbo/model.fp16.ckpt",
+          "size": 407480196,
+          "lfs": 407480196
+        },
+        {
+          "name": "hunyuan3d-vae-v2-mini-turbo/model.fp16.safetensors",
+          "size": 407410402,
+          "lfs": 407410402
+        },
+        {
+          "name": "hunyuan3d-vae-v2-mini-withencoder/config.yaml",
+          "size": 351,
+          "lfs": null
+        }
+      ]
+    },
+    "stabilityai/stable-point-aware-3d": {
+      "totalBytes": 7334551700,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1566,
+          "lfs": null
+        },
+        {
+          "name": "LICENSE.md",
+          "size": 11716,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 6401,
+          "lfs": null
+        },
+        {
+          "name": "config.yaml",
+          "size": 3996,
+          "lfs": null
+        },
+        {
+          "name": "model.safetensors",
+          "size": 7326949440,
+          "lfs": 7326949440
+        },
+        {
+          "name": "spar3d.gif",
+          "size": 7578581,
+          "lfs": 7578581
+        }
+      ]
+    },
+    "VAST-AI/UniRig": {
+      "totalBytes": 11475617613,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 2947,
+          "lfs": null
+        },
+        {
+          "name": "data/rignet/processed.zip",
+          "size": 163791994,
+          "lfs": 163791994
+        },
+        {
+          "name": "data/rigxl/datalist/biped_test.txt",
+          "size": 299,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/biped_train.txt",
+          "size": 17249,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/bird_flyer_test.txt",
+          "size": 119,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/bird_flyer_train.txt",
+          "size": 3275,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/insect_arachnid_test.txt",
+          "size": 89,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/insect_arachnid_train.txt",
+          "size": 1883,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/mixamo_test.txt",
+          "size": 299,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/mixamo_train.txt",
+          "size": 45875,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/other_test.txt",
+          "size": 89,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/other_train.txt",
+          "size": 1763,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/quadruped_test.txt",
+          "size": 149,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/quadruped_train.txt",
+          "size": 5579,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/static_test.txt",
+          "size": 149,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/static_train.txt",
+          "size": 8975,
+          "lfs": null
+        },
+        {
+          "name": "data/rigxl/datalist/vroid_test.txt",
+          "size": 299,
+          "lfs": null
+        }
+      ]
+    },
+    "KlingTeam/LivePortrait": {
+      "totalBytes": 2139986693,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 2832,
+          "lfs": null
+        },
+        {
+          "name": ".gitignore",
+          "size": 254,
+          "lfs": null
+        },
+        {
+          "name": ".gitkeep",
+          "size": 0,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 12619,
+          "lfs": null
+        },
+        {
+          "name": "docs/inference.gif",
+          "size": 819961,
+          "lfs": 819961
+        },
+        {
+          "name": "docs/showcase2.gif",
+          "size": 2881351,
+          "lfs": 2881351
+        },
+        {
+          "name": "insightface/models/buffalo_l/2d106det.onnx",
+          "size": 5030888,
+          "lfs": 5030888
+        },
+        {
+          "name": "insightface/models/buffalo_l/det_10g.onnx",
+          "size": 16923827,
+          "lfs": 16923827
+        },
+        {
+          "name": "liveportrait/base_models/appearance_feature_extractor.pth",
+          "size": 3387959,
+          "lfs": 3387959
+        },
+        {
+          "name": "liveportrait/base_models/motion_extractor.pth",
+          "size": 112545506,
+          "lfs": 112545506
+        },
+        {
+          "name": "liveportrait/base_models/spade_generator.pth",
+          "size": 221813590,
+          "lfs": 221813590
+        },
+        {
+          "name": "liveportrait/base_models/warping_module.pth",
+          "size": 182180086,
+          "lfs": 182180086
+        },
+        {
+          "name": "liveportrait/landmark.onnx",
+          "size": 114666491,
+          "lfs": 114666491
+        },
+        {
+          "name": "liveportrait/retargeting_models/stitching_retargeting_module.pth",
+          "size": 2393098,
+          "lfs": 2393098
+        },
+        {
+          "name": "liveportrait_animals/base_models/appearance_feature_extractor.pth",
+          "size": 3387959,
+          "lfs": 3387959
+        },
+        {
+          "name": "liveportrait_animals/base_models/motion_extractor.pth",
+          "size": 112545506,
+          "lfs": 112545506
+        },
+        {
+          "name": "liveportrait_animals/base_models/spade_generator.pth",
+          "size": 221813590,
+          "lfs": 221813590
+        },
+        {
+          "name": "liveportrait_animals/base_models/warping_module.pth",
+          "size": 182180086,
+          "lfs": 182180086
+        }
+      ]
+    },
+    "Wan-AI/Wan2.2-Animate-14B": {
+      "totalBytes": 72376533926,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1956,
+          "lfs": null
+        },
+        {
+          "name": ".msc",
+          "size": 3137,
+          "lfs": null
+        },
+        {
+          "name": ".mv",
+          "size": 36,
+          "lfs": null
+        },
+        {
+          "name": "README.md",
+          "size": 20010,
+          "lfs": null
+        },
+        {
+          "name": "Wan2.1_VAE.pth",
+          "size": 507609928,
+          "lfs": 507609928
+        },
+        {
+          "name": "assets/comp_effic.png",
+          "size": 202156,
+          "lfs": 202156
+        },
+        {
+          "name": "assets/logo.png",
+          "size": 56322,
+          "lfs": null
+        },
+        {
+          "name": "assets/moe_2.png",
+          "size": 527914,
+          "lfs": 527914
+        },
+        {
+          "name": "assets/moe_arch.png",
+          "size": 74900,
+          "lfs": null
+        },
+        {
+          "name": "assets/performance.png",
+          "size": 306535,
+          "lfs": 306535
+        },
+        {
+          "name": "assets/vae.png",
+          "size": 165486,
+          "lfs": 165486
+        },
+        {
+          "name": "config.json",
+          "size": 565,
+          "lfs": null
+        },
+        {
+          "name": "configuration.json",
+          "size": 43,
+          "lfs": null
+        },
+        {
+          "name": "diffusion_pytorch_model-00001-of-00004.safetensors",
+          "size": 9875257880,
+          "lfs": 9875257880
+        },
+        {
+          "name": "diffusion_pytorch_model-00002-of-00004.safetensors",
+          "size": 9975378288,
+          "lfs": 9975378288
+        },
+        {
+          "name": "diffusion_pytorch_model-00003-of-00004.safetensors",
+          "size": 9954400528,
+          "lfs": 9954400528
+        },
+        {
+          "name": "diffusion_pytorch_model-00004-of-00004.safetensors",
+          "size": 4744748472,
+          "lfs": 4744748472
+        },
+        {
+          "name": "diffusion_pytorch_model.safetensors.index.json",
+          "size": 130839,
+          "lfs": null
+        }
+      ]
+    },
+    "TMElyralab/MusePose": {
+      "totalBytes": 11161985604,
+      "files": [
+        {
+          "name": ".gitattributes",
+          "size": 1519,
+          "lfs": null
+        },
+        {
+          "name": "MusePose/denoising_unet.pth",
+          "size": 3402758813,
+          "lfs": 3402758813
+        },
+        {
+          "name": "MusePose/motion_module.pth",
+          "size": 916202377,
+          "lfs": 916202377
+        },
+        {
+          "name": "MusePose/pose_guider.pth",
+          "size": 3402614286,
+          "lfs": 3402614286
+        },
+        {
+          "name": "MusePose/reference_unet.pth",
+          "size": 3440402647,
+          "lfs": 3440402647
+        },
+        {
+          "name": "README.md",
+          "size": 5962,
+          "lfs": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,940 @@
+{
+  "kind": "fabposer-v010-corpus-benchmark",
+  "startedAt": "2026-12-24T07:41:37.509Z",
+  "runtime": {
+    "node": "v26.12.1",
+    "platform": "win32 10.0.19045 x64",
+    "cpu": "AMD Ryzen 5 7600X 6-Core Processor             ",
+    "logicalCpus": 12,
+    "totalMemoryGb": 31.1
+  },
+  "evaluator": "FabPoser v0.10 deterministic classical extraction prototype (no AI model executed)",
+  "modelRevision": null,
+  "baselineCommit": "6f4716e62385e4977f8924811249254474626dcd",
+  "config": {
+    "maxExtractionPixels": 8000000,
+    "minComponentAreaRule": "max(16, floor(width*height*0.0005))",
+    "maxObjects": 8,
+    "maxHoleRadius": 16,
+    "reconstruction": "bounded nearest visible source pixel clone (4-neighbour BFS)",
+    "rigTemplates": true,
+    "turntablePosePlansOnly": true,
+    "groundTruthAvailable": false
+  },
+  "manualCorrections": [],
+  "assets": [
+    {
+      "relativePath": "champ.png",
+      "slug": "champ-5e102c1d",
+      "sourceSha256": "3cc098130d2411281ab115c9e942af2d7285d60305cbdc8465c9e8e90f4df652",
+      "status": "ok",
+      "timingMs": {
+        "decodePng": 3528.1050000000014,
+        "backgroundAnalysis": 5.560999999999694,
+        "extraction": 86.98099999999977,
+        "artifactWrites": 123.32500000000073
+      },
+      "metrics": {
+        "width": 1024,
+        "height": 1024,
+        "hasAlpha": false,
+        "proposals": 1,
+        "objects": 1,
+        "foregroundPixels": 387830,
+        "components": 7,
+        "holesPixels": 387820,
+        "filledPixels": 117789,
+        "unresolvedPixels": 270031,
+        "rigs": 1,
+        "rigsStructuralValid": 1,
+        "rigsMotionValid": 1,
+        "rigSkips": 0,
+        "deterministicClips": 1,
+        "sourceUnchanged": true,
+        "groundTruthIou": null
+      },
+      "outputs": {
+        "metrics": "FposerLabs/Segmentation/champ-5e102c1d/metrics.json",
+        "layerMetrics": "FposerLabs/LayerReconstruction/champ-5e102c1d/metrics.json",
+        "overlay": {
+          "file": "FposerLabs/Segmentation/champ-5e102c1d/overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 412087,
+          "sha256": "12dd972eb15af2be4f92149c2363fa4fdc274e24621db836c9cc3078e0c98399"
+        },
+        "keyedPreview": {
+          "file": "FposerLabs/Segmentation/champ-5e102c1d/keyed-preview.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 496969,
+          "sha256": "f10ed7a708b2e7541c6858ab4dbcd3d247f6a26341202606bd7ff3f3e3e88a1d"
+        },
+        "background": {
+          "file": "FposerLabs/LayerReconstruction/champ-5e102c1d/background.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 47245,
+          "sha256": "3e8798e60794869e4875be4373f8705dce1d3ccd68b6fcc15aafc3cfe32363b6"
+        },
+        "holesOverlay": {
+          "file": "FposerLabs/LayerReconstruction/champ-5e102c1d/holes-overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 41822,
+          "sha256": "a6d2940f9978acece23290041f3c9d3a70d4c902315593e75acce99ca95b2046"
+        },
+        "rigs": [
+          "FposerLabs/Rigging/champ-5e102c1d/rig-01.json"
+        ],
+        "clips": [
+          "FposerLabs/Animation/champ-5e102c1d/clip-01.json"
+        ],
+        "turntablePlan": "FposerLabs/Turntable/champ-5e102c1d/poses.json",
+        "threeDStatus": "FposerLabs/3D/champ-5e102c1d.json"
+      },
+      "warnings": [
+        "Text prompt uses a keyword heuristic, not a learned text-to-segmentation model; verify every proposal.",
+        "Object proposals use deterministic component/geometry heuristics; low-confidence items require human verification.",
+        "Some or all depth values use a geometric heuristic because no depth map was supplied; they are not measured depth."
+      ],
+      "note": "Flat white backdrop; character with cap/hoodie/accessories and outline edges.",
+      "rigRecords": [
+        {
+          "nodeId": "node:obj-3cc09813-01",
+          "name": "Character 1",
+          "category": "character",
+          "templateId": "humanoid",
+          "mode": "rigid-cutout",
+          "status": "ok",
+          "failure": null,
+          "structuralOk": true,
+          "structuralErrors": [],
+          "playbackOk": true,
+          "changedBoneIds": [
+            "bone:upper-arm.r"
+          ],
+          "changedNodeIds": [
+            "node:obj-3cc09813-01"
+          ],
+          "issues": [],
+          "deterministic": true
+        }
+      ]
+    },
+    {
+      "relativePath": "DEFAULT.png",
+      "slug": "default-98216e4e",
+      "sourceSha256": "ed268ee3aa71e96c95098ce16a0139c4b0e310202fdb58d3bc9c704361a32acf",
+      "status": "ok",
+      "timingMs": {
+        "decodePng": 181.5570000000007,
+        "backgroundAnalysis": 38.49300000000039,
+        "extraction": 426.5149999999994,
+        "artifactWrites": 282.505000000001
+      },
+      "metrics": {
+        "width": 2164,
+        "height": 2159,
+        "hasAlpha": false,
+        "proposals": 1,
+        "objects": 1,
+        "foregroundPixels": 4672076,
+        "components": 1,
+        "holesPixels": 4672076,
+        "filledPixels": 0,
+        "unresolvedPixels": 4672076,
+        "rigs": 1,
+        "rigsStructuralValid": 1,
+        "rigsMotionValid": 1,
+        "rigSkips": 0,
+        "deterministicClips": 1,
+        "sourceUnchanged": true,
+        "groundTruthIou": null
+      },
+      "outputs": {
+        "metrics": "FposerLabs/Segmentation/default-98216e4e/metrics.json",
+        "layerMetrics": "FposerLabs/LayerReconstruction/default-98216e4e/metrics.json",
+        "overlay": {
+          "file": "FposerLabs/Segmentation/default-98216e4e/overlay.png",
+          "width": 768,
+          "height": 766,
+          "bytes": 411718,
+          "sha256": "9197ee5befe8a73daf6ffb401197a0fbbed248459c018d79694556a1abf77789"
+        },
+        "keyedPreview": {
+          "file": "FposerLabs/Segmentation/default-98216e4e/keyed-preview.png",
+          "width": 768,
+          "height": 766,
+          "bytes": 472731,
+          "sha256": "5de802dc628047505ac5aa3098fae0ff3e56e426392e135888b61dde099ef825"
+        },
+        "background": {
+          "file": "FposerLabs/LayerReconstruction/default-98216e4e/background.png",
+          "width": 2164,
+          "height": 2159,
+          "bytes": 18241,
+          "sha256": "560cde77e84260ce1b8e15ebe4975a6fc77e8930fd099e89ccf35fafa9910016"
+        },
+        "holesOverlay": {
+          "file": "FposerLabs/LayerReconstruction/default-98216e4e/holes-overlay.png",
+          "width": 768,
+          "height": 766,
+          "bytes": 17514,
+          "sha256": "260f6c3aaf896df5d42d53b1e37e3ea135666f0124eaf990afd9dc2557a82796"
+        },
+        "rigs": [
+          "FposerLabs/Rigging/default-98216e4e/rig-01.json"
+        ],
+        "clips": [
+          "FposerLabs/Animation/default-98216e4e/clip-01.json"
+        ],
+        "turntablePlan": "FposerLabs/Turntable/default-98216e4e/poses.json",
+        "threeDStatus": "FposerLabs/3D/default-98216e4e.json"
+      },
+      "warnings": [
+        "Text prompt uses a keyword heuristic, not a learned text-to-segmentation model; verify every proposal.",
+        "Source is fully opaque and background keying is off; only a whole-image proposal is possible. Enable a sampled background key for real separation.",
+        "Object proposals use deterministic component/geometry heuristics; low-confidence items require human verification.",
+        "Some or all depth values use a geometric heuristic because no depth map was supplied; they are not measured depth."
+      ],
+      "note": "Large 2164x2159 opaque character illustration; no transparent alpha and no safe automatic flat-color key.",
+      "rigRecords": [
+        {
+          "nodeId": "node:obj-ed268ee3-01",
+          "name": "Character 1",
+          "category": "character",
+          "templateId": "humanoid",
+          "mode": "rigid-cutout",
+          "status": "ok",
+          "failure": null,
+          "structuralOk": true,
+          "structuralErrors": [],
+          "playbackOk": true,
+          "changedBoneIds": [
+            "bone:upper-arm.r"
+          ],
+          "changedNodeIds": [
+            "node:obj-ed268ee3-01"
+          ],
+          "issues": [],
+          "deterministic": true
+        }
+      ]
+    },
+    {
+      "relativePath": "Full test by auto assignign and creating objects with masking.png",
+      "slug": "full-test-by-auto-assignign-and-creating-obj-9a324c43",
+      "sourceSha256": "d42a8ac7bdcfc3083d74a52b4fea9ae798a4aec4778212bc1f59685fcdac183c",
+      "status": "ok",
+      "timingMs": {
+        "decodePng": 110.29200000000128,
+        "backgroundAnalysis": 21.804000000000087,
+        "extraction": 322.91599999999926,
+        "artifactWrites": 181.33600000000115
+      },
+      "metrics": {
+        "width": 2063,
+        "height": 1286,
+        "hasAlpha": false,
+        "proposals": 1,
+        "objects": 1,
+        "foregroundPixels": 2653018,
+        "components": 1,
+        "holesPixels": 2653018,
+        "filledPixels": 0,
+        "unresolvedPixels": 2653018,
+        "rigs": 0,
+        "rigsStructuralValid": 0,
+        "rigsMotionValid": 0,
+        "rigSkips": 1,
+        "deterministicClips": 0,
+        "sourceUnchanged": true,
+        "groundTruthIou": null
+      },
+      "outputs": {
+        "metrics": "FposerLabs/Segmentation/full-test-by-auto-assignign-and-creating-obj-9a324c43/metrics.json",
+        "layerMetrics": "FposerLabs/LayerReconstruction/full-test-by-auto-assignign-and-creating-obj-9a324c43/metrics.json",
+        "overlay": {
+          "file": "FposerLabs/Segmentation/full-test-by-auto-assignign-and-creating-obj-9a324c43/overlay.png",
+          "width": 768,
+          "height": 479,
+          "bytes": 294168,
+          "sha256": "50dddc97f7cc4dbd383d545e88ec194670860ac85cc088f483e6f076a6d29a65"
+        },
+        "keyedPreview": {
+          "file": "FposerLabs/Segmentation/full-test-by-auto-assignign-and-creating-obj-9a324c43/keyed-preview.png",
+          "width": 768,
+          "height": 479,
+          "bytes": 357066,
+          "sha256": "4317376b459b27b933c2a2993c3160b6c376df3d7209e359be41a19c40296b50"
+        },
+        "background": {
+          "file": "FposerLabs/LayerReconstruction/full-test-by-auto-assignign-and-creating-obj-9a324c43/background.png",
+          "width": 2063,
+          "height": 1286,
+          "bytes": 10389,
+          "sha256": "f9ab1ed4944445394bc26d7ad6f0b6f8e594ca451d11c312da600c7778161e09"
+        },
+        "holesOverlay": {
+          "file": "FposerLabs/LayerReconstruction/full-test-by-auto-assignign-and-creating-obj-9a324c43/holes-overlay.png",
+          "width": 768,
+          "height": 479,
+          "bytes": 10928,
+          "sha256": "ef80d94a96296bdd4de4ad011a7abe32e0070d82f1f2c79277accf002b0ea1fa"
+        },
+        "rigs": [],
+        "clips": [],
+        "turntablePlan": "FposerLabs/Turntable/full-test-by-auto-assignign-and-creating-obj-9a324c43/poses.json",
+        "threeDStatus": "FposerLabs/3D/full-test-by-auto-assignign-and-creating-obj-9a324c43.json"
+      },
+      "warnings": [
+        "Source is fully opaque and background keying is off; only a whole-image proposal is possible. Enable a sampled background key for real separation.",
+        "Object proposals use deterministic component/geometry heuristics; low-confidence items require human verification.",
+        "Some or all depth values use a geometric heuristic because no depth map was supplied; they are not measured depth."
+      ],
+      "note": "Opaque multi-element scene with sky/hills/ground/creatures/objects; exact-color border key is unsafe.",
+      "rigRecords": [
+        {
+          "nodeId": "node:obj-d42a8ac7-01",
+          "name": "Object 1",
+          "category": "generic",
+          "templateId": null,
+          "mode": null,
+          "status": "skipped-no-compatible-template",
+          "failure": "No rig template for category \"generic\".",
+          "structuralOk": null,
+          "structuralErrors": null,
+          "playbackOk": null,
+          "changedBoneIds": [],
+          "changedNodeIds": [],
+          "issues": [],
+          "deterministic": null
+        }
+      ]
+    },
+    {
+      "relativePath": "GenerateImage_lxs2vhmh_parallax_view.png",
+      "slug": "generateimage-lxs2vhmh-parallax-view-752ea5e5",
+      "sourceSha256": "d812a37492809f6fcca38efdaa0420ed66652344830ba2c025a99a19eb1a8cb9",
+      "status": "ok",
+      "timingMs": {
+        "decodePng": 39.85999999999876,
+        "backgroundAnalysis": 2.970000000001164,
+        "extraction": 250.07100000000173,
+        "artifactWrites": 207.52699999999822
+      },
+      "metrics": {
+        "width": 1024,
+        "height": 1024,
+        "hasAlpha": false,
+        "proposals": 1,
+        "objects": 1,
+        "foregroundPixels": 638722,
+        "components": 11,
+        "holesPixels": 637694,
+        "filledPixels": 109839,
+        "unresolvedPixels": 527855,
+        "rigs": 1,
+        "rigsStructuralValid": 1,
+        "rigsMotionValid": 1,
+        "rigSkips": 0,
+        "deterministicClips": 1,
+        "sourceUnchanged": true,
+        "groundTruthIou": null
+      },
+      "outputs": {
+        "metrics": "FposerLabs/Segmentation/generateimage-lxs2vhmh-parallax-view-752ea5e5/metrics.json",
+        "layerMetrics": "FposerLabs/LayerReconstruction/generateimage-lxs2vhmh-parallax-view-752ea5e5/metrics.json",
+        "overlay": {
+          "file": "FposerLabs/Segmentation/generateimage-lxs2vhmh-parallax-view-752ea5e5/overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 543131,
+          "sha256": "69d2a76460b9944cea6aaa26c2c7f45666a4410557f29384970bc9057aad0dc5"
+        },
+        "keyedPreview": {
+          "file": "FposerLabs/Segmentation/generateimage-lxs2vhmh-parallax-view-752ea5e5/keyed-preview.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 548085,
+          "sha256": "6291dc4b4f9622bc7cee47b190cf6edf6607280787449152e703a1969ba8be1c"
+        },
+        "background": {
+          "file": "FposerLabs/LayerReconstruction/generateimage-lxs2vhmh-parallax-view-752ea5e5/background.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 236685,
+          "sha256": "003c853d362ed29cd2cbeee5506c5ade958ba2e39e940c550bd23d2d5f52237b"
+        },
+        "holesOverlay": {
+          "file": "FposerLabs/LayerReconstruction/generateimage-lxs2vhmh-parallax-view-752ea5e5/holes-overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 159049,
+          "sha256": "3d8843e5c9fe40e364b367cfb8fdc2ce5b74322c0171e1c4f19c8871a0296f5a"
+        },
+        "rigs": [
+          "FposerLabs/Rigging/generateimage-lxs2vhmh-parallax-view-752ea5e5/rig-01.json"
+        ],
+        "clips": [
+          "FposerLabs/Animation/generateimage-lxs2vhmh-parallax-view-752ea5e5/clip-01.json"
+        ],
+        "turntablePlan": "FposerLabs/Turntable/generateimage-lxs2vhmh-parallax-view-752ea5e5/poses.json",
+        "threeDStatus": "FposerLabs/3D/generateimage-lxs2vhmh-parallax-view-752ea5e5.json"
+      },
+      "warnings": [
+        "Text prompt uses a keyword heuristic, not a learned text-to-segmentation model; verify every proposal.",
+        "Object proposals use deterministic component/geometry heuristics; low-confidence items require human verification.",
+        "Some or all depth values use a geometric heuristic because no depth map was supplied; they are not measured depth."
+      ],
+      "note": "Private character illustration with near-uniform grey backdrop; exact border suggestions fragmented by slight color variation; explicit sampled key used for experiment only.",
+      "rigRecords": [
+        {
+          "nodeId": "node:obj-d812a374-01",
+          "name": "Character 1",
+          "category": "character",
+          "templateId": "humanoid",
+          "mode": "rigid-cutout",
+          "status": "ok",
+          "failure": null,
+          "structuralOk": true,
+          "structuralErrors": [],
+          "playbackOk": true,
+          "changedBoneIds": [
+            "bone:upper-arm.r"
+          ],
+          "changedNodeIds": [
+            "node:obj-d812a374-01"
+          ],
+          "issues": [],
+          "deterministic": true
+        }
+      ]
+    },
+    {
+      "relativePath": "projectfile.png",
+      "slug": "projectfile-ea17cbe8",
+      "sourceSha256": "0ac438bfd9d36791479b7802caacf2b7f421121a2b8f8e5b83c64b0068a0b504",
+      "status": "ok",
+      "timingMs": {
+        "decodePng": 48.52399999999761,
+        "backgroundAnalysis": 6.792999999997846,
+        "extraction": 73.39000000000306,
+        "artifactWrites": 200.02499999999782
+      },
+      "metrics": {
+        "width": 1024,
+        "height": 1024,
+        "hasAlpha": true,
+        "proposals": 1,
+        "objects": 1,
+        "foregroundPixels": 1006068,
+        "components": 1,
+        "holesPixels": 1006068,
+        "filledPixels": 12705,
+        "unresolvedPixels": 993363,
+        "rigs": 1,
+        "rigsStructuralValid": 1,
+        "rigsMotionValid": 1,
+        "rigSkips": 0,
+        "deterministicClips": 1,
+        "sourceUnchanged": true,
+        "groundTruthIou": null
+      },
+      "outputs": {
+        "metrics": "FposerLabs/Segmentation/projectfile-ea17cbe8/metrics.json",
+        "layerMetrics": "FposerLabs/LayerReconstruction/projectfile-ea17cbe8/metrics.json",
+        "overlay": {
+          "file": "FposerLabs/Segmentation/projectfile-ea17cbe8/overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 415801,
+          "sha256": "2b75ecf9844dfc2b332bcaae02dd4c5ff6db319397abc28353ca00ef88912b3b"
+        },
+        "keyedPreview": {
+          "file": "FposerLabs/Segmentation/projectfile-ea17cbe8/keyed-preview.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 479523,
+          "sha256": "1083d6ae1178f1ff2cbf8d4f35d8a42f94a1a54f4acb9965d968c8852e6ab734"
+        },
+        "background": {
+          "file": "FposerLabs/LayerReconstruction/projectfile-ea17cbe8/background.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 8795,
+          "sha256": "402160a0f23f4e31792adc8a4b9bbb6e4791253af7cbdfff96819ef4b813d735"
+        },
+        "holesOverlay": {
+          "file": "FposerLabs/LayerReconstruction/projectfile-ea17cbe8/holes-overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 14368,
+          "sha256": "41ee4ee9691ec75ddd789fba436d62fb7565109173e7a9e928fcee9c3b5d9442"
+        },
+        "rigs": [
+          "FposerLabs/Rigging/projectfile-ea17cbe8/rig-01.json"
+        ],
+        "clips": [
+          "FposerLabs/Animation/projectfile-ea17cbe8/clip-01.json"
+        ],
+        "turntablePlan": "FposerLabs/Turntable/projectfile-ea17cbe8/poses.json",
+        "threeDStatus": "FposerLabs/3D/projectfile-ea17cbe8.json"
+      },
+      "warnings": [
+        "Text prompt uses a keyword heuristic, not a learned text-to-segmentation model; verify every proposal.",
+        "Object proposals use deterministic component/geometry heuristics; low-confidence items require human verification.",
+        "Some or all depth values use a geometric heuristic because no depth map was supplied; they are not measured depth."
+      ],
+      "note": "RGBA with transparent corners and semi-transparent edges; extraction must preserve existing alpha.",
+      "rigRecords": [
+        {
+          "nodeId": "node:obj-0ac438bf-01",
+          "name": "Character 1",
+          "category": "character",
+          "templateId": "humanoid",
+          "mode": "rigid-cutout",
+          "status": "ok",
+          "failure": null,
+          "structuralOk": true,
+          "structuralErrors": [],
+          "playbackOk": true,
+          "changedBoneIds": [
+            "bone:upper-arm.r"
+          ],
+          "changedNodeIds": [
+            "node:obj-0ac438bf-01"
+          ],
+          "issues": [],
+          "deterministic": true
+        }
+      ]
+    },
+    {
+      "relativePath": "rabbit with objects/Benjamin.png",
+      "slug": "rabbit-with-objects-benjamin-e4c758d7",
+      "sourceSha256": "72b80a5c7a42a4642600a08bc0da813bfa827abb9a8e4470b5a8a60b0fbd886f",
+      "status": "ok",
+      "timingMs": {
+        "decodePng": 38.77600000000166,
+        "backgroundAnalysis": 0.8450000000011642,
+        "extraction": 69.85200000000259,
+        "artifactWrites": 82.82199999999648
+      },
+      "metrics": {
+        "width": 1024,
+        "height": 1024,
+        "hasAlpha": true,
+        "proposals": 1,
+        "objects": 1,
+        "foregroundPixels": 176133,
+        "components": 1,
+        "holesPixels": 176133,
+        "filledPixels": 32482,
+        "unresolvedPixels": 143651,
+        "rigs": 1,
+        "rigsStructuralValid": 1,
+        "rigsMotionValid": 1,
+        "rigSkips": 0,
+        "deterministicClips": 1,
+        "sourceUnchanged": true,
+        "groundTruthIou": null
+      },
+      "outputs": {
+        "metrics": "FposerLabs/Segmentation/rabbit-with-objects-benjamin-e4c758d7/metrics.json",
+        "layerMetrics": "FposerLabs/LayerReconstruction/rabbit-with-objects-benjamin-e4c758d7/metrics.json",
+        "overlay": {
+          "file": "FposerLabs/Segmentation/rabbit-with-objects-benjamin-e4c758d7/overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 167537,
+          "sha256": "cd0bf3e27cb278848c14a68246f55a9d1b0b078771bad1430d5f165760fd62a5"
+        },
+        "keyedPreview": {
+          "file": "FposerLabs/Segmentation/rabbit-with-objects-benjamin-e4c758d7/keyed-preview.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 183307,
+          "sha256": "b9320616a639bb56cb5760badba08cfa9d2d196b72528c1c5b11bd062e2de22f"
+        },
+        "background": {
+          "file": "FposerLabs/LayerReconstruction/rabbit-with-objects-benjamin-e4c758d7/background.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 15181,
+          "sha256": "38a7af5882529bb8e2d3b04625f29c5bd5f5e4e0246334823e231c97756b887f"
+        },
+        "holesOverlay": {
+          "file": "FposerLabs/LayerReconstruction/rabbit-with-objects-benjamin-e4c758d7/holes-overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 22183,
+          "sha256": "923e165599daca6dc9c9ee8db5e6cee741f38a0d91212f2b7c591ffd42832de7"
+        },
+        "rigs": [
+          "FposerLabs/Rigging/rabbit-with-objects-benjamin-e4c758d7/rig-01.json"
+        ],
+        "clips": [
+          "FposerLabs/Animation/rabbit-with-objects-benjamin-e4c758d7/clip-01.json"
+        ],
+        "turntablePlan": "FposerLabs/Turntable/rabbit-with-objects-benjamin-e4c758d7/poses.json",
+        "threeDStatus": "FposerLabs/3D/rabbit-with-objects-benjamin-e4c758d7.json"
+      },
+      "warnings": [
+        "Existing transparent alpha already defines the foreground; an extra color key is optional.",
+        "Text prompt uses a keyword heuristic, not a learned text-to-segmentation model; verify every proposal.",
+        "Object proposals use deterministic component/geometry heuristics; low-confidence items require human verification.",
+        "Some or all depth values use a geometric heuristic because no depth map was supplied; they are not measured depth."
+      ],
+      "note": "Transparent blue rabbit character with fine ear/limb edges.",
+      "rigRecords": [
+        {
+          "nodeId": "node:obj-72b80a5c-01",
+          "name": "Creature 1",
+          "category": "creature",
+          "templateId": "creature",
+          "mode": "rigid-cutout",
+          "status": "ok",
+          "failure": null,
+          "structuralOk": true,
+          "structuralErrors": [],
+          "playbackOk": true,
+          "changedBoneIds": [
+            "bone:limb.back.l"
+          ],
+          "changedNodeIds": [
+            "node:obj-72b80a5c-01"
+          ],
+          "issues": [],
+          "deterministic": true
+        }
+      ]
+    },
+    {
+      "relativePath": "rabbit with objects/hammer.png",
+      "slug": "rabbit-with-objects-hammer-dcfa94b4",
+      "sourceSha256": "f6507f32627522b77c25908589d320b179c9288ca297c43bb4a16ecd9df5d84c",
+      "status": "ok",
+      "timingMs": {
+        "decodePng": 45.11699999999837,
+        "backgroundAnalysis": 1.8909999999996217,
+        "extraction": 73.88799999999901,
+        "artifactWrites": 71.67499999999927
+      },
+      "metrics": {
+        "width": 1024,
+        "height": 1024,
+        "hasAlpha": true,
+        "proposals": 1,
+        "objects": 1,
+        "foregroundPixels": 219431,
+        "components": 1,
+        "holesPixels": 219431,
+        "filledPixels": 30346,
+        "unresolvedPixels": 189085,
+        "rigs": 1,
+        "rigsStructuralValid": 1,
+        "rigsMotionValid": 1,
+        "rigSkips": 0,
+        "deterministicClips": 1,
+        "sourceUnchanged": true,
+        "groundTruthIou": null
+      },
+      "outputs": {
+        "metrics": "FposerLabs/Segmentation/rabbit-with-objects-hammer-dcfa94b4/metrics.json",
+        "layerMetrics": "FposerLabs/LayerReconstruction/rabbit-with-objects-hammer-dcfa94b4/metrics.json",
+        "overlay": {
+          "file": "FposerLabs/Segmentation/rabbit-with-objects-hammer-dcfa94b4/overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 90522,
+          "sha256": "525370a638eb43b4f348133367bf483a9531b6ba8d3e716efc0d44629da52740"
+        },
+        "keyedPreview": {
+          "file": "FposerLabs/Segmentation/rabbit-with-objects-hammer-dcfa94b4/keyed-preview.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 105280,
+          "sha256": "dc88a7d16302815e564eb7baaeed48a52553abb207cd8e59db82110e398e4ae5"
+        },
+        "background": {
+          "file": "FposerLabs/LayerReconstruction/rabbit-with-objects-hammer-dcfa94b4/background.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 54001,
+          "sha256": "4fa7fb567f33770e2b6971559dcf77cc1b234e26f8402f3519e054b7e80ee8f0"
+        },
+        "holesOverlay": {
+          "file": "FposerLabs/LayerReconstruction/rabbit-with-objects-hammer-dcfa94b4/holes-overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 21922,
+          "sha256": "1f103602ed1b2e5489ec9acfbcd7777bf53e08ede31d6ba8056527edba9177e9"
+        },
+        "rigs": [
+          "FposerLabs/Rigging/rabbit-with-objects-hammer-dcfa94b4/rig-01.json"
+        ],
+        "clips": [
+          "FposerLabs/Animation/rabbit-with-objects-hammer-dcfa94b4/clip-01.json"
+        ],
+        "turntablePlan": "FposerLabs/Turntable/rabbit-with-objects-hammer-dcfa94b4/poses.json",
+        "threeDStatus": "FposerLabs/3D/rabbit-with-objects-hammer-dcfa94b4.json"
+      },
+      "warnings": [
+        "Existing transparent alpha already defines the foreground; an extra color key is optional.",
+        "Text prompt uses a keyword heuristic, not a learned text-to-segmentation model; verify every proposal.",
+        "Object proposals use deterministic component/geometry heuristics; low-confidence items require human verification.",
+        "Some or all depth values use a geometric heuristic because no depth map was supplied; they are not measured depth."
+      ],
+      "note": "Transparent wooden hammer prop with soft partial-alpha edges.",
+      "rigRecords": [
+        {
+          "nodeId": "node:obj-f6507f32-01",
+          "name": "Weapon 1",
+          "category": "weapon",
+          "templateId": "prop-pivot",
+          "mode": "rigid-cutout",
+          "status": "ok",
+          "failure": null,
+          "structuralOk": true,
+          "structuralErrors": [],
+          "playbackOk": true,
+          "changedBoneIds": [
+            "bone:grip"
+          ],
+          "changedNodeIds": [
+            "node:obj-f6507f32-01"
+          ],
+          "issues": [],
+          "deterministic": true
+        }
+      ]
+    },
+    {
+      "relativePath": "sss2.png",
+      "slug": "sss2-55fa3159",
+      "sourceSha256": "f61ae2264573e9670cae3234749b7fc5c6d9b33ed12e8b5b49af7e0a8e187ddc",
+      "status": "ok",
+      "timingMs": {
+        "decodePng": 26.900000000001455,
+        "backgroundAnalysis": 0.4419999999990978,
+        "extraction": 33.88999999999942,
+        "artifactWrites": 95.82299999999668
+      },
+      "metrics": {
+        "width": 768,
+        "height": 768,
+        "hasAlpha": true,
+        "proposals": 1,
+        "objects": 1,
+        "foregroundPixels": 241637,
+        "components": 1,
+        "holesPixels": 241637,
+        "filledPixels": 5043,
+        "unresolvedPixels": 236594,
+        "rigs": 1,
+        "rigsStructuralValid": 1,
+        "rigsMotionValid": 1,
+        "rigSkips": 0,
+        "deterministicClips": 1,
+        "sourceUnchanged": true,
+        "groundTruthIou": null
+      },
+      "outputs": {
+        "metrics": "FposerLabs/Segmentation/sss2-55fa3159/metrics.json",
+        "layerMetrics": "FposerLabs/LayerReconstruction/sss2-55fa3159/metrics.json",
+        "overlay": {
+          "file": "FposerLabs/Segmentation/sss2-55fa3159/overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 335906,
+          "sha256": "ccc70ea18b73ae063b166e505f81895647dbfe62efe0a6f4a1428c0443826592"
+        },
+        "keyedPreview": {
+          "file": "FposerLabs/Segmentation/sss2-55fa3159/keyed-preview.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 424186,
+          "sha256": "cfcd77b6284102821aa7d386e0e9add20185a7497ae7b00872374fed47193551"
+        },
+        "background": {
+          "file": "FposerLabs/LayerReconstruction/sss2-55fa3159/background.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 4260,
+          "sha256": "b6b219cf2869393173748916b02b43217adad9ce326cc006d8e94432c52e7ff0"
+        },
+        "holesOverlay": {
+          "file": "FposerLabs/LayerReconstruction/sss2-55fa3159/holes-overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 16542,
+          "sha256": "cee6216df6846d31815572063126a023569a8e6cb1ab6f8573c4979bd751477c"
+        },
+        "rigs": [
+          "FposerLabs/Rigging/sss2-55fa3159/rig-01.json"
+        ],
+        "clips": [
+          "FposerLabs/Animation/sss2-55fa3159/clip-01.json"
+        ],
+        "turntablePlan": "FposerLabs/Turntable/sss2-55fa3159/poses.json",
+        "threeDStatus": "FposerLabs/3D/sss2-55fa3159.json"
+      },
+      "warnings": [
+        "Existing transparent alpha already defines the foreground; an extra color key is optional.",
+        "Text prompt uses a keyword heuristic, not a learned text-to-segmentation model; verify every proposal.",
+        "Object proposals use deterministic component/geometry heuristics; low-confidence items require human verification.",
+        "Some or all depth values use a geometric heuristic because no depth map was supplied; they are not measured depth."
+      ],
+      "note": "Transparent spacecraft/futuristic aircraft; mechanical rig template target.",
+      "rigRecords": [
+        {
+          "nodeId": "node:obj-f61ae226-01",
+          "name": "Vehicle 1",
+          "category": "vehicle",
+          "templateId": "mechanical-aircraft",
+          "mode": "rigid-cutout",
+          "status": "ok",
+          "failure": null,
+          "structuralOk": true,
+          "structuralErrors": [],
+          "playbackOk": true,
+          "changedBoneIds": [
+            "bone:elevator"
+          ],
+          "changedNodeIds": [
+            "node:obj-f61ae226-01"
+          ],
+          "issues": [],
+          "deterministic": true
+        }
+      ]
+    },
+    {
+      "relativePath": "tempjet.png",
+      "slug": "tempjet-bc3a7eb0",
+      "sourceSha256": "a344c9f76573076e66184c80a832f3fc6b21c9df2fe2b0cfd1ff999a215b889f",
+      "status": "ok",
+      "timingMs": {
+        "decodePng": 43.947000000000116,
+        "backgroundAnalysis": 1.6539999999986321,
+        "extraction": 66.6130000000012,
+        "artifactWrites": 109.22200000000157
+      },
+      "metrics": {
+        "width": 1024,
+        "height": 1024,
+        "hasAlpha": true,
+        "proposals": 1,
+        "objects": 1,
+        "foregroundPixels": 486759,
+        "components": 1,
+        "holesPixels": 486759,
+        "filledPixels": 2872,
+        "unresolvedPixels": 483887,
+        "rigs": 1,
+        "rigsStructuralValid": 1,
+        "rigsMotionValid": 1,
+        "rigSkips": 0,
+        "deterministicClips": 1,
+        "sourceUnchanged": true,
+        "groundTruthIou": null
+      },
+      "outputs": {
+        "metrics": "FposerLabs/Segmentation/tempjet-bc3a7eb0/metrics.json",
+        "layerMetrics": "FposerLabs/LayerReconstruction/tempjet-bc3a7eb0/metrics.json",
+        "overlay": {
+          "file": "FposerLabs/Segmentation/tempjet-bc3a7eb0/overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 479824,
+          "sha256": "24fc36895b6fa64b8f221758f9b182f5cb8b1b859d696aeca38f0c99aab4f860"
+        },
+        "keyedPreview": {
+          "file": "FposerLabs/Segmentation/tempjet-bc3a7eb0/keyed-preview.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 596281,
+          "sha256": "b08f2333625d1105472813128452d3245778402ba9489b27c0a2e05a680c9d5f"
+        },
+        "background": {
+          "file": "FposerLabs/LayerReconstruction/tempjet-bc3a7eb0/background.png",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 5361,
+          "sha256": "53c0e2e1a7b997120da77aa60715faba8c259d3034dbd42c4534b0c37668e3a9"
+        },
+        "holesOverlay": {
+          "file": "FposerLabs/LayerReconstruction/tempjet-bc3a7eb0/holes-overlay.png",
+          "width": 768,
+          "height": 768,
+          "bytes": 17482,
+          "sha256": "a26e5df48c020eaef64eb8975b9637b1596a1f57fe6b349ebfca2359a4415aeb"
+        },
+        "rigs": [
+          "FposerLabs/Rigging/tempjet-bc3a7eb0/rig-01.json"
+        ],
+        "clips": [
+          "FposerLabs/Animation/tempjet-bc3a7eb0/clip-01.json"
+        ],
+        "turntablePlan": "FposerLabs/Turntable/tempjet-bc3a7eb0/poses.json",
+        "threeDStatus": "FposerLabs/3D/tempjet-bc3a7eb0.json"
+      },
+      "warnings": [
+        "Text prompt uses a keyword heuristic, not a learned text-to-segmentation model; verify every proposal.",
+        "Object proposals use deterministic component/geometry heuristics; low-confidence items require human verification.",
+        "Some or all depth values use a geometric heuristic because no depth map was supplied; they are not measured depth."
+      ],
+      "note": "Transparent red/grey aircraft; mechanical rig template target.",
+      "rigRecords": [
+        {
+          "nodeId": "node:obj-a344c9f7-01",
+          "name": "Vehicle 1",
+          "category": "vehicle",
+          "templateId": "mechanical-aircraft",
+          "mode": "rigid-cutout",
+          "status": "ok",
+          "failure": null,
+          "structuralOk": true,
+          "structuralErrors": [],
+          "playbackOk": true,
+          "changedBoneIds": [
+            "bone:elevator"
+          ],
+          "changedNodeIds": [
+            "node:obj-a344c9f7-01"
+          ],
+          "issues": [],
+          "deterministic": true
+        }
+      ]
+    }
+  ],
+  "failures": [],
+  "totals": {
+    "assets": 9,
+    "succeeded": 9,
+    "failed": 0,
+    "sourceHashesUnchanged": true,
+    "proposals": 9,
+    "objects": 9,
+    "rigs": 8,
+    "rigsStructuralValid": 8,
+    "rigsMotionValid": 8,
+    "deterministicClips": 8,
+    "holesPixels": 10480636,
+    "filledPixels": 311076,
+    "unresolvedPixels": 10169560,
+    "groundTruthIou": null,
+    "turntableCaptured": 0,
+    "threeDExecuted": 0
+  },
+  "finishedAt": "2026-12-24T07:41:55.864Z",
+  "summary": {
+    "groundTruth": "No ground-truth annotations exist in FposerLabs; IoU is explicitly null and no quality score is invented.",
+    "turntable": "Pose plans for 8/16/24/36 views were generated; actual depth capture was not executed because the corpus has no depth maps.",
+    "threeD": "No 3D weights were installed or executed; all assets marked not-executed.",
+    "motion": "Evaluator determinism and structural+motion rig checks were run offline; rendered-motion visual inspection is covered by the browser E2E fixture, not claimed for every corpus asset."
+  }
+}

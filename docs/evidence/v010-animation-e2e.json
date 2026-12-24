@@ -1,0 +1,260 @@
+{
+  "startedAt": "2026-12-24T07:38:56.808Z",
+  "checks": [
+    {
+      "name": "isolated route renders empty Animation Project without default editor",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "empty workspace offers New Animation Project actions and honest prototype note",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "source import creates immutable reference scene and records SHA-256",
+      "pass": true,
+      "detail": "Imported synthetic-green-two-objects.png · 256x256 · source SHA-256 5dbd2363906e…"
+    },
+    {
+      "name": "custom depth import enables bounded 2.5D turntable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "source preview visible for color key sampling",
+      "pass": true,
+      "detail": "{\"x\":23,\"y\":117,\"width\":293,\"height\":220}"
+    },
+    {
+      "name": "clicking preview samples flat green backdrop and explicitly enables keying",
+      "pass": true,
+      "detail": "#00c800"
+    },
+    {
+      "name": "before/after/split/holes previews exist",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "extracts two deterministic object proposals with background hole fill metrics",
+      "pass": true,
+      "detail": "2 proposals · Holes: 11680 px · filled 11680 · unresolved 0 · max radius 64"
+    },
+    {
+      "name": "low-confidence heuristic proposals surface correction suggestions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "approved objects become separate scene nodes plus reconstructed background and immutable reference",
+      "pass": true,
+      "detail": "Prop 1 prop ◉ 🔓 Character 1 character ◉ 🔓 Reconstructed background background ◉ 🔒 Original composite background ○ 🔒"
+    },
+    {
+      "name": "clicking an object in the viewport selects its corresponding scene node",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dragging the selected object moves its transform",
+      "pass": true,
+      "detail": "x 0→35, y=12"
+    },
+    {
+      "name": "undo restores prior transform; redo re-applies move",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "redo re-applies moved transform",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rotate, scale and pivot edits commit",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "lock state disables transform inputs",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "unlock restores editable transform",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "duplicate creates a derived copy with new id",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "delete removes derived copy without deleting source reference",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "attach to another object enables detach without losing world placement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "detach restores root node",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "prop category defaults to prop-pivot template (not humanoid)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rig creates detached prop-pivot weighted mesh and passes structural validation",
+      "pass": true,
+      "detail": "rig:obj-5dbd2363-02 prop-pivot · weighted-mesh · 3 bones Structural validation passed Rig has not been reviewed by a person. Mesh: 9 vertices · 8 triangles · weighted Remove rig Ac"
+    },
+    {
+      "name": "Record → mutate → Stop creates selected clip with transform tracks and keys",
+      "pass": true,
+      "detail": "Recorded motion · 5 tracks · 20 keys · once"
+    },
+    {
+      "name": "seeking evaluates different mid-clip transform frame",
+      "pass": true,
+      "detail": "0.00s / 0.35s · 0 @ 24 fps → 0.21s / 0.35s · 5 @ 24 fps"
+    },
+    {
+      "name": "Play evaluates a moving clip live",
+      "pass": true,
+      "detail": "Pause 0.21s / 0.35s · 5 @ 24 fps -> 0.07s / 0.35s · 2 @ 24 fps; canvas changed=true"
+    },
+    {
+      "name": "advanced timeline exposes tracks, keys and interpolation controls",
+      "pass": true,
+      "detail": "transform · x → node:obj-5dbd2363-02 0.00s → 35.00 linear step bezier 0.16s → 110.00 linear step bezier 0.17s → 110.00 linear step bezier 0.35s → 110.00 linear "
+    },
+    {
+      "name": "keyframe interpolation can be changed to step in advanced timeline",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "turntable exposes 8/16/24/36 view counts",
+      "pass": true,
+      "detail": "8,16,24,36"
+    },
+    {
+      "name": "8-view bounded 2.5D capture produces 8 distinct pose images labelled not true 3D",
+      "pass": true,
+      "detail": "8 views"
+    },
+    {
+      "name": "turntable exact front capture is pixel-identical to decoded source RGBA",
+      "pass": true,
+      "detail": "Front exact check: PASS — 0 mismatched RGBA bytes"
+    },
+    {
+      "name": "turntable views carry decodable non-empty PNG blobs at distinct yaw labels",
+      "pass": true,
+      "detail": "8/8 valid PNG, 8 distinct, 256x256/13156b, 256x256/11290b"
+    },
+    {
+      "name": "Exact front PNG download preserves source bytes/hash",
+      "pass": true,
+      "detail": "5dbd2363906e7daac384927bd3244c971145c6ea7464e93c252bc1ca74cc5525"
+    },
+    {
+      "name": "frame PNG export decodes cleanly without selection/pivot/rig overlay colors",
+      "pass": true,
+      "detail": "3887 bytes, 256x256, overlay-color pixels=0"
+    },
+    {
+      "name": "saved v5 binary project contains verified animation bundle",
+      "pass": true,
+      "detail": "schema=5, assets=5, nodes=4, clips=1"
+    },
+    {
+      "name": "animation clips/tracks and asset hashes are pinned in manifest",
+      "pass": true,
+      "detail": "5 tracks"
+    },
+    {
+      "name": "reopened project restores source, two objects, background and selected clip",
+      "pass": true,
+      "detail": "clip=clip:motion-1"
+    },
+    {
+      "name": "round-trip preserves node identity, rig and clip tracks/loop",
+      "pass": true,
+      "detail": "Recorded motion · 5 tracks · 20 keys · loop · rig:obj-5dbd2363-02 prop-pivot · weighted-mesh · 3 bones Structural validation p"
+    },
+    {
+      "name": "reopened clip still evaluates transformed motion at different playhead times",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "default editor route still loads unchanged Camera workspace",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "default editor empty dropzone visible",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors across the Animation workflow",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "synthetic source fixture bytes remain unchanged on disk",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpu": true
+  },
+  "downloads": [
+    {
+      "file": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v010\\front-exact.png",
+      "sha256": "5dbd2363906e7daac384927bd3244c971145c6ea7464e93c252bc1ca74cc5525",
+      "bytes": 1917
+    },
+    {
+      "file": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v010\\frame-export.png",
+      "sha256": "34504d6553ce3fe38c536f02e6f96af5220b459a38a3ea14753f218f53d7491e",
+      "bytes": 3887
+    },
+    {
+      "file": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v010\\animation-roundtrip.fposer",
+      "sha256": "d086950011e3201047dbffd34625c3129facfc912e43cf6266576994c347a867",
+      "bytes": 1000588
+    }
+  ],
+  "screenshots": [
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v010-animation-empty.png",
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v010-animation-objects.png",
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v010-animation-motion-rig.png",
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v010-animation-turntable.png",
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v010-animation-reopened.png"
+  ],
+  "sourceFixture": {
+    "path": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v010\\synthetic-green-two-objects.png",
+    "sha256": "5dbd2363906e7daac384927bd3244c971145c6ea7464e93c252bc1ca74cc5525",
+    "bytes": 1917
+  },
+  "finishedAt": "2026-12-24T07:39:13.974Z",
+  "summary": {
+    "total": 43,
+    "passed": 43,
+    "failed": 0
+  }
+}

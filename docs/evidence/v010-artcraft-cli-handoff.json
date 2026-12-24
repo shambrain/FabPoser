@@ -1,0 +1,183 @@
+{
+  "kind": "fabposer-v010-artcraft-cli-handoff",
+  "generatedAt": "2026-12-24T07:42:00.242481+00:00",
+  "host": {
+    "platform": "win32",
+    "python": "3.15.1"
+  },
+  "artcraftRoot": "C:\\Program Files\\ArtCraft",
+  "inputSource": {
+    "front": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v010\\front-exact.png",
+    "frame": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v010\\frame-export.png"
+  },
+  "outputDirectory": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\FposerLabs\\AnimationResearch\\artcraft",
+  "photoCraft": {
+    "cli": "C:\\Program Files\\ArtCraft\\PhotoCraft\\photocraft-cli.exe",
+    "version": "photocraft-cli 0.24.6 (3d66f4ef4, 2026-12-10)",
+    "info": {
+      "width": 256,
+      "height": 256,
+      "mode": "Rgb",
+      "layers": 1
+    },
+    "psdInfo": {
+      "width": 256,
+      "height": 256,
+      "mode": "Rgb",
+      "layers": 1
+    },
+    "roundtrip": {
+      "sameDimensions": true,
+      "width": 256,
+      "height": 256,
+      "pixelCount": 65536,
+      "differingPixels": 0,
+      "pixelsIdentical": true,
+      "aAlphaRange": [
+        255,
+        255
+      ],
+      "bAlphaRange": [
+        255,
+        255
+      ]
+    }
+  },
+  "aniCraft": {
+    "cli": "C:\\Program Files\\ArtCraft\\AniCraft\\anicraft-cli.exe",
+    "version": "anicraft-cli 0.3.0",
+    "document": {
+      "frames": 2,
+      "layers": 3,
+      "stage": {
+        "background": "#ffffff",
+        "fps": 24.0,
+        "height": 256,
+        "width": 256
+      }
+    },
+    "renderedFrames": {
+      "anicraft-render-frame-001.png": {
+        "sameDimensions": true,
+        "width": 256,
+        "height": 256,
+        "pixelCount": 65536,
+        "differingPixels": 0,
+        "pixelsIdentical": true,
+        "aAlphaRange": [
+          255,
+          255
+        ],
+        "bAlphaRange": [
+          255,
+          255
+        ]
+      },
+      "anicraft-render-frame-002.png": {
+        "sameDimensions": true,
+        "width": 256,
+        "height": 256,
+        "pixelCount": 65536,
+        "differingPixels": 0,
+        "pixelsIdentical": true,
+        "aAlphaRange": [
+          255,
+          255
+        ],
+        "bAlphaRange": [
+          255,
+          255
+        ]
+      }
+    },
+    "apngFrames": 2,
+    "gifFrames": 2
+  },
+  "artifacts": {
+    "fabposer-front-exact.png": {
+      "bytes": 1917,
+      "sha256": "5dbd2363906e7daac384927bd3244c971145c6ea7464e93c252bc1ca74cc5525",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA"
+    },
+    "fabposer-frame-export.png": {
+      "bytes": 3887,
+      "sha256": "34504d6553ce3fe38c536f02e6f96af5220b459a38a3ea14753f218f53d7491e",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA"
+    },
+    "photocraft-info-frame-export.json": {
+      "bytes": 2016,
+      "sha256": "91496d1840d7d128375c2152dbcef0ab43fecb16cb3ae35b3e98a93993570912"
+    },
+    "photocraft-info-front-exact.json": {
+      "bytes": 2011,
+      "sha256": "8403c982292720e1a2bd3fc7ecc05b9ebb44661744c84e1bd8ca20004f5eeb7c"
+    },
+    "photocraft-info-psd.json": {
+      "bytes": 2016,
+      "sha256": "4105df04d0499712cb6181bf1bdd8a1f8cbf63467572f464ae7ea1bfb722c2af"
+    },
+    "fabposer-frame-export.pcraft": {
+      "bytes": 10879,
+      "sha256": "041b92abed3f4ba2cc2580b760bda5007609cd628eec18b07cb1008cf7fa4188"
+    },
+    "fabposer-frame-export.psd": {
+      "bytes": 19785,
+      "sha256": "06a13c0497eb0aa765271af57f825c6672bc1f50e53aaa4b1c0cda3487105e76"
+    },
+    "fabposer-frame-export-roundtrip.png": {
+      "bytes": 2533,
+      "sha256": "ee9ed4407bb8b7277d00074075b71c5a3acd8bb2bfb0504759e28fa2c04982a1",
+      "width": 256,
+      "height": 256,
+      "mode": "RGB"
+    },
+    "photocraft-roundtrip-comparison.json": {
+      "bytes": 234,
+      "sha256": "5a929287abaf3c70e654c9dc2bcdc92f52b2e02ccee9fc35dd6f85d39e19a1c8"
+    },
+    "fabposer-v010-handoff.anicraft": {
+      "bytes": 13363,
+      "sha256": "6f949dd3d39be5401d8e304af5ca6f565b7ecd65d61f83a01aca91afbbb24394"
+    },
+    "fabposer-v010-handoff.apng": {
+      "bytes": 2118,
+      "sha256": "f92fc9d6d8a7fe9d2b0a650b04b53bbe331c03d2fbf8477cfb0391ced4de6c2b"
+    },
+    "fabposer-v010-handoff.gif": {
+      "bytes": 2424,
+      "sha256": "31379a05744f72d1422b8f178e670df57fc0a0aba0a041c5df49ac37062c76c3"
+    },
+    "anicraft-serve-responses.jsonl": {
+      "bytes": 924,
+      "sha256": "dc3e6c3eb38b24377fc9fb3f0d9a4f14b0f5a4a75477bc856e5a8462f2dad0d1"
+    },
+    "anicraft-info.json": {
+      "bytes": 2350,
+      "sha256": "b23595c8e4f97a853851dd38cfddd2cf961628a2c35eab3c10b79364581a826a"
+    },
+    "anicraft-render-frame-001.png": {
+      "bytes": 913,
+      "sha256": "abf318172bb4dc57fbf937548dbe0c20e2684528ada822c6594ebfd830da6e74",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA"
+    },
+    "anicraft-render-frame-002.png": {
+      "bytes": 2255,
+      "sha256": "bd1cd931ff10f7b075cca1f9ead10793e40b59e3a179d7ad828b340f61b0cc07",
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA"
+    }
+  },
+  "truthfulness": [
+    "Offline manual handoff probe only; no ArtCraft application is a FabPoser runtime dependency.",
+    "PhotoCraft roundtrip verified single raster layer RGBA pixels only; no animation schema or cutout rig import is claimed.",
+    "AniCraft imported the two exported PNG frames as bitmap layers at 24 fps; no native FabPoser rig/clip transfer exists.",
+    "All probes used the synthetic E2E fixture frames; private FposerLabs artwork was not imported into ArtCraft applications."
+  ]
+}

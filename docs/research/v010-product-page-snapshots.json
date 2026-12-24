@@ -1,0 +1,159 @@
+{
+  "retrievedAt": "2026-12-24T05:18:18.131Z",
+  "pages": [
+    {
+      "name": "Spine official",
+      "url": "https://esotericsoftware.com/spine-runtimes",
+      "finalUrl": "https://esotericsoftware.com/spine-runtimes",
+      "status": 200,
+      "title": "Spine: Runtimes",
+      "description": "Runtimes are software libraries that allow games to render Spine animations exactly as they do in Spine."
+    },
+    {
+      "name": "Spine licensing",
+      "url": "https://esotericsoftware.com/spine-purchase",
+      "finalUrl": "https://esotericsoftware.com/spine-purchase",
+      "status": 200,
+      "title": "Spine: Purchase Spine",
+      "description": "Build and integrate animations into your games with Spine."
+    },
+    {
+      "name": "DragonBones",
+      "url": "http://dragonbones.com/en/index.html",
+      "error": "TypeError: fetch failed"
+    },
+    {
+      "name": "Moho official",
+      "url": "https://moho.lostmarble.com/",
+      "finalUrl": "https://moho.lostmarble.com/",
+      "status": 200,
+      "title": "Moho Animation Software - Professional 2D Animation",
+      "description": "Moho is perfect for hobbyists and professional animators looking for a more efficient alternative when creating quality animations! Moho is your complete animation software program for creating 2D movies, films, commercials, cartoons, vector animation, stop motion animation and frame-by-frame animat"
+    },
+    {
+      "name": "Toon Boom Harmony",
+      "url": "https://www.toonboom.com/products/harmony",
+      "finalUrl": "https://www.toonboom.com/products/harmony",
+      "status": 200,
+      "title": "Toon Boom Harmony | 2D Animation Software",
+      "description": "Harmony allows animators to create art in every style with one powerful end-to-end 2D animation software. Creating worlds of animation."
+    },
+    {
+      "name": "Live2D Cubism",
+      "url": "https://www.live2d.com/en/cubism/",
+      "finalUrl": "https://www.live2d.com/en/cubism/about/",
+      "status": 200,
+      "title": "Live2D Cubism Editor | Live2D Cubism",
+      "description": "Professional standard for 2D modeling brings dynamic expressions from a single illustration."
+    },
+    {
+      "name": "OpenToonz",
+      "url": "https://opentoonz.github.io/e/",
+      "finalUrl": "https://opentoonz.github.io/e/",
+      "status": 200,
+      "title": "OpenToonz",
+      "description": "OpenToonz - Open-source Animation Production Software"
+    },
+    {
+      "name": "Aseprite",
+      "url": "https://www.aseprite.org/",
+      "finalUrl": "https://aseprite.org/",
+      "status": 200,
+      "title": "Aseprite - Animated sprite editor & pixel art tool",
+      "description": "Animated sprite editor &amp; pixel art tool"
+    },
+    {
+      "name": "Krita animation",
+      "url": "https://krita.org/en/features/animation/",
+      "finalUrl": "https://krita.org/en/features/animation/",
+      "status": 200,
+      "title": "404 Page not found | Krita",
+      "description": "Krita is a professional FREE and open source painting program. It is made by artists that want to see affordable art tools for everyone."
+    },
+    {
+      "name": "Blender Grease Pencil",
+      "url": "https://www.blender.org/features/animation/",
+      "finalUrl": "https://www.blender.org/features/animation/",
+      "status": 403,
+      "title": "",
+      "description": ""
+    },
+    {
+      "name": "Godot Skeleton2D",
+      "url": "https://docs.godotengine.org/en/stable/classes/class_skeleton2d.html",
+      "finalUrl": "https://docs.godotengine.org/en/stable/classes/class_skeleton2d.html",
+      "status": 200,
+      "title": "Skeleton2D &mdash; Godot Engine (stable) documentation in English",
+      "description": "Inherits: Node2D&lt; CanvasItem&lt; Node&lt; Object The parent of a hierarchy of Bone2D s, used to create a 2D skeletal animation. Description: Skeleton2D parents a hierarchy of Bone2D nodes. It ho..."
+    },
+    {
+      "name": "Unity 2D Animation",
+      "url": "https://docs.unity3d.com/Packages/com.unity.2d.animation@latest",
+      "finalUrl": "https://docs.unity3d.com/Packages/com.unity.2d.animation@latest/",
+      "status": 200,
+      "title": "Redirecting to latest version of com.unity.2d.animation",
+      "description": ""
+    },
+    {
+      "name": "Rive official",
+      "url": "https://rive.app/",
+      "finalUrl": "https://rive.app/",
+      "status": 200,
+      "title": "Rive: agent-native 2D and 3D engine for games, apps, and UI",
+      "description": "Behind Duolingo and Spotify Wrapped. Build 2D and 3D games, apps, and interactive UI with your coding agent and pro design and animation tools."
+    },
+    {
+      "name": "Rive runtime",
+      "url": "https://github.com/rive-app/rive-runtime",
+      "finalUrl": "https://github.com/rive-app/rive-runtime",
+      "status": 200,
+      "title": "GitHub - rive-app/rive-runtime: Low-level C++ runtime and renderer for Rive, the agent-native 2D and 3D engine for games, apps, and interactive UI. · GitHub",
+      "description": "Low-level C++ runtime and renderer for Rive, the agent-native 2D and 3D engine for games, apps, and interactive UI. - rive-app/rive-runtime"
+    },
+    {
+      "name": "Creature official",
+      "url": "https://creature.kineware.com/",
+      "error": "TypeError: fetch failed"
+    },
+    {
+      "name": "Spriter official",
+      "url": "https://brashmonkey.com/",
+      "finalUrl": "https://brashmonkey.com/",
+      "status": 200,
+      "title": "BrashMonkey",
+      "description": "Pre-order Spriter 2 and get Spriter Pro now for free. Pre-Order Spriter 2 https://brashmonkey.com/wp-content/uploads/2019/03/Spriter-2-teaser.mp4 Pre-order Spriter 2 and get Spriter Pro now for free. Pre-Order Spriter 2 Spriter 2 is being built from the ground up to offer a new"
+    },
+    {
+      "name": "Pixelorama",
+      "url": "https://pixelorama.org/",
+      "finalUrl": "https://pixelorama.org/",
+      "status": 200,
+      "title": "Pixelorama, your free &amp; open source sprite editor. | Pixelorama",
+      "description": ""
+    },
+    {
+      "name": "Rigby2D",
+      "url": "https://rigby2d.com/",
+      "finalUrl": "https://rigby2d.com/",
+      "status": 200,
+      "title": "Rigby2D: open-source 2D skeletal animation",
+      "description": "Rig layered art in one step, animate for games and film, lip-sync dialogue from audio, compose scenes and play it anywhere. Free and open source, with a built-in MCP server for AI assistants."
+    },
+    {
+      "name": "Rig-C",
+      "url": "https://rig-c.org/",
+      "finalUrl": "https://rig-c.org/",
+      "status": 200,
+      "title": "rig-c — AI-Authored 2D Rigging and Animation Toolchain",
+      "description": "AI-authored 2D character rigging and animation, verified before a byte is written. Compile Spine 4.3 skeleton data and model documents from one painting with named assertions."
+    },
+    {
+      "name": "2DAutoRigger repo",
+      "url": "https://github.com/matbn/2DAutoRigger",
+      "finalUrl": "https://github.com/matbn/2DAutoRigger",
+      "status": 200,
+      "title": "GitHub - matbn/2DAutoRigger: A 2D character automatic character slicer/rigger. · GitHub",
+      "description": "A 2D character automatic character slicer/rigger. Contribute to matbn/2DAutoRigger development by creating an account on GitHub."
+    }
+  ]
+}

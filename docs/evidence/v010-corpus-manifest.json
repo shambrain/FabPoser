@@ -1,0 +1,340 @@
+{
+  "kind": "fabposer-v010-corpus-manifest",
+  "generatedAt": "2026-12-24T07:41:37.509Z",
+  "root": "FposerLabs",
+  "privacy": "Private artwork is not committed; only relative paths, dimensions, hashes and experiment metadata are recorded here.",
+  "assets": [
+    {
+      "id": "asset-1",
+      "relativePath": "champ.png",
+      "slug": "champ-5e102c1d",
+      "fileType": "PNG",
+      "bytes": 585868,
+      "sha256": "3cc098130d2411281ab115c9e942af2d7285d60305cbdc8465c9e8e90f4df652",
+      "experimentStatus": "ok",
+      "failure": null,
+      "width": 1024,
+      "height": 1024,
+      "colorMode": "RGB",
+      "hasAlpha": false,
+      "alpha": {
+        "transparentPixels": 0,
+        "opaquePixels": 1048576,
+        "partialAlphaPixels": 0
+      },
+      "candidateTestCategory": "Characters with accessories",
+      "categories": [
+        "character illustrations",
+        "characters with accessories",
+        "flat-color background"
+      ],
+      "suitability": {
+        "segmentation": "strong",
+        "layerReconstruction": "usable",
+        "rigging": "strong",
+        "animation": "strong",
+        "turntable": "blocked-no-depth",
+        "threeD": "not-executed"
+      },
+      "experimentConfig": {
+        "prompt": "character",
+        "keyMode": "explicit-sampled-white"
+      }
+    },
+    {
+      "id": "asset-2",
+      "relativePath": "DEFAULT.png",
+      "slug": "default-98216e4e",
+      "fileType": "PNG",
+      "bytes": 3221358,
+      "sha256": "ed268ee3aa71e96c95098ce16a0139c4b0e310202fdb58d3bc9c704361a32acf",
+      "experimentStatus": "ok",
+      "failure": null,
+      "width": 2164,
+      "height": 2159,
+      "colorMode": "RGBA",
+      "hasAlpha": false,
+      "alpha": {
+        "transparentPixels": 0,
+        "opaquePixels": 4672076,
+        "partialAlphaPixels": 0
+      },
+      "candidateTestCategory": "Character illustration — difficult opaque background",
+      "categories": [
+        "character illustrations",
+        "difficult edge cases",
+        "opaque complex/colored background"
+      ],
+      "suitability": {
+        "segmentation": "difficult",
+        "layerReconstruction": "difficult",
+        "rigging": "usable-after-manual-mask",
+        "animation": "usable",
+        "turntable": "blocked-no-depth",
+        "threeD": "not-executed"
+      },
+      "experimentConfig": {
+        "prompt": "character",
+        "keyMode": "none-complex-opaque"
+      }
+    },
+    {
+      "id": "asset-3",
+      "relativePath": "Full test by auto assignign and creating objects with masking.png",
+      "slug": "full-test-by-auto-assignign-and-creating-obj-9a324c43",
+      "fileType": "PNG",
+      "bytes": 2114777,
+      "sha256": "d42a8ac7bdcfc3083d74a52b4fea9ae798a4aec4778212bc1f59685fcdac183c",
+      "experimentStatus": "ok",
+      "failure": null,
+      "width": 2063,
+      "height": 1286,
+      "colorMode": "RGBA",
+      "hasAlpha": false,
+      "alpha": {
+        "transparentPixels": 0,
+        "opaquePixels": 2653018,
+        "partialAlphaPixels": 0
+      },
+      "candidateTestCategory": "Multiple-object composition — opaque scene",
+      "categories": [
+        "multiple-object compositions",
+        "scenery",
+        "sprite-sheet-like multi-element illustration",
+        "difficult edge cases"
+      ],
+      "suitability": {
+        "segmentation": "difficult",
+        "layerReconstruction": "difficult",
+        "rigging": "not-run-unseparated",
+        "animation": "usable-after-correction",
+        "turntable": "blocked-no-depth",
+        "threeD": "not-executed"
+      },
+      "experimentConfig": {
+        "prompt": "",
+        "keyMode": "none-complex-opaque"
+      }
+    },
+    {
+      "id": "asset-4",
+      "relativePath": "GenerateImage_lxs2vhmh_parallax_view.png",
+      "slug": "generateimage-lxs2vhmh-parallax-view-752ea5e5",
+      "fileType": "PNG",
+      "bytes": 1039427,
+      "sha256": "d812a37492809f6fcca38efdaa0420ed66652344830ba2c025a99a19eb1a8cb9",
+      "experimentStatus": "ok",
+      "failure": null,
+      "width": 1024,
+      "height": 1024,
+      "colorMode": "RGBA",
+      "hasAlpha": false,
+      "alpha": {
+        "transparentPixels": 0,
+        "opaquePixels": 1048576,
+        "partialAlphaPixels": 0
+      },
+      "candidateTestCategory": "Character illustration — flat grey background (private)",
+      "categories": [
+        "character illustrations",
+        "flat-color background",
+        "difficult edge cases"
+      ],
+      "suitability": {
+        "segmentation": "usable",
+        "layerReconstruction": "usable",
+        "rigging": "usable",
+        "animation": "strong",
+        "turntable": "blocked-no-depth",
+        "threeD": "not-executed"
+      },
+      "experimentConfig": {
+        "prompt": "character",
+        "keyMode": "explicit-corner-grey"
+      }
+    },
+    {
+      "id": "asset-5",
+      "relativePath": "projectfile.png",
+      "slug": "projectfile-ea17cbe8",
+      "fileType": "PNG",
+      "bytes": 809442,
+      "sha256": "0ac438bfd9d36791479b7802caacf2b7f421121a2b8f8e5b83c64b0068a0b504",
+      "experimentStatus": "ok",
+      "failure": null,
+      "width": 1024,
+      "height": 1024,
+      "colorMode": "RGBA",
+      "hasAlpha": true,
+      "alpha": {
+        "transparentPixels": 42429,
+        "opaquePixels": 1004523,
+        "partialAlphaPixels": 1624
+      },
+      "candidateTestCategory": "Transparent character illustration with partial-alpha edges",
+      "categories": [
+        "character illustrations",
+        "transparent or isolated object",
+        "difficult edge cases"
+      ],
+      "suitability": {
+        "segmentation": "usable",
+        "layerReconstruction": "usable",
+        "rigging": "usable",
+        "animation": "strong",
+        "turntable": "blocked-no-depth",
+        "threeD": "not-executed"
+      },
+      "experimentConfig": {
+        "prompt": "character",
+        "keyMode": "existing-alpha"
+      }
+    },
+    {
+      "id": "asset-6",
+      "relativePath": "rabbit with objects/Benjamin.png",
+      "slug": "rabbit-with-objects-benjamin-e4c758d7",
+      "fileType": "PNG",
+      "bytes": 259700,
+      "sha256": "72b80a5c7a42a4642600a08bc0da813bfa827abb9a8e4470b5a8a60b0fbd886f",
+      "experimentStatus": "ok",
+      "failure": null,
+      "width": 1024,
+      "height": 1024,
+      "colorMode": "RGBA",
+      "hasAlpha": true,
+      "alpha": {
+        "transparentPixels": 871478,
+        "opaquePixels": 171839,
+        "partialAlphaPixels": 5259
+      },
+      "candidateTestCategory": "Transparent creature/character illustration",
+      "categories": [
+        "character illustrations",
+        "transparent or isolated object",
+        "difficult edge cases"
+      ],
+      "suitability": {
+        "segmentation": "strong",
+        "layerReconstruction": "usable",
+        "rigging": "strong",
+        "animation": "strong",
+        "turntable": "blocked-no-depth",
+        "threeD": "not-executed"
+      },
+      "experimentConfig": {
+        "prompt": "creature",
+        "keyMode": "existing-alpha"
+      }
+    },
+    {
+      "id": "asset-7",
+      "relativePath": "rabbit with objects/hammer.png",
+      "slug": "rabbit-with-objects-hammer-dcfa94b4",
+      "fileType": "PNG",
+      "bytes": 236730,
+      "sha256": "f6507f32627522b77c25908589d320b179c9288ca297c43bb4a16ecd9df5d84c",
+      "experimentStatus": "ok",
+      "failure": null,
+      "width": 1024,
+      "height": 1024,
+      "colorMode": "RGBA",
+      "hasAlpha": true,
+      "alpha": {
+        "transparentPixels": 808936,
+        "opaquePixels": 176042,
+        "partialAlphaPixels": 63598
+      },
+      "candidateTestCategory": "Transparent prop / weapon",
+      "categories": [
+        "prop/weapon",
+        "transparent or isolated object",
+        "difficult edge cases"
+      ],
+      "suitability": {
+        "segmentation": "strong",
+        "layerReconstruction": "usable",
+        "rigging": "strong",
+        "animation": "strong",
+        "turntable": "blocked-no-depth",
+        "threeD": "not-executed"
+      },
+      "experimentConfig": {
+        "prompt": "weapon",
+        "keyMode": "existing-alpha"
+      }
+    },
+    {
+      "id": "asset-8",
+      "relativePath": "sss2.png",
+      "slug": "sss2-55fa3159",
+      "fileType": "PNG",
+      "bytes": 359885,
+      "sha256": "f61ae2264573e9670cae3234749b7fc5c6d9b33ed12e8b5b49af7e0a8e187ddc",
+      "experimentStatus": "ok",
+      "failure": null,
+      "width": 768,
+      "height": 768,
+      "colorMode": "RGBA",
+      "hasAlpha": true,
+      "alpha": {
+        "transparentPixels": 348157,
+        "opaquePixels": 238786,
+        "partialAlphaPixels": 2881
+      },
+      "candidateTestCategory": "Transparent aircraft / vehicle",
+      "categories": [
+        "transparent aircraft/vehicles",
+        "transparent or isolated object"
+      ],
+      "suitability": {
+        "segmentation": "strong",
+        "layerReconstruction": "usable",
+        "rigging": "strong",
+        "animation": "strong",
+        "turntable": "blocked-no-depth",
+        "threeD": "not-executed"
+      },
+      "experimentConfig": {
+        "prompt": "aircraft",
+        "keyMode": "existing-alpha"
+      }
+    },
+    {
+      "id": "asset-9",
+      "relativePath": "tempjet.png",
+      "slug": "tempjet-bc3a7eb0",
+      "fileType": "PNG",
+      "bytes": 747146,
+      "sha256": "a344c9f76573076e66184c80a832f3fc6b21c9df2fe2b0cfd1ff999a215b889f",
+      "experimentStatus": "ok",
+      "failure": null,
+      "width": 1024,
+      "height": 1024,
+      "colorMode": "RGBA",
+      "hasAlpha": true,
+      "alpha": {
+        "transparentPixels": 561806,
+        "opaquePixels": 482360,
+        "partialAlphaPixels": 4410
+      },
+      "candidateTestCategory": "Transparent aircraft / vehicle",
+      "categories": [
+        "transparent aircraft/vehicles",
+        "transparent or isolated object"
+      ],
+      "suitability": {
+        "segmentation": "strong",
+        "layerReconstruction": "usable",
+        "rigging": "strong",
+        "animation": "strong",
+        "turntable": "blocked-no-depth",
+        "threeD": "not-executed"
+      },
+      "experimentConfig": {
+        "prompt": "aircraft",
+        "keyMode": "existing-alpha"
+      }
+    }
+  ]
+}

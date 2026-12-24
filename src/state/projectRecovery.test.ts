@@ -7,7 +7,24 @@ import {
   shouldGuardUnsaved,
   type ProjectSavePhase,
 } from './projectRecovery';
-import { initialEditorState } from './editorReducer';
+import { editorReducer, initialEditorState } from './editorReducer';
+import { DEFAULT_ORBIT, DEFAULT_PARALLAX, type SourceAsset } from './project';
+import { createAnimationScene as createScene } from '../animation/sceneGraph';
+
+function sourceAsset(): SourceAsset {
+  const bytes = new Uint8Array([137, 80, 78, 71]);
+  return {
+    name: 'recovery.png',
+    mime: 'image/png',
+    width: 1,
+    height: 1,
+    rgba: new Uint8Array([255, 0, 0, 255]),
+    bytes,
+    sha256: 'a'.repeat(64),
+    pngExact: true,
+    byteLength: bytes.length,
+  };
+}
 
 describe('project save status and recovery decisions', () => {
   it('distinguishes saving, autosaving, failed, downloadable, dirty and saved states', () => {
@@ -88,5 +105,32 @@ describe('project save status and recovery decisions', () => {
     expect(projectContentUnchanged(base, { ...base, parallax: { ...base.parallax, cameraMovement: 0.2 } })).toBe(false);
     // Unrelated UI/selection-only changes to dirty/savedAt do not change content refs.
     expect(projectContentUnchanged(base, { ...base, dirty: !base.dirty, savedAt: '2026-12-23T00:00:00.000Z' })).toBe(true);
+  });
+
+  it('preserves the optional animation bundle through project load and treats animation changes as content changes', () => {
+    const base = initialEditorState('ember');
+    const scene = createScene({ id: 'scene:recovery-test', width: 1, height: 1, sourceSha256: 'a'.repeat(64) });
+    const animation = { scene, assets: [] };
+    const loaded = editorReducer(base, {
+      type: 'PROJECT_LOADED',
+      source: sourceAsset(),
+      depthRaw: null,
+      rendererMode: 'tiefling',
+      exactFront: false,
+      parallax: { ...DEFAULT_PARALLAX },
+      orbit: { ...DEFAULT_ORBIT },
+      editing: { mask: null, workingDepth: null, scene: base.scene },
+      animation,
+      theme: 'ember',
+      name: 'Recovered animation',
+      savedAt: '2026-12-24T00:00:00.000Z',
+    });
+    expect(loaded.animation).toBe(animation);
+    expect(projectContentUnchanged(base, { ...base, animation })).toBe(false);
+    expect(projectContentUnchanged(loaded, { ...loaded, animation: { ...animation, assets: [] } })).toBe(false);
+    const replaced = editorReducer(loaded, { type: 'SOURCE_LOADED', source: sourceAsset() });
+    expect(replaced.animation).toBeNull();
+    const fresh = editorReducer(loaded, { type: 'NEW_PROJECT' });
+    expect(fresh.animation).toBeNull();
   });
 });

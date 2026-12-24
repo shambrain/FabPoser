@@ -4,7 +4,11 @@
 
 FabPoser is a local-first Windows desktop editor that turns an existing 2D character illustration into a controllable 2.5D scene. The original source image is immutable: depth maps, masks, semantic layers, camera views and exports are derived assets, and camera motion renders from those assets instead of regenerating the character.
 
-## Current feature branch: v0.9.2 data safety, native security, Model Library and release hardening
+## Current feature branch: v0.10.0 animation foundation
+
+v0.10.0 adds an isolated, additive **Animation Lab** foundation on `feat/v0.10-animation-foundation` from the verified v0.9.2 baseline `6f4716e62385e4977f8924811249254474626dcd`: canonical animation scene graph and additive binary v5 `animation` extension; deterministic semantic extraction with explicit color key, mask grow/shrink/feather refinement and bounded background-hole repair; object-specific rig templates (humanoid, mechanical/aircraft, prop, creature; rigid cutout default); deterministic keyframe evaluator/recorder; overlay-free frame export; bounded 2.5D turntable pose plans/capture helper; and a separate workspace at `/?workspace=animation` (or `#animation`). Two independent read-only reviews were completed and actionable findings fixed (`docs/evidence/v010-independent-reviews.md`). The default Camera editor at `/` and existing schema v5 projects without animation open unchanged. **No learned animation model weights were downloaded or executed; extraction is deterministic classical heuristics; turntable views are bounded 2.5D, not true 3D; 3D generation was not executed; rendered rig skin deformation and camera-track rendering are deferred.** Evidence: `docs/evidence/v010-README.md`, `v010-final-regression.md`, `v010-independent-reviews.md`, `v010-animation-e2e.json` (43/43), `v010-benchmark.md` and `v010-artcraft-cli-handoff.md` (offline PhotoCraft/AniCraft CLI probe on synthetic frames). FigCraft companion design is in the authorized `I-Total-Transfer-FigCraft` root (`docs/design/v010-animation-workspace-handoff.md`); repository `design/FabPoser.figcraft` remains unchanged because the configured FigCraft automation root excludes the repository.
+
+## Earlier milestone: v0.9.2 data safety, native security, Model Library and release hardening
 
 v0.9.2 adds a dedicated **full-screen Model Library** over the still-mounted editor, application-owned persistent model downloads, project autosave/recovery and dirty-close protection, aggregate native-TLS memory accounting, least-privilege Windows ACL/path hardening, and isolated per-variant installer staging with manifest-bound verification. It is implemented on `feat/v0.9.2-data-safety-security-model-library` from the verified v0.9.1 main commit `0c51589d1cabef064a1f3fc2f3847ec8f1cb2da7`. It does **not** claim production signing, clean-VM installation, production remote-compute validation, human artist panel or v1.0 readiness; those external gates remain explicitly pending in `docs/evidence/v092-README.md` and `docs/evidence/v092-final-regression.md`.
 
@@ -47,6 +51,8 @@ The desktop app opens a first-run setup dialog on a fresh user profile; choose *
 
 ## Build the Windows installer
 
+> **v0.10.0 note:** version constants were bumped to `0.10.0`, but the installer build, signing integration and release verification were **not** rerun for v0.10.0 in this milestone; production signing/clean-VM gates remain pending. The v0.9.2 commands/evidence below are historical (built artifacts are ignored/not committed).
+
 ```powershell
 npm run build
 # Online WebView2 variant (explicit unsigned development mode because production signing credentials are pending):
@@ -68,6 +74,9 @@ npm run test                # Vitest unit/contract tests, including 737 MB persi
 npm run build
 npm run preview             # serve dist/ at http://localhost:4173 (needed for e2e)
 npm run e2e
+npm run e2e:animation       # isolated Animation Lab browser E2E (43 checks; self-starts preview on :4175)
+node scripts/animation-corpus-experiment.mjs  # reproducible local corpus benchmark (private FposerLabs, ignored)
+python scripts/artcraft-handoff-probe.py      # offline PhotoCraft/AniCraft CLI handoff probe on synthetic frames
 npm run desktop:build
 
 node scripts/desktop-v09-test.mjs            # first-run, hardware probe, Model Library, manual save/reopen

@@ -837,6 +837,7 @@ export default function App() {
           theme: m.theme,
           name: m.name,
           savedAt: m.savedAt,
+          animation: m.animation ?? null,
         });
         if (!depth) window.setTimeout(() => runDepthRef.current(source), 0);
         if (!options.fromRecovery) {
@@ -1047,6 +1048,7 @@ export default function App() {
         editorMode: s.editorMode,
         selectedLayerId: s.selectedLayerId,
         selectedNodeIds: s.selectedNodeIds,
+        animation: s.animation,
         theme: s.theme,
       },
       onProgress,

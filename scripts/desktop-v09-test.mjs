@@ -13,6 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'tests', 'e2e-output', 'v09-desktop');
 const evidencePath = join(root, 'docs', 'evidence', 'v092-desktop-first-run.json');
 const sourceFixture = join(root, 'tests', 'fixtures', 'generated', 'synthetic-character.png');
+const packageVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const exe = join(root, 'desktop', 'FabPoser.Desktop', 'bin', 'Release', 'net10.0-windows', 'FabPoser.Desktop.exe');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -161,7 +162,7 @@ try {
   }));
   check(
     'first run shows component checks, app version and desktop host/WebView2 status',
-    firstRun.components.includes('0.9.2') &&
+    firstRun.components.includes(packageVersion) &&
       firstRun.components.includes('Native Windows host bridge ready') &&
       /WebView2|\d+\.\d+\.\d+\.\d+/.test(firstRun.components) &&
       firstRun.components.includes('integrated models installed'),
