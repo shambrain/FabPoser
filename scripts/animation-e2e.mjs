@@ -612,6 +612,31 @@ async function main() {
       sha256(readFileSync(exactPath)) === fixtures.sourceSha,
       sha256(readFileSync(exactPath)),
     );
+    // Seek to the clip start so the selected object is inside the canvas and
+    // editor overlays are visibly present on the stage before export.
+    const exportSeekBox = await page.locator('[data-testid=playhead-input]').boundingBox();
+    await page.mouse.click(exportSeekBox.x + 3, exportSeekBox.y + exportSeekBox.height / 2);
+    await page.waitForFunction(
+      () => {
+        const stage = document.querySelector('[data-testid=animation-canvas]');
+        if (!(stage instanceof HTMLCanvasElement)) return false;
+        const ctx = stage.getContext('2d');
+        if (!ctx) return false;
+        const data = ctx.getImageData(0, 0, stage.width, stage.height).data;
+        for (let i = 0; i < data.length; i += 4) {
+          if (
+            (data[i] === 255 && data[i + 1] === 122 && data[i + 2] === 69) ||
+            (data[i] === 255 && data[i + 1] === 209 && data[i + 2] === 102) ||
+            (data[i] === 142 && data[i + 1] === 202 && data[i + 2] === 230)
+          ) {
+            return true;
+          }
+        }
+        return false;
+      },
+      null,
+      { timeout: 15000 },
+    );
     const [frameDownload] = await Promise.all([page.waitForEvent('download'), page.locator('[data-testid=export-frame-btn]').click()]);
     const framePath = join(outDir, 'frame-export.png');
     await frameDownload.saveAs(framePath);
