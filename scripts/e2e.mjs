@@ -535,7 +535,9 @@ async function main() {
     .locator('[data-testid=depth-progress]')
     .isVisible()
     .catch(() => false);
-  const earlyDepthReady = /da2-vits|da3-small/.test(await lineOf(page, 'depth-source-line'));
+  const earlyDepthReady =
+    (await page.locator('[data-testid=depth-source-line]').count()) > 0 &&
+    /da2-vits|da3-small/.test(await lineOf(page, 'depth-source-line'));
   check(
     'import immediately shows source in viewport while inference runs',
     earlyGrid.some((v, i) => i % 4 === 3 && v > 0) && (earlyProgressVisible || earlyDepthReady),
