@@ -130,6 +130,9 @@ export interface RigConstraint {
   boneId: string;
   targetBoneId?: string;
   targetSocketId?: string;
+  /** Optional explicit IK target in node-local coordinates (v0.11 two-bone IK). */
+  targetX?: number;
+  targetY?: number;
   minDeg?: number;
   maxDeg?: number;
   minValue?: number;
@@ -875,7 +878,7 @@ function sanitizeRigs(input: unknown, path: string, nodes: ObjectNode[], strict:
               if (strict) fail(`${cp}.targetSocketId`, `socket "${targetSocketId}" does not exist.`);
             } else constraint.targetSocketId = targetSocketId;
           }
-          for (const key of ['minDeg', 'maxDeg', 'minValue', 'maxValue'] as const) {
+          for (const key of ['minDeg', 'maxDeg', 'minValue', 'maxValue', 'targetX', 'targetY'] as const) {
             if (rc[key] !== undefined) constraint[key] = finite(rc[key], `${cp}.${key}`, strict, 0);
           }
           for (const [minKey, maxKey] of [
@@ -917,9 +920,12 @@ function sanitizeRigs(input: unknown, path: string, nodes: ObjectNode[], strict:
             if (strict) fail(`${kp}.boneIds`, 'must be a non-empty array.');
             continue;
           }
+          if (rk.boneIds.length > 64) {
+            if (strict) fail(`${kp}.boneIds`, 'exceeds 64 bones.');
+          }
           const chainBoneIds: string[] = [];
           let valid = true;
-          for (let b = 0; b < rk.boneIds.length; b++) {
+          for (let b = 0; b < Math.min(64, rk.boneIds.length); b++) {
             const bid = requireId(rk.boneIds[b], `${kp}.boneIds[${b}]`, strict, '');
             if (!boneIds.has(bid)) {
               if (strict) fail(`${kp}.boneIds[${b}]`, `bone "${bid}" does not exist.`);
@@ -978,7 +984,9 @@ function sanitizeRigs(input: unknown, path: string, nodes: ObjectNode[], strict:
         }
         const vertices: RigMeshVertex[] = [];
         const vertexIds = new Set<string>();
-        for (let v = 0; v < Math.min(MAX_RIG_VERTICES, rm.vertices.length); v++) {
+        const vertexRemap = new Map<number, number>();
+        const rawVertexCount = Math.min(MAX_RIG_VERTICES, rm.vertices.length);
+        for (let v = 0; v < rawVertexCount; v++) {
           const vp = `${mp}.vertices[${v}]`;
           const rv = requireRecord(rm.vertices[v], vp, strict);
           const vid = requireId(rv.id, `${vp}.id`, strict, `vertex:invalid-${v}`);
@@ -992,9 +1000,10 @@ function sanitizeRigs(input: unknown, path: string, nodes: ObjectNode[], strict:
             continue;
           }
           const weights: Array<{ boneId: string; weight: number }> = [];
+          const influenceBones = new Set<string>();
           let weightSum = 0;
           let valid = true;
-          for (let w = 0; w < rv.weights.length; w++) {
+          for (let w = 0; w < Math.min(8, rv.weights.length); w++) {
             const wp = `${vp}.weights[${w}]`;
             const rw = requireRecord(rv.weights[w], wp, strict);
             const wb = requireId(rw.boneId, `${wp}.boneId`, strict, '');
@@ -1003,6 +1012,12 @@ function sanitizeRigs(input: unknown, path: string, nodes: ObjectNode[], strict:
               valid = false;
               break;
             }
+            if (influenceBones.has(wb)) {
+              if (strict) fail(`${wp}.boneId`, `duplicate bone influence "${wb}" on one vertex.`);
+              valid = false;
+              break;
+            }
+            influenceBones.add(wb);
             const weight = finite(rw.weight, `${wp}.weight`, strict, 0);
             if (strict && (weight <= 0 || weight > 1)) fail(`${wp}.weight`, 'must be in (0, 1].');
             weightSum += weight;
@@ -1014,6 +1029,7 @@ function sanitizeRigs(input: unknown, path: string, nodes: ObjectNode[], strict:
             continue;
           }
           if (strict && Math.abs(weightSum - 1) > 0.02) fail(`${vp}.weights`, 'weights must sum to 1.');
+          vertexRemap.set(v, vertices.length);
           vertices.push({ id: vid, x: finite(rv.x, `${vp}.x`, strict, 0), y: finite(rv.y, `${vp}.y`, strict, 0), weights });
         }
         const triangles: Array<[number, number, number]> = [];
@@ -1025,13 +1041,29 @@ function sanitizeRigs(input: unknown, path: string, nodes: ObjectNode[], strict:
           }
           for (let t = 0; t < Math.min(MAX_RIG_TRIANGLES, rm.triangles.length); t++) {
             const tri = rm.triangles[t];
-            if (!Array.isArray(tri) || tri.length !== 3 || tri.some((idx) => !Number.isInteger(idx) || idx < 0 || idx >= vertices.length)) {
+            if (!Array.isArray(tri) || tri.length !== 3 || tri.some((idx) => !Number.isInteger(idx) || idx < 0 || idx >= rawVertexCount)) {
               if (strict) fail(`${mp}.triangles[${t}]`, 'must contain three valid vertex indices.');
               continue;
             }
-            const [a, b, c] = tri as [number, number, number];
+            const [rawA, rawB, rawC] = tri as [number, number, number];
+            const a = vertexRemap.get(rawA);
+            const b = vertexRemap.get(rawB);
+            const c = vertexRemap.get(rawC);
+            if (a === undefined || b === undefined || c === undefined) {
+              // Lenient repair dropped an invalid vertex referenced by this triangle.
+              if (strict) fail(`${mp}.triangles[${t}]`, 'triangle references a dropped vertex.');
+              continue;
+            }
             if (a === b || b === c || a === c) {
               if (strict) fail(`${mp}.triangles[${t}]`, 'triangle indices must be distinct.');
+              continue;
+            }
+            const va = vertices[a];
+            const vb = vertices[b];
+            const vc = vertices[c];
+            const area2 = (vb.x - va.x) * (vc.y - va.y) - (vb.y - va.y) * (vc.x - va.x);
+            if (!Number.isFinite(area2) || Math.abs(area2) < 1e-9) {
+              if (strict) fail(`${mp}.triangles[${t}]`, 'triangle has zero area.');
               continue;
             }
             triangles.push([a, b, c]);

@@ -16,6 +16,8 @@ import {
 } from './sceneGraph';
 import { sanitizeOrbit as sanitizeOrbitCamera, type OrbitSettings } from '../renderer/orbitCamera';
 import { validateRig } from './rigTemplates';
+import { evaluateSkeleton, type BoneWorldTransform, type DeformedMeshVertex, type IkReachResult } from './skeletal';
+import type { DeformationMode } from './sceneGraph';
 
 export interface EvaluatedNode {
   id: string;
@@ -29,14 +31,46 @@ export interface EvaluatedNode {
 }
 
 export interface EvaluatedBone {
+  /** Raw pose value (bind + delta); kept for v0.10-compatible track inspection. */
   x: number;
   y: number;
   rotationDeg: number;
+  bindX: number;
+  bindY: number;
+  bindRotationDeg: number;
+  deltaX: number;
+  deltaY: number;
+  deltaRotationDeg: number;
+  worldX: number;
+  worldY: number;
+  worldRotationDeg: number;
+  world: Matrix2D;
+  bindWorld: Matrix2D;
+  inverseBind: Matrix2D;
+  length: number;
+  rotationLimits: [number, number] | null;
+  translationLimits: [number, number] | null;
+}
+
+export interface EvaluatedMesh {
+  id: string;
+  implicit: boolean;
+  deformationMode: DeformationMode;
+  vertices: DeformedMeshVertex[];
+  triangles: Array<[number, number, number]>;
+  bindPose: boolean;
 }
 
 export interface EvaluatedRig {
   bones: Record<string, EvaluatedBone>;
+  /** Vertex positions before/without skinning (includes mesh tracks); v0.10-compatible. */
   meshVertices: Record<string, { x: number; y: number }>;
+  /** Post-skinning node-local vertex positions keyed by vertex id. */
+  deformedVertices: Record<string, { x: number; y: number }>;
+  /** Effective render mesh (stored or deterministic implicit rigid mesh). */
+  mesh: EvaluatedMesh;
+  /** Two-bone IK reachability results for active ik-chain constraints. */
+  ik: Record<string, IkReachResult>;
 }
 
 export interface EvaluatedState {
@@ -210,10 +244,37 @@ export function evaluateAnimation(scene: AnimationScene, clipId: string | null, 
   const rigs: Record<string, EvaluatedRig> = {};
   for (const rig of scene.rigs) {
     const bones: Record<string, EvaluatedBone> = {};
-    for (const bone of rig.bones) bones[bone.id] = { x: bone.x, y: bone.y, rotationDeg: bone.rotationDeg };
+    for (const bone of rig.bones) {
+      bones[bone.id] = {
+        x: bone.x,
+        y: bone.y,
+        rotationDeg: bone.rotationDeg,
+        bindX: bone.bindX,
+        bindY: bone.bindY,
+        bindRotationDeg: bone.bindRotationDeg,
+        deltaX: 0,
+        deltaY: 0,
+        deltaRotationDeg: 0,
+        worldX: bone.bindX,
+        worldY: bone.bindY,
+        worldRotationDeg: bone.bindRotationDeg,
+        world: { a: 1, b: 0, c: 0, d: 1, e: bone.bindX, f: bone.bindY },
+        bindWorld: { a: 1, b: 0, c: 0, d: 1, e: bone.bindX, f: bone.bindY },
+        inverseBind: { a: 1, b: 0, c: 0, d: 1, e: -bone.bindX, f: -bone.bindY },
+        length: bone.length,
+        rotationLimits: null,
+        translationLimits: null,
+      };
+    }
     const meshVertices: Record<string, { x: number; y: number }> = {};
     for (const vertex of rig.mesh?.vertices ?? []) meshVertices[vertex.id] = { x: vertex.x, y: vertex.y };
-    rigs[rig.id] = { bones, meshVertices };
+    rigs[rig.id] = {
+      bones,
+      meshVertices,
+      deformedVertices: {},
+      mesh: { id: `mesh:pending:${rig.id}`, implicit: true, deformationMode: 'rigid', vertices: [], triangles: [], bindPose: true },
+      ik: {},
+    };
   }
   const camera: OrbitSettings = { ...scene.camera };
   const applyTrack = (track: AnimationTrack): void => {
@@ -289,6 +350,59 @@ export function evaluateAnimation(scene: AnimationScene, clipId: string | null, 
   };
   for (const node of scene.nodes) computeWorld(node.id, new Set());
   const sanitizedCamera = sanitizeOrbitCamera(camera);
+  // Evaluate final hierarchical skeleton, constraints, IK and weighted skinning
+  // after all tracks and node world transforms have been sampled.
+  const nodeById = new Map(scene.nodes.map((node) => [node.id, node]));
+  for (const rigDef of scene.rigs) {
+    const nodeDef = nodeById.get(rigDef.nodeId);
+    if (!nodeDef) throw new Error(`Rig "${rigDef.id}" targets missing node "${rigDef.nodeId}".`);
+    const evaluatedRig = rigs[rigDef.id];
+    const poseValues: Record<string, { x: number; y: number; rotationDeg: number }> = {};
+    for (const bone of rigDef.bones) {
+      const pose = evaluatedRig.bones[bone.id];
+      poseValues[bone.id] = { x: pose.x, y: pose.y, rotationDeg: pose.rotationDeg };
+    }
+    const overrides: Record<string, { x: number; y: number }> = {};
+    for (const vertex of rigDef.mesh?.vertices ?? []) {
+      const current = evaluatedRig.meshVertices[vertex.id];
+      if (current) overrides[vertex.id] = current;
+    }
+    const skeletal = evaluateSkeleton(rigDef, nodeDef, poseValues, { vertexOverrides: overrides });
+    for (const bone of rigDef.bones) {
+      const world = skeletal.bones[bone.id] as BoneWorldTransform | undefined;
+      const target = evaluatedRig.bones[bone.id];
+      if (!world || !target) continue;
+      target.bindX = world.bindX;
+      target.bindY = world.bindY;
+      target.bindRotationDeg = world.bindRotationDeg;
+      target.deltaX = world.deltaX;
+      target.deltaY = world.deltaY;
+      target.deltaRotationDeg = world.deltaRotationDeg;
+      target.worldX = world.worldX;
+      target.worldY = world.worldY;
+      target.worldRotationDeg = world.worldRotationDeg;
+      target.world = world.world;
+      target.bindWorld = world.bindWorld;
+      target.inverseBind = world.inverseBind;
+      target.length = world.length;
+      target.rotationLimits = world.rotationLimits;
+      target.translationLimits = world.translationLimits;
+    }
+    const deformedVertices: Record<string, { x: number; y: number }> = {};
+    for (const vertex of skeletal.deformed) {
+      deformedVertices[vertex.id] = { x: vertex.x, y: vertex.y };
+    }
+    evaluatedRig.deformedVertices = deformedVertices;
+    evaluatedRig.mesh = {
+      id: skeletal.mesh.id,
+      implicit: skeletal.implicitMesh,
+      deformationMode: skeletal.mesh.deformationMode,
+      vertices: skeletal.deformed,
+      triangles: skeletal.mesh.triangles.map((triangle) => [...triangle] as [number, number, number]),
+      bindPose: skeletal.bindPose,
+    };
+    evaluatedRig.ik = skeletal.ikResults;
+  }
   const events = clip
     ? clip.events.filter((event) => event.time <= clipTime + 1e-9).sort((a, b) => a.time - b.time || a.id.localeCompare(b.id))
     : [];
@@ -336,9 +450,26 @@ function allEvaluatedNumbersFinite(state: EvaluatedState): boolean {
   for (const rig of Object.values(state.rigs)) {
     for (const bone of Object.values(rig.bones)) {
       if (!Number.isFinite(bone.x) || !Number.isFinite(bone.y) || !Number.isFinite(bone.rotationDeg)) return false;
+      if (
+        !Number.isFinite(bone.worldX) ||
+        !Number.isFinite(bone.worldY) ||
+        !Number.isFinite(bone.worldRotationDeg) ||
+        !Number.isFinite(bone.world.a) ||
+        !Number.isFinite(bone.world.f)
+      ) {
+        return false;
+      }
     }
     for (const vertex of Object.values(rig.meshVertices)) {
       if (!Number.isFinite(vertex.x) || !Number.isFinite(vertex.y)) return false;
+    }
+    for (const vertex of rig.mesh.vertices) {
+      if (!Number.isFinite(vertex.x) || !Number.isFinite(vertex.y) || !Number.isFinite(vertex.bindX) || !Number.isFinite(vertex.bindY)) {
+        return false;
+      }
+    }
+    for (const ik of Object.values(rig.ik)) {
+      if (!Number.isFinite(ik.errorPx) || !Number.isFinite(ik.requested.x) || !Number.isFinite(ik.requested.y)) return false;
     }
   }
   const camera = state.camera as unknown as Record<string, unknown>;

@@ -15,8 +15,9 @@ import {
 } from '../state/project';
 import { DEFAULT_ORBIT, type OrbitSettings } from '../renderer/orbitCamera';
 import { DEFAULT_THEME } from '../theme/themes';
-import { AnimationStage } from './AnimationStage';
-import { renderAnimationFrameCanvas } from './renderScene';
+import { AnimationStage, type RigEditMode } from './AnimationStage';
+import { RigEditorPanel, type RigApplyMeta, type RigApplyResult } from './RigEditorPanel';
+import { renderAnimationFrameCanvas, sourceCanvasFor } from './renderScene';
 import { sanitizeAnimationBundle, type AnimationDerivedAsset } from './persistence';
 import {
   attachNode,
@@ -36,6 +37,7 @@ import {
   setNodeTransform,
   setNodeValidationState,
   setNodeVisibility,
+  setSceneCamera,
   setSelectedClip as setSceneSelectedClip,
   type AnimationScene,
   type KeyframeInterpolation,
@@ -44,15 +46,21 @@ import {
   type SceneNodeCategory,
   type ValidationState,
 } from './sceneGraph';
-import { RIG_TEMPLATES, attachRigForNode, selectRigTemplateForCategory, validateRig, type RigTemplateId } from './rigTemplates';
+import { RIG_TEMPLATES, attachRigForNode, selectRigTemplateForCategory, type RigTemplateId } from './rigTemplates';
+import { moveBoneJoint, setBonePose, setIkTarget } from './rigEditing';
 import { evaluateAnimation, type EvaluatedState } from './evaluator';
 import {
+  CAMERA_RECORDABLE_PROPERTIES,
   beginRecording,
   createEmptyClip,
   finalizeRecording,
+  recordBonePoseAt,
+  recordCameraPoseAt,
   recordNodeTransformAt,
+  recordTrackKey,
   setClipLoop,
   setKeyframeInterpolation,
+  type CameraRecordableProperty,
 } from './recording';
 import {
   MAX_EXTRACTION_PIXELS,
@@ -100,6 +108,30 @@ interface TurntableUrls {
   front: string;
   views: string[];
 }
+
+interface CameraControlSpec {
+  prop: CameraRecordableProperty;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  testId: string;
+}
+
+const CAMERA_PRIMARY_CONTROLS: CameraControlSpec[] = [
+  { prop: 'panX', label: 'Pan X', min: -2, max: 2, step: 0.01, testId: 'camera-panX-input' },
+  { prop: 'panY', label: 'Pan Y', min: -2, max: 2, step: 0.01, testId: 'camera-panY-input' },
+  { prop: 'zoom', label: 'Zoom', min: 0.5, max: 3, step: 0.05, testId: 'camera-zoom-input' },
+  { prop: 'rollDeg', label: 'Roll?', min: -25, max: 25, step: 1, testId: 'camera-rollDeg-input' },
+  { prop: 'fovDeg', label: 'FOV?', min: 20, max: 70, step: 1, testId: 'camera-fovDeg-input' },
+];
+const CAMERA_ADVANCED_CONTROLS: CameraControlSpec[] = [
+  { prop: 'yawDeg', label: 'Yaw? (flat foreshorten)', min: -75, max: 75, step: 1, testId: 'camera-yawDeg-input' },
+  { prop: 'pitchDeg', label: 'Pitch? (flat foreshorten)', min: -60, max: 60, step: 1, testId: 'camera-pitchDeg-input' },
+  { prop: 'targetX', label: 'Target X', min: -2, max: 2, step: 0.01, testId: 'camera-targetX-input' },
+  { prop: 'targetY', label: 'Target Y', min: -2, max: 2, step: 0.01, testId: 'camera-targetY-input' },
+  { prop: 'targetZ', label: 'Target Z (scale)', min: -2, max: 2, step: 0.01, testId: 'camera-targetZ-input' },
+];
 
 function notifyError(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -390,7 +422,7 @@ export function AnimationWorkspace() {
   const [pickMode, setPickMode] = useState<'key' | 'point'>('key');
   const [rigTemplate, setRigTemplate] = useState<RigTemplateId | ''>('');
   const [rigMode, setRigMode] = useState<'rigid-cutout' | 'hybrid' | 'weighted-mesh'>('rigid-cutout');
-  const [rigMeshRes, setRigMeshRes] = useState(3);
+  const [rigMeshRes, setRigMeshRes] = useState(8);
   const [attachTargetId, setAttachTargetId] = useState('');
   const [turntableCount, setTurntableCount] = useState<TurntableViewCount>(8);
   const [turntableSpan, setTurntableSpan] = useState(35);
@@ -398,6 +430,11 @@ export function AnimationWorkspace() {
   const [turntableError, setTurntableError] = useState<string | null>(null);
   const [turntableResult, setTurntableResult] = useState<TurntableCaptureResult | null>(null);
   const [projectBusy, setProjectBusy] = useState(false);
+  const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
+  const [selectedIkChainId, setSelectedIkChainId] = useState<string | null>(null);
+  const [rigEditMode, setRigEditMode] = useState<RigEditMode>('pose');
+  const [showInfluence, setShowInfluence] = useState(false);
+  const [exportSequenceBusy, setExportSequenceBusy] = useState(false);
 
   const sceneRef = useRef<AnimationScene | null>(scene);
   const projectRef = useRef<WorkspaceProject | null>(project);
@@ -413,6 +450,15 @@ export function AnimationWorkspace() {
   const turntableTokenRef = useRef(0);
   const turntableAbortRef = useRef<AbortController | null>(null);
   const dragRef = useRef<{ nodeId: string; beforeScene: AnimationScene; initialTransform: NodeTransform } | null>(null);
+  const boneDragRef = useRef<{ rigId: string; boneId: string; beforeScene: AnimationScene } | null>(null);
+  const jointDragRef = useRef<{ rigId: string; boneId: string; beforeScene: AnimationScene } | null>(null);
+  const ikDragRef = useRef<{ rigId: string; chainId: string; beforeScene: AnimationScene } | null>(null);
+  const recordTargetIdsRef = useRef<Set<string>>(new Set());
+  const recordBoneBaselinesRef = useRef<Map<string, { x: number; y: number; rotationDeg: number }>>(new Map());
+  const recordCameraStartRef = useRef<OrbitSettings | null>(null);
+  const lastBoneKeyTimeRef = useRef<number>(-1);
+  const exportSequenceTokenRef = useRef(0);
+  const exportSequenceBusyRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sourceInputRef = useRef<HTMLInputElement | null>(null);
   const depthInputRef = useRef<HTMLInputElement | null>(null);
@@ -425,11 +471,18 @@ export function AnimationWorkspace() {
   isRecordingRef.current = isRecording;
   autoKeyRef.current = autoKey;
 
+  const abortExportSequence = () => {
+    exportSequenceTokenRef.current++;
+    exportSequenceBusyRef.current = false;
+    setExportSequenceBusy(false);
+  };
+
   const cancelPendingWork = () => {
     asyncTokenRef.current++;
     turntableTokenRef.current++;
     turntableAbortRef.current?.abort();
     turntableAbortRef.current = null;
+    abortExportSequence();
     setProjectBusy(false);
     setTurntableBusy(false);
   };
@@ -440,6 +493,8 @@ export function AnimationWorkspace() {
       turntableTokenRef.current++;
       turntableAbortRef.current?.abort();
       turntableAbortRef.current = null;
+      exportSequenceTokenRef.current++;
+      exportSequenceBusyRef.current = false;
     },
     [],
   );
@@ -486,6 +541,18 @@ export function AnimationWorkspace() {
     setIsRecording(false);
     isRecordingRef.current = false;
     setRecordElapsed(0);
+    setSelectedBoneId(null);
+    setSelectedIkChainId(null);
+    setRigEditMode('pose');
+    setShowInfluence(false);
+    recordTargetIdsRef.current.clear();
+    recordBoneBaselinesRef.current.clear();
+    recordCameraStartRef.current = null;
+    lastBoneKeyTimeRef.current = -1;
+    dragRef.current = null;
+    boneDragRef.current = null;
+    jointDragRef.current = null;
+    ikDragRef.current = null;
     setExtractionDraft(null);
     setApprovals({});
     setTurntableResult(null);
@@ -518,6 +585,20 @@ export function AnimationWorkspace() {
     setPlayhead(0);
     setIsPlaying(false);
     setIsRecording(false);
+    isRecordingRef.current = false;
+    setRecordElapsed(0);
+    setSelectedBoneId(null);
+    setSelectedIkChainId(null);
+    setRigEditMode('pose');
+    setShowInfluence(false);
+    recordTargetIdsRef.current.clear();
+    recordBoneBaselinesRef.current.clear();
+    recordCameraStartRef.current = null;
+    lastBoneKeyTimeRef.current = -1;
+    dragRef.current = null;
+    boneDragRef.current = null;
+    jointDragRef.current = null;
+    ikDragRef.current = null;
     setExtractionDraft(null);
     setApprovals({});
     setTurntableResult(null);
@@ -765,14 +846,15 @@ export function AnimationWorkspace() {
         ? evaluateAnimation(currentScene, null, 0)
         : evaluateAnimation(currentScene, currentScene.selectedClipId ?? null, playheadRef.current);
       const frameCanvas = renderAnimationFrameCanvas(currentScene, evaluatedFrame, assetsRef.current, currentProject.source);
-      const exportedPlayhead = playheadRef.current;
+      const exportedTime = evaluatedFrame.clipTime;
+      const recordingNote = isRecordingRef.current ? ' (recording base pose)' : '';
       frameCanvas.toBlob((blob) => {
         if (!blob) {
           notify('error', 'Could not encode the current animation frame.');
           return;
         }
-        downloadBlob(blob, `${baseName(currentProject.source)}-frame-${exportedPlayhead.toFixed(2)}.png`);
-        notify('success', `Exported overlay-free frame at ${formatSeconds(exportedPlayhead)}.`);
+        downloadBlob(blob, `${baseName(currentProject.source)}-frame-${exportedTime.toFixed(2)}.png`);
+        notify('success', `Exported overlay-free frame at ${formatSeconds(exportedTime)}${recordingNote}.`);
       }, 'image/png');
     } catch (err) {
       notify('error', notifyError(err));
@@ -998,9 +1080,13 @@ export function AnimationWorkspace() {
       const first = bundle.scene.nodes.find(
         (n) => n.role === 'object' && approvedIds.some((id) => draft.proposals.find((p) => p.id === id)?.nodeId === n.id),
       );
+      abortExportSequence();
       setSelectedId(first?.id ?? null);
       selectedRef.current = first?.id ?? null;
+      setSelectedBoneId(null);
+      setSelectedIkChainId(null);
       setPlayhead(0);
+      playheadRef.current = 0;
       setTurntableResult(null);
       const background = bundle.scene.nodes.find((n) => n.role === 'background');
       notify(
@@ -1024,7 +1110,7 @@ export function AnimationWorkspace() {
     const currentClipId = next.selectedClipId;
     if ((recording || shouldAutoKey) && currentClipId) {
       try {
-        const time = recording ? Math.max(0, (performance.now() - recordStartRef.current) / 1000) : playheadRef.current;
+        const time = recordTimeNow();
         if (recording) recordNodeIdsRef.current.add(nodeId);
         return recordNodeTransformAt(next, currentClipId, nodeId, time);
       } catch (err) {
@@ -1059,6 +1145,304 @@ export function AnimationWorkspace() {
     } catch (err) {
       notify('error', `${label}: ${notifyError(err)}`);
     }
+  };
+
+  const recordTimeNow = (): number => {
+    const raw = isRecordingRef.current ? Math.max(0, (performance.now() - recordStartRef.current) / 1000) : playheadRef.current;
+    // Clip/key timestamps are bounded to 3600 s; clamp late keys instead of throwing away pose edits.
+    return Math.min(3600, Math.max(0, raw));
+  };
+
+  const boneTrackExists = (sceneNow: AnimationScene, clipId: string, rigId: string, boneId: string, property: string): boolean => {
+    const clip = sceneNow.clips.find((c) => c.id === clipId);
+    const wireProperty = `bone:${boneId.replace(/^bone:/, '')}:${property}`;
+    return Boolean(clip?.tracks.some((t) => t.kind === 'bone' && t.targetId === rigId && t.property === wireProperty));
+  };
+
+  const cameraTrackExists = (sceneNow: AnimationScene, clipId: string, property: string): boolean => {
+    const clip = sceneNow.clips.find((c) => c.id === clipId);
+    return Boolean(clip?.tracks.some((t) => t.kind === 'camera' && t.targetId === 'scene:camera' && t.property === property));
+  };
+
+  const recordBoneChange = (
+    next: AnimationScene,
+    meta: { rigId: string; boneId: string; properties: Array<'rotationDeg' | 'x' | 'y'> },
+  ): AnimationScene => {
+    const recording = isRecordingRef.current;
+    const shouldAutoKey = autoKeyRef.current;
+    const clipId = next.selectedClipId;
+    if (!clipId || !(recording || shouldAutoKey)) return next;
+    let out = next;
+    const time = recordTimeNow();
+    const rig = out.rigs.find((r) => r.id === meta.rigId);
+    const bone = rig?.bones.find((b) => b.id === meta.boneId);
+    if (!bone) return out;
+    const baselineKey = `${meta.rigId}|${meta.boneId}`;
+    const baseline = recordBoneBaselinesRef.current.get(baselineKey) ?? {
+      x: bone.bindX,
+      y: bone.bindY,
+      rotationDeg: bone.bindRotationDeg,
+    };
+    for (const property of meta.properties) {
+      if (recording && !boneTrackExists(out, clipId, meta.rigId, meta.boneId, property)) {
+        out = recordTrackKey(
+          out,
+          clipId,
+          { kind: 'bone', targetId: meta.rigId, property: `bone:${meta.boneId.replace(/^bone:/, '')}:${property}` },
+          0,
+          baseline[property],
+        );
+      }
+      out = recordBonePoseAt(out, clipId, meta.rigId, meta.boneId, time, [property]);
+    }
+    if (recording) recordTargetIdsRef.current.add(meta.rigId);
+    return out;
+  };
+
+  const recordCameraChange = (next: AnimationScene, properties: string[]): AnimationScene => {
+    const recording = isRecordingRef.current;
+    const shouldAutoKey = autoKeyRef.current;
+    const clipId = next.selectedClipId;
+    if (!clipId || !(recording || shouldAutoKey)) return next;
+    const allowed = properties.filter((p): p is CameraRecordableProperty =>
+      (CAMERA_RECORDABLE_PROPERTIES as readonly string[]).includes(p),
+    );
+    if (allowed.length === 0) return next;
+    let out = next;
+    const time = recordTimeNow();
+    const startCamera = recordCameraStartRef.current ?? next.camera;
+    for (const property of allowed) {
+      if (recording && !cameraTrackExists(out, clipId, property)) {
+        out = recordTrackKey(out, clipId, { kind: 'camera', targetId: 'scene:camera', property }, 0, startCamera[property]);
+      }
+      out = recordCameraPoseAt(out, clipId, time, out.camera, [property]);
+    }
+    if (recording) recordTargetIdsRef.current.add('scene:camera');
+    return out;
+  };
+
+  const applySceneChange = (label: string, updater: (current: AnimationScene) => AnimationScene, meta?: RigApplyMeta): RigApplyResult => {
+    const current = sceneRef.current;
+    if (!current) return { ok: false, error: 'No animation scene is loaded.' };
+    try {
+      let next = updater(current);
+      if (meta?.recordBone) next = recordBoneChange(next, meta.recordBone);
+      commitScene(next);
+      return { ok: true };
+    } catch (err) {
+      const message = notifyError(err);
+      notify('error', `${label}: ${message}`);
+      return { ok: false, error: message };
+    }
+  };
+
+  const mutateCamera = (patch: Partial<OrbitSettings>) => {
+    const current = sceneRef.current;
+    if (!current) return;
+    try {
+      let next = setSceneCamera(current, patch);
+      next = recordCameraChange(next, Object.keys(patch));
+      commitScene(next);
+    } catch (err) {
+      notify('error', `Camera: ${notifyError(err)}`);
+    }
+  };
+
+  const handleBoneDragStart = (rigId: string, boneId: string): boolean => {
+    const current = sceneRef.current;
+    if (!current) return false;
+    const rig = current.rigs.find((r) => r.id === rigId);
+    const node = rig ? current.nodes.find((n) => n.id === rig.nodeId) : null;
+    if (!rig || !node || !rig.bones.some((b) => b.id === boneId)) return false;
+    if (node.locked) {
+      notify('warning', 'Unlock the object before posing its rig.');
+      return false;
+    }
+    const activeIk = rig.constraints.find((c) => c.type === 'ik-chain');
+    if (activeIk) {
+      const chain = rig.ikChains.find(
+        (c) => c.boneIds[0] === activeIk.boneId && (c.targetSocketId ?? null) === (activeIk.targetSocketId ?? null),
+      );
+      if (chain?.boneIds.includes(boneId)) {
+        notify(
+          'warning',
+          `Bone ${boneId.replace(/^bone:/, '')} is driven by an enabled IK chain; drag the green target or disable IK to rotate it directly.`,
+        );
+        return false;
+      }
+    }
+    boneDragRef.current = { rigId, boneId, beforeScene: current };
+    return true;
+  };
+
+  const handleBoneDragMove = (rigId: string, boneId: string, rotationDeg: number) => {
+    const current = sceneRef.current;
+    const drag = boneDragRef.current;
+    if (!current || !drag || drag.rigId !== rigId || drag.boneId !== boneId) return;
+    try {
+      const next = setBonePose(current, rigId, boneId, { rotationDeg });
+      sceneRef.current = next;
+      setScene(next);
+    } catch (err) {
+      notify('error', notifyError(err));
+    }
+  };
+
+  const handleBoneDragEnd = (rigId: string, boneId: string, moved: boolean) => {
+    const drag = boneDragRef.current;
+    boneDragRef.current = null;
+    const current = sceneRef.current;
+    if (!drag || !current || !moved) return;
+    try {
+      const next = recordBoneChange(current, { rigId, boneId, properties: ['rotationDeg'] });
+      setPast((p) => [...p.slice(-39), drag.beforeScene]);
+      setFuture([]);
+      sceneRef.current = next;
+      setScene(next);
+      setDirty(true);
+      setSelectedBoneId(boneId);
+      setStatus(`Bone pose edited ? ${boneId.replace(/^bone:/, '')}`);
+    } catch (err) {
+      notify('error', notifyError(err));
+    }
+  };
+
+  const handleJointDragStart = (rigId: string, boneId: string): boolean => {
+    const current = sceneRef.current;
+    if (!current) return false;
+    const rig = current.rigs.find((r) => r.id === rigId);
+    const node = rig ? current.nodes.find((n) => n.id === rig.nodeId) : null;
+    if (!rig || !node || !rig.bones.some((b) => b.id === boneId)) return false;
+    if (node.locked) {
+      notify('warning', 'Unlock the object before moving rig joints.');
+      return false;
+    }
+    jointDragRef.current = { rigId, boneId, beforeScene: current };
+    return true;
+  };
+
+  const handleJointDragMove = (rigId: string, boneId: string, x: number, y: number) => {
+    const current = sceneRef.current;
+    const drag = jointDragRef.current;
+    if (!current || !drag || drag.rigId !== rigId || drag.boneId !== boneId) return;
+    try {
+      const next = moveBoneJoint(current, rigId, boneId, x, y);
+      sceneRef.current = next;
+      setScene(next);
+    } catch (err) {
+      notify('error', notifyError(err));
+    }
+  };
+
+  const handleJointDragEnd = (_rigId: string, boneId: string, moved: boolean) => {
+    const drag = jointDragRef.current;
+    jointDragRef.current = null;
+    const current = sceneRef.current;
+    if (!drag || !current || !moved) return;
+    setPast((p) => [...p.slice(-39), drag.beforeScene]);
+    setFuture([]);
+    sceneRef.current = current;
+    setScene(current);
+    setDirty(true);
+    setSelectedBoneId(boneId);
+    notify('info', `Moved bind joint for ${boneId.replace(/^bone:/, '')}; descendants followed and bind pose is preserved.`);
+  };
+
+  const handleIkTargetDragStart = (rigId: string, chainId: string): boolean => {
+    const current = sceneRef.current;
+    if (!current) return false;
+    const rig = current.rigs.find((r) => r.id === rigId);
+    const node = rig ? current.nodes.find((n) => n.id === rig.nodeId) : null;
+    if (!rig || !node) return false;
+    if (node.locked) {
+      notify('warning', 'Unlock the object before moving IK targets.');
+      return false;
+    }
+    ikDragRef.current = { rigId, chainId, beforeScene: current };
+    return true;
+  };
+
+  const handleIkTargetDragMove = (rigId: string, chainId: string, x: number, y: number) => {
+    const current = sceneRef.current;
+    const drag = ikDragRef.current;
+    if (!current || !drag || drag.rigId !== rigId || drag.chainId !== chainId) return;
+    try {
+      const next = setIkTarget(current, rigId, chainId, x, y);
+      sceneRef.current = next;
+      setScene(next);
+    } catch (err) {
+      notify('error', notifyError(err));
+    }
+  };
+
+  const handleIkTargetDragEnd = (_rigId: string, chainId: string, moved: boolean) => {
+    const drag = ikDragRef.current;
+    ikDragRef.current = null;
+    const current = sceneRef.current;
+    if (!drag || !current || !moved) return;
+    setPast((p) => [...p.slice(-39), drag.beforeScene]);
+    setFuture([]);
+    sceneRef.current = current;
+    setScene(current);
+    setDirty(true);
+    setSelectedIkChainId(chainId);
+    notify('info', `Moved IK target for ${chainId}; constraint solved deterministically (rig data, not keyframed).`);
+  };
+
+  const handleExportFrameSequence = () => {
+    const currentScene = sceneRef.current;
+    const currentProject = projectRef.current;
+    if (!currentScene || !currentProject || exportSequenceBusyRef.current) return;
+    const clip = currentScene.selectedClipId ? (currentScene.clips.find((c) => c.id === currentScene.selectedClipId) ?? null) : null;
+    const fps = Math.max(1, Math.round(clip?.frameRate ?? currentScene.frameRate ?? 24));
+    const duration = Math.max(0.1, clip?.duration ?? 1);
+    const frameCount = Math.max(1, Math.min(600, Math.round(duration * fps)));
+    if (Math.round(duration * fps) > 600) {
+      notify('warning', `PNG sequence is bounded to 600 frames; shorten the clip or lower fps (got ${Math.round(duration * fps)}).`);
+      return;
+    }
+    exportSequenceBusyRef.current = true;
+    setExportSequenceBusy(true);
+    const token = ++exportSequenceTokenRef.current;
+    const base = baseName(currentProject.source);
+    const snapshotAssets = assetsRef.current;
+    // Reuse the decoded source, layer canvases and target canvas across frames.
+    const renderOptions = {
+      canvas: document.createElement('canvas'),
+      sourceCanvas: sourceCanvasFor(currentProject.source),
+      layerCache: new Map<string, HTMLCanvasElement>(),
+    };
+    const run = async () => {
+      for (let index = 0; index < frameCount; index++) {
+        if (exportSequenceTokenRef.current !== token) return;
+        const time = index / fps;
+        const evaluatedFrame = evaluateAnimation(currentScene, clip?.id ?? null, time);
+        const canvasEl = renderAnimationFrameCanvas(currentScene, evaluatedFrame, snapshotAssets, currentProject.source, renderOptions);
+        const blob = await new Promise<Blob | null>((resolveBlob) => canvasEl.toBlob(resolveBlob, 'image/png'));
+        if (exportSequenceTokenRef.current !== token) return;
+        if (!blob) throw new Error(`Frame ${index + 1} could not be encoded.`);
+        downloadBlob(blob, `${base}-frame-${String(index + 1).padStart(4, '0')}.png`);
+        if (index < frameCount - 1) {
+          if (frameCount > 1) await new Promise((resolveDelay) => window.setTimeout(resolveDelay, 90));
+          if (exportSequenceTokenRef.current !== token) return;
+        }
+      }
+      if (exportSequenceTokenRef.current !== token) return;
+      notify(
+        'success',
+        `Exported ${frameCount} PNG frame(s) at ${fps} fps from the evaluated scene/rig/camera (no overlays; ${formatSeconds(duration)} clip).`,
+      );
+    };
+    void run()
+      .catch((err) => {
+        if (exportSequenceTokenRef.current === token) notify('error', `PNG sequence export: ${notifyError(err)}`);
+      })
+      .finally(() => {
+        if (exportSequenceTokenRef.current === token) {
+          exportSequenceBusyRef.current = false;
+          setExportSequenceBusy(false);
+        }
+      });
   };
 
   const handleNodeDragStart = (nodeId: string): boolean => {
@@ -1109,6 +1493,10 @@ export function AnimationWorkspace() {
   };
 
   const handleUndo = () => {
+    if (isRecordingRef.current) {
+      notify('warning', 'Stop recording before undoing.');
+      return;
+    }
     const current = sceneRef.current;
     if (!current || past.length === 0) return;
     const previous = past[past.length - 1];
@@ -1129,6 +1517,10 @@ export function AnimationWorkspace() {
   };
 
   const handleRedo = () => {
+    if (isRecordingRef.current) {
+      notify('warning', 'Stop recording before redoing.');
+      return;
+    }
     const current = sceneRef.current;
     if (!current || future.length === 0) return;
     const next = future[0];
@@ -1149,6 +1541,10 @@ export function AnimationWorkspace() {
   };
 
   const handleClipSelect = (clipId: string) => {
+    if (isRecordingRef.current) {
+      notify('warning', 'Stop recording before switching clips.');
+      return;
+    }
     const current = sceneRef.current;
     if (!current) return;
     try {
@@ -1165,6 +1561,10 @@ export function AnimationWorkspace() {
   };
 
   const handleNewClip = () => {
+    if (isRecordingRef.current) {
+      notify('warning', 'Stop recording before creating a new clip.');
+      return;
+    }
     const current = sceneRef.current;
     if (!current) return;
     try {
@@ -1197,8 +1597,8 @@ export function AnimationWorkspace() {
     }
     try {
       const elapsed = Math.max(0.1, (performance.now() - recordStartRef.current) / 1000);
-      const nodeIds = [...recordNodeIdsRef.current];
-      let next = finalizeRecording(current, clipId, elapsed, nodeIds.length > 0 ? nodeIds : undefined);
+      const targetIds = new Set<string>([...recordTargetIdsRef.current, ...recordNodeIdsRef.current]);
+      let next = finalizeRecording(current, clipId, elapsed, targetIds.size > 0 ? [...targetIds] : undefined);
       next = setClipLoop(next, clipId, next.clips.find((c) => c.id === clipId)?.loop ?? false);
       commitScene(next);
       const clip = next.clips.find((c) => c.id === clipId);
@@ -1236,16 +1636,27 @@ export function AnimationWorkspace() {
     }
     try {
       const existing = current.selectedClipId ? current.clips.find((c) => c.id === current.selectedClipId) : null;
-      const clipId = existing?.id ?? uniqueClipId(current);
+      const reuseEmpty = Boolean(existing && existing.tracks.length === 0);
+      const clipId = reuseEmpty && existing ? existing.id : uniqueClipId(current);
       let next = beginRecording(current, {
         clipId,
         nodeIds: [node.id],
-        name: existing?.name ?? 'Recorded motion',
+        name: reuseEmpty && existing ? existing.name : 'Recorded motion',
         frameRate: current.frameRate,
         loop: false,
       });
       commitScene(next);
+      const baselines = new Map<string, { x: number; y: number; rotationDeg: number }>();
+      for (const rig of next.rigs) {
+        for (const bone of rig.bones) {
+          baselines.set(`${rig.id}|${bone.id}`, { x: bone.x, y: bone.y, rotationDeg: bone.rotationDeg });
+        }
+      }
       recordNodeIdsRef.current = new Set([node.id]);
+      recordTargetIdsRef.current = new Set([node.id]);
+      recordBoneBaselinesRef.current = baselines;
+      recordCameraStartRef.current = { ...next.camera };
+      lastBoneKeyTimeRef.current = -1;
       recordStartRef.current = performance.now();
       setRecordElapsed(0);
       setPlayhead(0);
@@ -1253,7 +1664,15 @@ export function AnimationWorkspace() {
       setIsPlaying(false);
       setIsRecording(true);
       isRecordingRef.current = true;
-      notify('info', 'Recording. Move or rotate the selected object, then press Stop.');
+      const selectedRigNow = node.rigId ? next.rigs.find((r) => r.id === node.rigId) : null;
+      notify(
+        'info',
+        `Recording ${clipId}${existing && !reuseEmpty ? ' (new take; existing clip preserved)' : ''}. ${
+          selectedRigNow
+            ? 'Rotate/move the selected bone or object or edit camera, then press Stop.'
+            : 'Move or rotate the selected object or edit camera, then press Stop.'
+        }`,
+      );
     } catch (err) {
       notify('error', notifyError(err));
     }
@@ -1325,9 +1744,12 @@ export function AnimationWorkspace() {
         meshResolution: rigMeshRes,
       });
       commitScene(next);
+      const attachedRig = next.rigs.find((r) => r.nodeId === selectedRef.current);
+      setSelectedBoneId(attachedRig?.bones[0]?.id ?? null);
+      setSelectedIkChainId(attachedRig?.ikChains[0]?.id ?? null);
       notify(
         'success',
-        `Attached ${RIG_TEMPLATES[rigTemplate].name} rig in ${rigMode} mode. Validate structure and inspect motion visually.`,
+        `Attached ${RIG_TEMPLATES[rigTemplate].name} rig in ${rigMode} mode (${attachedRig?.bones.length ?? 0} bones). Select/drag a bone to deform the artwork; structural validation is not visual proof.`,
       );
     } catch (err) {
       notify('error', notifyError(err));
@@ -1335,10 +1757,18 @@ export function AnimationWorkspace() {
   };
 
   const handleRemoveRig = () => {
+    if (isRecordingRef.current) {
+      notify('warning', 'Stop recording before removing the rig.');
+      return;
+    }
     const current = sceneRef.current;
     if (!current || !selectedNode?.rigId) return;
     try {
+      abortExportSequence();
       commitScene(removeRig(current, selectedNode.rigId));
+      setSelectedBoneId(null);
+      setSelectedIkChainId(null);
+      setShowInfluence(false);
       notify('info', 'Rig removed; node transform and clips remain.');
     } catch (err) {
       notify('error', notifyError(err));
@@ -1394,11 +1824,21 @@ export function AnimationWorkspace() {
     }
   };
 
-  const rigValidation = useMemo(() => {
+  const selectedRig = useMemo(() => {
     if (!selectedNode?.rigId || !scene) return null;
-    const rig = scene.rigs.find((r) => r.id === selectedNode.rigId);
-    return rig ? { rig, result: validateRig(rig, scene) } : null;
+    return scene.rigs.find((r) => r.id === selectedNode.rigId) ?? null;
   }, [scene, selectedNode?.rigId]);
+  const evaluatedRig = selectedRig && evaluated ? evaluated.rigs[selectedRig.id] : undefined;
+  const activeBoneId = selectedRig
+    ? selectedRig.bones.some((b) => b.id === selectedBoneId)
+      ? selectedBoneId
+      : (selectedRig.bones[0]?.id ?? null)
+    : null;
+  const activeIkChainId = selectedRig
+    ? selectedRig.ikChains.some((c) => c.id === selectedIkChainId)
+      ? selectedIkChainId
+      : (selectedRig.ikChains[0]?.id ?? null)
+    : null;
 
   const hierarchyNodes = useMemo(() => {
     if (!scene) return [];
@@ -1923,8 +2363,24 @@ export function AnimationWorkspace() {
                 >
                   Exact front source
                 </button>
-                <button type="button" className="anim-btn anim-btn-sm" data-testid="export-frame-btn" onClick={handleExportFrame}>
+                <button
+                  type="button"
+                  className="anim-btn anim-btn-sm"
+                  data-testid="export-frame-btn"
+                  onClick={handleExportFrame}
+                  title="Export the current evaluated scene/rig/camera frame without overlays"
+                >
                   Export frame PNG
+                </button>
+                <button
+                  type="button"
+                  className="anim-btn anim-btn-sm"
+                  data-testid="export-sequence-btn"
+                  disabled={exportSequenceBusy}
+                  onClick={handleExportFrameSequence}
+                  title="Export evaluated PNG frames over the selected clip at its frame rate"
+                >
+                  {exportSequenceBusy ? 'Exporting?' : 'Export PNG sequence'}
                 </button>
               </div>
             </div>
@@ -1934,11 +2390,26 @@ export function AnimationWorkspace() {
               assets={assets}
               source={project.source}
               selectedId={selectedId}
+              selectedBoneId={activeBoneId}
+              selectedIkChainId={activeIkChainId}
+              showInfluence={showInfluence}
+              rigEditMode={rigEditMode}
               canvasRef={canvasRef}
               onSelectNode={(id) => setSelectedId(id)}
               onNodeDragStart={handleNodeDragStart}
               onNodeDragMove={handleNodeDragMove}
               onNodeDragEnd={handleNodeDragEnd}
+              onSelectBone={(_rigId, boneId) => setSelectedBoneId(boneId)}
+              onSelectIkChain={(_rigId, chainId) => setSelectedIkChainId(chainId)}
+              onBoneDragStart={handleBoneDragStart}
+              onBoneDragMove={handleBoneDragMove}
+              onBoneDragEnd={handleBoneDragEnd}
+              onJointDragStart={handleJointDragStart}
+              onJointDragMove={handleJointDragMove}
+              onJointDragEnd={handleJointDragEnd}
+              onIkTargetDragStart={handleIkTargetDragStart}
+              onIkTargetDragMove={handleIkTargetDragMove}
+              onIkTargetDragEnd={handleIkTargetDragEnd}
             />
             <div className="anim-transport" data-testid="motion-transport">
               <div className="anim-transport-row">
@@ -2237,11 +2708,18 @@ export function AnimationWorkspace() {
                       data-testid="delete-node-btn"
                       disabled={selectedNode.role === 'reference' || selectedNode.children.length > 0}
                       onClick={() => {
+                        if (isRecordingRef.current) {
+                          notify('warning', 'Stop recording before deleting a node.');
+                          return;
+                        }
                         try {
                           const next = deleteDerivedNode(scene, selectedNode.id);
                           commitScene(next);
-                          setSelectedId(next.nodes.find((n) => n.role === 'object')?.id ?? null);
-                          selectedRef.current = next.nodes.find((n) => n.role === 'object')?.id ?? null;
+                          const nextSelected = next.nodes.find((n) => n.role === 'object')?.id ?? null;
+                          setSelectedId(nextSelected);
+                          selectedRef.current = nextSelected;
+                          setSelectedBoneId(null);
+                          setSelectedIkChainId(null);
                           notify('success', 'Deleted derived node; original source artwork is unchanged.');
                         } catch (err) {
                           notify('error', notifyError(err));
@@ -2295,52 +2773,28 @@ export function AnimationWorkspace() {
 
             <section className="anim-card" data-testid="rig-panel">
               <div className="anim-card-head">
-                <h2>4 · Object-Specific Rig</h2>
+                <h2>4 ? Object-Specific Rig</h2>
+                <span className="anim-badge">rendered skeletal</span>
               </div>
               {!selectedNode ? (
                 <p className="anim-hint">Select an object to create an anatomy-appropriate rig.</p>
-              ) : rigValidation ? (
-                <div data-testid="rig-status">
-                  <div className="anim-node-meta">
-                    <span className="anim-monospace">{rigValidation.rig.id}</span>
-                    <span className="anim-muted">
-                      {rigValidation.rig.templateId} · {rigValidation.rig.mode} · {rigValidation.rig.bones.length} bones
-                    </span>
-                  </div>
-                  <p className={`anim-rig-result ${rigValidation.result.ok ? 'is-ok' : 'is-error'}`}>
-                    {rigValidation.result.ok
-                      ? 'Structural validation passed'
-                      : `Structural errors: ${rigValidation.result.errors.join('; ')}`}
-                  </p>
-                  {rigValidation.result.warnings.map((warning, i) => (
-                    <p key={i} className="anim-hint">
-                      {warning}
-                    </p>
-                  ))}
-                  {rigValidation.rig.mesh && (
-                    <p className="anim-metrics">
-                      Mesh: {rigValidation.rig.mesh.vertices.length} vertices · {rigValidation.rig.mesh.triangles.length} triangles ·{' '}
-                      {rigValidation.rig.mesh.deformationMode}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className="anim-btn anim-btn-sm anim-btn-danger"
-                    data-testid="remove-rig-btn"
-                    disabled={selectedNode.locked}
-                    onClick={handleRemoveRig}
-                  >
-                    Remove rig
-                  </button>
-                  <p className="anim-hint">
-                    Acceptance requires structural validation and visual/evaluated motion inspection; compilation alone is not proof.
-                  </p>
-                  <p className="anim-hint anim-limit-note" data-testid="rig-render-limit-note">
-                    v0.10 prototype limit: rig skeletons, constraints, weights and bone/mesh channels are data-validated and evaluated
-                    deterministically, but rendered skin deformation, bone/mesh key recording and camera-track rendering are not yet drawn
-                    in this workspace. Motion playback here animates node transforms, visibility and opacity.
-                  </p>
-                </div>
+              ) : selectedRig ? (
+                <RigEditorPanel
+                  scene={scene}
+                  node={selectedNode}
+                  rig={selectedRig}
+                  evaluatedRig={evaluatedRig}
+                  selectedBoneId={activeBoneId}
+                  onSelectBone={(boneId) => setSelectedBoneId(boneId)}
+                  selectedIkChainId={activeIkChainId}
+                  onSelectIkChain={(chainId) => setSelectedIkChainId(chainId)}
+                  showInfluence={showInfluence}
+                  onToggleInfluence={setShowInfluence}
+                  rigEditMode={rigEditMode}
+                  onRigEditModeChange={setRigEditMode}
+                  onApply={applySceneChange}
+                  onRemoveRig={handleRemoveRig}
+                />
               ) : (
                 <>
                   {selectedNode.role === 'reference' ? (
@@ -2376,21 +2830,21 @@ export function AnimationWorkspace() {
                             value={rigMode}
                             onChange={(e) => setRigMode(e.target.value as typeof rigMode)}
                           >
-                            <option value="rigid-cutout">Rigid cutout</option>
-                            <option value="hybrid">Hybrid</option>
+                            <option value="rigid-cutout">Rigid cutout (default)</option>
+                            <option value="hybrid">Hybrid weighted mesh</option>
                             <option value="weighted-mesh">Weighted mesh</option>
                           </select>
                         </label>
                         {rigMode !== 'rigid-cutout' && (
                           <label className="anim-field">
-                            <span>Mesh grid</span>
+                            <span>Mesh grid (2?16)</span>
                             <input
                               type="number"
                               min={2}
-                              max={8}
+                              max={16}
                               value={rigMeshRes}
                               data-testid="rig-mesh-res-input"
-                              onChange={(e) => setRigMeshRes(Math.max(2, Math.min(8, Math.round(Number(e.target.value) || 3))))}
+                              onChange={(e) => setRigMeshRes(Math.max(2, Math.min(16, Math.round(Number(e.target.value) || 8))))}
                             />
                           </label>
                         )}
@@ -2402,11 +2856,11 @@ export function AnimationWorkspace() {
                         disabled={!rigTemplate || selectedNode.locked}
                         onClick={handleCreateRig}
                       >
-                        Create & attach rig
+                        Create &amp; attach rig
                       </button>
                       <p className="anim-hint">
                         Templates are category-specific: humanoid, mechanical/aircraft, prop/weapon and creature skeletons are separate.
-                        Rigid cutout is the default; mesh modes are opt-in. Rendered mesh deformation is not implemented in v0.10.
+                        Rigid cutout renders an implicit rigid-region grid; hybrid/weighted mesh create a stored, editable mesh.
                       </p>
                     </>
                   )}
@@ -2420,8 +2874,8 @@ export function AnimationWorkspace() {
                 <span className="anim-badge">simple workspace</span>
               </div>
               <p className="anim-hint">
-                Press Record, drag the selected object or edit transform fields, then Stop. Press Play to evaluate the clip
-                deterministically. Clips, keys and undo/redo are saved inside the versioned project.
+                Press Record, drag/rotate an object or selected bone, edit transforms or camera, then Stop. Press Play to evaluate the clip
+                deterministically. Clips, keys, rigs and undo/redo are saved inside the versioned project.
               </p>
               <div className="anim-row anim-row-wrap">
                 <span className="anim-metrics" data-testid="clip-summary">
@@ -2466,6 +2920,80 @@ export function AnimationWorkspace() {
                   </div>
                 )}
               </details>
+            </section>
+
+            <section className="anim-card" data-testid="camera-panel">
+              <div className="anim-card-head">
+                <h2>5b ? Camera Playback</h2>
+                <span className="anim-badge">existing camera schema</span>
+              </div>
+              <p className="anim-hint">
+                Camera tracks evaluate at the same playhead time as bones and objects and drive the real stage/export transform. Use Record
+                or Auto-key while editing to create camera tracks (targetId <code>scene:camera</code>). This is a deterministic flat-scene
+                2D affine preview of the existing OrbitSettings camera schema: pan/target shift, zoom/FOV scale, roll rotates, yaw/pitch
+                foreshorten the flat artwork, targetZ scales. It is not the depth-orbit ViewportEngine 3D view.
+              </p>
+              <div className="anim-grid-2">
+                {CAMERA_PRIMARY_CONTROLS.map((control) => (
+                  <label key={control.prop} className="anim-field">
+                    <span>
+                      {control.label}: {scene.camera[control.prop].toFixed(control.step < 1 ? 2 : 0)}
+                    </span>
+                    <input
+                      type="number"
+                      min={control.min}
+                      max={control.max}
+                      step={control.step}
+                      value={Math.round(scene.camera[control.prop] * 1000) / 1000}
+                      data-testid={control.testId}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+                        if (Number.isFinite(value)) mutateCamera({ [control.prop]: value });
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+              <details className="anim-details" data-testid="camera-advanced">
+                <summary>Advanced camera properties (yaw, pitch, targets)</summary>
+                <div className="anim-grid-2">
+                  {CAMERA_ADVANCED_CONTROLS.map((control) => (
+                    <label key={control.prop} className="anim-field">
+                      <span>
+                        {control.label}: {scene.camera[control.prop].toFixed(control.step < 1 ? 2 : 0)}
+                      </span>
+                      <input
+                        type="number"
+                        min={control.min}
+                        max={control.max}
+                        step={control.step}
+                        value={Math.round(scene.camera[control.prop] * 1000) / 1000}
+                        data-testid={control.testId}
+                        onChange={(e) => {
+                          const value = Number(e.target.value);
+                          if (Number.isFinite(value)) mutateCamera({ [control.prop]: value });
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </details>
+              <div className="anim-row anim-row-wrap">
+                <button
+                  type="button"
+                  className="anim-btn anim-btn-sm"
+                  data-testid="camera-reset-btn"
+                  onClick={() => mutateCamera({ ...DEFAULT_ORBIT, gapOverlay: scene.camera.gapOverlay })}
+                >
+                  Reset camera
+                </button>
+                <span className="anim-metrics" data-testid="camera-evaluated-readout">
+                  Evaluated@{playhead.toFixed(2)}s: pan ({evaluated.camera.panX.toFixed(2)}, {evaluated.camera.panY.toFixed(2)}) ? zoom{' '}
+                  {evaluated.camera.zoom.toFixed(2)} ? roll {evaluated.camera.rollDeg.toFixed(1)}? ? fov{' '}
+                  {evaluated.camera.fovDeg.toFixed(0)}? ? yaw {evaluated.camera.yawDeg.toFixed(0)}? ? pitch{' '}
+                  {evaluated.camera.pitchDeg.toFixed(0)}?
+                </span>
+              </div>
             </section>
 
             <section className="anim-card" data-testid="turntable-panel">
