@@ -63,7 +63,7 @@ jobs:
         run: python -m unittest discover -s worker/seethrough -p "test_*.py" -v
       - run: npm run test
       - run: npm run fixtures
-      - run: npm run fetch:model
+      - run: npm run fetch:model -- all
       - run: npm run build
       - run: npm run desktop:build
       - name: Animation Lab E2E (self-contained preview server)

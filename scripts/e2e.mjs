@@ -246,7 +246,7 @@ async function setWasmFastDepthSize(page, expectWebgpu) {
   await page.waitForFunction(() => document.querySelector('[data-testid=depth-map-size]')?.value === '512');
 }
 
-async function waitAutoDepth(page, prev = '', timeout = 320000) {
+async function waitAutoDepth(page, prev = '', timeout = 620000) {
   await page.waitForFunction(
     (p) => {
       if (document.querySelector('[data-testid="depth-error"]')) return true;
@@ -261,7 +261,7 @@ async function waitAutoDepth(page, prev = '', timeout = 320000) {
   if (err) throw new Error('Depth error: ' + (await err.textContent()).replace(/\s+/g, ' ').slice(0, 260));
   return lineOf(page, 'engine-status-line');
 }
-async function waitNextJob(page, prev, timeout = 320000) {
+async function waitNextJob(page, prev, timeout = 620000) {
   await page.waitForFunction(
     () =>
       Boolean(document.querySelector('[data-testid="depth-progress"]')) || Boolean(document.querySelector('[data-testid="depth-error"]')),
