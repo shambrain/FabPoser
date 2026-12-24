@@ -1,4 +1,4 @@
-﻿// FabPoser v0.3 end-to-end verification against the built app (vite preview on :4173).
+// FabPoser v0.3 end-to-end verification against the built app (vite preview on :4173).
 // Covers automatic depth on import, Tiefling-compat defaults, FP16 WebGPU + fallback
 // metadata, DA3 Small, Lock/Freeze View (both modes, repeatable isolated exports),
 // PNG/JPEG/WebP/Depth16+sidecar/GLB export, v2 project round-trip, model-missing
@@ -119,8 +119,8 @@ function futureBinary(bytes) {
 }
 function check(name, cond, detail = '') {
   checks.push({ name, pass: Boolean(cond), detail: String(detail).slice(0, 260) });
-  if (!cond) throw new Error(`CHECK FAILED: ${name}${detail ? ' â€” ' + detail : ''}`);
-  console.log(`  ok  ${name}${detail ? ' â€” ' + String(detail).slice(0, 110) : ''}`);
+  if (!cond) throw new Error(`CHECK FAILED: ${name}${detail ? ' — ' + detail : ''}`);
+  console.log(`  ok  ${name}${detail ? ' — ' + String(detail).slice(0, 110) : ''}`);
 }
 function pngInfo(buf) {
   const b = Buffer.from(buf);
@@ -582,8 +582,8 @@ async function main() {
   const tensorDims = await lineOf(page, 'depth-tensor-dims');
   check(
     'metadata reports actual model, tensor names/dims and separate output vs inference dims',
-    inferenceInfo.includes(`Depth output: 512 Ã— 512 | Inference: ${fastInputSize} Ã— ${fastInputSize}`) &&
-      tensorDims.includes(`tensor in [1,3,${fastInputSize},${fastInputSize}] â†’ out [1,${fastTensorOut},${fastTensorOut}]`),
+    inferenceInfo.includes(`Depth output: 512 × 512 | Inference: ${fastInputSize} × ${fastInputSize}`) &&
+      tensorDims.includes(`tensor in [1,3,${fastInputSize},${fastInputSize}] → out [1,${fastTensorOut},${fastTensorOut}]`),
     `${inferenceInfo.replace(/\s+/g, ' ').slice(0, 90)} | ${tensorDims}`,
   );
   const sourceLineText = await lineOf(page, 'depth-source-line');
@@ -717,7 +717,7 @@ async function main() {
   check(
     'unlock resumes steering smoothly (gradual change, no jump)',
     resumeDiff < diffGrid(lockedGrid, resumedGrid) && diffGrid(lockedGrid, resumedGrid) > 0.5,
-    `80ms diff ${resumeDiff.toFixed(2)} â†’ settled ${diffGrid(lockedGrid, resumedGrid).toFixed(2)}`,
+    `80ms diff ${resumeDiff.toFixed(2)} → settled ${diffGrid(lockedGrid, resumedGrid).toFixed(2)}`,
   );
 
   console.log('\n[4] Export formats: JPEG, WebP, resolution presets, GLB validation');
@@ -726,7 +726,7 @@ async function main() {
   files = await runExport(page, 'export-format-jpeg', { scope: 'current', bg: 'solid', color: '#203040', quality: 88 });
   const jpg = files[0];
   check(
-    'JPEG export produced valid JPEG at 512Ã—512 with forced background option',
+    'JPEG export produced valid JPEG at 512×512 with forced background option',
     jpg.name.endsWith('_parallax_view.jpg') && jpg.bytes[0] === 0xff && jpg.bytes[1] === 0xd8 && jpg.bytes[2] === 0xff,
   );
   const jpgDim = await page.evaluate(async (b64) => {
@@ -734,12 +734,12 @@ async function main() {
     const bmp = await createImageBitmap(blob);
     return { w: bmp.width, h: bmp.height };
   }, jpg.bytes.toString('base64'));
-  check('browser decoder confirms JPEG dimensions 512Ã—512', jpgDim.w === 512 && jpgDim.h === 512, JSON.stringify(jpgDim));
+  check('browser decoder confirms JPEG dimensions 512×512', jpgDim.w === 512 && jpgDim.h === 512, JSON.stringify(jpgDim));
   evidence.exports.push({ format: 'jpeg', sha256: sha(jpg.bytes), bytes: jpg.bytes.length });
   files = await runExport(page, 'export-format-webp', { scope: 'current', bg: 'transparent', quality: 90 });
   const webp = files[0];
   check(
-    'WebP export has RIFF/WEBP signature and alpha-capable decode at 512Ã—512',
+    'WebP export has RIFF/WEBP signature and alpha-capable decode at 512×512',
     webp.name.endsWith('.webp') && webp.bytes.toString('ascii', 0, 4) === 'RIFF' && webp.bytes.toString('ascii', 8, 12) === 'WEBP',
   );
   const webpDim = await page.evaluate(async (b64) => {
@@ -747,10 +747,10 @@ async function main() {
     const bmp = await createImageBitmap(blob);
     return { w: bmp.width, h: bmp.height };
   }, webp.bytes.toString('base64'));
-  check('browser decoder confirms WebP dimensions 512Ã—512', webpDim.w === 512 && webpDim.h === 512);
+  check('browser decoder confirms WebP dimensions 512×512', webpDim.w === 512 && webpDim.h === 512);
   evidence.exports.push({ format: 'webp', sha256: sha(webp.bytes), bytes: webp.bytes.length });
   files = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '50' });
-  check('50% resolution preset exports 256Ã—256 PNG', pngInfo(files[0].bytes).w === 256 && pngInfo(files[0].bytes).h === 256);
+  check('50% resolution preset exports 256×256 PNG', pngInfo(files[0].bytes).w === 256 && pngInfo(files[0].bytes).h === 256);
   files = await runExport(page, 'export-format-glb');
   const glb = files[0];
   check(
@@ -771,9 +771,9 @@ async function main() {
   await page.click('[data-testid=generate-depth-btn]');
   const da3Status = await waitNextJob(page, prev);
   check(
-    'DA3 Small ONNX (external data) runs with provider + inference dims 504Ã—504',
+    'DA3 Small ONNX (external data) runs with provider + inference dims 504×504',
     /da3-small-onnx \(fp32\)/.test(da3Status) &&
-      /Depth output: 512 Ã— 512 \| Inference: 504 Ã— 504/.test(await lineOf(page, 'depth-inference-info')),
+      /Depth output: 512 × 512 \| Inference: 504 × 504/.test(await lineOf(page, 'depth-inference-info')),
     da3Status,
   );
   check('DA3 output tensor metadata recorded (1,1,504,504)', /out \[1,1,504,504\]/.test(await lineOf(page, 'depth-tensor-dims')));
@@ -895,7 +895,7 @@ async function main() {
   await page.waitForSelector('[data-testid=depth-card]:has-text("Raw depth")');
   check(
     'reopen restores source, depth metadata and v2 float depth (16-bit export still available)',
-    (await lineOf(page, 'depth-card')).includes(expectWebgpu ? 'DA2 Â· WEBGPU' : 'DA2 Â· WASM'),
+    (await lineOf(page, 'depth-card')).includes(expectWebgpu ? 'DA2 · WEBGPU' : 'DA2 · WASM'),
   );
   files = await runExport(page, 'export-format-depth', { depthChannel: 'raw' }, 2);
   check('reopened project still exports true 16-bit raw depth', pngInfo(files.find((f) => f.name.endsWith('.png')).bytes).bit === 16);
@@ -1016,7 +1016,7 @@ async function main() {
   const maskDl = await download(page, () => page.click('[data-testid=mask-export-btn]'));
   const maskInfo = pngInfo(maskDl[0].bytes);
   check(
-    'Soft-alpha mask exports as 512Ã—512 PNG',
+    'Soft-alpha mask exports as 512×512 PNG',
     maskInfo.w === 512 && maskInfo.h === 512 && maskInfo.colorType === 6,
     `${maskInfo.w}x${maskInfo.h}`,
   );
@@ -1430,7 +1430,7 @@ async function main() {
       (await page.inputValue('[data-testid=stereo-strength]')) === '0.04' &&
       (await page.locator('[data-testid=stereo-swap-eyes]').getAttribute('aria-checked')) === 'false' &&
       (await lineOf(page, 'stereo-mode-value')) === 'FULL' &&
-      (await lineOf(page, 'stereo-dims-info')).includes('Mono 512 Ã— 512'),
+      (await lineOf(page, 'stereo-dims-info')).includes('Mono 512 × 512'),
   );
   await page.click('[data-testid=mode-orbit]');
   await page.waitForTimeout(200);
@@ -1453,7 +1453,7 @@ async function main() {
   const monoFiles = await runExport(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' }, 1);
   const monoPng = decodePngBasic(monoFiles[0].bytes);
   check(
-    'Full mono export remains the existing 512Ã—512 *_parallax_view.png path',
+    'Full mono export remains the existing 512×512 *_parallax_view.png path',
     monoFiles[0].name.endsWith('_parallax_view.png') &&
       monoPng.w === 512 &&
       monoPng.h === 512 &&
@@ -1472,17 +1472,17 @@ async function main() {
     'Viewport stereo bar + Inspector switch to HSBS and show per-eye dimensions',
     (await lineOf(page, 'stereo-mode-value')) === 'HSBS' &&
       (await page.locator('[data-testid=stereo-bar-hsbs]').getAttribute('aria-pressed')) === 'true' &&
-      (await lineOf(page, 'stereo-dims-info')).includes('Combined 512 Ã— 512') &&
-      (await lineOf(page, 'stereo-dims-info')).includes('per eye 256 Ã— 512'),
+      (await lineOf(page, 'stereo-dims-info')).includes('Combined 512 × 512') &&
+      (await lineOf(page, 'stereo-dims-info')).includes('per eye 256 × 512'),
   );
   await page.screenshot({ path: join(evDir, 'v06-stereo-hsbs.png') });
   await setExportDialog(page, 'export-format-png', { scope: 'current', bg: 'transparent', res: '100' });
   check(
     'Export dialog shows HSBS combined/per-eye dimensions, stereo filename and effective output summary',
-    (await lineOf(page, 'export-stereo-dims')).includes('combined 512 Ã— 512') &&
-      (await lineOf(page, 'export-stereo-dims')).includes('per eye 256 Ã— 512') &&
+    (await lineOf(page, 'export-stereo-dims')).includes('combined 512 × 512') &&
+      (await lineOf(page, 'export-stereo-dims')).includes('per eye 256 × 512') &&
       (await lineOf(page, 'export-summary')).includes('_parallax_view_hsbs.png') &&
-      (await lineOf(page, 'export-summary')).includes('512 Ã— 512'),
+      (await lineOf(page, 'export-summary')).includes('512 × 512'),
   );
   const hsbsFiles = await download(page, () => page.click('[data-testid=export-confirm-btn]'), 1);
   await page.waitForSelector('[data-testid=export-dialog]', { state: 'detached' });
@@ -1490,7 +1490,7 @@ async function main() {
   const hsbsStats = pngChannelStats(hsbsPng);
   const hsbsDiff = halfDiffStats(hsbsPng, 256);
   check(
-    'HSBS export is 512Ã—512 with two opposing eye halves, suffix _hsbs and transparency preserved',
+    'HSBS export is 512×512 with two opposing eye halves, suffix _hsbs and transparency preserved',
     hsbsFiles[0].name.endsWith('_parallax_view_hsbs.png') &&
       hsbsPng.w === 512 &&
       hsbsPng.h === 512 &&
@@ -1602,9 +1602,9 @@ async function main() {
   await page.click('[data-testid=export-bg-transparent]');
   await page.click('[data-testid=export-res-100]');
   check(
-    'Export dialog shows FSBS effective combined 1024Ã—512 and 512Ã—512 per eye',
-    (await lineOf(page, 'export-stereo-dims')).includes('combined 1024 Ã— 512') &&
-      (await lineOf(page, 'export-stereo-dims')).includes('per eye 512 Ã— 512') &&
+    'Export dialog shows FSBS effective combined 1024×512 and 512×512 per eye',
+    (await lineOf(page, 'export-stereo-dims')).includes('combined 1024 × 512') &&
+      (await lineOf(page, 'export-stereo-dims')).includes('per eye 512 × 512') &&
       (await lineOf(page, 'export-summary')).includes('_parallax_view_fsbs.png'),
   );
   const fsbsFiles = await download(page, () => page.click('[data-testid=export-confirm-btn]'), 1);
@@ -1613,7 +1613,7 @@ async function main() {
   const fsbsStats = pngChannelStats(fsbsPng);
   const fsbsDiff = halfDiffStats(fsbsPng, 512);
   check(
-    'FSBS export is 1024Ã—512 (two full-resolution 512Ã—512 eyes) with suffix _fsbs and transparency',
+    'FSBS export is 1024×512 (two full-resolution 512×512 eyes) with suffix _fsbs and transparency',
     fsbsFiles[0].name.endsWith('_parallax_view_fsbs.png') &&
       fsbsPng.w === 1024 &&
       fsbsPng.h === 512 &&
@@ -1653,7 +1653,7 @@ async function main() {
     if (g + b > r * 2 + 24) cyanDominant++;
   }
   check(
-    'Anaglyph export is 512Ã—512 with red/cyan channel separation, suffix _anaglyph and transparency union',
+    'Anaglyph export is 512×512 with red/cyan channel separation, suffix _anaglyph and transparency union',
     anaglyphFiles[0].name.endsWith('_parallax_view_anaglyph.png') &&
       anaglyphPng.w === 512 &&
       anaglyphPng.h === 512 &&
@@ -1753,7 +1753,7 @@ async function main() {
   check(
     'Export dialog disables stereo mode switching while locked and shows locked HSBS dimensions',
     (await page.locator('[data-testid=export-stereo-fsbs]').isDisabled()) &&
-      (await lineOf(page, 'export-stereo-dims')).includes('combined 512 Ã— 512') &&
+      (await lineOf(page, 'export-stereo-dims')).includes('combined 512 × 512') &&
       (await page.locator('[data-testid=export-stereo-locked]').isVisible()),
   );
   await page.click('[data-testid=export-cancel-btn]');
@@ -1961,10 +1961,10 @@ async function main() {
       return canvas.toDataURL('image/png').split(',')[1];
     },
     [
-      { label: 'Full (mono) Â· 512Ã—512 Â· output baseline', b64: monoFiles[0].bytes.toString('base64') },
-      { label: 'HSBS Â· 512Ã—512 Â· per eye 256Ã—512', b64: hsbsFiles[0].bytes.toString('base64') },
-      { label: 'FSBS Â· 1024Ã—512 Â· per eye 512Ã—512', b64: fsbsFiles[0].bytes.toString('base64') },
-      { label: 'Anaglyph Â· 512Ã—512 Â· red=left / cyan=right', b64: anaglyphFiles[0].bytes.toString('base64') },
+      { label: 'Full (mono) · 512×512 · output baseline', b64: monoFiles[0].bytes.toString('base64') },
+      { label: 'HSBS · 512×512 · per eye 256×512', b64: hsbsFiles[0].bytes.toString('base64') },
+      { label: 'FSBS · 1024×512 · per eye 512×512', b64: fsbsFiles[0].bytes.toString('base64') },
+      { label: 'Anaglyph · 512×512 · red=left / cyan=right', b64: anaglyphFiles[0].bytes.toString('base64') },
     ],
   );
   writeFileSync(join(evDir, 'v06-stereo-comparison.png'), Buffer.from(sheet, 'base64'));
@@ -2798,14 +2798,14 @@ async function main() {
   await page.click('[data-testid=mode-layers]');
   await page.waitForSelector('[data-testid=layer-tree]');
   await page.click('[data-testid=group-vis-seethrough-root]');
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(400);
   await page.click('[data-testid=mode-camera]');
   await waitViewportFrames(page, 6);
   const sourceOnlyCameraGrid = await captureGrid(page);
   await page.click('[data-testid=mode-layers]');
   await page.waitForSelector('[data-testid=layer-tree]');
   await page.click('[data-testid=group-vis-seethrough-root]');
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(400);
   await page.click('[data-testid=mode-camera]');
   await waitViewportFrames(page, 6);
   const restoredCameraGrid = await captureGrid(page);
@@ -2900,7 +2900,7 @@ async function main() {
       alphaEditedText1.includes('layer:seethrough-face:alpha:edited') &&
       layerInspectorText1.includes('rev 1') &&
       !(await page.locator('[data-testid=mode-undo-btn]').isDisabled()),
-    `alpha mean ${alphaBeforeMean.toFixed(1)} -> ${alphaAfterMean.toFixed(1)} Â· ${alphaEditedText1}`,
+    `alpha mean ${alphaBeforeMean.toFixed(1)} -> ${alphaAfterMean.toFixed(1)} · ${alphaEditedText1}`,
   );
   const correctionNote = await lineOf(page, 'layer-transform-note');
   check(
@@ -3098,7 +3098,7 @@ async function main() {
       reopenedTransform.includes('translate (18.0, -3.0)') &&
       reopenedFrontSha === preSaveFrontSha &&
       (await lineOf(page, 'status-coords')) !== undefined,
-    `front ${preSaveFrontSha.slice(0, 12)} -> ${reopenedFrontSha.slice(0, 12)} Â· ${reopenedAlpha.slice(0, 36)}`,
+    `front ${preSaveFrontSha.slice(0, 12)} -> ${reopenedFrontSha.slice(0, 12)} · ${reopenedAlpha.slice(0, 36)}`,
   );
   await page.click('[data-testid=mode-camera]');
   await page.waitForTimeout(200);
