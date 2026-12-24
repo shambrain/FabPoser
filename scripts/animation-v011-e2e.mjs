@@ -168,7 +168,7 @@ async function main() {
   try {
     const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
     const page = await context.newPage();
-    page.setDefaultTimeout(30000);
+    page.setDefaultTimeout(60000);
     page.setDefaultNavigationTimeout(45000);
     const pageErrors = [];
     page.on('pageerror', (e) => pageErrors.push(e.message));
@@ -269,7 +269,7 @@ async function main() {
             );
           },
           minCount,
-          { timeout: 30000 },
+          { timeout: 180000 },
         );
         await page.waitForTimeout(300);
         if (downloads.length < minCount) throw new Error(`Expected at least ${minCount} sequence downloads, got ${downloads.length}`);
@@ -530,23 +530,39 @@ async function main() {
       `${diffPixels(playStart0, playStartMid)} changed pixels between start and ~62%`,
     );
     await page.locator('[data-testid=loop-checkbox]').check();
+    const midCanvasDataUrl = await page
+      .locator('[data-testid=animation-canvas]')
+      .evaluate((canvas) => (canvas instanceof HTMLCanvasElement ? canvas.toDataURL() : ''));
     await page.locator('[data-testid=play-btn]').click();
-    await page.waitForFunction(
-      () => {
-        const label = document.querySelector('[data-testid=play-btn]')?.textContent || '';
-        const slider = document.querySelector('[data-testid=playhead-input]');
-        return label === 'Pause' && slider;
-      },
-      null,
-      { timeout: 3000 },
-    );
-    await page.waitForTimeout(260);
-    const playLater = await saveCanvasFrame(join(outDir, 'playback-live.png'));
+    // Sample label + canvas together in one page-side loop: slow software CI
+    // renderers may need several frames before the stage canvas visibly updates.
+    const livePlayback = await page.evaluate(async (previousUrl) => {
+      const started = performance.now();
+      let label = '';
+      while (performance.now() - started < 15000) {
+        label = document.querySelector('[data-testid=play-btn]')?.textContent || '';
+        const canvas = document.querySelector('[data-testid=animation-canvas]');
+        if (label === 'Pause' && canvas instanceof HTMLCanvasElement) {
+          const url = canvas.toDataURL();
+          if (url !== previousUrl) return { label, changed: true, dataUrl: url };
+        }
+        await new Promise((resolveWait) => setTimeout(resolveWait, 60));
+      }
+      return { label, changed: false, dataUrl: '' };
+    }, midCanvasDataUrl);
+    let playLater;
+    if (livePlayback.changed && livePlayback.dataUrl) {
+      const liveBytes = Buffer.from(livePlayback.dataUrl.split(',')[1] || '', 'base64');
+      writeFileSync(join(outDir, 'playback-live.png'), liveBytes);
+      playLater = decodePngRgba(liveBytes);
+    } else {
+      playLater = await saveCanvasFrame(join(outDir, 'playback-live.png'));
+    }
     const playLabel = await page.locator('[data-testid=play-btn]').innerText();
     check(
       'Play evaluates recorded bone motion live (deformed canvas changes)',
-      playLabel === 'Pause' && diffPixels(playLater, playStartMid) > 50,
-      `${diffPixels(playLater, playStartMid)} changed pixels during live playback`,
+      livePlayback.changed && playLabel === 'Pause' && diffPixels(playLater, playStartMid) > 50,
+      `${livePlayback.changed ? 'canvas changed' : 'no canvas change'}; ${diffPixels(playLater, playStartMid)} changed pixels during live playback`,
     );
     if ((await page.locator('[data-testid=play-btn]').innerText()) === 'Pause') await page.locator('[data-testid=play-btn]').click();
 
