@@ -131,8 +131,11 @@ export function RigEditorPanel(props: RigEditorPanelProps) {
   useEffect(() => {
     setLimitMin(rotationLimit?.minDeg === undefined ? '' : String(rotationLimit.minDeg));
     setLimitMax(rotationLimit?.maxDeg === undefined ? '' : String(rotationLimit.maxDeg));
+  }, [rotationLimit?.id, rotationLimit?.minDeg, rotationLimit?.maxDeg]);
+
+  useEffect(() => {
     setLimitMessage('');
-  }, [activeBoneId, rotationLimit?.id, rotationLimit?.minDeg, rotationLimit?.maxDeg]);
+  }, [activeBoneId, rig.id]);
 
   useEffect(() => {
     setReparentTo(activeBone?.parentId ?? '');
@@ -151,8 +154,11 @@ export function RigEditorPanel(props: RigEditorPanelProps) {
       x: ikConstraint?.targetX !== undefined ? String(ikConstraint.targetX) : socket ? String(socket.x) : '',
       y: ikConstraint?.targetY !== undefined ? String(ikConstraint.targetY) : socket ? String(socket.y) : '',
     });
-    setIkTargetMessage('');
   }, [activeChainId, activeChain?.targetSocketId, ikConstraint?.id, ikConstraint?.targetX, ikConstraint?.targetY, rig.sockets]);
+
+  useEffect(() => {
+    setIkTargetMessage('');
+  }, [activeChainId, ikConstraint?.id, rig.id]);
 
   if (!activeBone) {
     return (
