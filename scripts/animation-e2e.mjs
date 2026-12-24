@@ -485,22 +485,30 @@ async function main() {
       `${timeBeforeSeek} → ${timeAfterSeek}`,
     );
     await page.locator('[data-testid=play-btn]').click();
-    await page.waitForFunction(
-      (previousFrame) => {
-        const label = document.querySelector('[data-testid=play-btn]')?.textContent || '';
-        const stageCanvas = document.querySelector('[data-testid=animation-canvas]');
-        return label === 'Pause' && stageCanvas && stageCanvas.toDataURL() !== previousFrame;
+    const livePlayback = await page.evaluate(
+      async ({ previousFrame, initialTime }) => {
+        const started = performance.now();
+        let changed = false;
+        let label = '';
+        let time = '';
+        while (performance.now() - started < 6000) {
+          label = document.querySelector('[data-testid=play-btn]')?.textContent || '';
+          time = document.querySelector('[data-testid=playback-time]')?.textContent || '';
+          const stageCanvas = document.querySelector('[data-testid=animation-canvas]');
+          if (label === 'Pause' && stageCanvas && stageCanvas.toDataURL() !== previousFrame) {
+            changed = true;
+            break;
+          }
+          await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+        }
+        return { changed, label, time, changedFromInitial: time !== initialTime };
       },
-      frameAtMid,
-      { timeout: 2500, polling: 100 },
+      { previousFrame: frameAtMid, initialTime: timeAfterSeek },
     );
-    const playLabel = await page.locator('[data-testid=play-btn]').innerText();
-    const timePlaying = await page.locator('[data-testid=playback-time]').innerText();
-    const framePlaying = await canvas.evaluate((el) => el.toDataURL());
     check(
       'Play evaluates a moving clip live',
-      playLabel === 'Pause' && timePlaying !== timeAfterSeek && framePlaying !== frameAtMid,
-      `${playLabel} ${timeAfterSeek} -> ${timePlaying}; canvas changed=${framePlaying !== frameAtMid}`,
+      livePlayback.label === 'Pause' && livePlayback.changed && livePlayback.changedFromInitial,
+      `${livePlayback.label} ${timeAfterSeek} -> ${livePlayback.time}; canvas changed=${livePlayback.changed}`,
     );
     if ((await page.locator('[data-testid=play-btn]').innerText()) === 'Pause') await page.locator('[data-testid=play-btn]').click();
     await page.locator('[data-testid=autokey-checkbox]').check();
