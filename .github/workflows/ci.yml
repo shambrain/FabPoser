@@ -73,10 +73,15 @@ jobs:
         run: |
           npm run e2e:animation
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run e2e:animation:v011
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/make-animation-contact-sheets.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Existing browser E2E with managed preview server
         shell: pwsh
         env:
           CHROME_PATH: C:/Program Files/Google/Chrome/Application/chrome.exe
+          FABPOSER_E2E_DISABLE_WEBGPU: '1'
         run: |
           $preview = Start-Process -FilePath "node" -ArgumentList @("node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort") -PassThru -WindowStyle Hidden
           try {
@@ -108,3 +113,4 @@ jobs:
             docs/evidence/
             tests/e2e-output/e2e-results.json
             tests/e2e-output/animation-v010/
+            tests/e2e-output/animation-v011/

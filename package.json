@@ -1,6 +1,6 @@
 {
   "name": "fabposer",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "FabPoser — local-first 2.5D camera view editor for finished 2D illustrations. Move the camera. Keep the artwork.",
   "type": "module",
@@ -13,13 +13,19 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "fetch:model": "node scripts/fetch-model.mjs",
-    "fixtures": "node scripts/make-fixtures.mjs",
+    "fixtures": "node scripts/make-fixtures.mjs && node scripts/make-animation-fixtures.mjs",
     "e2e": "node scripts/e2e.mjs",
     "e2e:animation": "node scripts/animation-e2e.mjs",
     "desktop:build": "dotnet build desktop/FabPoser.Desktop/FabPoser.Desktop.csproj -c Release",
     "release:verify": "node scripts/release-verify.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\" \"*.{json,ts,html}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\" \"*.{json,ts,html}\""
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\" \"*.{json,ts,html}\"",
+    "fixtures:animation": "node scripts/make-animation-fixtures.mjs",
+    "e2e:animation:v011": "node scripts/animation-v011-e2e.mjs",
+    "e2e:animation:corpus": "node scripts/animation-v011-corpus.mjs",
+    "e2e:desktop:animation": "node scripts/desktop-v011-animation-test.mjs",
+    "bench:animation": "node scripts/animation-v011-benchmark.mjs",
+    "bench:animation:private": "node scripts/animation-v011-private-benchmark.mjs"
   },
   "dependencies": {
     "onnxruntime-web": "1.31.1",

@@ -4,9 +4,13 @@
 
 FabPoser is a local-first Windows desktop editor that turns an existing 2D character illustration into a controllable 2.5D scene. The original source image is immutable: depth maps, masks, semantic layers, camera views and exports are derived assets, and camera motion renders from those assets instead of regenerating the character.
 
-## Current feature branch: v0.10.0 animation foundation
+## Current feature branch: v0.11.0 rendered skeletal animation
 
-v0.10.0 adds an isolated, additive **Animation Lab** foundation on `feat/v0.10-animation-foundation` from the verified v0.9.2 baseline `6f4716e62385e4977f8924811249254474626dcd`: canonical animation scene graph and additive binary v5 `animation` extension; deterministic semantic extraction with explicit color key, mask grow/shrink/feather refinement and bounded background-hole repair; object-specific rig templates (humanoid, mechanical/aircraft, prop, creature; rigid cutout default); deterministic keyframe evaluator/recorder; overlay-free frame export; bounded 2.5D turntable pose plans/capture helper; and a separate workspace at `/?workspace=animation` (or `#animation`). Two independent read-only reviews were completed and actionable findings fixed (`docs/evidence/v010-independent-reviews.md`). The default Camera editor at `/` and existing schema v5 projects without animation open unchanged. **No learned animation model weights were downloaded or executed; extraction is deterministic classical heuristics; turntable views are bounded 2.5D, not true 3D; 3D generation was not executed; rendered rig skin deformation and camera-track rendering are deferred.** Evidence: `docs/evidence/v010-README.md`, `v010-final-regression.md`, `v010-independent-reviews.md`, `v010-animation-e2e.json` (43/43), `v010-benchmark.md` and `v010-artcraft-cli-handoff.md` (offline PhotoCraft/AniCraft CLI probe on synthetic frames). FigCraft companion design is in the authorized `I-Total-Transfer-FigCraft` root (`docs/design/v010-animation-workspace-handoff.md`); repository `design/FabPoser.figcraft` remains unchanged because the configured FigCraft automation root excludes the repository.
+v0.11.0 adds visibly rendered skeletal animation on `feat/v0.11-rendered-rig-animation` from verified v0.10.0 `dac7d3c8daea6c8f9767afa11ba3b89a1837c5d0`: hierarchical FK bones with bind/inverse-bind transforms and limits; linear-blend-skinned weighted meshes plus an implicit rigid-region mesh for mesh-less rigs; a deterministic two-bone IK solver with reachability and joint limits; rig/bone/joint/limit/weight/influence editing (including direct stage handles for bone rotation, joint pivots and IK targets); bone and camera track recording/playback with linear/step/bezier, loop and seek; flat-scene camera affine playback applied to stage, hit-testing and exports; transparent evaluated PNG frame-sequence export; binary v5 save/reopen; public synthetic humanoid/aircraft/creature fixtures with before/after/animated contact sheets; private FposerLabs character and aircraft rendered inspection; and measured Node/browser performance. Software WebGPU adapters (WARP/SwiftShader/llvmpipe/fallback) now route the depth worker to the portable WASM artifact, making GPU-less CI reliable. **Not implemented/claimed:** keyframed IK targets, general IK/pin constraint rendering, learned animation models or segmentation, true depth-based camera orbit inside Animation Lab, sprite-sheet/atlas/APNG/video export. Final clean-run playback measured ≈25 fps effective stage updates at 512 and ≈24.6 fps at 1024 (close to the nominal 24 fps threshold; an earlier concurrent-load run measured 23.9 fps), with 1024 frame export ≈1.1 s; details are in `docs/evidence/v011-README.md` and `docs/evidence/v011-performance.json`. Evidence: `docs/evidence/v011-README.md`, `v011-animation-e2e.json` (45/45), `v011-desktop-animation.json` (12/12), `v011-final-regression.md`, `v011-independent-reviews.md`; private outputs remain ignored under `FposerLabs/Reports/v011-corpus/`. The default Camera editor at `/` and existing v5 projects without animation open unchanged. The repository `design/FabPoser.figcraft` remains untouched because the configured FigCraft automation root excludes the repository.
+
+## Earlier milestone: v0.10.0 animation foundation
+
+v0.10.0 added the isolated, additive **Animation Lab** foundation on `feat/v0.10-animation-foundation` from the verified v0.9.2 baseline `6f4716e62385e4977f8924811249254474626dcd`: canonical animation scene graph and additive binary v5 `animation` extension; deterministic semantic extraction with explicit color key, mask grow/shrink/feather refinement and bounded background-hole repair; object-specific rig templates (humanoid, mechanical/aircraft, prop, creature; rigid cutout default); deterministic keyframe evaluator/recorder; overlay-free frame export; bounded 2.5D turntable pose plans/capture helper; and a separate workspace at `/?workspace=animation` (or `#animation`). Two independent read-only reviews were completed and actionable findings fixed (`docs/evidence/v010-independent-reviews.md`). The default Camera editor at `/` and existing schema v5 projects without animation open unchanged. **No learned animation model weights were downloaded or executed; extraction is deterministic classical heuristics; turntable views are bounded 2.5D, not true 3D; 3D generation was not executed; rendered rig skin deformation and camera-track rendering were deferred to v0.11.** Evidence: `docs/evidence/v010-README.md`, `v010-final-regression.md`, `v010-independent-reviews.md`, `v010-animation-e2e.json` (43/43), `v010-benchmark.md` and `v010-artcraft-cli-handoff.md` (offline PhotoCraft/AniCraft CLI probe on synthetic frames). FigCraft companion design is in the authorized `I-Total-Transfer-FigCraft` root (`docs/design/v010-animation-workspace-handoff.md`); repository `design/FabPoser.figcraft` remains unchanged because the configured FigCraft automation root excludes the repository.
 
 ## Earlier milestone: v0.9.2 data safety, native security, Model Library and release hardening
 
@@ -51,7 +55,7 @@ The desktop app opens a first-run setup dialog on a fresh user profile; choose *
 
 ## Build the Windows installer
 
-> **v0.10.0 note:** version constants were bumped to `0.10.0`, but the installer build, signing integration and release verification were **not** rerun for v0.10.0 in this milestone; production signing/clean-VM gates remain pending. The v0.9.2 commands/evidence below are historical (built artifacts are ignored/not committed).
+> **v0.11.0 note:** version constants were bumped to `0.11.0`, but the installer build, signing integration and release verification were **not** rerun for v0.11.0 in this milestone; production signing/clean-VM gates remain pending. The v0.9.2 commands/evidence below are historical (built artifacts are ignored/not committed).
 
 ```powershell
 npm run build
@@ -74,11 +78,17 @@ npm run test                # Vitest unit/contract tests, including 737 MB persi
 npm run build
 npm run preview             # serve dist/ at http://localhost:4173 (needed for e2e)
 npm run e2e
-npm run e2e:animation       # isolated Animation Lab browser E2E (43 checks; self-starts preview on :4175)
+npm run e2e:animation       # isolated Animation Lab v0.10 regression E2E (43 checks; self-starts preview on :4175)
+npm run e2e:animation:v011  # v0.11 rendered rig/IK/camera/export/persistence E2E (44 checks)
+python scripts/make-animation-contact-sheets.py  # public fixture before/after/animated contact sheets
+npm run e2e:animation:corpus  # private FposerLabs rendered deformation inspection (outputs ignored)
+npm run bench:animation     # Node + browser performance evidence (docs/evidence/v011-performance.json)
+npm run bench:animation:private  # private 1024x1024 performance (ignored FposerLabs report)
 node scripts/animation-corpus-experiment.mjs  # reproducible local corpus benchmark (private FposerLabs, ignored)
 python scripts/artcraft-handoff-probe.py      # offline PhotoCraft/AniCraft CLI handoff probe on synthetic frames
 npm run desktop:build
 
+node scripts/desktop-v011-animation-test.mjs  # actual desktop WebView2 Animation Lab smoke (12 checks)
 node scripts/desktop-v09-test.mjs            # first-run, hardware probe, Model Library, manual save/reopen
 node scripts/desktop-v092-model-download-test.mjs  # live real model download/close-library/restart/resume/verify/delete (16 checks)
 node scripts/desktop-v092-data-safety-test.mjs     # native autosave/recovery/close guard/destination safety
@@ -93,7 +103,7 @@ node scripts/installer-lifecycle-test.mjs   # real install/upgrade/uninstall on 
 
 Existing regression suites remain: `scripts/desktop-v06-test.mjs`, `desktop-real-package-test.mjs`, `desktop-large-project-test.mjs`, `desktop-legacy-boundary-test.mjs`, `desktop-native-tls-test.mjs`, `native-tls-security-suite.mjs`, `live-native-tls-cancel.mjs`, `live-native-tls-workflow.mjs`, and isolated `python -m unittest discover -s worker/seethrough -p "test_*.py"`.
 
-E2E expects `http://localhost:4173/` and Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe` (override `FABPOSER_URL`/`CHROME_PATH`). Original artwork/model weights/certificates/large outputs stay git-ignored.
+E2E expects `http://localhost:4173/` and Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe` (override `FABPOSER_URL`/`CHROME_PATH`). GPU-less/CI runners can set `FABPOSER_E2E_DISABLE_WEBGPU=1` on `npm run e2e` to exercise the portable WASM depth fallback while keeping WebGL. Original artwork/model weights/certificates/large outputs stay git-ignored.
 
 ## Desktop host
 

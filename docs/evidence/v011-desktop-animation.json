@@ -1,0 +1,79 @@
+{
+  "startedAt": "2026-12-24T09:55:48.491Z",
+  "kind": "fabposer-v011-desktop-animation-smoke",
+  "scopeNote": "Actual built FabPoser.Desktop.exe/WebView2 on this Windows host with isolated data/model directories; uses the public synthetic humanoid fixture.",
+  "checks": [
+    {
+      "name": "desktop WebView2 opens isolated Animation Lab route with built assets",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop imports synthetic humanoid fixture and displays stage canvas",
+      "pass": true,
+      "detail": "Imported synthetic-humanoid.png · 512x512 · source SHA-256 a74f713f4458…"
+    },
+    {
+      "name": "desktop creates weighted humanoid rig with 24 bones and 64 vertices",
+      "pass": true,
+      "detail": "rig:obj-a74f713f-01 humanoid · weighted-mesh · 24 bones · 64 vertices Structural validation passed Rig has not been reviewed by a person. Rendered deformation: "
+    },
+    {
+      "name": "desktop bone rotation visibly deforms the rendered Animation Lab artwork",
+      "pass": true,
+      "detail": "11983 changed stage pixels after +42°"
+    },
+    {
+      "name": "desktop reset pose restores bind artwork rendering (overlay-only delta tolerated)",
+      "pass": true,
+      "detail": "228 changed stage pixels vs bind snapshot (overlay highlight), 11983 during rotation"
+    },
+    {
+      "name": "desktop Record → seek creates bone animation clip and renders a changed deformed frame",
+      "pass": true,
+      "detail": "Recorded motion · 6 tracks · 13 keys · once · 11244 changed px"
+    },
+    {
+      "name": "desktop Save .fposer control is enabled for the animated project",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop saves binary v5 animation project with rig mesh and recorded bone keys",
+      "pass": true,
+      "detail": "bytes=2406457 rig=rig:obj-a74f713f-01 mesh=64 boneTracks=1"
+    },
+    {
+      "name": "desktop reopens saved project and still evaluates the recorded bone deformation",
+      "pass": true,
+      "detail": "11383 changed px after reopen seek"
+    },
+    {
+      "name": "desktop default Camera editor route still loads without the Animation Lab",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors in desktop Animation Lab smoke",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "public synthetic fixture source hash unchanged",
+      "pass": true,
+      "detail": "a74f713f44581f6f2f58373bfcb4bf42991eaa159a158239437ac00122d66ee0"
+    }
+  ],
+  "data": {
+    "desktopVersion": "",
+    "clipSummary": "Recorded motion · 6 tracks · 13 keys · once",
+    "saveDetail": "",
+    "animation-launchLogTail": "2026-12-24T09:55:48.7957656Z window-created baseDir=<repo>\\desktop\\FabPoser.Desktop\\bin\\Release\\net10.0-windows\\\r\n2026-12-24T09:55:48.9396995Z window=$1440x$900 workarea=2293.3333333333335x926\r\n2026-12-24T09:55:48.9493489Z remote-debugging-port=7833\r\n2026-12-24T09:55:48.9628583Z webview2-runtime=159.0.4402.78\r\n2026-12-24T09:55:49.2860196Z data-root=<repo>\\tests\\e2e-output\\v011-desktop-animation\\data models-root=<repo>\\tests\\e2e-output\\v011-desktop-animation\\models packaged=False\r\n2026-12-24T09:55:49.2873640Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-24T09:55:51.3626449Z navigation-completed-success\r\n2026-12-24T09:55:54.3627613Z navigation-completed-success\r\n2026-12-24T09:56:05.6300069Z navigation-completed-success\r\n"
+  },
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0
+  },
+  "finishedAt": "2026-12-24T09:56:05.737Z"
+}

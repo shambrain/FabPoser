@@ -1,0 +1,158 @@
+{
+  "startedAt": "2026-12-24T09:50:56.900Z",
+  "kind": "fabposer-v011-performance",
+  "note": "Measured on the local development machine, headless Chromium + Node; not extrapolated to other hardware. Canvas playback cadence measures displayed rAF cadence, including React state updates and Canvas2D redraws.",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.19045",
+    "arch": "x64",
+    "cpuModel": "AMD Ryzen 5 7600X 6-Core Processor             ",
+    "cpuCount": 12,
+    "totalMemGb": 31.1
+  },
+  "node": {
+    "mesh8Geometry": {
+      "vertices": 64,
+      "triangles": 98
+    },
+    "mesh16Geometry": {
+      "vertices": 256,
+      "triangles": 450
+    },
+    "rigConstruction": {
+      "count": 40,
+      "meanMs": 0.41,
+      "medianMs": 0.299,
+      "p95Ms": 0.688,
+      "maxMs": 1.896,
+      "minMs": 0.227
+    },
+    "meshConstruction": {
+      "8": {
+        "count": 60,
+        "meanMs": 0.093,
+        "medianMs": 0.078,
+        "p95Ms": 0.095,
+        "maxMs": 0.84,
+        "minMs": 0.072
+      },
+      "16": {
+        "count": 60,
+        "meanMs": 0.391,
+        "medianMs": 0.345,
+        "p95Ms": 0.646,
+        "maxMs": 0.772,
+        "minMs": 0.323
+      }
+    },
+    "singleFrameDeformation": {
+      "8": {
+        "count": 960,
+        "meanMs": 0.075,
+        "medianMs": 0.06,
+        "p95Ms": 0.131,
+        "maxMs": 0.58,
+        "minMs": 0.048,
+        "evaluatedFrames": 960,
+        "fpsEquivalentFromMean": 13363,
+        "deformedVertices": 64,
+        "ikReach": {},
+        "cameraZoomAtHalf": 1.35
+      },
+      "16": {
+        "count": 960,
+        "meanMs": 0.15,
+        "medianMs": 0.127,
+        "p95Ms": 0.243,
+        "maxMs": 0.809,
+        "minMs": 0.107,
+        "evaluatedFrames": 960,
+        "fpsEquivalentFromMean": 6665.4,
+        "deformedVertices": 256,
+        "ikReach": {},
+        "cameraZoomAtHalf": 1.35
+      }
+    },
+    "scope": "Node pure evaluation: includes FK skeleton, constraints, IK when enabled, LBS vertex skinning and camera evaluation; excludes Canvas2D triangle rasterization and PNG encoding."
+  },
+  "browser": {
+    "environment": {
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "webgpu": true,
+      "heapSupported": true
+    },
+    "rigCreation512": {
+      "rigClickToRenderedStatusMs": 48.25,
+      "status": "rig:obj-a74f713f-01 humanoid · weighted-mesh · 24 bones · 64 vertices Structural validation passed Rig has not been reviewed by a person. Rendered deformation: "
+    },
+    "recordedClip": "Recorded motion · 8 tracks · 19 keys · once",
+    "playback512": {
+      "elapsedMs": 2612,
+      "rafCount": 157,
+      "rAFEffectiveFps": 60.11,
+      "frameIntervalMedianMs": 16.7,
+      "frameIntervalP95Ms": 16.8,
+      "frameIntervalMaxMs": 16.8,
+      "playheadChanges": 66,
+      "effectivePlaybackUpdateFps": 25.27,
+      "canvasSampleChanges": 11,
+      "canvasSamples": 20,
+      "playheadStart": 0,
+      "playheadEnd": 0.416666666666667,
+      "drawImageCalls": 15444,
+      "drawImageTotalMs": 25.6,
+      "drawImageMeanMs": 0.002,
+      "clipCalls": 15288,
+      "clipTotalMs": 8,
+      "restoreTotalMs": 3.2,
+      "drawNote": "Synchronous time spent inside wrapped CanvasRenderingContext2D.drawImage/clip/restore during playback; excludes React reconciliation and deferred rasterization."
+    },
+    "singleFrameExport512": {
+      "count": 4,
+      "meanMs": 85.37,
+      "medianMs": 79.349,
+      "p95Ms": 81.268,
+      "maxMs": 112.068,
+      "minMs": 68.794
+    },
+    "sequenceExport512": {
+      "frames": 12,
+      "elapsedMs": 1575.2,
+      "msPerFrame": 131.3,
+      "note": "Includes intentional 90 ms inter-download spacing plus Canvas/PNG encoding and browser download dispatch."
+    },
+    "rigCreation512Grid16": {
+      "rigClickToRenderedStatusMs": 48.53,
+      "status": "rig:obj-a74f713f-01 humanoid · weighted-mesh · 24 bones · 256 vertices Structural validation passed Rig has not been reviewed by a person. Rendered deformation:"
+    },
+    "playback512Grid16": {
+      "elapsedMs": 2206,
+      "rAFEffectiveFps": 59.85,
+      "frameIntervalMedianMs": 16.7,
+      "frameIntervalP95Ms": 16.7,
+      "frameIntervalMaxMs": 16.9,
+      "playheadChanges": 54,
+      "effectivePlaybackUpdateFps": 24.48
+    },
+    "memory": {
+      "heapBeforeImportMb": 4.7,
+      "heapAfterRigAndRecordMb": 25.63,
+      "heapAfterPlaybackMb": 17.71,
+      "heapAfterGrid16Mb": 27.76,
+      "scope": "performance.memory.usedJSHeapSize in this headless Chromium process; excludes GPU/compositor memory and is not a leak proof."
+    },
+    "fixture": {
+      "path": "tests/fixtures/generated/animation/synthetic-humanoid.png",
+      "sha256": "a74f713f44581f6f2f58373bfcb4bf42991eaa159a158239437ac00122d66ee0",
+      "bytes": 15895
+    }
+  },
+  "target": {
+    "targetFps": 24,
+    "playbackTargetMet512Grid8": true,
+    "playbackTargetMet512Grid16": true,
+    "note": "Playback target uses effective evaluated pose/render updates per second (playhead state changes that redraw the stage), not the browser rAF scheduling cadence. Headless Chromium rAF is capped near 60 Hz; React+Canvas2D redraw cost determines effective update rate."
+  },
+  "finishedAt": "2026-12-24T09:51:10.224Z"
+}
