@@ -246,7 +246,7 @@ async function setWasmFastDepthSize(page, expectWebgpu) {
   await page.waitForFunction(() => document.querySelector('[data-testid=depth-map-size]')?.value === '512');
 }
 
-async function waitAutoDepth(page, prev = '', timeout = 620000) {
+async function waitAutoDepth(page, prev = '', timeout = 920000) {
   await page.waitForFunction(
     (p) => {
       if (document.querySelector('[data-testid="depth-error"]')) return true;
@@ -261,7 +261,7 @@ async function waitAutoDepth(page, prev = '', timeout = 620000) {
   if (err) throw new Error('Depth error: ' + (await err.textContent()).replace(/\s+/g, ' ').slice(0, 260));
   return lineOf(page, 'engine-status-line');
 }
-async function waitNextJob(page, prev, timeout = 620000) {
+async function waitNextJob(page, prev, timeout = 920000) {
   await page.waitForFunction(
     () =>
       Boolean(document.querySelector('[data-testid="depth-progress"]')) || Boolean(document.querySelector('[data-testid="depth-error"]')),
@@ -436,7 +436,7 @@ async function main() {
   });
   const page = await context.newPage();
   // Software CI renderers (Microsoft Basic Render Driver) can be an order of magnitude slower per paint.
-  page.setDefaultTimeout(90000);
+  page.setDefaultTimeout(180000);
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
   await page.goto(URL, { waitUntil: 'networkidle' });
@@ -811,7 +811,7 @@ async function main() {
     });
     await missCtx.route('**/models/*.onnx*', (r) => r.fulfill({ status: 404, body: 'missing in test' }));
     const missPage = await missCtx.newPage();
-    missPage.setDefaultTimeout(90000);
+    missPage.setDefaultTimeout(180000);
     await missPage.goto(URL, { waitUntil: 'networkidle' });
     await setWasmFastDepthSize(missPage, expectWebgpu);
     await missPage.setInputFiles('[data-testid=image-file-input]', srcPath);
@@ -871,7 +871,7 @@ async function main() {
   await page.waitForFunction(() => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('hash does not match'));
   check('tampered binary asset hash is rejected on project open', await page.locator('[data-testid=empty-dropzone]').isVisible());
   writeFileSync(join(outDir, 'v03-future.fabposer'), futureBinary(files[0].bytes));
-  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-future.fposer'));
+  await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-future.fabposer'));
   await page.waitForFunction(() => (document.querySelector('[data-testid="toast"]')?.textContent || '').includes('newer'));
   check('newer schema fails safely with explanation', await page.locator('[data-testid=empty-dropzone]').isVisible());
   await page.setInputFiles('[data-testid=project-file-input]', join(outDir, 'v03-saved.fposer'));
