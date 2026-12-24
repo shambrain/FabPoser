@@ -260,7 +260,7 @@ async function waitNextJob(page, prev, timeout = 200000) {
     () =>
       Boolean(document.querySelector('[data-testid="depth-progress"]')) || Boolean(document.querySelector('[data-testid="depth-error"]')),
     null,
-    { timeout: 15000 },
+    { timeout: 60000 },
   );
   return waitAutoDepth(page, prev, timeout);
 }
@@ -429,7 +429,8 @@ async function main() {
     }
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(25000);
+  // Software CI renderers (Microsoft Basic Render Driver) can be an order of magnitude slower per paint.
+  page.setDefaultTimeout(90000);
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
   await page.goto(URL, { waitUntil: 'networkidle' });
@@ -769,6 +770,7 @@ async function main() {
     const missCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
     await missCtx.route('**/models/*.onnx*', (r) => r.fulfill({ status: 404, body: 'missing in test' }));
     const missPage = await missCtx.newPage();
+    missPage.setDefaultTimeout(90000);
     await missPage.goto(URL, { waitUntil: 'networkidle' });
     await missPage.setInputFiles('[data-testid=image-file-input]', srcPath);
     await missPage.waitForSelector('[data-testid=depth-error]', { timeout: 30000 });
