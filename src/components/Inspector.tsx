@@ -361,7 +361,7 @@ export function Inspector({ state, dispatch, onReset, onPreset, onGenerateDepth,
                 data-testid="depth-map-size"
                 className="select"
                 value={parallax.depthMapSize}
-                disabled={camDisabled}
+                disabled={viewLocked}
                 onChange={(e) => updateP({ depthMapSize: Number(e.target.value) })}
                 title="Square model input size for automatic depth; larger = finer, slower"
               >

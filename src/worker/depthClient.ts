@@ -102,7 +102,7 @@ export class DepthClient {
 
   constructor(options: DepthClientOptions = {}) {
     this.baseUrl = options.modelBaseUrl;
-    this.timeoutMs = options.timeoutMs ?? 180000;
+    this.timeoutMs = options.timeoutMs ?? 300000;
     this.initTimeoutMs = options.initTimeoutMs ?? 5000;
     this.workerFactory =
       options.workerFactory ?? (() => new Worker(new URL('./depthWorker.ts', import.meta.url), { type: 'module', name: 'fabposer-depth' }));

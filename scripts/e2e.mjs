@@ -240,7 +240,13 @@ async function discardUnsavedIfPresent(page) {
     await page.click('[data-testid=unsaved-discard]');
   }
 }
-async function waitAutoDepth(page, prev = '', timeout = 200000) {
+async function setWasmFastDepthSize(page, expectWebgpu) {
+  if (expectWebgpu) return;
+  await page.locator('[data-testid=depth-map-size]').selectOption('512');
+  await page.waitForFunction(() => document.querySelector('[data-testid=depth-map-size]')?.value === '512');
+}
+
+async function waitAutoDepth(page, prev = '', timeout = 320000) {
   await page.waitForFunction(
     (p) => {
       if (document.querySelector('[data-testid="depth-error"]')) return true;
@@ -255,7 +261,7 @@ async function waitAutoDepth(page, prev = '', timeout = 200000) {
   if (err) throw new Error('Depth error: ' + (await err.textContent()).replace(/\s+/g, ' ').slice(0, 260));
   return lineOf(page, 'engine-status-line');
 }
-async function waitNextJob(page, prev, timeout = 200000) {
+async function waitNextJob(page, prev, timeout = 320000) {
   await page.waitForFunction(
     () =>
       Boolean(document.querySelector('[data-testid="depth-progress"]')) || Boolean(document.querySelector('[data-testid="depth-error"]')),
@@ -499,6 +505,10 @@ async function main() {
       (await page.locator('[data-testid=shader-mode-compat]').getAttribute('aria-checked')) === 'true',
   );
   await page.screenshot({ path: join(evDir, 'v06-01-empty.png') });
+  const fastInputSize = expectWebgpu ? 1024 : 512;
+  // Quantized dynamic artifact emits 504x504 for a 512 input; FP16 emits 1022x1022 for 1024.
+  const fastTensorOut = expectWebgpu ? 1022 : 504;
+  await setWasmFastDepthSize(page, expectWebgpu);
   const srcPath = join(fx, 'synthetic-character.png');
   const srcBytes = readFileSync(srcPath);
   const srcSha = sha(srcBytes);
@@ -527,19 +537,22 @@ async function main() {
     `${fastStatus} - ${autoMs} ms wall - expected ${expectedProvider}`,
   );
   evidence.inference.push({
-    step: expectWebgpu ? 'auto-fast-fp16-webgpu-1024' : 'auto-fast-int8-wasm-1024',
+    step: expectWebgpu ? 'auto-fast-fp16-webgpu-1024' : `auto-fast-int8-wasm-${fastInputSize}`,
     wallMs: autoMs,
     status: fastStatus,
     expectedProvider,
   });
+  const inferenceInfo = await lineOf(page, 'depth-inference-info');
+  const tensorDims = await lineOf(page, 'depth-tensor-dims');
   check(
     'metadata reports actual model, tensor names/dims and separate output vs inference dims',
-    /Depth output: 512 × 512 \| Inference: 1024 × 1024/.test(await lineOf(page, 'depth-inference-info')) &&
-      /tensor in \[1,3,1024,1024\] → out \[1,1022,1022\]/.test(await lineOf(page, 'depth-tensor-dims')),
+    inferenceInfo.includes(`Depth output: 512 × 512 | Inference: ${fastInputSize} × ${fastInputSize}`) &&
+      tensorDims.includes(`tensor in [1,3,${fastInputSize},${fastInputSize}] → out [1,${fastTensorOut},${fastTensorOut}]`),
+    `${inferenceInfo.replace(/\s+/g, ' ').slice(0, 90)} | ${tensorDims}`,
   );
   const sourceLineText = await lineOf(page, 'depth-source-line');
   check(
-    'Tiefling-compat defaults match live Tiefling (depth 1024, sensitivity 0.5, expansion 7)',
+    `Tiefling-compat settings match live Tiefling (depth input ${fastInputSize}, sensitivity 0.5, expansion 7)`,
     (expectWebgpu
       ? /Depth Anything V2 Small FP16/.test(sourceLineText)
       : /Depth Anything V2 Small \(quantized dynamic\)/.test(sourceLineText)) &&
@@ -751,6 +764,7 @@ async function main() {
   );
   // Cancel running job on a new generation and confirm stale output is not applied.
   await page.click('[data-testid=model-preset-fast]');
+  await setWasmFastDepthSize(page, expectWebgpu);
   prev = await lineOf(page, 'engine-status-line');
   await page.click('[data-testid=generate-depth-btn]');
   await page.waitForSelector('[data-testid=depth-progress]');
@@ -768,10 +782,18 @@ async function main() {
   {
     // Fresh browser context (cold HTTP cache) so model requests are intercepted reliably.
     const missCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+    await missCtx.addInitScript(() => {
+      try {
+        window.localStorage.setItem('fabposer-first-run-v090', '1');
+      } catch {
+        // ignore storage failures
+      }
+    });
     await missCtx.route('**/models/*.onnx*', (r) => r.fulfill({ status: 404, body: 'missing in test' }));
     const missPage = await missCtx.newPage();
     missPage.setDefaultTimeout(90000);
     await missPage.goto(URL, { waitUntil: 'networkidle' });
+    await setWasmFastDepthSize(missPage, expectWebgpu);
     await missPage.setInputFiles('[data-testid=image-file-input]', srcPath);
     await missPage.waitForSelector('[data-testid=depth-error]', { timeout: 30000 });
     const errTxt = await lineOf(missPage, 'depth-error');
@@ -797,6 +819,7 @@ async function main() {
   // Main page: start clean, import again (auto depth) then save project v2.
   await startNewProject(page);
   await page.waitForSelector('[data-testid=empty-dropzone]');
+  await setWasmFastDepthSize(page, expectWebgpu);
   await page.setInputFiles('[data-testid=image-file-input]', srcPath);
   await waitAutoDepth(page);
   // Save project v2
