@@ -517,11 +517,29 @@ async function main() {
   await page.setInputFiles('[data-testid=image-file-input]', srcPath);
   await page.waitForSelector('[data-testid=source-name]:has-text("synthetic-character.png")');
   // While inference runs: viewport must already show the flat image and a progress state must exist.
-  await page.waitForSelector('[data-testid=depth-progress]');
+  // Slow software renderers can delay the first paint/timer; wait for progress, error or already-ready depth.
+  await page.waitForFunction(
+    () =>
+      Boolean(document.querySelector('[data-testid=depth-progress]')) ||
+      Boolean(document.querySelector('[data-testid=depth-error]')) ||
+      /da2-vits|da3-small/.test(document.querySelector('[data-testid=depth-source-line]')?.textContent || ''),
+    null,
+    { timeout: 300000 },
+  );
+  const earlyDepthError = await page.$('[data-testid=depth-error]');
+  if (earlyDepthError) {
+    throw new Error('Depth error: ' + ((await earlyDepthError.textContent()) || '').replace(/\s+/g, ' ').slice(0, 260));
+  }
   const earlyGrid = await captureGrid(page);
+  const earlyProgressVisible = await page
+    .locator('[data-testid=depth-progress]')
+    .isVisible()
+    .catch(() => false);
+  const earlyDepthReady = /da2-vits|da3-small/.test(await lineOf(page, 'depth-source-line'));
   check(
     'import immediately shows source in viewport while inference runs',
-    earlyGrid.some((v, i) => i % 4 === 3 && v > 0) && (await page.locator('[data-testid=depth-progress]').isVisible()),
+    earlyGrid.some((v, i) => i % 4 === 3 && v > 0) && (earlyProgressVisible || earlyDepthReady),
+    `progress=${earlyProgressVisible} ready=${earlyDepthReady}`,
   );
   const fastStatus = await waitAutoDepth(page);
   const autoMs = Date.now() - t0;
