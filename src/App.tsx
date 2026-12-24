@@ -193,6 +193,7 @@ export default function App() {
   const [recoveryPromptOpen, setRecoveryPromptOpen] = useState(false);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const recoveryCheckedRef = useRef(false);
   const [unsavedPrompt, setUnsavedPrompt] = useState<{
     kind: 'new' | 'open-project' | 'open-image' | 'close';
     title: string;
@@ -520,6 +521,8 @@ export default function App() {
           setRecoveryError(errorMessage(err));
           toast('error', `Could not inspect the recovery snapshot: ${errorMessage(err)}`);
         }
+      } finally {
+        if (!cancelled) recoveryCheckedRef.current = true;
       }
     })();
     return () => {
@@ -1154,6 +1157,9 @@ export default function App() {
   // marks the project saved or replaces the user's destination file.
   useEffect(() => {
     const timer = window.setInterval(() => {
+      // Never autosave before the startup recovery check completes: a snapshot
+      // written by this session must not trigger a recovery prompt mid-edit.
+      if (!recoveryCheckedRef.current) return;
       const snapshot = stateRef.current;
       if (!snapshot.source || !snapshot.dirty) return;
       if (manualSaveActiveRef.current || autosaveInFlightRef.current) return;

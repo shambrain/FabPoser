@@ -472,7 +472,7 @@ def main(argv: list[str]) -> int:
         status = "PASS" if r["ok"] else "FAIL"
         composite = r.get("composite")
         comp_txt = (
-            f", composite maxΔ={composite['maxChannelDiff']}, meanΔ={composite['meanMaxChannelDiff']}, overTol={composite['pixelsOverTolerance']}"
+            f", composite maxDelta={composite['maxChannelDiff']}, meanDelta={composite['meanMaxChannelDiff']}, overTol={composite['pixelsOverTolerance']}"
             if composite
             else ""
         )
