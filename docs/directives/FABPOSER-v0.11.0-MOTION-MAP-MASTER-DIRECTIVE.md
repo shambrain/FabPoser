@@ -672,6 +672,50 @@ Never fabricate ground truth or report unmeasured results as measured.
 
 ---
 
+
+
+## 13A. Programming-language strategy — mandatory architecture boundary
+
+Read `docs/adr/0006-polyglot-motion-engine-language-strategy.md` before selecting or introducing any language/runtime.
+
+FabPoser already has a proven polyglot application. Do not rewrite or replace it:
+
+| Responsibility | Language/runtime |
+|---|---|
+| React editor, Motion Map, Motion Board, Beat Strip, Frame Deck, canonical app state and initial Motion Profile/evaluator | TypeScript |
+| Interactive viewport and current GPU rendering | Three.js + existing GLSL shaders; WGSL only for a measured WebGPU path |
+| Windows desktop host, secure file operations, model cache, process supervision, native TLS, dialogs and recovery | C# / .NET 10 |
+| See-through, segmentation, pose estimation, VLM and heavy research inference | Isolated Python workers (respect the pinned Python 3.12 See-through environment) |
+| Existing browser-side depth inference | ONNX Runtime Web worker |
+| Native codecs / CPU hotspots only after profiling | C++ / MSVC |
+| Optional native helper only for a demonstrated need | Rust; not a required rewrite |
+
+### Lobster — investigate for deterministic motion math
+
+Lobster is a candidate for independent prototypes of IK/kinematics, pose transforms, curves, procedural Action Cards, retiming, spring/follow-through, motion path fitting and deformation math. It is statically typed and game/graphics-oriented, with JIT and AOT-to-C++ modes. However, its documented design is standalone-first and does not establish a conventional stable plugin DLL ABI. Begin with a research CLI/worker or a narrowly linked C++ prototype; do not assume direct embedding. It must not replace TypeScript's canonical project model or evaluator without measured evidence.
+
+Official references:
+- https://github.com/aardappel/lobster
+- https://aardappel.github.io/lobster/README_FIRST.html
+- https://aardappel.github.io/lobster/implementation.html
+
+### Goose — investigate for bounded native pixel/buffer kernels
+
+Goose is a candidate for mask dilation/erosion/feathering, alpha/depth conversion, image filters/compositing, connected-component/region passes and bounded background repair. Its no-heap/compiler-managed data-stack memory model, C output/extern-C interoperability and isolated worker-thread model create integration constraints. Begin with a standalone worker and a versioned binary IPC protocol; do not assume a stable drop-in C# plugin ABI. Do not use it as the editor, AI runtime, renderer or primary persistence format.
+
+Official references:
+- https://github.com/aardappel/goose
+- https://github.com/aardappel/goose/blob/master/docs/command_line.md
+- https://github.com/aardappel/goose/tree/master/bench
+
+### Hard rule: benchmark before adoption
+
+Do not introduce Lobster and Goose as production dependencies just because their upstream benchmarks look strong. Build isolated, reproducible prototypes against the existing TypeScript baseline using identical inputs and output contracts. Measure algorithm correctness, cold startup, warm latency, end-to-end IPC/copy cost, throughput, peak memory, binary/install footprint and Windows packaging. Test on the actual Ryzen 5 7600X / RX 6700 XT Windows environment and CPU fallback. Distinguish upstream numbers from FabPoser measurements. Promote neither, one or both only when each independently shows a material end-to-end benefit and passes reliability, licensing, CI and fallback gates.
+
+Create `docs/research/v011-language-runtime-evaluation.md` and isolated `tools/language-spikes/lobster/` and `tools/language-spikes/goose/` only after confirming compiler/build requirements. No app integration, installer payload change or automatic download during the research spike.
+
+The full ownership matrix, workload suite, IPC contract, promotion gates and deliverables are defined in ADR 0006. This language strategy does not change the Motion Map product UX: users should never need to install, learn or write Lobster/Goose code to animate artwork.
+
 ## 14. GitHub progress tracking — mandatory ongoing protocol
 
 The user explicitly wants GitHub to remain the source of truth as OpenCode and the user iterate.
