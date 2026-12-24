@@ -17,6 +17,7 @@ import {
   type ModelInputTransform,
 } from '../lib/preprocess';
 import { buildDa3ModelInput, normalizeDepthFloat, resamplePlaneToSource } from '../lib/adapters';
+import { isSoftwareWebGpuAdapter, type WebGpuAdapterLike } from './gpuAdapter';
 import {
   DEPTH_PROTOCOL_VERSION,
   type DepthErrorCode,
@@ -84,7 +85,9 @@ async function probeWebGpu(): Promise<boolean> {
         const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown | null> } }).gpu;
         if (!gpu) return false;
         const adapter = await gpu.requestAdapter();
-        return Boolean(adapter);
+        // Reject software rasterizers (WARP/SwiftShader/llvmpipe/fallback) so the
+        // worker uses the portable WASM path instead of stalling on GPU validation.
+        return Boolean(adapter) && !isSoftwareWebGpuAdapter(adapter as WebGpuAdapterLike);
       } catch {
         return false;
       }

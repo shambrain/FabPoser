@@ -240,7 +240,7 @@ async function discardUnsavedIfPresent(page) {
     await page.click('[data-testid=unsaved-discard]');
   }
 }
-async function waitAutoDepth(page, prev = '', timeout = 150000) {
+async function waitAutoDepth(page, prev = '', timeout = 200000) {
   await page.waitForFunction(
     (p) => {
       if (document.querySelector('[data-testid="depth-error"]')) return true;
@@ -255,7 +255,7 @@ async function waitAutoDepth(page, prev = '', timeout = 150000) {
   if (err) throw new Error('Depth error: ' + (await err.textContent()).replace(/\s+/g, ' ').slice(0, 260));
   return lineOf(page, 'engine-status-line');
 }
-async function waitNextJob(page, prev, timeout = 150000) {
+async function waitNextJob(page, prev, timeout = 200000) {
   await page.waitForFunction(
     () =>
       Boolean(document.querySelector('[data-testid="depth-progress"]')) || Boolean(document.querySelector('[data-testid="depth-error"]')),
@@ -413,7 +413,12 @@ async function main() {
   const browser = await chromium.launch({
     executablePath: CHROME,
     headless: true,
-    args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'],
+    args: [
+      '--enable-unsafe-webgpu',
+      '--ignore-gpu-blocklist',
+      // Headless software/no-GPU runners: keep WebGL and exercise the portable WASM depth fallback.
+      ...(process.env.FABPOSER_E2E_DISABLE_WEBGPU === '1' ? ['--use-webgpu-adapter=swiftshader'] : []),
+    ],
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   await context.addInitScript(() => {
@@ -446,6 +451,16 @@ async function main() {
     return out;
   });
   console.log('Env:', JSON.stringify(evidence.env));
+  const envGpuSoftware = /warp|swiftshader|llvmpipe|basic render|software/i.test(
+    `${evidence.env.webgpuArch || ''} ${evidence.env.glRenderer || ''}`,
+  );
+  // WebGPU is only exercised on hardware adapters; CI's Microsoft Basic Render
+  // Driver / WARP intentionally falls back to the portable WASM artifact.
+  const expectWebgpu = Boolean(evidence.env.webgpuAdapter) && !envGpuSoftware && process.env.FABPOSER_E2E_DISABLE_WEBGPU !== '1';
+  const expectedProvider = expectWebgpu ? 'webgpu' : 'wasm';
+  const expectedDa2Model = expectWebgpu ? 'da2-vits-fp16' : 'da2-vits-quant';
+  const expectedPrecision = expectWebgpu ? 'fp16' : 'int8-dynamic';
+  console.log('Expected depth provider:', expectedProvider, 'model:', expectedDa2Model);
 
   console.log('\n[1] Empty workspace, model manager, import starts inference automatically');
   check(
@@ -499,21 +514,36 @@ async function main() {
   );
   const fastStatus = await waitAutoDepth(page);
   const autoMs = Date.now() - t0;
+  const actualFastProvider = /WebGPU validated/.test(fastStatus) ? 'webgpu' : /WASM/.test(fastStatus) ? 'wasm' : 'unknown';
   check(
-    'depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU',
-    /da2-vits-fp16 \(fp16\)/.test(fastStatus) && /WebGPU validated/.test(fastStatus),
-    `${fastStatus} · ${autoMs} ms wall`,
+    expectWebgpu
+      ? 'depth generates automatically on import (no second Generate click) with DA2 FP16 WebGPU'
+      : 'depth generates automatically on import (no second Generate click) with DA2 quantized WASM fallback on software/no GPU',
+    actualFastProvider === expectedProvider &&
+      (expectWebgpu
+        ? /da2-vits-fp16 \(fp16\)/.test(fastStatus) && /WebGPU validated/.test(fastStatus)
+        : /da2-vits-quant \(int8-dynamic\)/.test(fastStatus) && /WASM/.test(fastStatus)),
+    `${fastStatus} - ${autoMs} ms wall - expected ${expectedProvider}`,
   );
-  evidence.inference.push({ step: 'auto-fast-fp16-webgpu-1024', wallMs: autoMs, status: fastStatus });
+  evidence.inference.push({
+    step: expectWebgpu ? 'auto-fast-fp16-webgpu-1024' : 'auto-fast-int8-wasm-1024',
+    wallMs: autoMs,
+    status: fastStatus,
+    expectedProvider,
+  });
   check(
     'metadata reports actual model, tensor names/dims and separate output vs inference dims',
     /Depth output: 512 × 512 \| Inference: 1024 × 1024/.test(await lineOf(page, 'depth-inference-info')) &&
       /tensor in \[1,3,1024,1024\] → out \[1,1022,1022\]/.test(await lineOf(page, 'depth-tensor-dims')),
   );
+  const sourceLineText = await lineOf(page, 'depth-source-line');
   check(
     'Tiefling-compat defaults match live Tiefling (depth 1024, sensitivity 0.5, expansion 7)',
-    /Depth Anything V2 Small FP16/.test(await lineOf(page, 'depth-source-line')) &&
+    (expectWebgpu
+      ? /Depth Anything V2 Small FP16/.test(sourceLineText)
+      : /Depth Anything V2 Small \(quantized dynamic\)/.test(sourceLineText)) &&
       (await page.locator('[data-testid=depth-timings]').count()) === 1,
+    sourceLineText.replace(/\s+/g, ' ').slice(0, 140),
   );
   check('source hash recorded & unchanged after auto inference', (await lineOf(page, 'statusbar')).includes(srcSha.slice(0, 4)));
   await page.screenshot({ path: join(evDir, 'v06-02-auto-depth.png') });
@@ -548,8 +578,8 @@ async function main() {
       dInfo.w === 512 &&
       side.format === 'fabposer-depth-sidecar' &&
       side.depth.bitDepth === 16 &&
-      side.depth.metadata.modelId === 'da2-vits-fp16' &&
-      side.depth.metadata.provider === 'webgpu' &&
+      side.depth.metadata.modelId === expectedDa2Model &&
+      side.depth.metadata.provider === expectedProvider &&
       side.source.sha256 === srcSha,
     `${depthPng.name} ${dInfo.w}x${dInfo.h} bit=${dInfo.bit}`,
   );
@@ -730,7 +760,7 @@ async function main() {
     await page.click('[data-testid=generate-depth-btn]');
     return waitNextJob(page, await lineOf(page, 'engine-status-line'));
   })();
-  check('worker restarts after cancellation and completes a new job', /da2-vits-fp16/.test(retryStatus));
+  check('worker restarts after cancellation and completes a new job', retryStatus.includes(expectedDa2Model), retryStatus);
   evidence.inference.push({ step: 'after-cancel-restart', status: retryStatus });
 
   console.log('\n[6] Missing model state + recovery; project v2 persistence');
@@ -757,7 +787,7 @@ async function main() {
     const recovered = await waitNextJob(missPage, '');
     check(
       'retry after installing model succeeds automatically',
-      /da2-vits-fp16/.test(recovered) && /WebGPU validated/.test(recovered),
+      recovered.includes(expectedDa2Model) && (expectWebgpu ? /WebGPU validated/.test(recovered) : /WASM/.test(recovered)),
       recovered,
     );
     await missCtx.close();
@@ -779,7 +809,7 @@ async function main() {
       saved.source.sha256 === srcSha &&
       typeof saved.depth.rawFloatBase64 === 'string' &&
       saved.depth.rawFloatBase64.length > 100 &&
-      saved.depth.metadata.precision === 'fp16' &&
+      saved.depth.metadata.precision === expectedPrecision &&
       saved.depth.metadata.family === 'da2' &&
       saved.exportPrefs.format === 'depth-png' &&
       saved.editing?.scene?.layers?.[0]?.id === 'source' &&
@@ -804,7 +834,7 @@ async function main() {
   await page.waitForSelector('[data-testid=depth-card]:has-text("Raw depth")');
   check(
     'reopen restores source, depth metadata and v2 float depth (16-bit export still available)',
-    (await lineOf(page, 'depth-card')).includes('DA2 · WEBGPU'),
+    (await lineOf(page, 'depth-card')).includes(expectWebgpu ? 'DA2 · WEBGPU' : 'DA2 · WASM'),
   );
   files = await runExport(page, 'export-format-depth', { depthChannel: 'raw' }, 2);
   check('reopened project still exports true 16-bit raw depth', pngInfo(files.find((f) => f.name.endsWith('.png')).bytes).bit === 16);
