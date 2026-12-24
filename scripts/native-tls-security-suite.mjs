@@ -24,7 +24,9 @@ const venvPython = join(process.env.TEMP || '', 'opencode', 'rocm-test-venv', 'S
 mkdirSync(outDir, { recursive: true });
 mkdirSync(dirname(evidencePath), { recursive: true });
 const certWork = join(outDir, `certs-${Date.now()}`);
-const certResult = spawnSync('python', [join(root, 'scripts', 'make-tls-test-chain.py'), '--out-dir', certWork], { encoding: 'utf8' });
+const certResult = spawnSync(process.env.PYTHON || 'python', [join(root, 'scripts', 'make-tls-test-chain.py'), '--out-dir', certWork], {
+  encoding: 'utf8',
+});
 if (certResult.status !== 0) throw new Error(certResult.stderr || certResult.stdout);
 const certs = JSON.parse(certResult.stdout.trim());
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');

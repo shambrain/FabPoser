@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  PYTHON: python
+
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -14,9 +17,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify configured Python and install minimal test dependencies
+        run: |
+          python --version
+          python -c "import sys; print(sys.executable)"
+          python -m pip install --disable-pip-version-check -r scripts/requirements-test.txt
+          python -c "import cryptography, PIL; print('cryptography', cryptography.__version__, 'Pillow', PIL.__version__)"
       - run: npm ci
       - run: npm run format:check
       - run: npm run typecheck
+      - name: Python worker, TLS certificate and security tests
+        run: python -m unittest discover -s worker/seethrough -p "test_*.py" -v
       - run: npm run test
       - run: npm run build
       - run: npm run fixtures
@@ -32,24 +46,60 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify configured Python and install minimal test dependencies
+        shell: pwsh
+        run: |
+          python --version
+          python -c "import sys; print(sys.executable)"
+          python -m pip install --disable-pip-version-check -r scripts/requirements-test.txt
+          python -c "import cryptography, PIL; print('cryptography', cryptography.__version__, 'Pillow', PIL.__version__)"
       - run: npm ci
       - run: npm run typecheck
+      - name: Python worker, TLS certificate and security tests
+        shell: pwsh
+        run: python -m unittest discover -s worker/seethrough -p "test_*.py" -v
       - run: npm run test
       - run: npm run build
       - run: npm run desktop:build
       - run: npm run fixtures
       - run: npm run fetch:model
-      - name: Start preview server
-        shell: pwsh
-        run: |
-          Start-Process -FilePath "npm.cmd" -ArgumentList "run","preview" -WindowStyle Hidden
-          Start-Sleep -Seconds 3
-      - name: End-to-end verification
+      - name: Animation Lab E2E (self-contained preview server)
         shell: pwsh
         env:
           CHROME_PATH: C:/Program Files/Google/Chrome/Application/chrome.exe
-          FABPOSER_URL: http://localhost:4173/
-        run: npm run e2e
+        run: |
+          npm run e2e:animation
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Existing browser E2E with managed preview server
+        shell: pwsh
+        env:
+          CHROME_PATH: C:/Program Files/Google/Chrome/Application/chrome.exe
+        run: |
+          $preview = Start-Process -FilePath "node" -ArgumentList @("node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort") -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 60; $i++) {
+              try {
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:4173/" -UseBasicParsing -TimeoutSec 2
+                if ($response.StatusCode -eq 200) { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Milliseconds 500
+            }
+            if (-not $ready) { throw "Preview server did not become ready at http://127.0.0.1:4173/" }
+            $env:FABPOSER_URL = "http://127.0.0.1:4173/"
+            npm run e2e
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Stop-Process -Id $preview.Id -Force -ErrorAction SilentlyContinue
+            try {
+              Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
+                Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
+              }
+            } catch {}
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -57,3 +107,4 @@ jobs:
           path: |
             docs/evidence/
             tests/e2e-output/e2e-results.json
+            tests/e2e-output/animation-v010/

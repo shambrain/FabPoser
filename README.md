@@ -35,7 +35,7 @@ Product intent and constraints live in [docs/PRODUCT-SPEC.md](docs/PRODUCT-SPEC.
 
 ## Quick start (development, Windows)
 
-Prerequisites: Node.js 22+ (verified with 26.12), npm; .NET 10 SDK; WebView2 Runtime for the desktop host; Chrome/Edge for E2E. Inno Setup 6.7.x is needed only to build the installer.
+Prerequisites: Node.js 22+ (verified with 26.12), npm; .NET 10 SDK; WebView2 Runtime for the desktop host; Chrome/Edge for E2E. Inno Setup 6.7.x is needed only to build the installer. Browser/worker tests that generate TLS test certificates or validate OpenRaster need Python 3.12+ with the minimal pinned test dependencies: `python -m pip install -r scripts/requirements-test.txt` (`cryptography==50.0.2`, `Pillow==13.0.0`; never bundled in the desktop app). CI uses `actions/setup-python@v5` Python 3.12 and sets `PYTHON=python` so Node tests resolve the configured interpreter.
 
 ```powershell
 npm install                 # also copies ONNX Runtime Web files into public/ort

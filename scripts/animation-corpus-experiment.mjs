@@ -954,7 +954,10 @@ async function main() {
 
     // Human-reviewable visual contact sheets (Pillow only composes already-saved
     // experiment previews; it never modifies sources).
-    const contact = spawnSync('python', [join(root, 'scripts', 'animation-corpus-contact-sheets.py')], { cwd: root, encoding: 'utf8' });
+    const contact = spawnSync(process.env.PYTHON || 'python', [join(root, 'scripts', 'animation-corpus-contact-sheets.py')], {
+      cwd: root,
+      encoding: 'utf8',
+    });
     if (contact.status !== 0) {
       console.error(contact.stdout);
       console.error(contact.stderr);

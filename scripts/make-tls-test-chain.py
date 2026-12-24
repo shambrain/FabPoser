@@ -5,7 +5,7 @@ Only for automated native transport tests. Never use these files in production.
 Prints JSON with paths and leaf DER SHA-256 pins.
 """
 from __future__ import annotations
-import argparse, datetime, hashlib, ipaddress, json
+import argparse, datetime, hashlib, ipaddress, json, os
 from pathlib import Path
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -25,10 +25,54 @@ def name(cn: str):
     ])
 
 
+def write_exclusive(path: Path, data: bytes, mode: int, *, verify_owner_only: bool = False) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    if hasattr(os, "O_BINARY"):
+        flags |= os.O_BINARY
+    fd = os.open(path, flags, mode)
+    try:
+        if os.name != "nt":
+            os.fchmod(fd, mode)
+            if verify_owner_only and (os.fstat(fd).st_mode & 0o777) != mode:
+                raise RuntimeError(f"Could not set owner-only permissions {oct(mode)} on {path}.")
+        with os.fdopen(fd, "wb") as handle:
+            fd = -1
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except Exception:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        raise
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
 def write_pair(out: Path, prefix: str, cert, private_key):
-    (out / f"{prefix}.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    (out / f"{prefix}.key").write_bytes(private_key.private_bytes(
-        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    cert_pem = cert.public_bytes(serialization.Encoding.PEM)
+    key_pem = private_key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    cert_path = out / f"{prefix}.pem"
+    key_path = out / f"{prefix}.key"
+    write_exclusive(cert_path, cert_pem, 0o644)
+    try:
+        write_exclusive(key_path, key_pem, 0o600, verify_owner_only=os.name != "nt")
+    except Exception:
+        try:
+            cert_path.unlink()
+        except OSError:
+            pass
+        raise
     return hashlib.sha256(cert.public_bytes(serialization.Encoding.DER)).hexdigest()
 
 

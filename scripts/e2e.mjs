@@ -21,6 +21,7 @@ mkdirSync(outDir, { recursive: true });
 mkdirSync(evDir, { recursive: true });
 const URL = process.env.FABPOSER_URL || 'http://localhost:4173/';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const PYTHON = process.env.PYTHON || 'python';
 const checks = [];
 const evidence = { startedAt: new Date().toISOString(), checks, exports: [], inference: [], benchmark: {}, env: {} };
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -1046,7 +1047,7 @@ async function main() {
   check('OpenRaster mergedimage.png RGBA matches FabPoser exact-front composite', oraMismatch === 0, `mismatched bytes ${oraMismatch}`);
   writeFileSync(join(outDir, 'v05-openraster-export.ora'), oraFiles[0].bytes);
   const oraValidation = spawnSync(
-    'python',
+    PYTHON,
     [
       join(root, 'scripts', 'validate-ora.py'),
       join(outDir, 'v05-openraster-export.ora'),
@@ -2237,7 +2238,7 @@ async function main() {
   const hierarchyXml = hierarchyOraEntries.find((e) => e.name === 'stack.xml')?.data.toString('utf8') || '';
   writeFileSync(join(outDir, 'v06-hierarchy-export.ora'), hierarchyOraFiles[0].bytes);
   const hierarchyValidation = spawnSync(
-    'python',
+    PYTHON,
     [
       join(root, 'scripts', 'validate-ora.py'),
       join(outDir, 'v06-hierarchy-export.ora'),
@@ -2578,7 +2579,7 @@ async function main() {
       .find((e) => e.name === 'stack.xml')
       ?.data.toString('utf8') || '';
   const derivedOraValidation = spawnSync(
-    'python',
+    PYTHON,
     [join(root, 'scripts', 'validate-ora.py'), derivedOraPath, '--json-out', join(evDir, 'v06-ora-export-validation.json')],
     { encoding: 'utf8', timeout: 60000 },
   );

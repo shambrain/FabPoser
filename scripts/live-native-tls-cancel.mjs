@@ -26,7 +26,9 @@ const upstreamDir = join(process.env.TEMP || '', 'opencode', 'see-through-verify
 mkdirSync(outDir, { recursive: true });
 mkdirSync(dirname(evidencePath), { recursive: true });
 const certWork = join(outDir, `certs-${Date.now()}`);
-const certResult = spawnSync('python', [join(root, 'scripts', 'make-tls-test-chain.py'), '--out-dir', certWork], { encoding: 'utf8' });
+const certResult = spawnSync(process.env.PYTHON || 'python', [join(root, 'scripts', 'make-tls-test-chain.py'), '--out-dir', certWork], {
+  encoding: 'utf8',
+});
 if (certResult.status !== 0) throw new Error(certResult.stderr || certResult.stdout);
 const certs = JSON.parse(certResult.stdout.trim());
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -103,7 +105,7 @@ meta = PngImagePlugin.PngInfo()
 meta.add_text('Comment', 'FabPoser upload-cancellation test padding ' * 150000)
 im.save(sys.argv[2], pnginfo=meta)
 `;
-const padRun = spawnSync('python', ['-c', padScript, srcPng, paddedPng], { encoding: 'utf8' });
+const padRun = spawnSync(process.env.PYTHON || 'python', ['-c', padScript, srcPng, paddedPng], { encoding: 'utf8' });
 if (padRun.status !== 0) throw new Error(padRun.stderr || padRun.stdout);
 
 let realServer;

@@ -1,0 +1,5 @@
+# Minimal test-only Python dependencies for FabPoser CI/local test helpers.
+# Used by scripts/make-test-cert.py, scripts/make-tls-test-chain.py,
+# scripts/validate-ora.py and worker/seethrough tests; never bundled into the application.
+cryptography==50.0.2
+Pillow==13.0.0

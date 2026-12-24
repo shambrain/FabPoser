@@ -153,7 +153,11 @@ beforeAll(async () => {
     encoding: 'utf8',
     timeout: 30000,
   });
-  if (certResult.status !== 0) throw new Error(`test cert generation failed: ${certResult.stderr || certResult.stdout}`);
+  if (certResult.error || certResult.status !== 0) {
+    throw new Error(
+      `test cert generation failed using PYTHON="${PYTHON}" (configured from process.env.PYTHON or "python"; install scripts/requirements-test.txt): ${certResult.error?.message || certResult.stderr || certResult.stdout}`,
+    );
+  }
   certPin = certResult.stdout.trim();
   expect(certPin).toMatch(/^[0-9a-f]{64}$/);
   const pairingPath = join(tempDir, 'pairing.json');
@@ -223,16 +227,36 @@ beforeAll(async () => {
   });
 }, 30000);
 
-afterAll(() => {
-  try {
-    serverProc?.kill();
-  } catch {
-    // ignore
+afterAll(async () => {
+  const proc = serverProc;
+  serverProc = null;
+  if (proc && proc.exitCode === null) {
+    await new Promise<void>((resolvePromise) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolvePromise();
+      };
+      const timer = setTimeout(() => {
+        try {
+          proc.kill('SIGKILL');
+        } catch {
+          // ignore
+        }
+        done();
+      }, 3000);
+      proc.once('exit', done);
+      try {
+        proc.kill();
+      } catch {
+        done();
+      }
+    });
   }
-  try {
-    if (tempDir) rmSync(tempDir, { recursive: true, force: true });
-  } catch {
-    // ignore
+  if (tempDir) {
+    rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
