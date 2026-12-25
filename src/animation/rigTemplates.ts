@@ -279,10 +279,10 @@ export interface RigValidationResult {
 
 function clampResolution(value: number | undefined): number {
   if (!Number.isFinite(value)) return 3;
-  return Math.min(8, Math.max(2, Math.round(value as number)));
+  return Math.min(16, Math.max(2, Math.round(value as number)));
 }
 
-function buildMesh(rigId: string, node: ObjectNode, bones: Bone[], mode: RigMode, resolution: number): RigMesh {
+export function buildRigMesh(rigId: string, node: ObjectNode, bones: Bone[], mode: RigMode, resolution: number): RigMesh {
   const bounds = node.bounds;
   const width = Math.max(1, bounds.width);
   const height = Math.max(1, bounds.height);
@@ -440,7 +440,7 @@ export function createRigForNode(scene: AnimationScene, nodeId: string, options:
       throw new Error(`Rig template "${templateId}" constraint references missing bone "${constraint.boneId}".`);
     }
   }
-  const mesh = mode === 'rigid-cutout' ? null : buildMesh(rigId, node, bones, mode, clampResolution(options.meshResolution));
+  const mesh = mode === 'rigid-cutout' ? null : buildRigMesh(rigId, node, bones, mode, clampResolution(options.meshResolution));
   const bindPose: BindPoseEntry[] = bones.map((bone) => ({
     boneId: bone.id,
     x: bone.bindX,
@@ -543,6 +543,12 @@ export function validateRig(rig: Rig, scene?: AnimationScene): RigValidationResu
     if (constraint.targetSocketId && !socketIds.has(constraint.targetSocketId)) {
       errors.push(`Constraint "${constraint.id}" references missing target socket.`);
     }
+    if (
+      (constraint.targetX !== undefined && !Number.isFinite(constraint.targetX)) ||
+      (constraint.targetY !== undefined && !Number.isFinite(constraint.targetY))
+    ) {
+      errors.push(`Constraint "${constraint.id}" has non-finite IK target coordinates.`);
+    }
     if (constraint.type === 'rotation-limit') {
       if (constraint.minDeg === undefined || constraint.maxDeg === undefined)
         errors.push(`Constraint "${constraint.id}" is missing rotation bounds.`);
@@ -560,6 +566,7 @@ export function validateRig(rig: Rig, scene?: AnimationScene): RigValidationResu
   }
   for (const chain of rig.ikChains ?? []) {
     if (chain.boneIds.length === 0) errors.push(`IK chain "${chain.id}" has no bones.`);
+    else if (chain.boneIds.length !== 2) errors.push(`IK chain "${chain.id}" is not a supported two-bone chain.`);
     for (const boneId of chain.boneIds) {
       if (!boneIds.has(boneId)) errors.push(`IK chain "${chain.id}" references missing bone "${boneId}".`);
     }
@@ -573,13 +580,21 @@ export function validateRig(rig: Rig, scene?: AnimationScene): RigValidationResu
     for (const vertex of rig.mesh.vertices) {
       if (vertexIds.has(vertex.id)) errors.push(`Duplicate mesh vertex "${vertex.id}".`);
       vertexIds.add(vertex.id);
+      if (!Number.isFinite(vertex.x) || !Number.isFinite(vertex.y)) {
+        errors.push(`Mesh vertex "${vertex.id}" has invalid coordinates.`);
+      }
       const sum = vertex.weights.reduce((total, w) => total + w.weight, 0);
       if (!Number.isFinite(sum) || Math.abs(sum - 1) > 0.02) {
         errors.push(`Mesh vertex "${vertex.id}" weights sum to ${sum.toFixed(3)} instead of 1.`);
       }
+      const vertexBones = new Set<string>();
       for (const weight of vertex.weights) {
         if (!boneIds.has(weight.boneId)) errors.push(`Mesh vertex "${vertex.id}" references missing bone "${weight.boneId}".`);
-        if (!Number.isFinite(weight.weight) || weight.weight <= 0) errors.push(`Mesh vertex "${vertex.id}" has an invalid weight.`);
+        if (vertexBones.has(weight.boneId)) errors.push(`Mesh vertex "${vertex.id}" has duplicate influence "${weight.boneId}".`);
+        vertexBones.add(weight.boneId);
+        if (!Number.isFinite(weight.weight) || weight.weight <= 0 || weight.weight > 1) {
+          errors.push(`Mesh vertex "${vertex.id}" has an invalid weight.`);
+        }
       }
     }
     for (const [a, b, c] of rig.mesh.triangles) {
@@ -589,7 +604,15 @@ export function validateRig(rig: Rig, scene?: AnimationScene): RigValidationResu
       }
       if (a < 0 || b < 0 || c < 0 || a >= rig.mesh.vertices.length || b >= rig.mesh.vertices.length || c >= rig.mesh.vertices.length) {
         errors.push('Mesh triangle references out-of-range vertices.');
+        continue;
       }
+      if (a === b || b === c || a === c) {
+        errors.push('Mesh triangle indices must be distinct.');
+        continue;
+      }
+      const [va, vb, vc] = [rig.mesh.vertices[a], rig.mesh.vertices[b], rig.mesh.vertices[c]];
+      const area2 = (vb.x - va.x) * (vc.y - va.y) - (vb.y - va.y) * (vc.x - va.x);
+      if (!Number.isFinite(area2) || Math.abs(area2) < 1e-9) errors.push('Mesh triangle has zero area.');
     }
   }
   if (scene) {
@@ -606,6 +629,8 @@ export function validateRig(rig: Rig, scene?: AnimationScene): RigValidationResu
   }
   if (rig.validationState === 'unreviewed') warnings.push('Rig has not been reviewed by a person.');
   if (rig.confidence < 0.6) warnings.push('Rig confidence is low; inspect bone placement visually.');
-  if (rig.mode === 'rigid-cutout' && rig.mesh) warnings.push('Rigid cutout rig includes an unused mesh; remove or switch mode.');
+  if (rig.mode === 'rigid-cutout' && rig.mesh) {
+    warnings.push('Rigid cutout renders the implicit rigid grid; the stored mesh and manual weights are preserved for switching back.');
+  }
   return { ok: errors.length === 0, errors, warnings };
 }

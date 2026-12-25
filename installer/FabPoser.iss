@@ -3,10 +3,10 @@
 ; publish, built web assets (without model weights), and official WebView2
 ; Evergreen bootstrapper in a version/variant-isolated staging directory.
 #ifndef MyAppVersion
-  #define MyAppVersion "0.10.0"
+  #define MyAppVersion "0.11.0"
 #endif
 #ifndef MyAppVersionNumeric
-  #define MyAppVersionNumeric "0.10.0.0"
+  #define MyAppVersionNumeric "0.11.0.0"
 #endif
 #ifndef MyWebView2InstallerName
   #define MyWebView2InstallerName "MicrosoftEdgeWebview2Setup.exe"

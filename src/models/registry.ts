@@ -1,5 +1,5 @@
 // Model registry and provider-aware artifacts for FabPoser v0.3+.
-import { SEETHROUGH_MODEL_PROVENANCE, SEETHROUGH_MODEL_REVISIONS, SEETHROUGH_MODEL_WEIGHT_FILES } from './seeThrough';
+import { SEETHROUGH_MODEL_PROVENANCE, SEETHROUGH_MODEL_REVISIONS, SEETHROUGH_MODEL_WEIGHT_FILES } from './seeThroughRegistryData.ts';
 // Code licenses and weight licenses are recorded separately; every downloadable
 // artifact is pinned by URL, byte size and SHA-256 and verified before use.
 export type DepthModelFamily = 'da2' | 'da3';

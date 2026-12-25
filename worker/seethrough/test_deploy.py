@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -259,12 +260,16 @@ class InstallerTests(unittest.TestCase):
             json.dumps({"endpointId": "worker-1", "workerName": "Test", "pairingToken": "a" * 40, "clientCertificateSha256": "b" * 64}),
             encoding="utf-8",
         )
+        if os.name != "nt":
+            os.chmod(pairing, 0o600)
         with self.assertRaises(server.ServerConfigError):
             server.load_pairing(pairing)
         pairing.write_text(
             json.dumps({"endpointId": "worker-1", "workerName": "Test", "pairingToken": "a" * 40, "endpointHost": "127.0.0.1:8443"}),
             encoding="utf-8",
         )
+        if os.name != "nt":
+            os.chmod(pairing, 0o600)
         loaded = server.load_pairing(pairing)
         self.assertEqual(loaded["endpointId"], "worker-1")
 

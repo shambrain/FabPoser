@@ -1,0 +1,543 @@
+{
+  "startedAt": "2026-12-24T19:22:41.624Z",
+  "checks": [
+    {
+      "name": "humanoid fixture extraction yields approval-ready object",
+      "pass": true,
+      "detail": "Proposals (1) · 0 approved Approve all Existing transparent alpha already defines the foreground; an extra color key is optional. Object proposals use determini"
+    },
+    {
+      "name": "humanoid rig creates rendered weighted mesh with 64 vertices and editable bones",
+      "pass": true,
+      "detail": "rig:obj-a74f713f-01 humanoid · weighted-mesh · 24 bones · 64 vertices Structural validation passed Rig has not been reviewed by a person. Rendered deformation: hierarchical bones + linear-blend skinning + constraints + t"
+    },
+    {
+      "name": "bone hierarchy lists parent-child skeleton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rotating a humanoid arm bone visibly deforms exported artwork pixels",
+      "pass": true,
+      "detail": "11772 changed pixels, overlay-color pixels=0"
+    },
+    {
+      "name": "Reset pose to bind restores pixel-identical rendered geometry",
+      "pass": true,
+      "detail": "2a10cf725e7ddb45 vs 2a10cf725e7ddb45"
+    },
+    {
+      "name": "parent chest bone rotation propagates and deforms child/arm/clothing regions",
+      "pass": true,
+      "detail": "35474 changed pixels"
+    },
+    {
+      "name": "moving a bind joint/pivot keeps bind geometry intact",
+      "pass": true,
+      "detail": "joint x 256 → 264"
+    },
+    {
+      "name": "undo restores prior joint pivot value",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "creating a new child bone extends hierarchy and joints",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "removing a leaf bone safely re-normalizes weights and references",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "invalid joint rotation limit is rejected in the rig editor with an explicit error",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "joint rotation limit can be applied from the rig editor",
+      "pass": true,
+      "detail": "Rotation limit applied (-10° .. 20° relative to bind)."
+    },
+    {
+      "name": "joint limit clamps rendered pose (limited +58 differs from unrestricted +58)",
+      "pass": true,
+      "detail": "8690 pixel diff vs unrestricted"
+    },
+    {
+      "name": "per-vertex bone weight edit normalizes influences",
+      "pass": true,
+      "detail": "Set bone:upper-arm.l weight 0.25 on vertex:0; weights normalized."
+    },
+    {
+      "name": "influence overlay renders mesh edges/weights on stage",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "switching to rigid cutout uses implicit rigid mesh while keeping bone deformation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "switching back to weighted mesh recreates stored editable mesh",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "two-bone IK solves a moved humanoid arm target within joint limits",
+      "pass": true,
+      "detail": "Reachable · error 0.00 px"
+    },
+    {
+      "name": "dragging the IK target handle on the stage updates rig target coordinates and solver status",
+      "pass": true,
+      "detail": "target (164.8, 266.0) ? (180.8, 254.0)"
+    },
+    {
+      "name": "IK solution visibly deforms the exported humanoid artwork",
+      "pass": true,
+      "detail": "8636 changed pixels"
+    },
+    {
+      "name": "Record → rotate bone → Stop creates bone transform tracks with baseline and final keys",
+      "pass": true,
+      "detail": "Recorded motion · 6 tracks · 13 keys · once · transform · x → node:obj-a74f713f-01 0.00s → 0.00 linear step bezier 0.37s → 0.00 linear step bezier transform · y → node:obj-a74f713f-01 0."
+    },
+    {
+      "name": "seeking recorded bone clip renders a different deformed frame",
+      "pass": true,
+      "detail": "12767 changed pixels between start and ~62%"
+    },
+    {
+      "name": "Play evaluates recorded bone motion live (deformed canvas changes)",
+      "pass": true,
+      "detail": "canvas changed; 11630 changed pixels during live playback"
+    },
+    {
+      "name": "saved binary v5 project embeds rig bones, weighted mesh and recorded bone keys",
+      "pass": true,
+      "detail": "bones=24, mesh=64, boneTracks=1"
+    },
+    {
+      "name": "reopened project restores skeleton, weighted mesh and recorded clip",
+      "pass": true,
+      "detail": "clip:motion-1 · rig:obj-a74f713f-01 humanoid · weighted-mesh · 24 bones · 64 vertices Structural validation passed Rig has not been revi"
+    },
+    {
+      "name": "reopened recorded bone clip still deforms artwork when seeking",
+      "pass": true,
+      "detail": "12773 changed pixels"
+    },
+    {
+      "name": "humanoid recorded clip exports distinct evaluated frames across the timeline",
+      "pass": true,
+      "detail": "3 distinct hashes"
+    },
+    {
+      "name": "Record → edit camera → Stop creates camera tracks (zoom/pan/roll) in clip",
+      "pass": true,
+      "detail": "transform · x → node:obj-a74f713f-01 0.00s → 0.00 linear step bezier 0.40s → 0.00 linear step bezier transform · y → node:obj-a74f713f-01 0.00s → 0.00 linear st"
+    },
+    {
+      "name": "camera track evaluation visibly changes rendered composition and readout",
+      "pass": true,
+      "detail": "107804 changed pixels · Evaluated@0.29s: pan (0.15, 0.00) ? zoom 1.35 ? roll 8.0? ? fov 38? ? yaw 0? ? pitch 0?"
+    },
+    {
+      "name": "camera playback runs live with changing evaluated readout",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "PNG frame sequence export writes deterministic numbered evaluated camera frames",
+      "pass": true,
+      "detail": "10 frames: synthetic-humanoid-frame-0001.png, synthetic-humanoid-frame-0002.png, synthetic-humanoid-frame-0003.png"
+    },
+    {
+      "name": "exported sequence frames contain no editor overlays and preserve source hash",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "IK target is reachable before saving",
+      "pass": true,
+      "detail": "Reachable · error 0.00 px"
+    },
+    {
+      "name": "saved binary project embeds camera tracks and enabled two-bone IK target with mesh",
+      "pass": true,
+      "detail": "camera tracks=zoom,panX,rollDeg ? IK target (166.76, 280) ? mesh=64"
+    },
+    {
+      "name": "reopened project restores enabled IK chain, target and solver status",
+      "pass": true,
+      "detail": "Reachable · error 0.00 px"
+    },
+    {
+      "name": "reopened camera clip still drives rendered composition and camera readout",
+      "pass": true,
+      "detail": "103892 changed pixels ? Evaluated@0.29s: pan (0.15, 0.00) ? zoom 1.35 ? roll 8.0? ? fov 38? ? yaw 0? ? pitch 0?"
+    },
+    {
+      "name": "mechanical-aircraft rig creates weighted mesh with category-specific bones",
+      "pass": true,
+      "detail": "rig:obj-8fe17844-01 mechanical-aircraft · weighted-mesh · 16 bones · 64 vertices Structural validation passed Rig has not been reviewed by a person. R"
+    },
+    {
+      "name": "aircraft bone rotation visibly deforms its rendered region",
+      "pass": true,
+      "detail": "7946 changed pixels"
+    },
+    {
+      "name": "aircraft recorded motion clip evaluates distinct deformed frames across the timeline",
+      "pass": true,
+      "detail": "Recorded motion · 6 tracks · 13 keys · once ? 7946 changed px start?66% ? 3 distinct hashes"
+    },
+    {
+      "name": "creature rig creates weighted mesh with category-specific bones",
+      "pass": true,
+      "detail": "rig:obj-55ef1be1-01 creature · weighted-mesh · 13 bones · 64 vertices Structural validation passed Rig has not been reviewed by a person. Rendered def"
+    },
+    {
+      "name": "creature bone rotation visibly deforms its rendered region",
+      "pass": true,
+      "detail": "11569 changed pixels"
+    },
+    {
+      "name": "creature recorded motion clip evaluates distinct deformed frames across the timeline",
+      "pass": true,
+      "detail": "Recorded motion · 6 tracks · 13 keys · once ? 11569 changed px start?66% ? 3 distinct hashes"
+    },
+    {
+      "name": "all public synthetic fixture source hashes remain unchanged",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "default Camera editor route remains intact and isolated",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors during rendered rig/camera workflow",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpu": true
+  },
+  "exports": [
+    {
+      "name": "humanoid-before",
+      "bytes": 29174,
+      "sha256": "2a10cf725e7ddb4596944b6a969e926f3decdaf7497dfe92b115df8e6dc01485",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-after",
+      "bytes": 36668,
+      "sha256": "75d9a79ff16b320f134d83efd1dce07c68ce918cb51e97e693e45e2e245c854f",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-reset",
+      "bytes": 29174,
+      "sha256": "2a10cf725e7ddb4596944b6a969e926f3decdaf7497dfe92b115df8e6dc01485",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-chest-before",
+      "bytes": 29174,
+      "sha256": "2a10cf725e7ddb4596944b6a969e926f3decdaf7497dfe92b115df8e6dc01485",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-chest-after",
+      "bytes": 45912,
+      "sha256": "39611c7c6c1ef632cc5e77fc2753aaa2c4d01a5185eb999a1c00e3769fae6a90",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-joint-moved",
+      "bytes": 29174,
+      "sha256": "2a10cf725e7ddb4596944b6a969e926f3decdaf7497dfe92b115df8e6dc01485",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-limited",
+      "bytes": 35927,
+      "sha256": "239f5f66bb339264df5b3f9f93a3641d649632679f52ed45c935dc80984635c5",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-ik",
+      "bytes": 34606,
+      "sha256": "62bc1d32ee5b857858f7de21a108671d0d806ec9d6b56901b7dee771e5a6d1d6",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-anim-0",
+      "bytes": 29174,
+      "sha256": "2a10cf725e7ddb4596944b6a969e926f3decdaf7497dfe92b115df8e6dc01485",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-anim-1",
+      "bytes": 36677,
+      "sha256": "385f61f50950e9721b48295353dad44b26961fa83ba361f9277b2e2e15d80779",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-anim-2",
+      "bytes": 36994,
+      "sha256": "3e648ea861ac0a667671247f22b649d53576408958ef9a12260bc50d6feda32e",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "humanoid-anim-3",
+      "bytes": 36994,
+      "sha256": "3e648ea861ac0a667671247f22b649d53576408958ef9a12260bc50d6feda32e",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "camera-start",
+      "bytes": 36994,
+      "sha256": "3e648ea861ac0a667671247f22b649d53576408958ef9a12260bc50d6feda32e",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "camera-mid",
+      "bytes": 68110,
+      "sha256": "b6654a38fce9c406ce12387ae9c028f98009f3aaa360bea8c6a746731fe2acd5",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "synthetic-humanoid-frame-0001.png",
+      "bytes": 36994,
+      "sha256": "3e648ea861ac0a667671247f22b649d53576408958ef9a12260bc50d6feda32e"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0002.png",
+      "bytes": 53175,
+      "sha256": "573560415c592c61a3a2e8cd6e467e6d2ff084b025ad32e76130078c532d52c5"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0003.png",
+      "bytes": 59632,
+      "sha256": "611bb791aac275797a2740f887d8a432e41172cc4e8346f82ad5948a646154cb"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0004.png",
+      "bytes": 64549,
+      "sha256": "b5b8d433eae55b40698a067abe21561330134589e1d9f5e96cf333625c602c7d"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0005.png",
+      "bytes": 68062,
+      "sha256": "e4b16341ab978bd591c56307de3203e650d1ca3f8d92b8053308e7cf534be617"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0006.png",
+      "bytes": 68110,
+      "sha256": "b6654a38fce9c406ce12387ae9c028f98009f3aaa360bea8c6a746731fe2acd5"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0007.png",
+      "bytes": 68110,
+      "sha256": "b6654a38fce9c406ce12387ae9c028f98009f3aaa360bea8c6a746731fe2acd5"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0008.png",
+      "bytes": 68110,
+      "sha256": "b6654a38fce9c406ce12387ae9c028f98009f3aaa360bea8c6a746731fe2acd5"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0009.png",
+      "bytes": 68110,
+      "sha256": "b6654a38fce9c406ce12387ae9c028f98009f3aaa360bea8c6a746731fe2acd5"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0010.png",
+      "bytes": 68110,
+      "sha256": "b6654a38fce9c406ce12387ae9c028f98009f3aaa360bea8c6a746731fe2acd5"
+    },
+    {
+      "name": "reopened-camera-start",
+      "bytes": 34964,
+      "sha256": "b43b5ceac993ff69abd90509f93a91283d2244812d5b9d967f77ece3909dc736",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "reopened-camera-mid",
+      "bytes": 65326,
+      "sha256": "cfd6698945c0efb443a21f6e1bcf30e5a46c95a1c7feca907c8dd1b378073018",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "aircraft-before",
+      "bytes": 31387,
+      "sha256": "b2c1d4e0decd834eaf77cd2a9b808787056f9804924746fd5b9e8f8e26658621",
+      "width": 512,
+      "height": 384
+    },
+    {
+      "name": "aircraft-after",
+      "bytes": 36374,
+      "sha256": "954a5d3182571357c3ce19863d49a39f26ec0bd6f42fb462a056cd97236d37e5",
+      "width": 512,
+      "height": 384
+    },
+    {
+      "name": "aircraft-anim-0",
+      "bytes": 31387,
+      "sha256": "b2c1d4e0decd834eaf77cd2a9b808787056f9804924746fd5b9e8f8e26658621",
+      "width": 512,
+      "height": 384
+    },
+    {
+      "name": "aircraft-anim-1",
+      "bytes": 35997,
+      "sha256": "74a3ff11fa59b4b454ceb2561153c0a30fd1db11252ebd536c2ba55443ca2196",
+      "width": 512,
+      "height": 384
+    },
+    {
+      "name": "aircraft-anim-2",
+      "bytes": 36374,
+      "sha256": "954a5d3182571357c3ce19863d49a39f26ec0bd6f42fb462a056cd97236d37e5",
+      "width": 512,
+      "height": 384
+    },
+    {
+      "name": "aircraft-anim-3",
+      "bytes": 36374,
+      "sha256": "954a5d3182571357c3ce19863d49a39f26ec0bd6f42fb462a056cd97236d37e5",
+      "width": 512,
+      "height": 384
+    },
+    {
+      "name": "creature-before",
+      "bytes": 44934,
+      "sha256": "81d532ade8784936fd8c33b5cfaa05d3c9ae6fef437c3779eff58cdf3d29cc87",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "creature-after",
+      "bytes": 50379,
+      "sha256": "9eaa3a690a5c970ee611084e33e9bde506cf9864d2e2a6ed66e3d4afdd6bd5f6",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "creature-anim-0",
+      "bytes": 44934,
+      "sha256": "81d532ade8784936fd8c33b5cfaa05d3c9ae6fef437c3779eff58cdf3d29cc87",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "creature-anim-1",
+      "bytes": 50406,
+      "sha256": "be2837e31bc91c64af1936b752c9c44253151f158db1622c63647924102f1050",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "creature-anim-2",
+      "bytes": 50379,
+      "sha256": "9eaa3a690a5c970ee611084e33e9bde506cf9864d2e2a6ed66e3d4afdd6bd5f6",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "creature-anim-3",
+      "bytes": 50379,
+      "sha256": "9eaa3a690a5c970ee611084e33e9bde506cf9864d2e2a6ed66e3d4afdd6bd5f6",
+      "width": 512,
+      "height": 512
+    }
+  ],
+  "screenshots": [
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v011-animation-humanoid-rig.png",
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v011-animation-humanoid-deformed.png",
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v011-animation-humanoid-influence.png",
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v011-animation-camera-playback.png",
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v011-animation-aircraft-deformed.png",
+    "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\docs\\evidence\\v011-animation-creature-deformed.png"
+  ],
+  "contactFrames": {
+    "humanoid": {
+      "before": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-humanoid-before.png",
+      "after": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-humanoid-after.png",
+      "anim": [
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-humanoid-anim-0.png",
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-humanoid-anim-1.png",
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-humanoid-anim-2.png",
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-humanoid-anim-3.png"
+      ]
+    },
+    "aircraft": {
+      "before": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-aircraft-before.png",
+      "after": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-aircraft-after.png",
+      "anim": [
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-aircraft-anim-0.png",
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-aircraft-anim-1.png",
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-aircraft-anim-2.png",
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-aircraft-anim-3.png"
+      ]
+    },
+    "creature": {
+      "before": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-creature-before.png",
+      "after": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-creature-after.png",
+      "anim": [
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-creature-anim-0.png",
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-creature-anim-1.png",
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-creature-anim-2.png",
+        "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\e2e-output\\animation-v011\\export-creature-anim-3.png"
+      ]
+    }
+  },
+  "fixtures": {
+    "humanoid": {
+      "path": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\fixtures\\generated\\animation\\synthetic-humanoid.png",
+      "sha256": "a74f713f44581f6f2f58373bfcb4bf42991eaa159a158239437ac00122d66ee0"
+    },
+    "aircraft": {
+      "path": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\fixtures\\generated\\animation\\synthetic-aircraft.png",
+      "sha256": "8fe17844dac12afbf17bfe931ef8e25bf027e11038aebe65a1dc70adf60a0632"
+    },
+    "creature": {
+      "path": "C:\\Users\\Administrator\\Documents\\GitHub\\FabPoser-main\\tests\\fixtures\\generated\\animation\\synthetic-creature.png",
+      "sha256": "55ef1be1898b66a7de801a9777dfde264b39b4658e66969c45b605627959e89a"
+    }
+  },
+  "summary": {
+    "total": 45,
+    "passed": 45,
+    "failed": 0
+  },
+  "finishedAt": "2026-12-24T19:23:22.755Z"
+}

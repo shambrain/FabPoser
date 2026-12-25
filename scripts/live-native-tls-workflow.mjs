@@ -95,7 +95,9 @@ async function waitUntil(fn, timeoutMs, label) {
 }
 
 const certWork = join(outDir, `certs-${Date.now()}`);
-const certResult = spawnSync('python', [join(root, 'scripts', 'make-tls-test-chain.py'), '--out-dir', certWork], { encoding: 'utf8' });
+const certResult = spawnSync(process.env.PYTHON || 'python', [join(root, 'scripts', 'make-tls-test-chain.py'), '--out-dir', certWork], {
+  encoding: 'utf8',
+});
 if (certResult.status !== 0) throw new Error(certResult.stderr || certResult.stdout);
 const certs = JSON.parse(certResult.stdout.trim());
 const serverPort = await freePort();

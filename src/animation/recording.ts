@@ -181,13 +181,91 @@ export function recordNodeTransformAt(scene: AnimationScene, clipId: string, nod
   return next;
 }
 
+export const CAMERA_RECORDABLE_PROPERTIES = [
+  'panX',
+  'panY',
+  'zoom',
+  'rollDeg',
+  'fovDeg',
+  'yawDeg',
+  'pitchDeg',
+  'targetX',
+  'targetY',
+  'targetZ',
+] as const;
+export type CameraRecordableProperty = (typeof CAMERA_RECORDABLE_PROPERTIES)[number];
+
+/** Key one bone's pose channels (parent rotation propagates through FK, never children). */
+export function recordBonePoseAt(
+  scene: AnimationScene,
+  clipId: string,
+  rigId: string,
+  boneId: string,
+  time: number,
+  properties: Array<'rotationDeg' | 'x' | 'y'> = ['rotationDeg', 'x', 'y'],
+): AnimationScene {
+  assertFiniteTime(time);
+  findClipOrThrow(scene, clipId);
+  const rig = scene.rigs.find((r) => r.id === rigId);
+  if (!rig) throw new Error(`Rig "${rigId}" does not exist.`);
+  const bone = rig.bones.find((b) => b.id === boneId);
+  if (!bone) throw new Error(`Bone "${boneId}" does not exist.`);
+  let next = scene;
+  const propertyBase = `bone:${boneId.replace(/^bone:/, '')}`;
+  for (const property of properties) {
+    next = recordTrackKey(next, clipId, { kind: 'bone', targetId: rigId, property: `${propertyBase}:${property}` }, time, bone[property]);
+  }
+  return next;
+}
+
+/** Key selected camera properties at a timestamp using the existing camera schema. */
+export function recordCameraPoseAt(
+  scene: AnimationScene,
+  clipId: string,
+  time: number,
+  camera: Partial<Record<CameraRecordableProperty, number>>,
+  properties: readonly CameraRecordableProperty[] = CAMERA_RECORDABLE_PROPERTIES,
+): AnimationScene {
+  assertFiniteTime(time);
+  findClipOrThrow(scene, clipId);
+  let next = scene;
+  for (const property of properties) {
+    if (!(CAMERA_RECORDABLE_PROPERTIES as readonly string[]).includes(property)) {
+      throw new Error(`Camera property "${property}" is not recordable.`);
+    }
+    const value = camera[property];
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`Camera property "${property}" must be finite.`);
+    next = recordTrackKey(next, clipId, { kind: 'camera', targetId: 'scene:camera', property }, time, value);
+  }
+  return next;
+}
+
+/** Keep existing keys and add deterministic hold keys to newly recorded rig/camera targets. */
+export function finalizeAdditionalTracks(scene: AnimationScene, clipId: string, elapsedSec: number, targetIds: string[]): AnimationScene {
+  const clip = findClipOrThrow(scene, clipId);
+  return finalizeRecording(
+    scene,
+    clipId,
+    elapsedSec,
+    [...new Set(targetIds)],
+    clip.tracks.map((t) => t.id),
+  );
+}
+
 /** Stop recording: set final duration and add hold keys so playback is deterministic. */
-export function finalizeRecording(scene: AnimationScene, clipId: string, elapsedSec: number, nodeIds?: string[]): AnimationScene {
+export function finalizeRecording(
+  scene: AnimationScene,
+  clipId: string,
+  elapsedSec: number,
+  nodeIds?: string[],
+  onlyTrackIds?: string[],
+): AnimationScene {
   if (typeof elapsedSec !== 'number' || !Number.isFinite(elapsedSec) || elapsedSec < 0) {
     throw new Error('Recording elapsed time must be a non-negative finite number.');
   }
   const clip = findClipOrThrow(scene, clipId);
   const filter = nodeIds ? new Set(nodeIds) : null;
+  const trackFilter = onlyTrackIds ? new Set(onlyTrackIds) : null;
   const tracks: AnimationTrack[] = clip.tracks.map((track) => ({
     ...track,
     keys: track.keys.map((key) => ({ ...key, ...(key.bezier ? { bezier: [...key.bezier] as [number, number, number, number] } : {}) })),
@@ -198,6 +276,7 @@ export function finalizeRecording(scene: AnimationScene, clipId: string, elapsed
   }
   const duration = Math.min(MAX_CLIP_DURATION, Math.max(MIN_CLIP_DURATION, elapsedSec, latest));
   for (const track of tracks) {
+    if (trackFilter && !trackFilter.has(track.id)) continue;
     if (filter && !filter.has(track.targetId)) continue;
     if (track.keys.length === 0) continue;
     const last = track.keys[track.keys.length - 1];

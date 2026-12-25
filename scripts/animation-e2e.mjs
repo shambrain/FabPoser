@@ -223,6 +223,13 @@ async function main() {
   });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+    await context.addInitScript(() => {
+      try {
+        window.localStorage.setItem('fabposer-animation-advanced-v1', '1');
+      } catch {
+        // ignore storage failures
+      }
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
     page.setDefaultNavigationTimeout(45000);
@@ -485,22 +492,30 @@ async function main() {
       `${timeBeforeSeek} → ${timeAfterSeek}`,
     );
     await page.locator('[data-testid=play-btn]').click();
-    await page.waitForFunction(
-      (previousFrame) => {
-        const label = document.querySelector('[data-testid=play-btn]')?.textContent || '';
-        const stageCanvas = document.querySelector('[data-testid=animation-canvas]');
-        return label === 'Pause' && stageCanvas && stageCanvas.toDataURL() !== previousFrame;
+    const livePlayback = await page.evaluate(
+      async ({ previousFrame, initialTime }) => {
+        const started = performance.now();
+        let changed = false;
+        let label = '';
+        let time = '';
+        while (performance.now() - started < 6000) {
+          label = document.querySelector('[data-testid=play-btn]')?.textContent || '';
+          time = document.querySelector('[data-testid=playback-time]')?.textContent || '';
+          const stageCanvas = document.querySelector('[data-testid=animation-canvas]');
+          if (label === 'Pause' && stageCanvas && stageCanvas.toDataURL() !== previousFrame) {
+            changed = true;
+            break;
+          }
+          await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+        }
+        return { changed, label, time, changedFromInitial: time !== initialTime };
       },
-      frameAtMid,
-      { timeout: 2500, polling: 100 },
+      { previousFrame: frameAtMid, initialTime: timeAfterSeek },
     );
-    const playLabel = await page.locator('[data-testid=play-btn]').innerText();
-    const timePlaying = await page.locator('[data-testid=playback-time]').innerText();
-    const framePlaying = await canvas.evaluate((el) => el.toDataURL());
     check(
       'Play evaluates a moving clip live',
-      playLabel === 'Pause' && timePlaying !== timeAfterSeek && framePlaying !== frameAtMid,
-      `${playLabel} ${timeAfterSeek} -> ${timePlaying}; canvas changed=${framePlaying !== frameAtMid}`,
+      livePlayback.label === 'Pause' && livePlayback.changed && livePlayback.changedFromInitial,
+      `${livePlayback.label} ${timeAfterSeek} -> ${livePlayback.time}; canvas changed=${livePlayback.changed}`,
     );
     if ((await page.locator('[data-testid=play-btn]').innerText()) === 'Pause') await page.locator('[data-testid=play-btn]').click();
     await page.locator('[data-testid=autokey-checkbox]').check();
@@ -603,6 +618,31 @@ async function main() {
       'Exact front PNG download preserves source bytes/hash',
       sha256(readFileSync(exactPath)) === fixtures.sourceSha,
       sha256(readFileSync(exactPath)),
+    );
+    // Seek to the clip start so the selected object is inside the canvas and
+    // editor overlays are visibly present on the stage before export.
+    const exportSeekBox = await page.locator('[data-testid=playhead-input]').boundingBox();
+    await page.mouse.click(exportSeekBox.x + 3, exportSeekBox.y + exportSeekBox.height / 2);
+    await page.waitForFunction(
+      () => {
+        const stage = document.querySelector('[data-testid=animation-canvas]');
+        if (!(stage instanceof HTMLCanvasElement)) return false;
+        const ctx = stage.getContext('2d');
+        if (!ctx) return false;
+        const data = ctx.getImageData(0, 0, stage.width, stage.height).data;
+        for (let i = 0; i < data.length; i += 4) {
+          if (
+            (data[i] === 255 && data[i + 1] === 122 && data[i + 2] === 69) ||
+            (data[i] === 255 && data[i + 1] === 209 && data[i + 2] === 102) ||
+            (data[i] === 142 && data[i + 1] === 202 && data[i + 2] === 230)
+          ) {
+            return true;
+          }
+        }
+        return false;
+      },
+      null,
+      { timeout: 15000 },
     );
     const [frameDownload] = await Promise.all([page.waitForEvent('download'), page.locator('[data-testid=export-frame-btn]').click()]);
     const framePath = join(outDir, 'frame-export.png');

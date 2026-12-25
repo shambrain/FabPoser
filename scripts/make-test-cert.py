@@ -10,12 +10,52 @@ import argparse
 import datetime
 import hashlib
 import ipaddress
+import os
 from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
+
+
+def write_exclusive(path: Path, data: bytes, mode: int, *, verify_owner_only: bool = False) -> None:
+    """Create a new test file without following symlinks or reusing existing data.
+
+    Private keys are created with O_EXCL and mode 0600; on POSIX the opened file
+    descriptor is checked after fchmod to guarantee owner-only permissions.
+    Windows keeps its native ACL model while still using exclusive creation.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    if hasattr(os, "O_BINARY"):
+        flags |= os.O_BINARY
+    fd = os.open(path, flags, mode)
+    try:
+        if os.name != "nt":
+            os.fchmod(fd, mode)
+            if verify_owner_only and (os.fstat(fd).st_mode & 0o777) != mode:
+                raise RuntimeError(f"Could not set owner-only permissions {oct(mode)} on {path}.")
+        with os.fdopen(fd, "wb") as handle:
+            fd = -1
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except Exception:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        raise
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 
 def main() -> int:
@@ -60,8 +100,21 @@ def main() -> int:
         serialization.PrivateFormat.PKCS8,
         serialization.NoEncryption(),
     )
-    (out / "cert.pem").write_bytes(cert_pem)
-    (out / "key.pem").write_bytes(key_pem)
+    created: list[Path] = []
+    try:
+        cert_path = out / "cert.pem"
+        key_path = out / "key.pem"
+        write_exclusive(cert_path, cert_pem, 0o644)
+        created.append(cert_path)
+        write_exclusive(key_path, key_pem, 0o600, verify_owner_only=os.name != "nt")
+        created.append(key_path)
+    except Exception:
+        for path in created:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        raise
     pin = hashlib.sha256(cert.public_bytes(serialization.Encoding.DER)).hexdigest()
     print(pin)
     return 0

@@ -13,9 +13,13 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const work = mkdtempSync(join(tmpdir(), 'fabposer-desktop-native-tls-'));
-const certResult = spawnSync('python', [join(root, 'scripts', 'make-tls-test-chain.py'), '--out-dir', join(work, 'certs')], {
-  encoding: 'utf8',
-});
+const certResult = spawnSync(
+  process.env.PYTHON || 'python',
+  [join(root, 'scripts', 'make-tls-test-chain.py'), '--out-dir', join(work, 'certs')],
+  {
+    encoding: 'utf8',
+  },
+);
 if (certResult.status !== 0) throw new Error(certResult.stderr || certResult.stdout);
 const certs = JSON.parse(certResult.stdout.trim());
 const server = https.createServer(

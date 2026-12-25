@@ -436,6 +436,12 @@ def validate(path_str: str, tolerance: int = 2, skip_composite: bool = False) ->
 
 
 def main(argv: list[str]) -> int:
+    # Windows consoles/CI often default to cp1252; never crash while printing reports.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except Exception:  # noqa: BLE001
+            pass
     if len(argv) < 2:
         print("usage: validate-ora.py <file.ora> [more.ora ...] [--tolerance N] [--skip-composite] [--json-out FILE]", file=sys.stderr)
         return 2
@@ -466,7 +472,7 @@ def main(argv: list[str]) -> int:
         status = "PASS" if r["ok"] else "FAIL"
         composite = r.get("composite")
         comp_txt = (
-            f", composite maxΔ={composite['maxChannelDiff']}, meanΔ={composite['meanMaxChannelDiff']}, overTol={composite['pixelsOverTolerance']}"
+            f", composite maxDelta={composite['maxChannelDiff']}, meanDelta={composite['meanMaxChannelDiff']}, overTol={composite['pixelsOverTolerance']}"
             if composite
             else ""
         )
