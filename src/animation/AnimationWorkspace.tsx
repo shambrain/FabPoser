@@ -15,8 +15,19 @@ import {
 } from '../state/project';
 import { DEFAULT_ORBIT, type OrbitSettings } from '../renderer/orbitCamera';
 import { DEFAULT_THEME } from '../theme/themes';
-import { AnimationStage, type RigEditMode } from './AnimationStage';
+import { AnimationStage, type AnimationStageMode, type RigEditMode } from './AnimationStage';
 import { RigEditorPanel, type RigApplyMeta, type RigApplyResult } from './RigEditorPanel';
+import { MotionMapPanel } from './MotionMapPanel';
+import {
+  ensureMotionProfile,
+  motionProfileForRig,
+  moveMotionHandle,
+  resetMotionHandle,
+  resolveMotionHandles,
+  setMotionHandleStayInPlace,
+  toggleMotionHandleBend,
+  type ResolvedMotionHandle,
+} from './motionMap';
 import { renderAnimationFrameCanvas, sourceCanvasFor } from './renderScene';
 import { sanitizeAnimationBundle, type AnimationDerivedAsset } from './persistence';
 import {
@@ -25,6 +36,7 @@ import {
   deleteDerivedNode,
   detachNode,
   duplicateNode,
+  invertMatrix,
   removeRig,
   renameNode,
   reorderNode,
@@ -39,6 +51,8 @@ import {
   setNodeVisibility,
   setSceneCamera,
   setSelectedClip as setSceneSelectedClip,
+  transformPoint,
+  worldMatrix,
   type AnimationScene,
   type KeyframeInterpolation,
   type NodeTransform,
@@ -132,6 +146,24 @@ const CAMERA_ADVANCED_CONTROLS: CameraControlSpec[] = [
   { prop: 'targetY', label: 'Target Y', min: -2, max: 2, step: 0.01, testId: 'camera-targetY-input' },
   { prop: 'targetZ', label: 'Target Z (scale)', min: -2, max: 2, step: 0.01, testId: 'camera-targetZ-input' },
 ];
+
+const ANIMATION_ADVANCED_STORAGE_KEY = 'fabposer-animation-advanced-v1';
+const ADVANCED_FEATURE_LABELS = [
+  'Rig hierarchy and bone editor',
+  'Joint pivots and rotation limits',
+  'Two-bone IK chains and targets',
+  'Weighted mesh, vertex weights and influence overlay',
+  'Advanced timeline, tracks, keys and interpolation curves',
+  'Camera and turntable controls',
+];
+
+function initialAdvancedControls(): boolean {
+  try {
+    return window.localStorage.getItem(ANIMATION_ADVANCED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function notifyError(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -435,6 +467,10 @@ export function AnimationWorkspace() {
   const [rigEditMode, setRigEditMode] = useState<RigEditMode>('pose');
   const [showInfluence, setShowInfluence] = useState(false);
   const [exportSequenceBusy, setExportSequenceBusy] = useState(false);
+  const [selectedMotionHandleId, setSelectedMotionHandleId] = useState<string | null>(null);
+  const [advancedControls, setAdvancedControls] = useState<boolean>(initialAdvancedControls);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [advancedSettingsSearch, setAdvancedSettingsSearch] = useState('');
 
   const sceneRef = useRef<AnimationScene | null>(scene);
   const projectRef = useRef<WorkspaceProject | null>(project);
@@ -453,6 +489,14 @@ export function AnimationWorkspace() {
   const boneDragRef = useRef<{ rigId: string; boneId: string; beforeScene: AnimationScene } | null>(null);
   const jointDragRef = useRef<{ rigId: string; boneId: string; beforeScene: AnimationScene } | null>(null);
   const ikDragRef = useRef<{ rigId: string; chainId: string; beforeScene: AnimationScene } | null>(null);
+  const motionIkDragRef = useRef<{ rigId: string; handleId: string; nodeId: string; beforeScene: AnimationScene } | null>(null);
+  const motionBodyDragRef = useRef<{
+    rigId: string;
+    handleId: string;
+    nodeId: string;
+    beforeScene: AnimationScene;
+    initialTransform: NodeTransform;
+  } | null>(null);
   const recordTargetIdsRef = useRef<Set<string>>(new Set());
   const recordBoneBaselinesRef = useRef<Map<string, { x: number; y: number; rotationDeg: number }>>(new Map());
   const recordCameraStartRef = useRef<OrbitSettings | null>(null);
@@ -470,6 +514,14 @@ export function AnimationWorkspace() {
   playheadRef.current = playhead;
   isRecordingRef.current = isRecording;
   autoKeyRef.current = autoKey;
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ANIMATION_ADVANCED_STORAGE_KEY, advancedControls ? '1' : '0');
+    } catch {
+      // localStorage can be unavailable in locked-down WebView profiles.
+    }
+  }, [advancedControls]);
 
   const abortExportSequence = () => {
     exportSequenceTokenRef.current++;
@@ -543,6 +595,7 @@ export function AnimationWorkspace() {
     setRecordElapsed(0);
     setSelectedBoneId(null);
     setSelectedIkChainId(null);
+    setSelectedMotionHandleId(null);
     setRigEditMode('pose');
     setShowInfluence(false);
     recordTargetIdsRef.current.clear();
@@ -553,6 +606,8 @@ export function AnimationWorkspace() {
     boneDragRef.current = null;
     jointDragRef.current = null;
     ikDragRef.current = null;
+    motionIkDragRef.current = null;
+    motionBodyDragRef.current = null;
     setExtractionDraft(null);
     setApprovals({});
     setTurntableResult(null);
@@ -589,6 +644,7 @@ export function AnimationWorkspace() {
     setRecordElapsed(0);
     setSelectedBoneId(null);
     setSelectedIkChainId(null);
+    setSelectedMotionHandleId(null);
     setRigEditMode('pose');
     setShowInfluence(false);
     recordTargetIdsRef.current.clear();
@@ -599,6 +655,8 @@ export function AnimationWorkspace() {
     boneDragRef.current = null;
     jointDragRef.current = null;
     ikDragRef.current = null;
+    motionIkDragRef.current = null;
+    motionBodyDragRef.current = null;
     setExtractionDraft(null);
     setApprovals({});
     setTurntableResult(null);
@@ -1085,6 +1143,7 @@ export function AnimationWorkspace() {
       selectedRef.current = first?.id ?? null;
       setSelectedBoneId(null);
       setSelectedIkChainId(null);
+      setSelectedMotionHandleId(null);
       setPlayhead(0);
       playheadRef.current = 0;
       setTurntableResult(null);
@@ -1737,20 +1796,269 @@ export function AnimationWorkspace() {
       return;
     }
     try {
-      const next = attachRigForNode(current, selectedRef.current, {
+      let next = attachRigForNode(current, selectedRef.current, {
         rigId: `rig:${selectedRef.current.replace(/^node:/, '')}`,
         templateId: rigTemplate,
         mode: rigMode,
         meshResolution: rigMeshRes,
       });
-      commitScene(next);
       const attachedRig = next.rigs.find((r) => r.nodeId === selectedRef.current);
+      if (attachedRig) next = ensureMotionProfile(next, attachedRig.id);
+      commitScene(next);
       setSelectedBoneId(attachedRig?.bones[0]?.id ?? null);
       setSelectedIkChainId(attachedRig?.ikChains[0]?.id ?? null);
+      const attachedProfile = attachedRig ? next.motionProfiles.find((profile) => profile.rigId === attachedRig.id) : null;
+      setSelectedMotionHandleId(
+        attachedProfile?.handles.find((handle) => handle.role === 'hand')?.id ?? attachedProfile?.handles[0]?.id ?? null,
+      );
       notify(
         'success',
         `Attached ${RIG_TEMPLATES[rigTemplate].name} rig in ${rigMode} mode (${attachedRig?.bones.length ?? 0} bones). Select/drag a bone to deform the artwork; structural validation is not visual proof.`,
       );
+    } catch (err) {
+      notify('error', notifyError(err));
+    }
+  };
+
+  const handleQuickRig = () => {
+    const current = sceneRef.current;
+    const node = selectedNode;
+    if (!current || !node) return;
+    if (node.role === 'reference') {
+      notify('warning', 'Immutable source reference cannot receive a rig.');
+      return;
+    }
+    if (node.locked) {
+      notify('warning', 'Unlock the object before setting up its Motion Map.');
+      return;
+    }
+    const templateId = selectRigTemplateForCategory(node.category);
+    if (!templateId) {
+      notify('warning', 'This object category has no compatible rig template.');
+      return;
+    }
+    try {
+      let next = attachRigForNode(current, node.id, {
+        rigId: `rig:${node.id.replace(/^node:/, '')}`,
+        templateId,
+        mode: RIG_TEMPLATES[templateId].defaultMode,
+        meshResolution: rigMeshRes,
+      });
+      const rig = next.rigs.find((candidate) => candidate.nodeId === node.id);
+      if (!rig) throw new Error('Rig attachment did not produce a rig for the selected object.');
+      next = ensureMotionProfile(next, rig.id);
+      commitScene(next);
+      setSelectedBoneId(rig.bones.find((bone) => bone.id === 'bone:head')?.id ?? rig.bones[0]?.id ?? null);
+      setSelectedIkChainId(rig.ikChains.find((chain) => chain.id === 'ik:arm.l')?.id ?? rig.ikChains[0]?.id ?? null);
+      const profile = next.motionProfiles.find((item) => item.rigId === rig.id);
+      setSelectedMotionHandleId(profile?.handles.find((handle) => handle.role === 'hand')?.id ?? profile?.handles[0]?.id ?? null);
+      notify(
+        'success',
+        `Motion Map ready: ${profile?.handles.length ?? 0} artist controls on the artwork. Drag a highlighted hand or foot; bone hierarchy stays hidden.`,
+      );
+    } catch (err) {
+      notify('error', notifyError(err));
+    }
+  };
+
+  const handleCreateMotionProfile = () => {
+    const current = sceneRef.current;
+    const rigId = selectedNode?.rigId;
+    if (!current || !rigId) return;
+    try {
+      const next = ensureMotionProfile(current, rigId);
+      if (next === current) return;
+      commitScene(next);
+      const profile = next.motionProfiles.find((item) => item.rigId === rigId);
+      setSelectedMotionHandleId(profile?.handles.find((handle) => handle.role === 'hand')?.id ?? profile?.handles[0]?.id ?? null);
+      notify('success', `Generated Motion Map with ${profile?.handles.length ?? 0} semantic controls; rig data was not changed.`);
+    } catch (err) {
+      notify('error', notifyError(err));
+    }
+  };
+
+  const handleOpenAdvancedControls = () => {
+    setAdvancedControls(true);
+    setSettingsOpen(false);
+    window.setTimeout(() => {
+      document.querySelector('[data-testid="rig-panel"]')?.scrollIntoView({ block: 'nearest' });
+    }, 0);
+  };
+
+  const motionScenePointFor = (sceneNow: AnimationScene, profileId: string, x: number, y: number): { x: number; y: number } => {
+    const profile = sceneNow.motionProfiles.find((item) => item.id === profileId);
+    if (!profile) return { x, y };
+    const nodeEval = evaluated?.nodes[profile.nodeId];
+    const nodeWorld = nodeEval?.worldMatrix ?? worldMatrix(sceneNow, profile.nodeId);
+    return transformPoint(nodeWorld, { x, y });
+  };
+
+  const handleMoveMotionHandleTarget = (rigId: string, handleId: string, x: number, y: number): void => {
+    const current = sceneRef.current;
+    const profile = current?.motionProfiles.find((item) => item.rigId === rigId);
+    if (!current || !profile) return;
+    const scenePoint = motionScenePointFor(current, profile.id, x, y);
+    const result = applySceneChange('Move Motion Map handle', (sceneNow) =>
+      moveMotionHandle(sceneNow, rigId, handleId, x, y, { scenePoint }),
+    );
+    if (result.ok) setSelectedMotionHandleId(handleId);
+  };
+
+  const handleToggleMotionBend = (rigId: string, handleId: string): void => {
+    const result = applySceneChange('Bend direction', (sceneNow) => toggleMotionHandleBend(sceneNow, rigId, handleId));
+    if (result.ok)
+      notify('info', 'Changed the contextual elbow/knee bend side; the existing two-bone IK solver will use it when reachable.');
+  };
+
+  const handleToggleMotionStayInPlace = (rigId: string, handleId: string, enabled: boolean): void => {
+    const current = sceneRef.current;
+    const profile = current?.motionProfiles.find((item) => item.rigId === rigId);
+    if (!current || !profile) return;
+    const resolved = evaluated ? resolveMotionHandles(current, profile, evaluated).find((item) => item.handle.id === handleId) : null;
+    const result = applySceneChange(enabled ? 'Plant contact' : 'Release contact', (sceneNow) =>
+      setMotionHandleStayInPlace(
+        sceneNow,
+        rigId,
+        handleId,
+        enabled,
+        resolved ? { localTarget: resolved.positionLocal, scenePoint: resolved.positionScene } : {},
+      ),
+    );
+    if (result.ok) {
+      notify(
+        'success',
+        enabled
+          ? 'Stay in Place enabled: this contact remains planted in scene/source space when the character moves.'
+          : 'Stay in Place disabled; the current target stays where it is.',
+      );
+    }
+  };
+
+  const handleResetMotionHandle = (rigId: string, handleId: string): void => {
+    const result = applySceneChange('Reset Motion handle', (sceneNow) => resetMotionHandle(sceneNow, rigId, handleId));
+    if (result.ok) {
+      setSelectedMotionHandleId(handleId);
+      notify('info', 'Reset the part to its rest socket and cleared planted-contact state.');
+    }
+  };
+
+  const handleMotionIkDragStart = (rigId: string, handleId: string): boolean => {
+    const current = sceneRef.current;
+    if (!current) return false;
+    const profile = current.motionProfiles.find((item) => item.rigId === rigId);
+    const handle = profile?.handles.find((item) => item.id === handleId);
+    const rig = current.rigs.find((item) => item.id === rigId);
+    const node = rig ? current.nodes.find((item) => item.id === rig.nodeId) : null;
+    if (!profile || !handle || !rig || !node || handle.solver !== 'two-bone-ik') return false;
+    if (node.locked) {
+      notify('warning', 'Unlock the object before posing its Motion Map.');
+      return false;
+    }
+    motionIkDragRef.current = { rigId, handleId, nodeId: node.id, beforeScene: current };
+    return true;
+  };
+
+  const handleMotionIkDragMove = (
+    rigId: string,
+    handleId: string,
+    localX: number,
+    localY: number,
+    sceneX: number,
+    sceneY: number,
+  ): void => {
+    const current = sceneRef.current;
+    const drag = motionIkDragRef.current;
+    if (!current || !drag || drag.rigId !== rigId || drag.handleId !== handleId) return;
+    try {
+      const next = moveMotionHandle(current, rigId, handleId, localX, localY, { scenePoint: { x: sceneX, y: sceneY } });
+      sceneRef.current = next;
+      setScene(next);
+    } catch (err) {
+      notify('error', notifyError(err));
+    }
+  };
+
+  const handleMotionIkDragEnd = (_rigId: string, handleId: string, moved: boolean): void => {
+    const drag = motionIkDragRef.current;
+    motionIkDragRef.current = null;
+    const current = sceneRef.current;
+    if (!drag || !current || !moved) return;
+    setPast((previous) => [...previous.slice(-39), drag.beforeScene]);
+    setFuture([]);
+    sceneRef.current = current;
+    setScene(current);
+    setDirty(true);
+    setSelectedMotionHandleId(handleId);
+    const handle = current.motionProfiles.find((profile) => profile.rigId === drag.rigId)?.handles.find((item) => item.id === handleId);
+    notify('info', `Moved ${handle?.name ?? 'handle'}; existing two-bone IK solved the limb deterministically (undoable).`);
+  };
+
+  const handleMotionBodyDragStart = (rigId: string, handleId: string): boolean => {
+    const current = sceneRef.current;
+    if (!current) return false;
+    const profile = current.motionProfiles.find((item) => item.rigId === rigId);
+    const handle = profile?.handles.find((item) => item.id === handleId);
+    const rig = current.rigs.find((item) => item.id === rigId);
+    const node = rig ? current.nodes.find((item) => item.id === rig.nodeId) : null;
+    if (!profile || !handle || !rig || !node || handle.solver !== 'node-transform') return false;
+    if (node.locked) {
+      notify('warning', 'Unlock the object before moving its Motion Map.');
+      return false;
+    }
+    motionBodyDragRef.current = {
+      rigId,
+      handleId,
+      nodeId: node.id,
+      beforeScene: current,
+      initialTransform: { ...node.transform },
+    };
+    return true;
+  };
+
+  const handleMotionBodyDragMove = (rigId: string, handleId: string, dx: number, dy: number): void => {
+    const current = sceneRef.current;
+    const drag = motionBodyDragRef.current;
+    if (!current || !drag || drag.rigId !== rigId || drag.handleId !== handleId) return;
+    try {
+      const node = current.nodes.find((item) => item.id === drag.nodeId);
+      if (!node) return;
+      let localDx = dx;
+      let localDy = dy;
+      if (node.parentId) {
+        const parentWorld = evaluated?.nodes[node.parentId]?.worldMatrix ?? worldMatrix(current, node.parentId);
+        const inverseParent = invertMatrix(parentWorld);
+        const origin = transformPoint(inverseParent, { x: 0, y: 0 });
+        const moved = transformPoint(inverseParent, { x: dx, y: dy });
+        localDx = moved.x - origin.x;
+        localDy = moved.y - origin.y;
+      }
+      const next = setNodeTransform(current, drag.nodeId, {
+        x: drag.initialTransform.x + localDx,
+        y: drag.initialTransform.y + localDy,
+      });
+      sceneRef.current = next;
+      setScene(next);
+    } catch (err) {
+      notify('error', notifyError(err));
+    }
+  };
+
+  const handleMotionBodyDragEnd = (_rigId: string, handleId: string, moved: boolean): void => {
+    const drag = motionBodyDragRef.current;
+    motionBodyDragRef.current = null;
+    const current = sceneRef.current;
+    if (!drag || !current || !moved) return;
+    try {
+      const recorded = withNodeTransformRecord(current, drag.nodeId);
+      setPast((previous) => [...previous.slice(-39), drag.beforeScene]);
+      setFuture([]);
+      sceneRef.current = recorded;
+      setScene(recorded);
+      setDirty(true);
+      setSelectedId(drag.nodeId);
+      selectedRef.current = drag.nodeId;
+      setSelectedMotionHandleId(handleId);
+      notify('info', 'Moved the character; any Stay in Place contacts stayed pinned in scene/source space.');
     } catch (err) {
       notify('error', notifyError(err));
     }
@@ -1768,8 +2076,9 @@ export function AnimationWorkspace() {
       commitScene(removeRig(current, selectedNode.rigId));
       setSelectedBoneId(null);
       setSelectedIkChainId(null);
+      setSelectedMotionHandleId(null);
       setShowInfluence(false);
-      notify('info', 'Rig removed; node transform and clips remain.');
+      notify('info', 'Rig and Motion Map profile removed; node transform and clips remain.');
     } catch (err) {
       notify('error', notifyError(err));
     }
@@ -1839,6 +2148,25 @@ export function AnimationWorkspace() {
       ? selectedIkChainId
       : (selectedRig.ikChains[0]?.id ?? null)
     : null;
+  const selectedMotionProfile = useMemo(
+    () => (scene && selectedRig ? motionProfileForRig(scene, selectedRig.id) : null),
+    [scene, selectedRig],
+  );
+  const resolvedMotionHandles = useMemo<ResolvedMotionHandle[]>(
+    () => (scene && selectedMotionProfile && evaluated ? resolveMotionHandles(scene, selectedMotionProfile, evaluated) : []),
+    [scene, selectedMotionProfile, evaluated],
+  );
+  const activeMotionHandleId = selectedMotionProfile
+    ? selectedMotionProfile.handles.some((handle) => handle.id === selectedMotionHandleId)
+      ? selectedMotionHandleId
+      : (selectedMotionProfile.handles.find((handle) => handle.role === 'hand')?.id ?? selectedMotionProfile.handles[0]?.id ?? null)
+    : null;
+  const quickRigTemplateId =
+    selectedNode && !selectedNode.rigId && selectedNode.role !== 'reference' ? selectRigTemplateForCategory(selectedNode.category) : null;
+  const stageMode: AnimationStageMode = advancedControls ? 'advanced' : 'artist';
+  const filteredAdvancedFeatures = ADVANCED_FEATURE_LABELS.filter((label) =>
+    label.toLowerCase().includes(advancedSettingsSearch.trim().toLowerCase()),
+  );
 
   const hierarchyNodes = useMemo(() => {
     if (!scene) return [];
@@ -1888,6 +2216,9 @@ export function AnimationWorkspace() {
           <div>
             <strong>FabPoser Animation Lab</strong>
             <span className="anim-badge">Experimental · bounded 2.5D</span>
+            <span className="anim-badge" data-testid="animation-mode-badge">
+              {advancedControls ? 'Advanced controls' : 'Artist mode'}
+            </span>
           </div>
           <div className="anim-status" data-testid="animation-status">
             {status}
@@ -1940,11 +2271,87 @@ export function AnimationWorkspace() {
           <button type="button" className="anim-btn" data-testid="redo-animation-btn" disabled={future.length === 0} onClick={handleRedo}>
             Redo
           </button>
+          <button
+            type="button"
+            className="anim-btn"
+            data-testid="animation-settings-btn"
+            aria-expanded={settingsOpen}
+            aria-controls="animation-settings-panel"
+            onClick={() => setSettingsOpen((open) => !open)}
+          >
+            Settings
+          </button>
           <a className="anim-btn anim-link" href="./" data-testid="back-to-editor-link">
             Camera Editor
           </a>
         </nav>
       </header>
+
+      {settingsOpen && (
+        <section
+          id="animation-settings-panel"
+          className="anim-settings-panel"
+          data-testid="animation-settings-panel"
+          role="dialog"
+          aria-label="Animation settings"
+        >
+          <div className="anim-card-head">
+            <strong>Animation settings</strong>
+            <button
+              type="button"
+              className="anim-btn anim-btn-sm"
+              data-testid="animation-settings-close-btn"
+              onClick={() => setSettingsOpen(false)}
+            >
+              Close
+            </button>
+          </div>
+          <label className="anim-check">
+            <input
+              type="checkbox"
+              data-testid="advanced-controls-checkbox"
+              checked={advancedControls}
+              onChange={(event) => setAdvancedControls(event.target.checked)}
+            />
+            Advanced controls (bones, joints, IK chains, mesh weights, advanced timeline)
+          </label>
+          <div className="anim-row anim-row-wrap">
+            <button
+              type="button"
+              className="anim-btn anim-btn-sm"
+              data-testid="return-artist-mode-btn"
+              disabled={!advancedControls}
+              onClick={() => {
+                setAdvancedControls(false);
+                setSettingsOpen(false);
+              }}
+            >
+              Return to simple controls
+            </button>
+          </div>
+          <label className="anim-field">
+            <span>Search advanced controls</span>
+            <input
+              type="search"
+              placeholder="e.g. weights, IK, curves, hierarchy"
+              value={advancedSettingsSearch}
+              data-testid="advanced-settings-search"
+              onChange={(event) => setAdvancedSettingsSearch(event.target.value)}
+            />
+          </label>
+          <ul className="anim-settings-list" data-testid="advanced-settings-list">
+            {filteredAdvancedFeatures.length > 0 ? (
+              filteredAdvancedFeatures.map((label) => <li key={label}>{label}</li>)
+            ) : (
+              <li>No matching advanced controls.</li>
+            )}
+          </ul>
+          <p className="anim-hint">
+            Artist mode keeps bone hierarchy and technical rig controls hidden while managing the same underlying project data. The
+            preference is stored for this browser profile; switching modes never converts, regenerates or discards rig data.
+          </p>
+        </section>
+      )}
 
       <input
         ref={sourceInputRef}
@@ -2394,6 +2801,9 @@ export function AnimationWorkspace() {
               selectedIkChainId={activeIkChainId}
               showInfluence={showInfluence}
               rigEditMode={rigEditMode}
+              mode={stageMode}
+              motionHandles={advancedControls ? [] : resolvedMotionHandles}
+              selectedMotionHandleId={activeMotionHandleId}
               canvasRef={canvasRef}
               onSelectNode={(id) => setSelectedId(id)}
               onNodeDragStart={handleNodeDragStart}
@@ -2410,6 +2820,14 @@ export function AnimationWorkspace() {
               onIkTargetDragStart={handleIkTargetDragStart}
               onIkTargetDragMove={handleIkTargetDragMove}
               onIkTargetDragEnd={handleIkTargetDragEnd}
+              onSelectMotionHandle={(_rigId, handleId) => setSelectedMotionHandleId(handleId)}
+              onToggleMotionBend={handleToggleMotionBend}
+              onMotionIkDragStart={handleMotionIkDragStart}
+              onMotionIkDragMove={handleMotionIkDragMove}
+              onMotionIkDragEnd={handleMotionIkDragEnd}
+              onMotionBodyDragStart={handleMotionBodyDragStart}
+              onMotionBodyDragMove={handleMotionBodyDragMove}
+              onMotionBodyDragEnd={handleMotionBodyDragEnd}
             />
             <div className="anim-transport" data-testid="motion-transport">
               <div className="anim-transport-row">
@@ -2773,98 +3191,122 @@ export function AnimationWorkspace() {
 
             <section className="anim-card" data-testid="rig-panel">
               <div className="anim-card-head">
-                <h2>4 ? Object-Specific Rig</h2>
-                <span className="anim-badge">rendered skeletal</span>
+                <h2>{advancedControls ? '4 · Object-Specific Rig' : '4 · Motion Map'}</h2>
+                <span className="anim-badge" data-testid="rig-panel-mode">
+                  {advancedControls ? 'advanced skeletal' : 'artist-first'}
+                </span>
               </div>
-              {!selectedNode ? (
-                <p className="anim-hint">Select an object to create an anatomy-appropriate rig.</p>
-              ) : selectedRig ? (
-                <RigEditorPanel
+              {advancedControls ? (
+                !selectedNode ? (
+                  <p className="anim-hint">Select an object to create an anatomy-appropriate rig.</p>
+                ) : selectedRig ? (
+                  <RigEditorPanel
+                    scene={scene}
+                    node={selectedNode}
+                    rig={selectedRig}
+                    evaluatedRig={evaluatedRig}
+                    selectedBoneId={activeBoneId}
+                    onSelectBone={(boneId) => setSelectedBoneId(boneId)}
+                    selectedIkChainId={activeIkChainId}
+                    onSelectIkChain={(chainId) => setSelectedIkChainId(chainId)}
+                    showInfluence={showInfluence}
+                    onToggleInfluence={setShowInfluence}
+                    rigEditMode={rigEditMode}
+                    onRigEditModeChange={setRigEditMode}
+                    onApply={applySceneChange}
+                    onRemoveRig={handleRemoveRig}
+                  />
+                ) : (
+                  <>
+                    {selectedNode.role === 'reference' ? (
+                      <p className="anim-hint">Immutable source reference cannot receive a rig.</p>
+                    ) : (
+                      <>
+                        <div className="anim-grid-2">
+                          <label className="anim-field">
+                            <span>Template</span>
+                            <select
+                              className="anim-select"
+                              data-testid="rig-template-select"
+                              value={rigTemplate}
+                              onChange={(e) => {
+                                const nextTemplate = e.target.value as RigTemplateId | '';
+                                setRigTemplate(nextTemplate);
+                                if (nextTemplate) setRigMode(RIG_TEMPLATES[nextTemplate].defaultMode);
+                              }}
+                            >
+                              {!rigTemplate && <option value="">No compatible template</option>}
+                              {compatibleTemplates.map((template) => (
+                                <option key={template.id} value={template.id}>
+                                  {template.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="anim-field">
+                            <span>Mode</span>
+                            <select
+                              className="anim-select"
+                              data-testid="rig-mode-select"
+                              value={rigMode}
+                              onChange={(e) => setRigMode(e.target.value as typeof rigMode)}
+                            >
+                              <option value="rigid-cutout">Rigid cutout (default)</option>
+                              <option value="hybrid">Hybrid weighted mesh</option>
+                              <option value="weighted-mesh">Weighted mesh</option>
+                            </select>
+                          </label>
+                          {rigMode !== 'rigid-cutout' && (
+                            <label className="anim-field">
+                              <span>Mesh grid (2–16)</span>
+                              <input
+                                type="number"
+                                min={2}
+                                max={16}
+                                value={rigMeshRes}
+                                data-testid="rig-mesh-res-input"
+                                onChange={(e) => setRigMeshRes(Math.max(2, Math.min(16, Math.round(Number(e.target.value) || 8))))}
+                              />
+                            </label>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className="anim-btn anim-btn-primary anim-btn-sm"
+                          data-testid="create-rig-btn"
+                          disabled={!rigTemplate || selectedNode.locked}
+                          onClick={handleCreateRig}
+                        >
+                          Create &amp; attach rig
+                        </button>
+                        <p className="anim-hint">
+                          Templates are category-specific: humanoid, mechanical/aircraft, prop/weapon and creature skeletons are separate.
+                          Rigid cutout renders an implicit rigid-region grid; hybrid/weighted mesh create a stored, editable mesh.
+                        </p>
+                      </>
+                    )}
+                  </>
+                )
+              ) : (
+                <MotionMapPanel
                   scene={scene}
                   node={selectedNode}
                   rig={selectedRig}
-                  evaluatedRig={evaluatedRig}
-                  selectedBoneId={activeBoneId}
-                  onSelectBone={(boneId) => setSelectedBoneId(boneId)}
-                  selectedIkChainId={activeIkChainId}
-                  onSelectIkChain={(chainId) => setSelectedIkChainId(chainId)}
-                  showInfluence={showInfluence}
-                  onToggleInfluence={setShowInfluence}
-                  rigEditMode={rigEditMode}
-                  onRigEditModeChange={setRigEditMode}
-                  onApply={applySceneChange}
-                  onRemoveRig={handleRemoveRig}
+                  profile={selectedMotionProfile}
+                  evaluated={evaluated}
+                  resolvedHandles={resolvedMotionHandles}
+                  selectedHandleId={activeMotionHandleId}
+                  canQuickRig={Boolean(quickRigTemplateId)}
+                  quickRigTemplateName={quickRigTemplateId ? RIG_TEMPLATES[quickRigTemplateId].name : null}
+                  onSelectHandle={setSelectedMotionHandleId}
+                  onQuickRig={handleQuickRig}
+                  onCreateProfile={handleCreateMotionProfile}
+                  onMoveHandleTarget={handleMoveMotionHandleTarget}
+                  onToggleBend={handleToggleMotionBend}
+                  onToggleStayInPlace={handleToggleMotionStayInPlace}
+                  onResetHandle={handleResetMotionHandle}
+                  onOpenAdvanced={handleOpenAdvancedControls}
                 />
-              ) : (
-                <>
-                  {selectedNode.role === 'reference' ? (
-                    <p className="anim-hint">Immutable source reference cannot receive a rig.</p>
-                  ) : (
-                    <>
-                      <div className="anim-grid-2">
-                        <label className="anim-field">
-                          <span>Template</span>
-                          <select
-                            className="anim-select"
-                            data-testid="rig-template-select"
-                            value={rigTemplate}
-                            onChange={(e) => {
-                              const nextTemplate = e.target.value as RigTemplateId | '';
-                              setRigTemplate(nextTemplate);
-                              if (nextTemplate) setRigMode(RIG_TEMPLATES[nextTemplate].defaultMode);
-                            }}
-                          >
-                            {!rigTemplate && <option value="">No compatible template</option>}
-                            {compatibleTemplates.map((template) => (
-                              <option key={template.id} value={template.id}>
-                                {template.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="anim-field">
-                          <span>Mode</span>
-                          <select
-                            className="anim-select"
-                            data-testid="rig-mode-select"
-                            value={rigMode}
-                            onChange={(e) => setRigMode(e.target.value as typeof rigMode)}
-                          >
-                            <option value="rigid-cutout">Rigid cutout (default)</option>
-                            <option value="hybrid">Hybrid weighted mesh</option>
-                            <option value="weighted-mesh">Weighted mesh</option>
-                          </select>
-                        </label>
-                        {rigMode !== 'rigid-cutout' && (
-                          <label className="anim-field">
-                            <span>Mesh grid (2?16)</span>
-                            <input
-                              type="number"
-                              min={2}
-                              max={16}
-                              value={rigMeshRes}
-                              data-testid="rig-mesh-res-input"
-                              onChange={(e) => setRigMeshRes(Math.max(2, Math.min(16, Math.round(Number(e.target.value) || 8))))}
-                            />
-                          </label>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className="anim-btn anim-btn-primary anim-btn-sm"
-                        data-testid="create-rig-btn"
-                        disabled={!rigTemplate || selectedNode.locked}
-                        onClick={handleCreateRig}
-                      >
-                        Create &amp; attach rig
-                      </button>
-                      <p className="anim-hint">
-                        Templates are category-specific: humanoid, mechanical/aircraft, prop/weapon and creature skeletons are separate.
-                        Rigid cutout renders an implicit rigid-region grid; hybrid/weighted mesh create a stored, editable mesh.
-                      </p>
-                    </>
-                  )}
-                </>
               )}
             </section>
 
@@ -2884,42 +3326,44 @@ export function AnimationWorkspace() {
                     : 'No clip selected'}
                 </span>
               </div>
-              <details className="anim-details" data-testid="advanced-timeline">
-                <summary>Advanced timeline (tracks, keys, interpolation)</summary>
-                {!activeClip ? (
-                  <p className="anim-hint">Create a clip or start recording to inspect tracks and keys.</p>
-                ) : activeClip.tracks.length === 0 ? (
-                  <p className="anim-hint">This clip has no keys yet.</p>
-                ) : (
-                  <div className="anim-timeline" data-testid="timeline-tracks">
-                    {activeClip.tracks.map((track) => (
-                      <div key={track.id} className="anim-track" data-testid={`track-${track.id}`}>
-                        <div className="anim-track-head">
-                          <strong>{track.kind}</strong> · {track.property}
-                          <span className="anim-muted"> → {track.targetId}</span>
-                        </div>
-                        {track.keys.map((key) => (
-                          <div key={key.id} className="anim-key-row">
-                            <span className="anim-monospace">
-                              {key.time.toFixed(2)}s → {typeof key.value === 'number' ? key.value.toFixed(2) : String(key.value)}
-                            </span>
-                            <select
-                              className="anim-select anim-select-xs"
-                              data-testid={`key-interp-${track.id}-${key.id}`}
-                              value={key.interpolation}
-                              onChange={(e) => handleKeyInterpolation(track.id, key.id, e.target.value as KeyframeInterpolation)}
-                            >
-                              <option value="linear">linear</option>
-                              <option value="step">step</option>
-                              <option value="bezier">bezier</option>
-                            </select>
+              {advancedControls && (
+                <details className="anim-details" data-testid="advanced-timeline">
+                  <summary>Advanced timeline (tracks, keys, interpolation)</summary>
+                  {!activeClip ? (
+                    <p className="anim-hint">Create a clip or start recording to inspect tracks and keys.</p>
+                  ) : activeClip.tracks.length === 0 ? (
+                    <p className="anim-hint">This clip has no keys yet.</p>
+                  ) : (
+                    <div className="anim-timeline" data-testid="timeline-tracks">
+                      {activeClip.tracks.map((track) => (
+                        <div key={track.id} className="anim-track" data-testid={`track-${track.id}`}>
+                          <div className="anim-track-head">
+                            <strong>{track.kind}</strong> · {track.property}
+                            <span className="anim-muted"> → {track.targetId}</span>
                           </div>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </details>
+                          {track.keys.map((key) => (
+                            <div key={key.id} className="anim-key-row">
+                              <span className="anim-monospace">
+                                {key.time.toFixed(2)}s → {typeof key.value === 'number' ? key.value.toFixed(2) : String(key.value)}
+                              </span>
+                              <select
+                                className="anim-select anim-select-xs"
+                                data-testid={`key-interp-${track.id}-${key.id}`}
+                                value={key.interpolation}
+                                onChange={(e) => handleKeyInterpolation(track.id, key.id, e.target.value as KeyframeInterpolation)}
+                              >
+                                <option value="linear">linear</option>
+                                <option value="step">step</option>
+                                <option value="bezier">bezier</option>
+                              </select>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </details>
+              )}
             </section>
 
             <section className="anim-card" data-testid="camera-panel">

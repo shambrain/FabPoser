@@ -133,6 +133,8 @@ export interface RigConstraint {
   /** Optional explicit IK target in node-local coordinates (v0.11 two-bone IK). */
   targetX?: number;
   targetY?: number;
+  /** Preferred two-bone IK elbow bend side (+1/-1) chosen by Motion Map. */
+  bendSign?: 1 | -1;
   minDeg?: number;
   maxDeg?: number;
   minValue?: number;
@@ -195,6 +197,56 @@ export interface Rig {
   confidence: number;
 }
 
+// ---------------- Additive Motion Profile schema (v0.11 Motion Map) ----------------
+// A Motion Profile is the artist-facing semantic layer over one generated Rig.
+// It persists user intent and corrections without replacing the rig, bones,
+// mesh, IK constraints, clips or source artwork. All anchors/corrections are
+// strictly validated and bounded so legacy v5 animation bundles stay readable.
+
+export const MOTION_PROFILE_SCHEMA = 'fabposer-motion-profile';
+export const MOTION_PROFILE_VERSION = 1;
+export const MAX_MOTION_PROFILES = 64;
+export const MAX_MOTION_HANDLES = 64;
+
+export type MotionProfileCoordinateSpace = 'object-local-source-pixels-y-down';
+export type MotionHandleRole = 'body' | 'head' | 'hand' | 'foot' | 'custom';
+export type MotionHandleSolver = 'node-transform' | 'bone-rotation' | 'two-bone-ik' | 'none';
+export type MotionContactSpace = 'scene-source-pixels-y-down';
+
+export interface MotionHandle {
+  /** Stable semantic handle id (e.g. mhandle:hand.l); never an array index. */
+  id: string;
+  role: MotionHandleRole;
+  name: string;
+  /** Anchor in profile.coordinateSpace (node-local source pixels). */
+  anchor: Vec2;
+  solver: MotionHandleSolver;
+  boneId: string | null;
+  chainId: string | null;
+  targetSocketId: string | null;
+  /** Artist-selected elbow bend side for two-bone IK (+1 or -1). */
+  bendSign: 1 | -1;
+  /** When true the handle's contact target is locked in scene/source space. */
+  stayInPlace: boolean;
+  /** Planted target in contactSpace; required when stayInPlace is true. */
+  contactAnchor: Vec2 | null;
+  contactSpace: MotionContactSpace | null;
+  userCorrected: boolean;
+}
+
+export interface MotionProfile {
+  schema: typeof MOTION_PROFILE_SCHEMA;
+  version: typeof MOTION_PROFILE_VERSION;
+  id: string;
+  nodeId: string;
+  rigId: string;
+  sourceAssetId: string;
+  sourceSha256: string;
+  coordinateSpace: MotionProfileCoordinateSpace;
+  handles: MotionHandle[];
+  provenance: ProvenanceRecord;
+}
+
 export type KeyframeInterpolation = 'linear' | 'step' | 'bezier';
 export type TrackKind = 'transform' | 'bone' | 'mesh' | 'camera' | 'visibility' | 'opacity';
 
@@ -255,6 +307,8 @@ export interface AnimationScene {
   camera: OrbitSettings;
   nodes: ObjectNode[];
   rigs: Rig[];
+  /** Additive semantic Motion Profiles; empty for legacy scenes. */
+  motionProfiles: MotionProfile[];
   clips: AnimationClip[];
   selectedClipId: string | null;
   provenance?: SceneProvenance;
@@ -881,6 +935,10 @@ function sanitizeRigs(input: unknown, path: string, nodes: ObjectNode[], strict:
           for (const key of ['minDeg', 'maxDeg', 'minValue', 'maxValue', 'targetX', 'targetY'] as const) {
             if (rc[key] !== undefined) constraint[key] = finite(rc[key], `${cp}.${key}`, strict, 0);
           }
+          if (rc.bendSign !== undefined && rc.bendSign !== null) {
+            if (rc.bendSign === 1 || rc.bendSign === -1) constraint.bendSign = rc.bendSign;
+            else if (strict) fail(`${cp}.bendSign`, 'must be 1 or -1.');
+          }
           for (const [minKey, maxKey] of [
             ['minDeg', 'maxDeg'],
             ['minValue', 'maxValue'],
@@ -1335,6 +1393,206 @@ function sanitizeClips(
   return clips;
 }
 
+function sanitizeMotionProfiles(
+  input: unknown,
+  path: string,
+  nodes: ObjectNode[],
+  rigs: Rig[],
+  strict: boolean,
+  expectedSourceSha256?: string | null,
+): MotionProfile[] {
+  if (input === undefined) return [];
+  if (!Array.isArray(input)) {
+    if (strict) fail(path, 'must be an array.');
+    return [];
+  }
+  if (input.length > MAX_MOTION_PROFILES) {
+    if (strict) fail(path, `exceeds ${MAX_MOTION_PROFILES} motion profiles.`);
+  }
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const rigById = new Map(rigs.map((rig) => [rig.id, rig]));
+  const profiles: MotionProfile[] = [];
+  const profileIds = new Set<string>();
+  const rigProfileIds = new Set<string>();
+  for (let i = 0; i < Math.min(MAX_MOTION_PROFILES, input.length); i++) {
+    const p = `${path}[${i}]`;
+    const raw = requireRecord(input[i], p, strict);
+    const id = requireId(raw.id, `${p}.id`, strict, `mprofile:invalid-${i}`);
+    if (profileIds.has(id)) {
+      if (strict) fail(`${p}.id`, `duplicate motion profile id "${id}".`);
+      continue;
+    }
+    if (raw.schema !== MOTION_PROFILE_SCHEMA) {
+      if (strict) fail(`${p}.schema`, `must be "${MOTION_PROFILE_SCHEMA}".`);
+      continue;
+    }
+    if (raw.version !== MOTION_PROFILE_VERSION) {
+      if (strict) fail(`${p}.version`, `must be ${MOTION_PROFILE_VERSION}.`);
+      continue;
+    }
+    const nodeId = requireId(raw.nodeId, `${p}.nodeId`, strict, '');
+    const rigId = requireId(raw.rigId, `${p}.rigId`, strict, '');
+    const node = nodeById.get(nodeId);
+    const rig = rigById.get(rigId);
+    if (!node || !rig) {
+      if (strict) fail(`${p}.rigId`, 'must reference an existing rig and its node.');
+      continue;
+    }
+    if (rig.nodeId !== nodeId) {
+      if (strict) fail(`${p}.rigId`, 'rig does not target the profile node.');
+      continue;
+    }
+    if (node.role === 'reference') {
+      if (strict) fail(`${p}.nodeId`, 'immutable reference node cannot own a Motion Profile.');
+      continue;
+    }
+    if (rigProfileIds.has(rigId)) {
+      if (strict) fail(`${p}.rigId`, `duplicate motion profile for rig "${rigId}".`);
+      continue;
+    }
+    const sourceAssetId = requireString(raw.sourceAssetId, `${p}.sourceAssetId`, strict, 'source', 160);
+    if (strict && sourceAssetId !== 'source') fail(`${p}.sourceAssetId`, 'must reference immutable source asset.');
+    const sourceSha256 = requireString(raw.sourceSha256, `${p}.sourceSha256`, strict, '', 64);
+    if (strict && !SHA256_RE.test(sourceSha256)) fail(`${p}.sourceSha256`, 'must be a 64-char lowercase SHA-256.');
+    if (strict && expectedSourceSha256 && sourceSha256 !== expectedSourceSha256) {
+      fail(`${p}.sourceSha256`, 'does not match the immutable project source hash.');
+    }
+    const coordinateSpace = enumValue(
+      raw.coordinateSpace,
+      ['object-local-source-pixels-y-down'] as const,
+      `${p}.coordinateSpace`,
+      strict,
+      'object-local-source-pixels-y-down',
+    );
+    const provenance = sanitizeProvenance(raw.provenance, `${p}.provenance`, strict, expectedSourceSha256 ?? sourceSha256);
+    if (strict && provenance.sourceSha256 !== sourceSha256) {
+      fail(`${p}.provenance.sourceSha256`, 'must match the Motion Profile source hash.');
+    }
+    if (!Array.isArray(raw.handles)) {
+      if (strict) fail(`${p}.handles`, 'must be an array.');
+      continue;
+    }
+    let rawHandles: unknown[] = raw.handles;
+    if (rawHandles.length === 0 || rawHandles.length > MAX_MOTION_HANDLES) {
+      if (strict) fail(`${p}.handles`, `must contain 1..${MAX_MOTION_HANDLES} handles.`);
+      if (rawHandles.length > MAX_MOTION_HANDLES) rawHandles = rawHandles.slice(0, MAX_MOTION_HANDLES);
+      if (rawHandles.length === 0) continue;
+    }
+    const boneIds = new Set(rig.bones.map((bone) => bone.id));
+    const sockets = new Map(rig.sockets.map((socket) => [socket.id, socket]));
+    const chains = new Map(rig.ikChains.map((chain) => [chain.id, chain]));
+    const handles: MotionHandle[] = [];
+    const handleIds = new Set<string>();
+    for (let h = 0; h < Math.min(MAX_MOTION_HANDLES, rawHandles.length); h++) {
+      const hp = `${p}.handles[${h}]`;
+      const rh = requireRecord(rawHandles[h], hp, strict);
+      const handleId = requireId(rh.id, `${hp}.id`, strict, `mhandle:invalid-${h}`);
+      if (handleIds.has(handleId)) {
+        if (strict) fail(`${hp}.id`, `duplicate handle id "${handleId}".`);
+        continue;
+      }
+      const role = enumValue(rh.role, ['body', 'head', 'hand', 'foot', 'custom'] as const, `${hp}.role`, strict, 'custom');
+      const name = sanitizeName(rh.name, `${hp}.name`, strict, handleId);
+      const anchor = sanitizeVec2(rh.anchor, `${hp}.anchor`, strict);
+      const solver = enumValue(
+        rh.solver,
+        ['node-transform', 'bone-rotation', 'two-bone-ik', 'none'] as const,
+        `${hp}.solver`,
+        strict,
+        'none',
+      );
+      const optionalId = (value: unknown, key: string, lookup: (id: string) => boolean, label: string): string | null => {
+        if (value === undefined || value === null) return null;
+        const ref = requireId(value, `${hp}.${key}`, strict, '');
+        if (!lookup(ref)) {
+          if (strict) fail(`${hp}.${key}`, `${label} "${ref}" does not exist.`);
+          return null;
+        }
+        return ref;
+      };
+      const boneId = optionalId(rh.boneId, 'boneId', (ref) => boneIds.has(ref), 'bone');
+      const chainId = optionalId(rh.chainId, 'chainId', (ref) => chains.has(ref), 'IK chain');
+      const targetSocketId = optionalId(rh.targetSocketId, 'targetSocketId', (ref) => sockets.has(ref), 'socket');
+      if (solver === 'two-bone-ik') {
+        const chain = chainId ? chains.get(chainId) : null;
+        const socket = targetSocketId ? sockets.get(targetSocketId) : null;
+        if (!chain || !socket || !boneId || chain.boneIds[0] !== boneId || chain.targetSocketId !== targetSocketId) {
+          if (strict) fail(hp, 'two-bone-ik handles must resolve to an existing chain, first bone and target socket.');
+          continue;
+        }
+      } else if (solver === 'bone-rotation' && (!boneId || !boneIds.has(boneId))) {
+        if (strict) fail(hp, 'bone-rotation handles require an existing bone.');
+        continue;
+      }
+      let bendSign: 1 | -1 = 1;
+      if (rh.bendSign !== undefined) {
+        if (rh.bendSign === 1 || rh.bendSign === -1) bendSign = rh.bendSign;
+        else if (strict) fail(`${hp}.bendSign`, 'must be 1 or -1.');
+      }
+      const stayInPlace = requireBool(rh.stayInPlace, `${hp}.stayInPlace`, strict, false);
+      let contactAnchor: Vec2 | null = null;
+      let contactSpace: MotionContactSpace | null = null;
+      if (rh.contactAnchor !== undefined && rh.contactAnchor !== null) {
+        contactAnchor = sanitizeVec2(rh.contactAnchor, `${hp}.contactAnchor`, strict);
+      }
+      if (rh.contactSpace !== undefined && rh.contactSpace !== null) {
+        contactSpace = enumValue(
+          rh.contactSpace,
+          ['scene-source-pixels-y-down'] as const,
+          `${hp}.contactSpace`,
+          strict,
+          'scene-source-pixels-y-down',
+        );
+      }
+      if (stayInPlace && (!contactAnchor || !contactSpace)) {
+        if (strict) fail(`${hp}.contactAnchor`, 'stayInPlace requires contactAnchor and contactSpace.');
+        contactAnchor = null;
+        contactSpace = null;
+      } else if (!stayInPlace && (contactAnchor || contactSpace)) {
+        if (strict) fail(`${hp}.stayInPlace`, 'contactAnchor/contactSpace require stayInPlace=true.');
+        contactAnchor = null;
+        contactSpace = null;
+      }
+      const userCorrected = requireBool(rh.userCorrected, `${hp}.userCorrected`, strict, false);
+      handleIds.add(handleId);
+      handles.push({
+        id: handleId,
+        role,
+        name,
+        anchor,
+        solver,
+        boneId,
+        chainId,
+        targetSocketId,
+        bendSign,
+        stayInPlace,
+        contactAnchor,
+        contactSpace,
+        userCorrected,
+      });
+    }
+    if (handles.length === 0) {
+      if (strict) fail(`${p}.handles`, 'must contain at least one valid handle.');
+      continue;
+    }
+    profileIds.add(id);
+    rigProfileIds.add(rigId);
+    profiles.push({
+      schema: MOTION_PROFILE_SCHEMA,
+      version: MOTION_PROFILE_VERSION,
+      id,
+      nodeId,
+      rigId,
+      sourceAssetId,
+      sourceSha256,
+      coordinateSpace,
+      handles,
+      provenance,
+    });
+  }
+  return profiles;
+}
+
 function sanitizeScene(input: unknown, options: SceneSanitizeOptions, strict: boolean): AnimationScene {
   const raw = requireRecord(input, 'root', strict);
   if (raw.format !== undefined && raw.format !== ANIMATION_SCENE_FORMAT) {
@@ -1390,6 +1648,7 @@ function sanitizeScene(input: unknown, options: SceneSanitizeOptions, strict: bo
       : null);
   const nodes = sanitizeNodes(raw.nodes, 'nodes', strict, expectedSourceSha256);
   const rigs = sanitizeRigs(raw.rigs, 'rigs', nodes, strict, expectedSourceSha256);
+  const motionProfiles = sanitizeMotionProfiles(raw.motionProfiles, 'motionProfiles', nodes, rigs, strict, expectedSourceSha256);
   const clips = sanitizeClips(
     raw.clips,
     'clips',
@@ -1435,6 +1694,7 @@ function sanitizeScene(input: unknown, options: SceneSanitizeOptions, strict: bo
     camera,
     nodes,
     rigs,
+    motionProfiles,
     clips,
     selectedClipId,
     ...(provenance ? { provenance } : {}),
@@ -1496,6 +1756,7 @@ export function createAnimationScene(options: {
     camera: { ...DEFAULT_ORBIT },
     nodes: [],
     rigs: [],
+    motionProfiles: [],
     clips: [],
     selectedClipId: null,
     provenance: {
@@ -1871,7 +2132,8 @@ export function deleteDerivedNode(scene: AnimationScene, id: string): AnimationS
       return true;
     }),
   }));
-  return sanitizeAnimationScene({ ...scene, nodes, rigs, clips });
+  const motionProfiles = scene.motionProfiles.filter((profile) => profile.nodeId !== id && !removedRigIds.has(profile.rigId));
+  return sanitizeAnimationScene({ ...scene, nodes, rigs, motionProfiles, clips });
 }
 
 export function addRig(scene: AnimationScene, rig: Rig): AnimationScene {
@@ -1898,7 +2160,8 @@ export function removeRig(scene: AnimationScene, rigId: string): AnimationScene 
     ...clip,
     tracks: clip.tracks.filter((track) => !((track.kind === 'bone' || track.kind === 'mesh') && track.targetId === rigId)),
   }));
-  return sanitizeAnimationScene({ ...scene, nodes, rigs: scene.rigs.filter((r) => r.id !== rigId), clips });
+  const motionProfiles = scene.motionProfiles.filter((profile) => profile.rigId !== rigId);
+  return sanitizeAnimationScene({ ...scene, nodes, rigs: scene.rigs.filter((r) => r.id !== rigId), motionProfiles, clips });
 }
 
 export function setSelectedClip(scene: AnimationScene, clipId: string | null): AnimationScene {

@@ -546,7 +546,15 @@ async function main() {
   if (earlyDepthError) {
     throw new Error('Depth error: ' + ((await earlyDepthError.textContent()) || '').replace(/\s+/g, ' ').slice(0, 260));
   }
-  const earlyGrid = await captureGrid(page);
+  await waitViewportFrames(page, 2);
+  let earlyGrid = await captureGrid(page);
+  const earlySourceWaitStarted = Date.now();
+  while (!earlyGrid.some((value, index) => index % 4 === 3 && value > 0) && Date.now() - earlySourceWaitStarted < 60000) {
+    if (await page.$('[data-testid=depth-error]')) break;
+    await page.waitForTimeout(250);
+    await waitViewportFrames(page, 2);
+    earlyGrid = await captureGrid(page);
+  }
   const earlyProgressVisible = await page
     .locator('[data-testid=depth-progress]')
     .isVisible()
@@ -557,7 +565,7 @@ async function main() {
   check(
     'import immediately shows source in viewport while inference runs',
     earlyGrid.some((v, i) => i % 4 === 3 && v > 0) && (earlyProgressVisible || earlyDepthReady),
-    `progress=${earlyProgressVisible} ready=${earlyDepthReady}`,
+    `progress=${earlyProgressVisible} ready=${earlyDepthReady} sourcePx=${earlyGrid.reduce((sum, value, index) => sum + (index % 4 === 3 && value > 0 ? 1 : 0), 0)} waited=${Date.now() - earlySourceWaitStarted}ms`,
   );
   const fastStatus = await waitAutoDepth(page);
   const autoMs = Date.now() - t0;

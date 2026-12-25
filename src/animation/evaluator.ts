@@ -3,6 +3,7 @@
 // (scene, clip, time), with no wall clock, RNG or accumulated state.
 
 import {
+  invertMatrix,
   nodeLocalMatrix,
   transformPoint,
   type AnimationClip,
@@ -367,7 +368,36 @@ export function evaluateAnimation(scene: AnimationScene, clipId: string | null, 
       const current = evaluatedRig.meshVertices[vertex.id];
       if (current) overrides[vertex.id] = current;
     }
-    const skeletal = evaluateSkeleton(rigDef, nodeDef, poseValues, { vertexOverrides: overrides });
+    // Resolve Stay in Place semantic handles to node-local IK targets using the
+    // current evaluated node transform. This keeps planted contacts fixed in
+    // scene/source pixels when the character node moves or rotates.
+    const profile = scene.motionProfiles.find((item) => item.rigId === rigDef.id);
+    let effectiveRigDef = rigDef;
+    if (profile && profile.handles.some((handle) => handle.stayInPlace && handle.contactAnchor)) {
+      const nodeWorld = nodes[rigDef.nodeId]?.worldMatrix;
+      if (nodeWorld) {
+        const inverseNode = invertMatrix(nodeWorld);
+        const pinnedByConstraint = new Map<string, { x: number; y: number }>();
+        for (const handle of profile.handles) {
+          if (!handle.stayInPlace || !handle.contactAnchor || !handle.targetSocketId || !handle.boneId) continue;
+          const local = transformPoint(inverseNode, handle.contactAnchor);
+          const constraint = rigDef.constraints.find(
+            (item) => item.type === 'ik-chain' && item.boneId === handle.boneId && item.targetSocketId === handle.targetSocketId,
+          );
+          if (constraint) pinnedByConstraint.set(constraint.id, local);
+        }
+        if (pinnedByConstraint.size > 0) {
+          effectiveRigDef = {
+            ...rigDef,
+            constraints: rigDef.constraints.map((constraint) => {
+              const pinned = pinnedByConstraint.get(constraint.id);
+              return pinned ? { ...constraint, targetX: pinned.x, targetY: pinned.y } : constraint;
+            }),
+          };
+        }
+      }
+    }
+    const skeletal = evaluateSkeleton(effectiveRigDef, nodeDef, poseValues, { vertexOverrides: overrides });
     for (const bone of rigDef.bones) {
       const world = skeletal.bones[bone.id] as BoneWorldTransform | undefined;
       const target = evaluatedRig.bones[bone.id];

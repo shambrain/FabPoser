@@ -25,7 +25,8 @@
     "e2e:animation:corpus": "node scripts/animation-v011-corpus.mjs",
     "e2e:desktop:animation": "node scripts/desktop-v011-animation-test.mjs",
     "bench:animation": "node scripts/animation-v011-benchmark.mjs",
-    "bench:animation:private": "node scripts/animation-v011-private-benchmark.mjs"
+    "bench:animation:private": "node scripts/animation-v011-private-benchmark.mjs",
+    "e2e:motion-map": "node scripts/motion-map-e2e.mjs"
   },
   "dependencies": {
     "onnxruntime-web": "1.31.1",

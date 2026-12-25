@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-24T09:55:48.491Z",
+  "startedAt": "2026-12-25T05:08:20.865Z",
   "kind": "fabposer-v011-desktop-animation-smoke",
   "scopeNote": "Actual built FabPoser.Desktop.exe/WebView2 on this Windows host with isolated data/model directories; uses the public synthetic humanoid fixture.",
   "checks": [
@@ -41,7 +41,7 @@
     {
       "name": "desktop saves binary v5 animation project with rig mesh and recorded bone keys",
       "pass": true,
-      "detail": "bytes=2406457 rig=rig:obj-a74f713f-01 mesh=64 boneTracks=1"
+      "detail": "bytes=2408796 rig=rig:obj-a74f713f-01 mesh=64 boneTracks=1"
     },
     {
       "name": "desktop reopens saved project and still evaluates the recorded bone deformation",
@@ -68,12 +68,12 @@
     "desktopVersion": "",
     "clipSummary": "Recorded motion · 6 tracks · 13 keys · once",
     "saveDetail": "",
-    "animation-launchLogTail": "2026-12-24T09:55:48.7957656Z window-created baseDir=<repo>\\desktop\\FabPoser.Desktop\\bin\\Release\\net10.0-windows\\\r\n2026-12-24T09:55:48.9396995Z window=$1440x$900 workarea=2293.3333333333335x926\r\n2026-12-24T09:55:48.9493489Z remote-debugging-port=7833\r\n2026-12-24T09:55:48.9628583Z webview2-runtime=159.0.4402.78\r\n2026-12-24T09:55:49.2860196Z data-root=<repo>\\tests\\e2e-output\\v011-desktop-animation\\data models-root=<repo>\\tests\\e2e-output\\v011-desktop-animation\\models packaged=False\r\n2026-12-24T09:55:49.2873640Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-24T09:55:51.3626449Z navigation-completed-success\r\n2026-12-24T09:55:54.3627613Z navigation-completed-success\r\n2026-12-24T09:56:05.6300069Z navigation-completed-success\r\n"
+    "animation-launchLogTail": "2026-12-25T05:08:21.2909251Z window-created baseDir=<repo>\\desktop\\FabPoser.Desktop\\bin\\Release\\net10.0-windows\\\r\n2026-12-25T05:08:21.4228984Z window=$1440x$900 workarea=2293.3333333333335x926\r\n2026-12-25T05:08:21.4347340Z remote-debugging-port=1452\r\n2026-12-25T05:08:21.4472463Z webview2-runtime=159.0.4402.78\r\n2026-12-25T05:08:21.8149530Z data-root=<repo>\\tests\\e2e-output\\v011-desktop-animation\\data models-root=<repo>\\tests\\e2e-output\\v011-desktop-animation\\models packaged=False\r\n2026-12-25T05:08:21.8162288Z web-root=<repo>\\dist navigate=https://fabposer.local/index.html\r\n2026-12-25T05:08:23.8842504Z navigation-completed-success\r\n2026-12-25T05:08:26.9465626Z navigation-completed-success\r\n2026-12-25T05:08:32.2845031Z navigation-completed-success\r\n"
   },
   "summary": {
     "total": 12,
     "passed": 12,
     "failed": 0
   },
-  "finishedAt": "2026-12-24T09:56:05.737Z"
+  "finishedAt": "2026-12-25T05:08:32.337Z"
 }

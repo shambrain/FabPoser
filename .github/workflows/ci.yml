@@ -75,6 +75,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run e2e:animation:v011
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run e2e:motion-map
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/make-animation-contact-sheets.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Existing browser E2E with managed preview server
@@ -114,3 +116,4 @@ jobs:
             tests/e2e-output/e2e-results.json
             tests/e2e-output/animation-v010/
             tests/e2e-output/animation-v011/
+            tests/e2e-output/motion-map/

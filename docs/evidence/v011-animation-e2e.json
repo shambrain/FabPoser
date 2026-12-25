@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-24T09:55:04.568Z",
+  "startedAt": "2026-12-24T19:22:41.624Z",
   "checks": [
     {
       "name": "humanoid fixture extraction yields approval-ready object",
@@ -114,7 +114,7 @@
     {
       "name": "Play evaluates recorded bone motion live (deformed canvas changes)",
       "pass": true,
-      "detail": "8134 changed pixels during live playback"
+      "detail": "canvas changed; 11630 changed pixels during live playback"
     },
     {
       "name": "saved binary v5 project embeds rig bones, weighted mesh and recorded bone keys",
@@ -139,7 +139,7 @@
     {
       "name": "Record → edit camera → Stop creates camera tracks (zoom/pan/roll) in clip",
       "pass": true,
-      "detail": "transform · x → node:obj-a74f713f-01 0.00s → 0.00 linear step bezier 0.38s → 0.00 linear step bezier transform · y → node:obj-a74f713f-01 0.00s → 0.00 linear st"
+      "detail": "transform · x → node:obj-a74f713f-01 0.00s → 0.00 linear step bezier 0.40s → 0.00 linear step bezier transform · y → node:obj-a74f713f-01 0.00s → 0.00 linear st"
     },
     {
       "name": "camera track evaluation visibly changes rendered composition and readout",
@@ -154,7 +154,7 @@
     {
       "name": "PNG frame sequence export writes deterministic numbered evaluated camera frames",
       "pass": true,
-      "detail": "9 frames: synthetic-humanoid-frame-0001.png, synthetic-humanoid-frame-0002.png, synthetic-humanoid-frame-0003.png"
+      "detail": "10 frames: synthetic-humanoid-frame-0001.png, synthetic-humanoid-frame-0002.png, synthetic-humanoid-frame-0003.png"
     },
     {
       "name": "exported sequence frames contain no editor overlays and preserve source hash",
@@ -298,8 +298,8 @@
     },
     {
       "name": "humanoid-anim-1",
-      "bytes": 36626,
-      "sha256": "7022c41a23d829e7ccc6391f1f25618e593494d4fc9f0d30dad663ca8029f3df",
+      "bytes": 36677,
+      "sha256": "385f61f50950e9721b48295353dad44b26961fa83ba361f9277b2e2e15d80779",
       "width": 512,
       "height": 512
     },
@@ -338,23 +338,23 @@
     },
     {
       "name": "synthetic-humanoid-frame-0002.png",
-      "bytes": 53402,
-      "sha256": "4ac47fe5ea1885fd0d444d773602eef20d569379f5ae4c62af1409ae27ae9c76"
+      "bytes": 53175,
+      "sha256": "573560415c592c61a3a2e8cd6e467e6d2ff084b025ad32e76130078c532d52c5"
     },
     {
       "name": "synthetic-humanoid-frame-0003.png",
-      "bytes": 59403,
-      "sha256": "b9d163b70c1e99b8506cd1c580e105179d98a368a7c2ece4504fc7dbdfc8c982"
+      "bytes": 59632,
+      "sha256": "611bb791aac275797a2740f887d8a432e41172cc4e8346f82ad5948a646154cb"
     },
     {
       "name": "synthetic-humanoid-frame-0004.png",
-      "bytes": 65281,
-      "sha256": "2e8ce23a45f274a7b096f20030510b390e40381a0a7d8c9d104b6ab816cb258f"
+      "bytes": 64549,
+      "sha256": "b5b8d433eae55b40698a067abe21561330134589e1d9f5e96cf333625c602c7d"
     },
     {
       "name": "synthetic-humanoid-frame-0005.png",
-      "bytes": 68517,
-      "sha256": "c4c0ec24d4cf3ddf293af5fab564cf7ef8c1f00437fdd4b6d785b6a86d965dcf"
+      "bytes": 68062,
+      "sha256": "e4b16341ab978bd591c56307de3203e650d1ca3f8d92b8053308e7cf534be617"
     },
     {
       "name": "synthetic-humanoid-frame-0006.png",
@@ -373,6 +373,11 @@
     },
     {
       "name": "synthetic-humanoid-frame-0009.png",
+      "bytes": 68110,
+      "sha256": "b6654a38fce9c406ce12387ae9c028f98009f3aaa360bea8c6a746731fe2acd5"
+    },
+    {
+      "name": "synthetic-humanoid-frame-0010.png",
       "bytes": 68110,
       "sha256": "b6654a38fce9c406ce12387ae9c028f98009f3aaa360bea8c6a746731fe2acd5"
     },
@@ -413,8 +418,8 @@
     },
     {
       "name": "aircraft-anim-1",
-      "bytes": 36017,
-      "sha256": "8429801c0fe7286cb03dfabb59a1b685f6f93fad17e6389c6cd1ca7125482682",
+      "bytes": 35997,
+      "sha256": "74a3ff11fa59b4b454ceb2561153c0a30fd1db11252ebd536c2ba55443ca2196",
       "width": 512,
       "height": 384
     },
@@ -455,8 +460,8 @@
     },
     {
       "name": "creature-anim-1",
-      "bytes": 50469,
-      "sha256": "894ae8d1c61efb34c3b92aeac7fb7d7031b1ec0abf44b82fe8c3f30584eba97f",
+      "bytes": 50406,
+      "sha256": "be2837e31bc91c64af1936b752c9c44253151f158db1622c63647924102f1050",
       "width": 512,
       "height": 512
     },
@@ -534,5 +539,5 @@
     "passed": 45,
     "failed": 0
   },
-  "finishedAt": "2026-12-24T09:55:47.408Z"
+  "finishedAt": "2026-12-24T19:23:22.755Z"
 }

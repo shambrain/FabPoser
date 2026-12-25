@@ -737,18 +737,24 @@ The user explicitly wants GitHub to remain the source of truth as OpenCode and t
 
 | Gate | Status | Evidence | Remaining |
 |---|---|---|---|
-| 0 Repository/release reconciliation | Not started | | |
-| 1 Motion Profile + persistence | Not started | | |
-| 2 Canvas Motion Map | Not started | | |
-| 3 Motion Board + Beat Strip | Not started | | |
-| 4 Frame Deck + hybrid | Not started | | |
-| 5 Motion Recipes + Action Cards | Not started | | |
-| 6 AI setup adapters | Not started | | |
-| 7 Reference motion/refinement | Not started | | |
-| 8 Sprite/game export | Not started | | |
-| 9 Artist usability/release qualification | Not started | | |
+| 0 Repository/release reconciliation | Verified | Branch/PR/CI/working-tree audit this session; existing user untracked files preserved; pre-slice CI run `51614400705` on `491678e` passed web + Windows; docs-only head `2975ec6` exposed a software first-paint flake now patched | Merge/CI closeout tracked in PR #2; do not claim clean-VM or production signing |
+| 1 Motion Profile + persistence | Verified | `sceneGraph.ts` additive `fabposer-motion-profile` v1 strict sanitizer, `motionMap.ts`, 12 unit tests + binary v5 save/reopen E2E, legacy scene `[]` compatibility; `docs/evidence/v011-motion-map-e2e.json` | More semantic roles (custom/flexible), per-handle confidence/approval UI, artist rename, generated-rig reconciliation and optional per-project mode override |
+| 2 Canvas Motion Map | In progress | Artist mode default hides bone hierarchy; Body/Head/Hand/Foot handles on canvas, direct hand drag through existing two-bone IK, contextual bend, Stay in Place planted contact through Body movement, undo, save/reopen, Advanced rig-editor interop (`18/18` E2E; screenshots `v011-motion-map-*.png`) | Flexible curve/spline controls, broader template-specific controls, artist rename/custom handle authoring; full independent artist usability panel |
+| 3 Motion Board + Beat Strip | Not started | — | Pose cards, reorder/retime, Beat Strip drag timing, canonical key conversion, save/reopen |
+| 4 Frame Deck + hybrid | Not started | — | Cels, onion skin, pixel-perfect mode, tags, hybrid rig+drawn frames |
+| 5 Motion Recipes + Action Cards | Not started | — | Versioned MotionRecipe schema, built-in actions, Motion Memory remap preview |
+| 6 AI setup adapters | Not started | — | Model registry/licence/hardware gates, optional Qwen3-VL/SAM3/DWPose adapters; no weights downloaded |
+| 7 Reference motion/refinement | Not started | — | Reference import/landmark extraction, retime/refinement, provenance |
+| 8 Sprite/game export | Not started | — | Sprite sheet/atlas metadata, APNG/WebP/GIF, pivots/tags, import validation |
+| 9 Artist usability/release qualification | Not started | — | Human panel, comparative tasks, performance on this host and CPU-only fallback, release gates |
 
 Update statuses only with evidence. Do not mark future phases complete because the existing rig engine already exists.
+
+### Progress update — 2026-12-25 — first Artist-mode vertical slice
+
+- **Delivered on branch:** typed persistent Motion Profile v1 (`fabposer-motion-profile`), stable semantic handles `mhandle:body/head/hand.l/hand.r/foot.l/foot.r`, Artist mode default, direct canvas hand drag mapped to existing two-bone IK, contextual bend preference, Stay in Place scene/source contact pin, Body direct drag, Head bone-rotation drag path, Settings-based searchable Advanced controls/return to Artist, existing RigEditorPanel access on same data, binary v5 save/reopen, rig/node/bone cleanup and undo.
+- **Local verification observed:** format/typecheck PASS; Vitest **54 files / 373 tests**; build 97 modules; desktop build 0 warnings/errors; Motion Map E2E **18/18**; v0.10 Animation E2E **43/43**; v0.11 Animation E2E **45/45**; built desktop Animation Lab smoke **12/12**. Evidence: `docs/evidence/v011-motion-map-README.md`, `v011-motion-map-e2e.json`, `v011-motion-map-{artist,hand-dragged,reopened,advanced}.png`.
+- **Not yet verified/claimed:** final Windows/Linux CI for the slice commit is pending; independent read-only review of this slice and human artist panel are not yet completed; no Motion Board/Frame Deck/AI models/new weights were added. See PR #2 and `docs/evidence/v011-final-regression.md` for exact CI state.
 
 ---
 

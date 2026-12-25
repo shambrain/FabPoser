@@ -226,6 +226,13 @@ async function measureBrowser() {
   });
   try {
     const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
+    await context.addInitScript(() => {
+      try {
+        window.localStorage.setItem('fabposer-animation-advanced-v1', '1');
+      } catch {
+        // ignore storage failures
+      }
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(45000);
     page.on('dialog', (dialog) => void dialog.accept());

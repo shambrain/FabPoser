@@ -18,6 +18,7 @@ import {
   type Vec2,
 } from './sceneGraph';
 import type { EvaluatedState } from './evaluator';
+import type { ResolvedMotionHandle } from './motionMap';
 import type { SourceAsset } from '../state/project';
 import {
   buildLayerImages,
@@ -29,6 +30,7 @@ import {
 } from './renderScene';
 
 export type RigEditMode = 'pose' | 'joint';
+export type AnimationStageMode = 'artist' | 'advanced';
 
 interface AnimationStageProps {
   scene: AnimationScene;
@@ -40,6 +42,9 @@ interface AnimationStageProps {
   selectedIkChainId: string | null;
   showInfluence: boolean;
   rigEditMode: RigEditMode;
+  mode: AnimationStageMode;
+  motionHandles: ResolvedMotionHandle[];
+  selectedMotionHandleId: string | null;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   onSelectNode: (id: string | null) => void;
   onNodeDragStart: (nodeId: string) => boolean;
@@ -56,6 +61,14 @@ interface AnimationStageProps {
   onIkTargetDragStart: (rigId: string, chainId: string) => boolean;
   onIkTargetDragMove: (rigId: string, chainId: string, x: number, y: number) => void;
   onIkTargetDragEnd: (rigId: string, chainId: string, moved: boolean) => void;
+  onSelectMotionHandle: (rigId: string, handleId: string) => void;
+  onToggleMotionBend: (rigId: string, handleId: string) => void;
+  onMotionIkDragStart: (rigId: string, handleId: string) => boolean;
+  onMotionIkDragMove: (rigId: string, handleId: string, localX: number, localY: number, sceneX: number, sceneY: number) => void;
+  onMotionIkDragEnd: (rigId: string, handleId: string, moved: boolean) => void;
+  onMotionBodyDragStart: (rigId: string, handleId: string) => boolean;
+  onMotionBodyDragMove: (rigId: string, handleId: string, dx: number, dy: number) => void;
+  onMotionBodyDragEnd: (rigId: string, handleId: string, moved: boolean) => void;
 }
 
 interface NodeDragState {
@@ -104,12 +117,44 @@ interface IkDragState {
   moved: boolean;
 }
 
+interface MotionIkDragState {
+  kind: 'motion-ik';
+  rigId: string;
+  handleId: string;
+  nodeId: string;
+  pointerId: number;
+  startLocal: Vec2;
+  initialTarget: Vec2;
+  moved: boolean;
+}
+
+interface MotionBodyDragState {
+  kind: 'motion-body';
+  rigId: string;
+  handleId: string;
+  pointerId: number;
+  startContent: Vec2;
+  moved: boolean;
+}
+
 type RigDragState = BoneRotateDragState | JointDragState | IkDragState;
+type StageDragState = NodeDragState | RigDragState | MotionIkDragState | MotionBodyDragState;
 
 const BONE_COLOR = '#8ecae6';
 const SELECTED_COLOR = '#ff7a45';
 const JOINT_COLOR = '#ffd166';
 const IK_TARGET_COLOR = '#4fbe6c';
+const MOTION_HANDLE_COLORS: Record<ResolvedMotionHandle['handle']['role'], string> = {
+  body: '#ffd166',
+  head: '#c792ea',
+  hand: '#4fbe6c',
+  foot: '#62a8ff',
+  custom: '#f2f5f9',
+};
+
+function bendControlRect(point: Vec2): { x: number; y: number; width: number; height: number } {
+  return { x: point.x + 18, y: point.y + 16, width: 78, height: 20 };
+}
 
 function pointSegmentDistance(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const vx = bx - ax;
@@ -171,6 +216,9 @@ export function AnimationStage(props: AnimationStageProps) {
     selectedIkChainId,
     showInfluence,
     rigEditMode,
+    mode,
+    motionHandles,
+    selectedMotionHandleId,
     canvasRef,
     onSelectNode,
     onNodeDragStart,
@@ -187,8 +235,16 @@ export function AnimationStage(props: AnimationStageProps) {
     onIkTargetDragStart,
     onIkTargetDragMove,
     onIkTargetDragEnd,
+    onSelectMotionHandle,
+    onToggleMotionBend,
+    onMotionIkDragStart,
+    onMotionIkDragMove,
+    onMotionIkDragEnd,
+    onMotionBodyDragStart,
+    onMotionBodyDragMove,
+    onMotionBodyDragEnd,
   } = props;
-  const dragRef = useRef<NodeDragState | RigDragState | null>(null);
+  const dragRef = useRef<StageDragState | null>(null);
   const layerCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const assetMap = useMemo(() => indexAssets(assets), [assets]);
   const sourceCanvas = useMemo(() => sourceCanvasFor(source), [source]);
@@ -215,8 +271,8 @@ export function AnimationStage(props: AnimationStageProps) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
 
-    // Selection/pivot boxes stay editor overlays only.
-    if (selected && selectedEv && combinedNode) {
+    // Selection/pivot boxes are Advanced editor overlays only.
+    if (mode === 'advanced' && selected && selectedEv && combinedNode) {
       const bounds = selected.bounds;
       const corners = [
         { x: bounds.x, y: bounds.y },
@@ -252,8 +308,8 @@ export function AnimationStage(props: AnimationStageProps) {
       ctx.stroke();
     }
 
-    // Skinning influence mesh overlay.
-    if (rig && evaluatedRig && combinedNode && showInfluence) {
+    // Skinning influence mesh overlay (Advanced only).
+    if (mode === 'advanced' && rig && evaluatedRig && combinedNode && showInfluence) {
       const mesh = evaluatedRig.mesh;
       ctx.lineWidth = 1;
       ctx.strokeStyle = 'rgba(142, 202, 230, 0.30)';
@@ -286,8 +342,8 @@ export function AnimationStage(props: AnimationStageProps) {
       ctx.fillText(`Mesh ${mesh.implicit ? 'implicit-rigid' : 'stored'} · ${mesh.vertices.length} vertices`, 10, canvasEl.height - 10);
     }
 
-    // Bone hierarchy overlay, joints and IK target handle.
-    if (rig && evaluatedRig && combinedNode) {
+    // Bone hierarchy, joints and IK target handles are Advanced-only.
+    if (mode === 'advanced' && rig && evaluatedRig && combinedNode) {
       const widthBase = Math.max(2, Math.round(canvasEl.width / 300));
       for (const bone of rig.bones) {
         const eb = evaluatedRig.bones[bone.id];
@@ -346,8 +402,107 @@ export function AnimationStage(props: AnimationStageProps) {
         }
       }
     }
+
+    // Artist-mode Motion Map: sparse semantic handles, no bone hierarchy.
+    if (mode === 'artist') {
+      for (const item of motionHandles) {
+        const color = MOTION_HANDLE_COLORS[item.handle.role];
+        const point = transformPoint(cameraMatrix, item.positionScene);
+        const selectedHandle = item.handle.id === selectedMotionHandleId;
+        const radius = selectedHandle ? 10 : 8;
+        if (selectedHandle) {
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, radius + 5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+        ctx.globalAlpha = 0.24;
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = selectedHandle ? 2.5 : 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#0e1116';
+        ctx.fill();
+
+        const label = `${item.handle.name}${item.handle.stayInPlace ? ' · pinned' : ''}`;
+        ctx.font = '600 11px Inter, sans-serif';
+        const textWidth = ctx.measureText(label).width;
+        const labelX = Math.min(canvasEl.width - textWidth - 10, Math.max(4, point.x + 12));
+        const labelY = Math.max(4, point.y - 22);
+        ctx.fillStyle = 'rgba(12, 16, 22, 0.82)';
+        ctx.fillRect(labelX - 4, labelY, textWidth + 8, 16);
+        ctx.strokeStyle = selectedHandle ? color : 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(labelX - 4, labelY, textWidth + 8, 16);
+        ctx.fillStyle = '#eef3f9';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, labelX, labelY + 8.5);
+        ctx.textBaseline = 'alphabetic';
+
+        if (selectedHandle && item.handle.solver === 'two-bone-ik') {
+          const bend = bendControlRect(point);
+          const bendCenter = { x: bend.x + bend.width / 2, y: bend.y + bend.height / 2 };
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(point.x, point.y);
+          ctx.lineTo(bendCenter.x, bendCenter.y);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(12, 16, 22, 0.9)';
+          ctx.fillRect(bend.x, bend.y, bend.width, bend.height);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(bend.x, bend.y, bend.width, bend.height);
+          ctx.fillStyle = '#eef3f9';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`Bend ${item.handle.bendSign === 1 ? 'A' : 'B'} ↔`, bend.x + 6, bend.y + bend.height / 2 + 0.5);
+          ctx.textBaseline = 'alphabetic';
+
+          if (item.ikReason) {
+            ctx.fillStyle = '#ffb380';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.fillText('IK unsupported', Math.min(point.x + 18, canvasEl.width - 100), point.y + 48);
+          } else if (item.ikReachable === false) {
+            ctx.fillStyle = '#ffb380';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.fillText(
+              `IK unreachable · ${(item.ikErrorPx ?? 0).toFixed(1)} px`,
+              Math.min(point.x + 18, canvasEl.width - 160),
+              point.y + 48,
+            );
+          } else if (item.ikReachable === true) {
+            ctx.fillStyle = '#9be8ad';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.fillText('IK reachable', Math.min(point.x + 18, canvasEl.width - 100), point.y + 48);
+          }
+        }
+      }
+    }
     ctx.restore();
-  }, [scene, evaluated, assets, sourceCanvas, selectedId, selectedBoneId, selectedIkChainId, showInfluence, canvasRef]);
+  }, [
+    scene,
+    evaluated,
+    assets,
+    sourceCanvas,
+    selectedId,
+    selectedBoneId,
+    selectedIkChainId,
+    showInfluence,
+    mode,
+    motionHandles,
+    selectedMotionHandleId,
+    canvasRef,
+  ]);
 
   const toCanvasPixel = (clientX: number, clientY: number): Vec2 | null => {
     const el = canvasRef.current;
@@ -412,7 +567,99 @@ export function AnimationStage(props: AnimationStageProps) {
     const rectScale = el && el.getBoundingClientRect().width > 0 ? el.width / el.getBoundingClientRect().width : 1;
     const tolerance = 12 * Math.max(1, rectScale);
 
-    if (matrices && matrices.selected.rigId) {
+    if (mode === 'artist' && el && motionHandles.length > 0) {
+      const cameraMatrix = cameraMatrixForCanvas(el.width, el.height, evaluated.camera);
+      const selectedResolved = motionHandles.find((item) => item.handle.id === selectedMotionHandleId);
+      if (selectedResolved && selectedResolved.handle.solver === 'two-bone-ik') {
+        const selectedPoint = transformPoint(cameraMatrix, selectedResolved.positionScene);
+        const bend = bendControlRect(selectedPoint);
+        if (pixel.x >= bend.x && pixel.x <= bend.x + bend.width && pixel.y >= bend.y && pixel.y <= bend.y + bend.height) {
+          onToggleMotionBend(selectedResolved.rigId, selectedResolved.handle.id);
+          return;
+        }
+      }
+      let best: { item: ResolvedMotionHandle; point: Vec2; distance: number } | null = null;
+      for (const item of motionHandles) {
+        const point = transformPoint(cameraMatrix, item.positionScene);
+        const distance = Math.hypot(pixel.x - point.x, pixel.y - point.y);
+        if (distance <= tolerance + 3 && (!best || distance < best.distance)) best = { item, point, distance };
+      }
+      if (best) {
+        const item = best.item;
+        onSelectMotionHandle(item.rigId, item.handle.id);
+        const rig = scene.rigs.find((candidate) => candidate.id === item.rigId);
+        const node = rig ? scene.nodes.find((candidate) => candidate.id === rig.nodeId) : null;
+        const nodeEval = node ? evaluated.nodes[node.id] : null;
+        const rigEval = rig ? evaluated.rigs[rig.id] : null;
+        if (!rig || !node || !nodeEval) return;
+        const nodeCamera = multiplyMatrices(cameraMatrix, nodeEval.worldMatrix);
+        const localPointer = transformPoint(invertMatrix(nodeCamera), pixel);
+        if (item.handle.solver === 'two-bone-ik') {
+          if (!onMotionIkDragStart(rig.id, item.handle.id)) return;
+          dragRef.current = {
+            kind: 'motion-ik',
+            rigId: rig.id,
+            handleId: item.handle.id,
+            nodeId: node.id,
+            pointerId: e.pointerId,
+            startLocal: localPointer,
+            initialTarget: { ...item.positionLocal },
+            moved: false,
+          };
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // synthetic pointer events may not capture
+          }
+          return;
+        }
+        if (item.handle.solver === 'node-transform') {
+          if (!onMotionBodyDragStart(rig.id, item.handle.id)) return;
+          dragRef.current = {
+            kind: 'motion-body',
+            rigId: rig.id,
+            handleId: item.handle.id,
+            pointerId: e.pointerId,
+            startContent: transformPoint(invertMatrix(cameraMatrix), pixel),
+            moved: false,
+          };
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+          return;
+        }
+        if (item.handle.solver === 'bone-rotation' && item.handle.boneId) {
+          const bone = rig.bones.find((candidate) => candidate.id === item.handle.boneId);
+          const boneEval = rigEval?.bones[item.handle.boneId];
+          if (bone && boneEval && onBoneDragStart(rig.id, bone.id)) {
+            const startAngleDeg = (Math.atan2(localPointer.y - boneEval.worldY, localPointer.x - boneEval.worldX) * 180) / Math.PI;
+            dragRef.current = {
+              kind: 'bone-rotate',
+              nodeId: node.id,
+              rigId: rig.id,
+              boneId: bone.id,
+              pointerId: e.pointerId,
+              startLocal: localPointer,
+              originLocal: { x: boneEval.worldX, y: boneEval.worldY },
+              startAngleDeg,
+              initialPoseRotationDeg: bone.rotationDeg,
+              moved: false,
+            };
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            return;
+          }
+        }
+        return;
+      }
+    }
+
+    if (mode === 'advanced' && matrices && matrices.selected.rigId) {
       const rig = scene.rigs.find((r) => r.id === matrices.selected.rigId);
       const evaluatedRig = rig ? evaluated.rigs[rig.id] : null;
       if (rig && evaluatedRig) {
@@ -537,6 +784,35 @@ export function AnimationStage(props: AnimationStageProps) {
       onNodeDragMove(drag.nodeId, dx, dy);
       return;
     }
+    const cameraMatrixNow = cameraMatrixForCanvas(el.width, el.height, evaluated.camera);
+    if (drag.kind === 'motion-body') {
+      const content = transformPoint(invertMatrix(cameraMatrixNow), pixel);
+      const dx = content.x - drag.startContent.x;
+      const dy = content.y - drag.startContent.y;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) <= 0.3) return;
+        drag.moved = true;
+      }
+      onMotionBodyDragMove(drag.rigId, drag.handleId, dx, dy);
+      return;
+    }
+    if (drag.kind === 'motion-ik') {
+      const node = scene.nodes.find((candidate) => candidate.id === drag.nodeId);
+      const nodeEval = node ? evaluated.nodes[node.id] : null;
+      if (!node || !nodeEval) return;
+      const combined = multiplyMatrices(cameraMatrixNow, nodeEval.worldMatrix);
+      const localPointer = transformPoint(invertMatrix(combined), pixel);
+      const dx = localPointer.x - drag.startLocal.x;
+      const dy = localPointer.y - drag.startLocal.y;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) < 0.5) return;
+        drag.moved = true;
+      }
+      const targetLocal = { x: drag.initialTarget.x + dx, y: drag.initialTarget.y + dy };
+      const targetScene = transformPoint(nodeEval.worldMatrix, targetLocal);
+      onMotionIkDragMove(drag.rigId, drag.handleId, targetLocal.x, targetLocal.y, targetScene.x, targetScene.y);
+      return;
+    }
     const selected = scene.nodes.find((n) => n.id === drag.nodeId);
     const ev = selected ? evaluated.nodes[selected.id] : null;
     if (!selected || !ev) return;
@@ -587,8 +863,12 @@ export function AnimationStage(props: AnimationStageProps) {
       onBoneDragEnd(drag.rigId, drag.boneId, drag.moved);
     } else if (drag.kind === 'joint') {
       onJointDragEnd(drag.rigId, drag.boneId, drag.moved);
-    } else {
+    } else if (drag.kind === 'ik-target') {
       onIkTargetDragEnd(drag.rigId, drag.chainId, drag.moved);
+    } else if (drag.kind === 'motion-ik') {
+      onMotionIkDragEnd(drag.rigId, drag.handleId, drag.moved);
+    } else {
+      onMotionBodyDragEnd(drag.rigId, drag.handleId, drag.moved);
     }
   };
 
@@ -618,7 +898,11 @@ export function AnimationStage(props: AnimationStageProps) {
           className="anim-stage-canvas"
           role="application"
           tabIndex={0}
-          aria-label="Animation scene viewport: click an object to select it, drag to move, drag a bone to rotate, drag joints or IK target handles, or use arrow keys to nudge the selected object"
+          aria-label={
+            mode === 'artist'
+              ? 'Animation artwork: drag a highlighted Body, Head, Hand or Foot control directly on the artwork; use Advanced controls for bones and weights'
+              : 'Animation scene viewport: click an object to select it, drag to move, drag a bone to rotate, drag joints or IK target handles, or use arrow keys to nudge the selected object'
+          }
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={finishDrag}

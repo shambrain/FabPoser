@@ -186,6 +186,13 @@ let browser;
 try {
   browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
   const context = await browser.newContext({ viewport: { width: 1720, height: 1080 }, acceptDownloads: true });
+  await context.addInitScript(() => {
+    try {
+      window.localStorage.setItem('fabposer-animation-advanced-v1', '1');
+    } catch {
+      // ignore storage failures
+    }
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(45000);
   page.on('dialog', (dialog) => void dialog.accept());

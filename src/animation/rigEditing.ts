@@ -347,9 +347,30 @@ export function removeBone(scene: AnimationScene, rigId: string, boneId: string)
       return resolved !== boneId;
     }),
   }));
+  const remainingBoneIds = new Set(nextRig.bones.map((bone) => bone.id));
+  const remainingSockets = new Set(nextRig.sockets.map((socket) => socket.id));
+  const motionProfiles = scene.motionProfiles.flatMap((profile) => {
+    if (profile.rigId !== rigId) return [profile];
+    const handles = profile.handles.filter((handle) => {
+      if (handle.boneId && !remainingBoneIds.has(handle.boneId)) return false;
+      if (handle.targetSocketId && !remainingSockets.has(handle.targetSocketId)) return false;
+      if (handle.chainId) {
+        const chain = nextRig.ikChains.find((item) => item.id === handle.chainId);
+        if (!chain) return false;
+        if (handle.solver === 'two-bone-ik') {
+          if (chain.boneIds.length !== 2 || chain.boneIds[0] !== handle.boneId || chain.targetSocketId !== handle.targetSocketId) {
+            return false;
+          }
+        }
+      }
+      return true;
+    });
+    return handles.length > 0 ? [{ ...profile, handles }] : [];
+  });
   return sanitizeAnimationScene({
     ...scene,
     rigs: scene.rigs.map((r) => (r.id === rigId ? nextRig : r)),
+    motionProfiles,
     clips: cleanedClips,
   });
 }

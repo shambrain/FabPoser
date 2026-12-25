@@ -223,6 +223,13 @@ async function main() {
   });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+    await context.addInitScript(() => {
+      try {
+        window.localStorage.setItem('fabposer-animation-advanced-v1', '1');
+      } catch {
+        // ignore storage failures
+      }
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
     page.setDefaultNavigationTimeout(45000);

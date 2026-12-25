@@ -124,7 +124,16 @@ try {
   }
   evidence.data.desktopVersion = await page.evaluate(() => document.querySelector('[data-testid=first-run-components]')?.textContent || '');
 
-  // Isolated Animation Lab route in the same WebView2 origin.
+  // Isolated Animation Lab route in the same WebView2 origin. This legacy
+  // rig/desktop smoke exercises Advanced controls; Artist mode is covered by
+  // the dedicated Motion Map E2E.
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem('fabposer-animation-advanced-v1', '1');
+    } catch {
+      // ignore storage failures
+    }
+  });
   await page.evaluate(() => {
     window.location.href = '/index.html?workspace=animation';
   });

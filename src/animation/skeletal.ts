@@ -570,7 +570,14 @@ function applyIkConstraints(
       };
     };
     const candidates = [buildCandidate(1), buildCandidate(-1)];
+    const preferredBend: 1 | -1 | null = constraint.bendSign === 1 || constraint.bendSign === -1 ? constraint.bendSign : null;
     candidates.sort((a, b) => {
+      // An explicit Motion Map bend preference chooses the elbow side whenever
+      // both sides reach the target; reachability/limits still win when only
+      // one side is physically available.
+      if (preferredBend && a.reachable && b.reachable && a.bendSign !== b.bendSign) {
+        return a.bendSign === preferredBend ? -1 : 1;
+      }
       // Prefer a solution whose constrained deltas meet the target; otherwise
       // prefer minimal limit violation, then minimal movement from current pose.
       const aTarget = a.reachable ? 0 : 1;

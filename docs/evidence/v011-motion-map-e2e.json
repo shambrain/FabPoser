@@ -1,0 +1,193 @@
+{
+  "startedAt": "2026-12-25T05:15:59.670Z",
+  "kind": "fabposer-v011-motion-map-artist-e2e",
+  "checks": [
+    {
+      "name": "workspace opens in Artist mode by default",
+      "pass": true,
+      "detail": "badge=Artist mode pref=0"
+    },
+    {
+      "name": "compatible character shows interactive Motion Map setup without Advanced controls",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "quick setup creates stable Body, Head, Hand and Foot controls on the artwork",
+      "pass": true,
+      "detail": "Body Move | Head Rotate | Left Hand Ready | Right Hand Ready | Left Foot Ready | Right Foot Ready"
+    },
+    {
+      "name": "Motion Profile version and hidden hierarchy are explicit in Artist mode",
+      "pass": true,
+      "detail": "6 semantic controls · version 1 · profile mprofile:obj-a74f713f-01"
+    },
+    {
+      "name": "dragging the hand on the canvas moves the IK target and reaches it visibly",
+      "pass": true,
+      "detail": "target (184.8, 316.0) → (166.8, 290.0); Reachable · error 0.00 px; 7566 changed exported pixels"
+    },
+    {
+      "name": "contextual bend-direction control flips the semantic handle preference",
+      "pass": true,
+      "detail": "1 → -1"
+    },
+    {
+      "name": "Stay in Place pins the selected hand contact in scene/source pixels",
+      "pass": true,
+      "detail": "contact (166.8, 290.0)"
+    },
+    {
+      "name": "Stay in Place keeps the planted hand fixed while the Body control moves the character",
+      "pass": true,
+      "detail": "body (256.0, 308.4) → (264.0, 302.4); planted (166.8, 290.0); local target (166.8, 290.0) → (158.8, 296.0); Reachable · error 0.00 px"
+    },
+    {
+      "name": "saved binary v5 project embeds the versioned Motion Profile and corrections",
+      "pass": true,
+      "detail": "{\"schemaVersion\":5,\"profileSchema\":\"fabposer-motion-profile\",\"profileVersion\":1,\"handleCount\":6,\"handHandle\":{\"role\":\"hand\",\"solver\":\"two-bone-ik\",\"chainId\":\"ik:arm.l\",\"bendSign\":-1,\"stayInPlace\":true,\"contactAnchor\":{\"x\":166.76,\"y\":290},\"contactSpace\":\"scene-source-pixels-y-down\",\"userCorrected\":true},\"ikConstraint\":{\"targetX\":166.76,\"targetY\":290,\"bendSign\":-1}}"
+    },
+    {
+      "name": "reopened project stays in Artist mode with Motion Map controls and hidden bone hierarchy",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "reopen restores bend preference, planted contact and continued editing state",
+      "pass": true,
+      "detail": "bend=-1 planted=true local target saved=(158.8, 296.0) Reachable · error 0.00 px reopened export hash equal=true"
+    },
+    {
+      "name": "artist can continue editing the reopened project directly on the artwork",
+      "pass": true,
+      "detail": "local target (158.8, 296.0) → (167.8, 303.0); 4539 changed pixels"
+    },
+    {
+      "name": "Advanced controls show the existing bone hierarchy/editor and still edit the same rig",
+      "pass": true,
+      "detail": "24 bones; 8297 changed pixels after +18° bone edit"
+    },
+    {
+      "name": "returning to Artist mode hides bones again without converting or discarding Motion Profile data",
+      "pass": true,
+      "detail": "bend=-1 planted=true"
+    },
+    {
+      "name": "Settings exposes searchable Advanced controls and the Artist return path",
+      "pass": true,
+      "detail": "Weighted mesh, vertex weights and influence overlay"
+    },
+    {
+      "name": "public synthetic fixture source hash remains unchanged after Motion Map workflow",
+      "pass": true,
+      "detail": "a74f713f44581f6f2f58373bfcb4bf42991eaa159a158239437ac00122d66ee0"
+    },
+    {
+      "name": "default Camera editor route remains intact and isolated from Animation Lab",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors during Motion Map artist workflow",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "glRenderer": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpu": true,
+    "advancedPreference": "0"
+  },
+  "exports": [
+    {
+      "name": "motion-before-hand-drag",
+      "bytes": 29174,
+      "sha256": "2a10cf725e7ddb4596944b6a969e926f3decdaf7497dfe92b115df8e6dc01485",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "motion-after-hand-drag",
+      "bytes": 34744,
+      "sha256": "da3c57032fabdad34866704cf232ca8362f27e48a6c4d18f19ae6b17331ce83a",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "motion-after-body-move",
+      "bytes": 35867,
+      "sha256": "157ad47dceeae47dec5d7c87a86295a15bb4da5cb45d7443e2c61e5fdfa5fd91",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "motion-reopened",
+      "bytes": 35867,
+      "sha256": "157ad47dceeae47dec5d7c87a86295a15bb4da5cb45d7443e2c61e5fdfa5fd91",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "motion-reopened-continued-edit",
+      "bytes": 35087,
+      "sha256": "7f530f51398159452946e8e474058e986616e43d6352409e2fdf0cec633b4401",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "motion-advanced-before-bone-edit",
+      "bytes": 35087,
+      "sha256": "7f530f51398159452946e8e474058e986616e43d6352409e2fdf0cec633b4401",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "motion-advanced-after-bone-edit",
+      "bytes": 41334,
+      "sha256": "ce738cdb13c2dba6ee13cd3245fd068246807af20f374cbaa4d2c18341e92b33",
+      "width": 512,
+      "height": 512
+    }
+  ],
+  "screenshots": [
+    "docs/evidence/v011-motion-map-artist.png",
+    "docs/evidence/v011-motion-map-hand-dragged.png",
+    "docs/evidence/v011-motion-map-reopened.png",
+    "docs/evidence/v011-motion-map-advanced.png"
+  ],
+  "manifestSummary": {
+    "schemaVersion": 5,
+    "profileSchema": "fabposer-motion-profile",
+    "profileVersion": 1,
+    "handleCount": 6,
+    "handHandle": {
+      "role": "hand",
+      "solver": "two-bone-ik",
+      "chainId": "ik:arm.l",
+      "bendSign": -1,
+      "stayInPlace": true,
+      "contactAnchor": {
+        "x": 166.76,
+        "y": 290
+      },
+      "contactSpace": "scene-source-pixels-y-down",
+      "userCorrected": true
+    },
+    "ikConstraint": {
+      "targetX": 166.76,
+      "targetY": 290,
+      "bendSign": -1
+    }
+  },
+  "summary": {
+    "total": 18,
+    "passed": 18,
+    "failed": 0
+  },
+  "finishedAt": "2026-12-25T05:16:11.973Z",
+  "artifacts": {
+    "project": "tests/e2e-output/motion-map/motion-map.fposer",
+    "fixture": "tests/fixtures/generated/animation/synthetic-humanoid.png"
+  }
+}
